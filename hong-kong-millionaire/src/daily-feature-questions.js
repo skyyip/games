@@ -12,7 +12,9 @@ const photoImages={
  trail:['./assets/find-hk-trail-1.webp','./assets/find-hk-trail-2.webp','./assets/find-hk-trail-3.webp','./assets/find-hk-trail-4.webp'],
  tart:['./assets/find-hk-tart-1.webp','./assets/find-hk-tart-2.webp','./assets/find-hk-tart-3.webp','./assets/find-hk-tart-4.webp'],
  crossing:['./assets/find-hk-crossing-2.webp','./assets/find-hk-crossing-1.webp','./assets/find-hk-crossing-3.webp','./assets/find-hk-crossing-4.webp'],
- tram:['./assets/find-hk-tram-1.webp','./assets/find-hk-tram-2.webp','./assets/find-hk-tram-3.webp','./assets/find-hk-tram-4.webp']
+ tram:['./assets/find-hk-tram-1.webp','./assets/find-hk-tram-2.webp','./assets/find-hk-tram-3.webp','./assets/find-hk-tram-4.webp'],
+ stop:['./assets/find-hk-stop-1.webp','./assets/find-hk-stop-2.webp','./assets/find-hk-stop-3.webp','./assets/find-hk-stop-4.webp'],
+ pudding:['./assets/find-hk-pudding-1.webp','./assets/find-hk-pudding-2.webp','./assets/find-hk-pudding-3.webp','./assets/find-hk-pudding-4.webp']
 };
 function photo(id,pack,index,question,options,explanation,reference){
  return {id,index,tier:Math.floor(index/5)+1,category:'香港執相找碴',question,options,answer:0,explanation,source:reference,
@@ -181,12 +183,7 @@ const editionTwo={
   ]
 };
 
-export const DAILY_FEATURE_EDITION=3;
-// A round uses the same edition for all 15 questions, including after resuming.
-export const DAILY_FEATURE_BANKS={
- 1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
- 2:editionTwo,
- 3:{
+const editionThree={
   photos:[
    ...editionTwo.photos,
    photo('ph06','crossing',2,'邊張先係真香港？只睇冇交通燈嗰種「斑馬線」嘅路面，邊張嘅油漆橫紋顏色啱？',
@@ -272,6 +269,103 @@ export const DAILY_FEATURE_BANKS={
    quiz('mc13',3,'冷門角落 · 街市石拱','上環西港城外牆係紅磚砌嘅。行近正門，頭頂個大拱用咩材料砌成？',
     ['紅磚','鑄鐵','青磚','花崗石'],3,'舊上環街市北座用紅磚砌外牆，但拱頂正門以花崗石砌成。行近少少，兩種材料好易分辨。',
     source('民政事務總署 · 西港城','https://www.gohk.gov.hk/tc/spots/spot_detail.php?spot=Western+Market'))
+  ]
+};
+const birds=source('漁護署 · 香港的鳥類','https://www.afcd.gov.hk/tc_chi/conservation/hkbiodiversity/speciesgroup/speciesgroup_birds.html');
+export const DAILY_FEATURE_EDITION=4;
+// A round uses the same edition for all 15 questions, including after resuming.
+export const DAILY_FEATURE_BANKS={
+ 1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
+ 2:editionTwo,
+ 3:editionThree,
+ 4:{
+  photos:[
+   ...editionThree.photos,
+   photo('ph08','stop',2,'邊張先係真香港？只比較紅色「停止」牌嘅外形，邊一款符合香港道路嘅固定標誌？',
+    ['八角形','圓形','三角形','正方形'],
+    '香港固定「停止」標誌係紅色八角形，牌面有「STOP 停」字樣。四張都係 AI 示意圖，呢題只比較輪廓。',
+    source('運輸署 · 標誌系統','https://www.td.gov.hk/en/road_safety/road_users_code/index/chapter_8_the_language_of_the_road/the_signing_system_/')),
+   photo('ph09','pudding',6,'邊張先係真香港？街坊要一件用小砵蒸熟、倒扣出嚟嘅傳統黃糖砵仔糕。比較四件小食嘅外形同質地，邊件先啱？',
+    ['有紅豆、邊沿微斜嘅蒸糕','表面有焦糖汁嘅蛋布甸','切面有氣孔嘅海綿蛋糕','夾有菠蘿粒嘅透明啫喱'],
+    '砵仔糕用小砵盛米漿蒸熟，倒扣後保留砵嘅弧形。黃糖版本常配紅豆。四張都係 AI 示意圖。',
+    source('香港大學學生文化項目 · 懷舊紅豆砵仔糕','https://learning.hku.hk/ccch9051/group-21/items/show/21'))
+  ],
+  colloquial:[
+   ...editionThree.colloquial,
+   quiz('sp23',1,'街坊推理 · 歇後語','幾個人排足半日，輪到先知飛賣晒。有人話「竹籃打水」。下半句係？',
+    ['一路順風','有入冇出','一場空','半桶水'],2,'竹籃有空隙，舀到嘅水會漏走。「一場空」形容花咗工夫，最後乜都攞唔到。',
+    source('香港警務處 · 歇後語','https://www.police.gov.hk/offbeat/777/chi/f05.htm')),
+   quiz('sp24',1,'街坊推理 · 歇後語','街坊喺群組越催人交相，越少人覆。有人笑話「亞崩叫狗」。下半句係？',
+    ['越叫越走','一叫即到','隔籬有人','守到天光'],0,'「亞崩叫狗，越叫越走」借召喚嘅反效果，形容愈催愈唔成事。',sayings),
+   quiz('sp25',1,'街坊推理 · 歇後語','朋友形容一件嘢好似「濕水欖核」，一揸就滑向兩端。下半句係？',
+    ['一面倒','兩頭揈','咬唔入','兩頭標'],3,'濕咗嘅欖核好滑，按住中間容易向兩頭彈出。「標」喺句入面有突然衝出去嘅意思。',sayings),
+   quiz('sp26',1,'街坊推理 · 行話翻譯機','檔主想為聽朝開檔預備多啲細面額現金，叫伙記「攞張大紙去唱錢」。伙記要做乜？',
+    ['記低紙幣編號','換成較細面額嘅紙幣或硬幣','存入戶口做定期','去另一檔買貨'],1,'「唱錢」可指兌換現金面額。呢個情境係想換多啲細銀，方便開檔找錢。',words('唱錢')),
+   quiz('sp27',1,'街坊推理 · 一字多義','兩邊傾緊街坊活動點安排，其中一方突然「落閘」。呢度指乜？',
+    ['拒絕繼續商議','將會議推遲一個鐘','關掉會議室嘅燈','請大家出去拉鐵閘'],0,'「落閘」可以真係拉低鐵閘，亦可以比喻拒絕再傾。對話提到安排同雙方，線索在談判語境。',words('落閘')),
+   quiz('sp28',1,'街坊推理 · 生活暗號','街坊話佢逢星期日下午都喺公園棋檔「打躉」。估吓佢平時做乜？',
+    ['到場即刻走','開工打樁','長時間留喺嗰度','替人搬石凳'],2,'「打躉」喺口語可以指長時間留喺一個地方。呢度形容佢慣常在棋檔逗留。',words('打躉')),
+   quiz('sp29',1,'街坊推理 · 行話翻譯機','街市檔主問「張單係 35 蚊，收咗 50 蚊，你找咗畀佢未？」伙記仲要做乜？',
+    ['問客人姓乜','去庫房搵貨','叫客人再畀 15 蚊','把多收的 15 蚊畀返客人'],3,'廣東話「找」喺收銀語境係畀返差額。收 50 蚊、應收 35 蚊，就要找 15 蚊。',words('找')),
+   quiz('sp30',1,'街坊推理 · 一字多義','放學鐘未響，有同學問「幾時先落堂？」佢問緊乜？',
+    ['幾時下樓去禮堂','呢一節課幾時完','幾時開始下一節課','幾時要交功課'],1,'「落堂」係一節課堂結束。「落」喺呢個搭配入面，唔一定涉及行落樓。',words('落堂'))
+  ],
+  seasons:[
+   [
+    ...editionThree.seasons[0],
+    seasonQuestion('ss26','冬','冬天去山邊散步，見到一種白花中央有成團黃色花蕊。邊種本地山茶科樹木有呢個特徵？',
+     ['紫荊','大頭茶','木棉','紅杜鵑'],1,'大頭茶冬天開花時，白色花瓣包住金黃色花蕊。遠睇似隻太陽蛋，係郊野認樹嘅一個線索。',
+     source('發展局 · 樹木標籤：大頭茶','https://www.greening.gov.hk/tc/community-outreach/qrcode-tree-labels/index_id_164.html')),
+    seasonQuestion('ss27','冬','天文台發出寒冷天氣警告，街坊群組有人以為係講「會落霜」。警告主要提醒咩？',
+     ['山上一定落雪','新界所有路面都會結冰','全港要停課','普遍寒冷，市民要留意保暖'],3,'寒冷天氣警告針對普遍寒冷對健康的影響。霜凍另有警告，兩者預報的現象不同。',
+     source('香港天文台 · 寒冷及酷熱天氣警告','https://www.hko.gov.hk/tc/wservice/warning/coldhot.htm'))
+   ],
+   [
+    ...editionThree.seasons[1],
+    seasonQuestion('ss28','春','街坊話「驚蟄一定會打今年第一聲雷」。香港天文台翻查歷年記錄，有咩發現？',
+     ['春雷會隨天氣變化，未必喺驚蟄嗰日出現','每年都準時喺驚蟄午夜打雷','香港所有區同時響第一聲雷','驚蟄當日過後就唔會再有雷暴'],0,
+     '驚蟄和春雷有傳統聯繫，但天文台翻查 1971 至 2020 年，發現驚蟄當日只有三次曾發雷暴警告。實際有冇雷暴，要睇當日天氣。',
+     source('香港天文台 · 初雷與驚蟄','https://www.hko.gov.hk/tc/天氣隨筆/105928/初雷與驚蟄')),
+    seasonQuestion('ss29','春','春日暖和，想跟漁護署建議去鳳園一帶睇蝴蝶。邊個時段較適合？',
+     ['午夜前後','凌晨四至六點','朝早九至十一點','日落之後'],2,'漁護署指春夏暖日，早上九至十一點和下午二至四點較適合觀蝶。遇到大雨，蝴蝶通常會躲避。',
+     source('漁護署 · 香港的蝴蝶','https://www.afcd.gov.hk/tc_chi/conservation/hkbiodiversity/speciesgroup/speciesgroup_butterflies.html'))
+   ],
+   [
+    ...editionThree.seasons[2],
+    seasonQuestion('ss30','夏','夏天望向香港東面水域，漁護署記錄咗褐翅燕鷗等鳥類在邊種地方繁殖？',
+     ['鬧市行人天橋底','少人到訪嘅小島','山頂公園草坪','維港渡輪船艙'],1,'漁護署記錄褐翅燕鷗、粉紅燕鷗和黑枕燕鷗會喺香港東面少人到訪嘅小島繁殖。',birds),
+    seasonQuestion('ss31','夏','入夏之後，街坊話返工袋定把遮，成日都用得着。按天文台氣候資料，五月至九月約佔香港全年雨量幾多？',
+     ['兩成','四成','六成','八成'],3,'天文台指香港約八成雨量集中在五月至九月。係長期氣候平均，實際每年雨量有變化。'),
+   ],
+   [
+    ...editionThree.seasons[3],
+    seasonQuestion('ss32','秋','秋天喺米埔見到一批只停留一陣、之後再向南飛嘅雀鳥。按在香港逗留的方式，通常叫咩？',
+     ['過境遷徙鳥（旅鳥）','全年留鳥','夏候鳥','剛離巢的幼鳥'],0,'有啲雀鳥路經香港時會短暫停留覓食和歇腳，再飛往另一地。秋季南飛途中見到的這類鳥，屬於過境遷徙鳥。',birds),
+    seasonQuestion('ss33','秋','重陽節街坊話「今日去登高」，呢個傳統習俗實際係做咩？',
+     ['去海旁睇龍舟','到花市買年花','上山或到高處','半夜掛天燈'],2,'重陽有登高風俗，香港亦有掃墓祭祖嘅習慣。「登高」本身指到高處。',
+     source('香港年報 · 宗教和風俗','https://www.yearbook.gov.hk/2019/tc/pdf/C21.pdf'))
+   ]
+  ],
+  micro:[
+   ...editionThree.micro,
+   quiz('mc14',3,'冷門角落 · 古塔窗口','喺屏山聚星樓抬頭望，由中層拱形開口再望上一層。最上層嘅開口係咩形狀？',
+    ['方形','半月形','長三角形','圓形'],3,'古蹟辦記錄聚星樓中層設拱形口、最上層設圓形口。由下往上比較，每層有唔同嘅細節。',
+    source('古物古蹟辦事處 · 聚星樓','https://www.amo.gov.hk/tc/heritage-trails/greater-bay-area-education-trail/theme-a/tsui-sing-lau-pagoda/index.html')),
+   quiz('mc15',3,'冷門角落 · 府第兩翼','新田大夫第嘅東翼同西翼用途唔同。按古蹟辦記錄，花廳同內院喺邊一側？',
+    ['東翼','西翼','只有正門前地','兩翼都係廚房'],0,'大夫第東翼設花廳和內院。西翼以長廊相隔，設有廚房、偏廳和廁所。',
+    source('古物古蹟辦事處 · 大夫第','https://www.amo.gov.hk/tc/historic-buildings/monuments/new-territories/monuments_32/index.html')),
+   quiz('mc16',3,'冷門角落 · 廟旁山牆','去堅尼地城魯班先師廟，視線移去屋頂兩側嘅山牆。古蹟辦用咩名形容呢款少見造型？',
+    ['羅馬拱券','一字排樓','五岳朝天','魚鱗疊頂'],2,'古蹟辦指廟嘅兩側有罕見的「五岳朝天」式山牆。由側面望，再同正面嘅屋脊裝飾比較會更易辨認。',
+    source('古物古蹟辦事處 · 魯班先師廟','https://www.amo.gov.hk/tc/heritage-trails/cw-trails/western/section-b/b25/index.html')),
+   quiz('mc17',3,'冷門角落 · 舊牛棚紅磚','行入馬頭角牛棚藝術村，見到保留下來嘅舊平房。呢組建築最明顯用咩物料砌外牆？',
+    ['玻璃磚','紅磚','灰色石板','不鏽鋼板'],1,'牛棚藝術村保留前馬頭角牲畜檢疫站的紅磚建築群。舊外牆同新用途，可以在同一條路上見到。',
+    source('古物古蹟辦事處 · 牛棚藝術村與牛棚藝術公園','https://www.amo.gov.hk/tc/about-us/online-articles/20231026/index.html')),
+   quiz('mc18',3,'冷門角落 · 牌樓題字','沿路行去屯門青山禪院，抬頭望入口一座牌樓。「香海」後面係邊兩個字？',
+    ['雲門','勝境','東來','名山'],3,'入口牌樓上題有「香海名山」四字。認住題字，可以分辨沿途唔同牌坊。',
+    source('古物諮詢委員會 · 青山禪院牌樓','https://www.aab.gov.hk/filemanager/aab/common/historicbuilding/cn/10_Appraisal_Chin.pdf')),
+   quiz('mc19',3,'冷門角落 · 書室通道','行屏山文物徑，望到清暑軒二樓有通道接駁隔籬。相連嗰座係邊度？',
+    ['覲廷書室','屏山鄧氏宗祠','聚星樓','舊屏山警署'],0,'清暑軒係一座獨立的兩層曲尺形建築。古蹟辦記錄，二樓設有通道接通覲廷書室。',
+    source('古物古蹟辦事處 · 清暑軒','https://www.amo.gov.hk/tc/heritage-trails/ping-shan-heritage-trail/ching-shu-hin/index.html'))
   ]
  }
 };

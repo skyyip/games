@@ -61,10 +61,11 @@ test('each featured edition resolves its own photo question and the expansion re
  assert.equal(questionFor({...run,index:6}).id,'ph02');
  assert.equal(questionFor({...run,index:11}).id,questionId(day,11));
  assert.equal(questionFor({...run,index:11,dailyFeatureEdition:2}).id,'ph04');
- assert.equal(questionFor({...run,index:2,dailyFeatureEdition:DAILY_FEATURE_EDITION}).id,'ph06');
+ assert.equal(questionFor({...run,index:2,dailyFeatureEdition:3}).id,'ph06');
+ assert.equal(questionFor({...run,index:2,dailyFeatureEdition:DAILY_FEATURE_EDITION}).id,'ph08');
  const nextPhotoDay=day+3;
- assert.equal(dailyFeatureQuestion(nextPhotoDay,11,DAILY_FEATURE_EDITION).id,'ph07');
- const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[2];
+ assert.equal(dailyFeatureQuestion(nextPhotoDay,6,DAILY_FEATURE_EDITION).id,'ph09');
+ const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[3];
  const previousIds=new Set([...photos,...colloquial,...seasons.flat(),SOLSTICE_QUESTION,...micro].map(q=>q.id));
  assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,24);
  assert(DAILY_FEATURE_QUESTIONS.filter(q=>previousIds.has(q.id)).length===previousIds.size);
