@@ -1,12 +1,10 @@
-本次花牌及帳戶介面更新沒有新增Firebase規則或索引變更。已部署$10,000啟動資金規則者，不需再次部署。
-以下為尚未部署上一版啟動資金規則者的指引：
+香港百萬富翁快閃獎勵的 Firestore 規則
 
-本次必須更新完整 Firestore Rules；專案 sky-playground-millionaire。
+請在 sky-playground-millionaire 的 Firestore Database → Rules 貼上並發布完整規則，再上傳網站。規則涵蓋快閃結果保存、加時和刪錯項，以及與 50:50 的互斥。
+既有索引沿用本版來源所列的設定。既有挑戰紀錄可繼續使用。
 
-完整 Rules：https://github.com/skyyip/games/blob/b02b89eb165e74da402b14f186494da301d83803/hong-kong-millionaire/firestore.rules
-部署指南：https://github.com/skyyip/games/blob/b02b89eb165e74da402b14f186494da301d83803/hong-kong-millionaire/FIREBASE.md
-七個索引不變：https://github.com/skyyip/games/blob/b02b89eb165e74da402b14f186494da301d83803/hong-kong-millionaire/firestore.indexes.json
+完整規則
+https://github.com/skyyip/games/blob/350d4d2f90082d994cfabd932a2d801aaf08ec4d/hong-kong-millionaire/firestore.rules
 
-在 Firestore Database → Rules 貼上完整規則並 Publish，再完整上傳新版網站。也可在來源 hong-kong-millionaire 資料夾執行 npm run rules:check、npm run firebase:check、npm run firebase:deploy；腳本只部署 Rules 及索引，不部署 Hosting 或 Functions。
-新錢包建立時 bonus 必須固定 10000；已有錢包不補發、不重設。跨裝置不重複領取，不增加排行榜或完成局數，資料仍存在 hkm_wallets/{uid}，不需新增欄位或資料遷移。
-Spark 可用，不需升級 Blaze。正式 Firebase 及網站未代為部署。
+部署指南
+https://github.com/skyyip/games/blob/350d4d2f90082d994cfabd932a2d801aaf08ec4d/hong-kong-millionaire/FIREBASE.md
