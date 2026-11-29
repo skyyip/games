@@ -1,5 +1,5 @@
 import {marketRules} from './market-rules.mjs';
-import {STARTER_FUNDS,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,RETRY_PRICE} from '../src/economy.js';
+import {STARTER_FUNDS,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_ROUND_CAP,WEEKEND_DAILY_CAP,RETRY_PRICE} from '../src/economy.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
 import {ROOM_POOLS,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE} from '../src/session-engine.js';
 import {QUESTIONS} from '../src/questions.js';
@@ -10,6 +10,7 @@ export function rewardRules(){
  const prefixCheck=Object.entries(prefixes).map(([id,ids])=>'(w.prefix=='+json(id)+'&&'+ids.map(key=>'w.cards.get('+json(key)+',0)>0').join('&&')+')').join('||');
  const placeholders={
   __STARTER_FUNDS__:String(STARTER_FUNDS),
+  __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_ROUND_CAP__:String(WEEKEND_ROUND_CAP),__WEEKEND_DAILY_CAP__:String(WEEKEND_DAILY_CAP),
   __RETRY_DAYSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.dayStep)),__RETRY_SLOTSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.slotStep)),__DRAW_PRICE__:String(DRAW_PRICE),__GOLD_PRICE__:String(GOLD_PRICE),__DRAW_SLOTS__:String(DRAW_SLOTS),__GOLD_STRIDE__:String(GOLD_STRIDE),__NORMAL_SLOTS__:String(NORMAL_CARDS.length*NORMAL_WEIGHT),__NORMAL_WEIGHT__:String(NORMAL_WEIGHT),__FOIL_WEIGHT__:String(FOIL_WEIGHT),__DRAW_COLUMNS__:String(DRAW_COLUMNS),__DRAW_ROWS__:String(DRAW_ROWS),__FOIL_COUNT__:String(FOIL_CARDS.length),__PASS_PRICE__:String(WEEKEND_PASS_PRICE),__PASS_LIMIT__:String(WEEKEND_LIMIT),__RETRY_UNIT__:String(RETRY_PRICE/10),
   __RETRY_POOL_IDS__: [1,2,3].map((_,i)=>JSON.stringify(QUESTION_PLANS[BANK_VERSION][i].ids)).reduceRight((tail,ids,i)=>i===2?ids:'tier=='+i+'?'+ids+':'+tail,''),
   __RETRY_POOL_KEYS__:[1,2,3].map((_,i)=>JSON.stringify(QUESTION_PLANS[BANK_VERSION][i].ids.map(id=>keys.get(id)).join(','))).reduceRight((tail,ids,i)=>i===2?ids:'tier=='+i+'?'+ids+':'+tail,''),
@@ -99,13 +100,14 @@ export function rewardRules(){
   function rwSettle(w,o,uid){
    let r=getAfter(rwActivePath(uid,o)).data;
    let oldEarned=o.practiceDay==r.day?o.practiceEarned:0;
-   let reward=r.correct*500>5000?5000:r.correct*500;
-   let capped=100000-oldEarned<reward?100000-oldEarned:reward;
+   let reward=r.correct*__WEEKEND_RATE__>__WEEKEND_ROUND_CAP__?__WEEKEND_ROUND_CAP__:r.correct*__WEEKEND_RATE__;
+   let remaining=__WEEKEND_DAILY_CAP__-oldEarned;
+   let capped=remaining<reward?remaining:reward;
    let credit=r.kind=='weekend'?capped:r.kind=='retry'?r.payout:0;
    return rwChanged(w,o,['bonus','activeSession','activeKind','activeRoom','practiceDay','practiceEarned'])
     &&o.activeSession!=''&&w.item==o.activeSession&&get(rwActivePath(uid,o)).data.phase!='finished'&&r.phase=='finished'&&r.credited==true&&r.endedAt==request.time&&r.credit==credit
     &&w.bonus==o.bonus+credit&&w.activeSession==''&&w.activeKind==''&&w.activeRoom==''
-    &&(r.kind=='weekend'?(r.day>=o.practiceDay&&w.practiceDay==r.day&&w.practiceEarned==oldEarned+credit&&w.practiceEarned<=100000):(w.practiceDay==o.practiceDay&&w.practiceEarned==o.practiceEarned));
+    &&(r.kind=='weekend'?(r.day>=o.practiceDay&&w.practiceDay==r.day&&w.practiceEarned==oldEarned+credit&&w.practiceEarned<=__WEEKEND_DAILY_CAP__):(w.practiceDay==o.practiceDay&&w.practiceEarned==o.practiceEarned));
   }
   function rwRoomDebit(w,o,uid){
    let r=getAfter(rrPath(w.item)).data;let cost=r.entryFee+15000;

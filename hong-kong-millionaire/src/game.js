@@ -26,6 +26,7 @@ export const questionById=id=>byId.get(id);
 export function questionFor(run){return byId.get(questionId(run.day,run.index,run.bankVersion));}
 export function presentation(day,index,version=BANK_VERSION){const q=byId.get(questionId(day,index,version)),mode=chooseVisualMode(q,day,index);return visualSpec(q,mode);}
 export const QUESTION_MS=30000;
+export const isLastTenSeconds=remainingMs=>remainingMs>0&&remainingMs<=10000;
 export const limitMs=()=>QUESTION_MS;
 export const questionLimit=run=>limitMs(run.index)+(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps):0);
 export const earned=count=>count?PRIZES[count-1]:0;

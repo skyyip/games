@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyWallet,walletBalance,walletAction,drawnCard,CULTURE_CARDS,FOIL_CARDS,unlockedPrefixes,weekendKey,isWeekend,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,NORMAL_CARDS,NORMAL_WEIGHT,FOIL_WEIGHT,normalDrawSlot,SERIES,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,RETRY_PRICE,retryPrice,retryDiscount} from '../src/economy.js';
+import {emptyWallet,walletBalance,walletAction,drawnCard,CULTURE_CARDS,FOIL_CARDS,unlockedPrefixes,weekendKey,isWeekend,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,NORMAL_CARDS,NORMAL_WEIGHT,FOIL_WEIGHT,normalDrawSlot,SERIES,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,practiceReward,RETRY_PRICE,retryPrice,retryDiscount} from '../src/economy.js';
 import {newSession,sessionQid,sessionQuestion,sessionAct,sessionFinish,sessionReviewReady,ROOM_POOLS,roomWinner,ROOM_INTERVAL,roomFeeShare,roomCanFinish,roomCode,roomEntry} from '../src/session-engine.js';
-import {hkDay,dayEnd,questionId} from '../src/game.js';
+import {hkDay,dayEnd,questionId,isLastTenSeconds} from '../src/game.js';
 const NOW=Date.UTC(2026,10,14,4),DAY=hkDay(NOW);
 test('normal cultural draws cost 10000 and enforce sufficient balance',()=>{
  assert.equal(DRAW_PRICE,10000);const wallet={...emptyWallet('p',0),bonus:0};assert.throws(()=>walletAction({total:9999},wallet,{type:'draw'},DAY),/insufficient-balance/);assert.equal(wallet.spent,0);assert.equal(wallet.draws,0);assert.equal(walletAction({total:10000},wallet,{type:'draw'},DAY).spent,10000);
@@ -133,4 +133,17 @@ test('starter funds buy one normal draw without increasing leaderboard totals',(
  const paid=walletAction(profile,wallet,{type:'draw'},DAY);
  assert.equal(walletBalance(profile,paid),0);assert.equal(paid.bonus,10000);assert.equal(profile.total,0);assert.equal(profile.games,0);
  assert.throws(()=>walletAction(profile,paid,{type:'draw'},DAY),/insufficient-balance/);
+});
+
+test('weekend rewards are capped per run and per Hong Kong day',()=>{
+ assert.equal(practiceReward(0),0);
+ assert.equal(practiceReward(1),5000);
+ assert.equal(practiceReward(9),45000);
+ assert.equal(practiceReward(10),50000);
+ assert.equal(practiceReward(15),50000);
+ assert.equal(practiceReward(15,190000),10000);
+ assert.equal(practiceReward(15,200000),0);
+});
+test('the countdown banner appears at ten seconds and stops at expiry',()=>{
+ assert.deepEqual([10001,10000,1,0,-1].map(isLastTenSeconds),[false,true,true,false,false]);
 });

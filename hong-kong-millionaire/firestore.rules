@@ -329,13 +329,14 @@ service cloud.firestore {
   function rwSettle(w,o,uid){
    let r=getAfter(rwActivePath(uid,o)).data;
    let oldEarned=o.practiceDay==r.day?o.practiceEarned:0;
-   let reward=r.correct*500>5000?5000:r.correct*500;
-   let capped=100000-oldEarned<reward?100000-oldEarned:reward;
+   let reward=r.correct*5000>50000?50000:r.correct*5000;
+   let remaining=200000-oldEarned;
+   let capped=remaining<reward?remaining:reward;
    let credit=r.kind=='weekend'?capped:r.kind=='retry'?r.payout:0;
    return rwChanged(w,o,['bonus','activeSession','activeKind','activeRoom','practiceDay','practiceEarned'])
     &&o.activeSession!=''&&w.item==o.activeSession&&get(rwActivePath(uid,o)).data.phase!='finished'&&r.phase=='finished'&&r.credited==true&&r.endedAt==request.time&&r.credit==credit
     &&w.bonus==o.bonus+credit&&w.activeSession==''&&w.activeKind==''&&w.activeRoom==''
-    &&(r.kind=='weekend'?(r.day>=o.practiceDay&&w.practiceDay==r.day&&w.practiceEarned==oldEarned+credit&&w.practiceEarned<=100000):(w.practiceDay==o.practiceDay&&w.practiceEarned==o.practiceEarned));
+    &&(r.kind=='weekend'?(r.day>=o.practiceDay&&w.practiceDay==r.day&&w.practiceEarned==oldEarned+credit&&w.practiceEarned<=200000):(w.practiceDay==o.practiceDay&&w.practiceEarned==o.practiceEarned));
   }
   function rwRoomDebit(w,o,uid){
    let r=getAfter(rrPath(w.item)).data;let cost=r.entryFee+15000;

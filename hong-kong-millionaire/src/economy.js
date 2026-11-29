@@ -278,5 +278,8 @@ export function walletAction(profile,wallet,action,day=hkDay()){
  if(walletBalance(profile,wallet)<cost)throw Error('insufficient-balance');next.spent+=cost;return next;
 }
 export function prefixedTitle(wallet,title){const prefix=unlockedPrefixes(wallet).find(s=>s.id===wallet?.prefix)?.prefix;return (prefix?'【'+prefix+'】':'')+title;}
-export const practiceReward=correct=>Math.min(5000,Math.max(0,correct)*500);
+export const WEEKEND_REWARD_PER_ANSWER=5000,WEEKEND_ROUND_CAP=50000,WEEKEND_DAILY_CAP=200000;
+export const practiceReward=(correct,earnedToday=0)=>Math.min(
+ WEEKEND_ROUND_CAP,Math.max(0,correct)*WEEKEND_REWARD_PER_ANSWER,Math.max(0,WEEKEND_DAILY_CAP-earnedToday)
+);
 export function randomSeed(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%1000000000;}

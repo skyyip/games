@@ -113,9 +113,30 @@ try{
   const settled=await ok(feature.moveSession(client,uid,r,{type:'next'}));assert.equal(settled.phase,'finished');assert.equal(settled.reason,outcome);assert.equal(settled.payout,8000);const paid=await feature.wallet(client,uid);assert.equal(paid.wallet.activeSession,'');assert.equal(paid.balance,1000000-retryPrice(hkDay())+8000);checks+=5;
   await ok(feature.moveSession(client,uid,r,{type:'next'}));assert.equal((await feature.wallet(client,uid)).wallet.bonus,paid.wallet.bonus);checks++;
  }
- const practice=await seed('practice');await ok(feature.wallet(practice,'practice'));const practiceId='weekend_'+crypto.randomUUID();
- await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore(),stamp=sdk.Timestamp.now(),r=newSession({id:practiceId,uid:'practice',kind:'weekend',seed:hkDay()},Date.now());await sdk.setDoc(sdk.doc(db,'hkm_players','practice','sessions',practiceId),{...r,phase:'reveal',index:14,correct:15,outcome:'correct',choice:0,answerAt:stamp,startedAt:stamp,questionAt:stamp,updatedAt:stamp});await sdk.updateDoc(sdk.doc(db,'hkm_wallets','practice'),{activeSession:practiceId,activeKind:'weekend',passUses:3,practiceDay:hkDay(),practiceEarned:99500});});
- const practiceRun=await ok(feature.settleSession(practice,'practice',{id:practiceId,kind:'weekend',room:''}));assert.equal(practiceRun.credit,500);assert.equal((await feature.wallet(practice,'practice')).wallet.practiceEarned,100000);checks+=2;
+ const practice=await seed('practice');await ok(feature.wallet(practice,'practice'));
+ async function settleWeekend(day){
+  const id='weekend_'+crypto.randomUUID(),now=day*86400000+4*3600000;
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore(),stamp=sdk.Timestamp.fromMillis(now);
+   const r=newSession({id,uid:'practice',kind:'weekend',seed:day},now);
+   await sdk.setDoc(sdk.doc(db,'hkm_players','practice','sessions',id),{...r,phase:'reveal',index:14,correct:15,outcome:'correct',choice:0,answerAt:stamp,startedAt:stamp,questionAt:stamp,updatedAt:stamp});
+   await sdk.updateDoc(sdk.doc(db,'hkm_wallets','practice'),{activeSession:id,activeKind:'weekend',passUses:3});
+  });
+  return ok(feature.settleSession(practice,'practice',{id,kind:'weekend',room:''}));
+ }
+ const yesterday=hkDay()-1;
+ await env.withSecurityRulesDisabled(async ctx=>sdk.updateDoc(sdk.doc(ctx.firestore(),'hkm_wallets','practice'),{practiceDay:yesterday,practiceEarned:195000}));
+ assert.equal((await settleWeekend(yesterday)).credit,5000);
+ const oldDay=await feature.wallet(practice,'practice');
+ assert.equal(oldDay.wallet.practiceEarned,200000);
+ assert.equal(oldDay.wallet.practiceDay,yesterday);checks+=3;
+ for(const expected of [50000,50000,50000,50000,0]){
+  assert.equal((await settleWeekend(hkDay())).credit,expected);checks++;
+ }
+ const newDay=await feature.wallet(practice,'practice');
+ assert.equal(newDay.wallet.practiceEarned,200000);
+ assert.equal(newDay.wallet.practiceDay,hkDay());
+ assert.equal(newDay.wallet.bonus,oldDay.wallet.bonus+200000);checks+=3;
  await no(sdk.updateDoc(ref(practice,'hkm_wallets','practice'),{practiceEarned:0,passUses:0,updatedAt:sdk.serverTimestamp()}));
  await no(sdk.updateDoc(ref(practice,'hkm_wallets','practice'),{passUses:0,revision:5,op:'pass',updatedAt:sdk.serverTimestamp()}));
  // A retry ticket is paid once per Hong Kong day and cannot be replayed across devices.

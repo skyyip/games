@@ -103,8 +103,8 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 .egg-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
 .egg-options button { min-height: 44px; }
 .exit-quote, .exit-answer, .result-rewards { font-weight: 750; }
-.attendance-progress { font-size: .95rem; }
-#confirm-ten-second-alert {
+.attendance-progress { margin: .25rem 0 0; font-size: .95rem; }
+#confirm-ten-second-alert, #arcade-hint-ten-second-alert {
  position: static;
  margin: 0 0 .8rem;
 }

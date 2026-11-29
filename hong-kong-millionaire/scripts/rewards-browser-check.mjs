@@ -39,6 +39,29 @@ try{
   await page.reload({waitUntil:'networkidle'});await page.addScriptTag({type:'module',url:harness});await page.locator(mode==='daily'?'#start':'#lobby-arcade').click();await page.locator(mode==='daily'?'#options button':'.arcade-options button').first().waitFor();assert(await buttons.evaluateAll(nodes=>nodes.every(n=>n.disabled)));assert.deepEqual(await buttons.allTextContents(),names);checks+=2;
   const choice=(mode==='daily'?questionFor(current()):sessionQuestion(current())).answer;await page.locator((mode==='daily'?'#options':'.arcade-options')+' [data-choice="'+choice+'"]').click();await page.locator(mode==='daily'?'#confirm-answer':'.arcade-actions .primary').click();await page.locator(mode==='daily'?'#next-question':'.arcade-reveal .primary').click();await page.waitForFunction(({mode})=>mode==='daily'?document.querySelector('#question-number').textContent.includes('2／'):!!document.querySelector('.arcade-lives'),{mode});assert.equal(current().index,1);assert(await buttons.evaluateAll(nodes=>nodes.every(n=>n.disabled)));assert.deepEqual(await buttons.allTextContents(),names);checks+=3;await c.close();
  }
+ const beforeTimers=qa.now;
+ for(const kind of ['retry','weekend']){
+  qa.now=beforeTimers;
+  const uid='timer-'+kind,id=kind+'_'+crypto.randomUUID();
+  const run=newSession({id,uid,kind,seed:12345},qa.now);
+  qa.sessions.set(qa.key(uid,id),run);
+  const {w}=qa.person(uid);w.activeSession=id;w.activeKind=kind;
+  const {c,page}=await open(uid);
+  await page.locator('#lobby-arcade').click();
+  await page.locator('.arcade-question').waitFor();
+  assert(await page.locator('#arcade-ten-second-alert').isHidden());
+  await tick([page],run.questionAt+19999);
+  assert(await page.locator('#arcade-ten-second-alert').isHidden());
+  await tick([page],run.questionAt+20000);
+  await page.locator('#arcade-ten-second-alert').waitFor({state:'visible'});
+  await page.getByRole('button',{name:'割禾青',exact:true}).click();
+  await page.locator('#arcade-hint-ten-second-alert').waitFor({state:'visible'});
+  await page.locator('#arcade-hint .close-button').click();
+  await answer(page,uid);
+  await page.locator('#arcade-ten-second-alert').waitFor({state:'hidden'});
+  checks+=5;await c.close();
+ }
+ qa.now=beforeTimers;
  // A committed terminal reveal must finish without asking the player to reconnect.
  for(const [kind,outcome]of [['weekend','walk'],['retry','wrong'],['retry','complete']]){
   const uid='terminal-'+kind+'-'+outcome,id=kind+'_'+crypto.randomUUID(),p=qa.person(uid),initial=qa.state(uid).balance;
@@ -47,7 +70,7 @@ try{
   qa.sessions.set(qa.key(uid,id),r);p.w.activeSession=id;p.w.activeKind=kind;qa.failMoveOnce=uid;
   const {c,page}=await open(uid);await page.locator('#lobby-arcade').click();await page.waitForFunction(()=>!document.querySelector('#arcade-retry').disabled);
   assert.equal(await page.getByRole('button',{name:'下一題',exact:true}).count(),0,'Terminal '+outcome+' cannot offer another question');
-  await page.locator('.arcade-result').waitFor({state:'visible',timeout:8000});assert.equal(qa.sessions.get(qa.key(uid,id)).phase,'finished');assert.equal(p.w.activeSession,'');assert.equal(qa.state(uid).balance,initial+qa.sessions.get(qa.key(uid,id)).credit);checks+=4;await c.close();
+  await page.locator('.arcade-result').waitFor({state:'visible',timeout:8000});assert.equal(qa.sessions.get(qa.key(uid,id)).phase,'finished');assert.equal(p.w.activeSession,'');assert.equal(qa.state(uid).balance,initial+qa.sessions.get(qa.key(uid,id)).credit);if(kind==='weekend')assert.equal(await page.locator('.arcade-result .result-prize').textContent(),'$25,000');checks+=4;await c.close();
  }
  qa.subscriptions=[];
  for(const width of [320,390,1280]){const {c,page}=await open('layout'+width,width);assert.equal(await page.locator('#google-login .hk-icon,#google-login b,#email-login .hk-icon').count(),0);const alignment=await page.evaluate(()=>({header:[...document.querySelectorAll('.site-header .nav-button')].map(b=>{const i=b.querySelector('svg').getBoundingClientRect(),t=b.lastElementChild.getBoundingClientRect();return !t.width||Math.abs((i.top+i.bottom-t.top-t.bottom)/2)<2;}),bottom:[...document.querySelectorAll('.lobby-facts>div')].map(b=>Math.abs(b.querySelector('[data-icon]').getBoundingClientRect().top-b.querySelector('b').getBoundingClientRect().top)<3)}));assert(alignment.header.every(Boolean),JSON.stringify(alignment));assert(alignment.bottom.every(Boolean),JSON.stringify(alignment));checks+=3;await page.locator('#book-open').click();const close=await page.locator('#book-dialog .close-button').evaluate(b=>{const r=b.getBoundingClientRect(),i=b.querySelector('svg').getBoundingClientRect();return [Math.abs((r.left+r.right-i.left-i.right)/2),Math.abs((r.top+r.bottom-i.top-i.bottom)/2)];});assert(close.every(n=>n<2),JSON.stringify(close));checks++;await page.locator('[data-book=history]').click();await page.locator('.history-card').waitFor();assert.equal(await page.locator('#book-list').evaluate(n=>n.scrollWidth>n.clientWidth),false);assert.equal(await page.locator('[data-book=atlas]').count(),0);assert.equal(await page.locator('[data-board=assisted]').count(),0);assert(!(await page.locator('#book-dialog').textContent()).includes('231'));await page.screenshot({path:'/tmp/hkm-room-footprints-'+width+'.png',fullPage:true});await page.locator('#arcade-open').click();await page.getByRole('button',{name:'我來開房'}).waitFor();assert.equal(await page.locator('#arcade-dialog').evaluate(n=>n.scrollWidth>n.clientWidth),false);await page.screenshot({path:'/tmp/hkm-arcade-home-'+width+'.png',fullPage:true});await c.close();checks+=5;}
@@ -57,6 +80,8 @@ try{
  assert.equal(await host.page.locator('.arcade-question').count(),0,'Locking the roster must not start a player’s clock');checks++;
  await host.page.getByRole('button',{name:'開始／繼續我的挑戰',exact:true}).click();await host.page.locator('.arcade-question').waitFor();
  const firstQuestion=await host.page.locator('.arcade-question').textContent();
+ await tick(pages,qa.now+20000);
+ await host.page.locator('#arcade-ten-second-alert').waitFor({state:'visible'});checks++;
  await host.page.locator('.answer-text').first().evaluate(n=>n.textContent='這是一個較長的香港街坊答案，用來核對多行文字與左右選項仍然向上對齊。'.repeat(3));
  const answerBounds=await host.page.locator('.arcade-options button').evaluateAll(buttons=>buttons.map(b=>({top:b.getBoundingClientRect().top,letter:b.querySelector('.answer-letter').getBoundingClientRect().top,text:b.querySelector('.answer-text').getBoundingClientRect().top})));assert(answerBounds.every(b=>Math.abs(b.letter-b.text)<1));assert(Math.abs(answerBounds[0].top-answerBounds[1].top)<1);await host.page.screenshot({path:'/tmp/hkm-answers-desktop.png',fullPage:true});checks+=2;assert((await host.page.locator('#arcade-clock').textContent()).includes('30'));
  for(let i=0;i<10;i++){await tick(pages,qa.now+1000);await answer(host.page,'host');if(i<9){assert.equal(await host.page.locator('.arcade-options .correct,.arcade-options .wrong').count(),0);await host.page.getByRole('button',{name:'下一題',exact:true}).click();await host.page.waitForFunction(n=>document.querySelector('.arcade-score').textContent.includes(n+'／10')&&!document.querySelector('#arcade-retry').disabled,i+2);}}
