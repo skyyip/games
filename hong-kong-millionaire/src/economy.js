@@ -236,7 +236,7 @@ export const NORMAL_CARDS=Object.freeze(STANDARD_CARDS.filter(c=>!c.foil).map(c=
 export const FOIL_CARDS=Object.freeze(STANDARD_CARDS.filter(c=>c.foil).map(c=>c.id));
 export const cardById=id=>CULTURE_CARDS.find(c=>c.id===id);
 export const gearById=id=>GEAR.find(c=>c.id===id);
-export const walletBalance=(profile,wallet)=>Math.max(0,(profile?.total??0)+(wallet?.bonus??0)-(wallet?.spent??0));
+export const walletBalance=(profile,wallet)=>Math.max(0,(profile?.total??0)+(profile?.dailyRewardTotal??0)+(wallet?.bonus??0)-(wallet?.spent??0));
 export const unlockedPrefixes=wallet=>SERIES.filter(s=>CULTURE_CARDS.filter(c=>c.series===s.id).every(c=>(wallet?.cards?.[c.id]??0)>0));
 export function legendTickets(profile,wallet){const collected=STANDARD_CARDS.filter(c=>(wallet?.cards?.[c.id]??0)>0).length,games=profile?.games??0,earned=Math.floor(collected/LEGEND_COLLECTION_STEP)+Math.floor(games/LEGEND_GAMES_STEP);return {collected,games,earned,available:Math.max(0,earned-(wallet?.legendDraws??0))};}
 export function drawnLegend(wallet){const n=wallet.legendDraws??0,seed=Math.floor(wallet.createdAt?.toMillis?.()??wallet.createdAt??0);return LEGEND_CARDS[(seed%20+(n%20)*7+Math.floor(n/20)*3)%20].id;}

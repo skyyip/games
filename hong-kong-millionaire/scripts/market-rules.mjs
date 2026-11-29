@@ -25,7 +25,7 @@ export function marketRules(){return String.raw`
   function mkWalletBuy(w,o,uid){
    let l=get(mkListing(w.item)).data;let a=getAfter(mkListing(w.item)).data;let trade=getAfter(mkTrade(w.item)).data;
    return rwChanged(w,o,['cards','spent','receipt'])&&mkId(w.item)&&l.status=='active'&&l.sellerUid!=uid&&a.status=='sold'&&a.updatedAt==request.time&&trade.buyerUid==uid&&trade.requestId==w.receipt
-    &&w.spent==o.spent+l.price&&get(player(uid)).data.total+o.bonus-o.spent>=l.price&&w.cards.diff(o.cards).affectedKeys().hasOnly([l.cardId])
+    &&w.spent==o.spent+l.price&&rwAvailable(uid,o)>=l.price&&w.cards.diff(o.cards).affectedKeys().hasOnly([l.cardId])
     &&w.cards[l.cardId] is int&&w.cards[l.cardId]==o.cards.get(l.cardId,0)+1&&w.cards[l.cardId]<=1000000000000&&mkReceiptLink(w,uid,'buy');
   }
   function mkBuyerLink(id,requestId){

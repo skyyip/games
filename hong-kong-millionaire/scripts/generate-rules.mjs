@@ -1,3 +1,4 @@
+import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_QUESTIONS} from '../src/daily-extras.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
@@ -7,6 +8,7 @@ import {COLLECTIONS as C} from '../src/schema.js';
 const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify,answers=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
 const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
 const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
+const eggIndexes=json(EGG_QUESTIONS.map(egg=>egg.index)),eggAnswers=json(EGG_QUESTIONS.map(egg=>egg.answer));
 const ids=choose(pools.map(p=>json(p.ids))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
 const source=`rules_version = '2';
 service cloud.firestore {
@@ -56,7 +58,8 @@ service cloud.firestore {
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason'])
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled'])
+    && r.get('dailyRewardsEnabled',false) is bool
     && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
@@ -83,8 +86,15 @@ service cloud.firestore {
     || (changed.hasOnly([resultKey,'updatedAt']) && start is timestamp && request.time>=start+duration.value(minMs,'ms') && o.get(resultKey,null)==null && r[resultKey] is int && r[resultKey]>=0 && r[resultKey]<=maxScore)
    );
   }
+  function eggSlot(day) { return int((day-${EGG_START_DAY}) / ${EGG_INTERVAL})%${EGG_QUESTIONS.length}; }
+  function eggDay(day) { return day>=${EGG_START_DAY} && (day-${EGG_START_DAY})%${EGG_INTERVAL}==0; }
+  function eggAnswer(r,o) {
+   return o.get('dailyRewardsEnabled',false) && eggDay(o.day) && o.index==${eggIndexes}[eggSlot(o.day)]
+    && o.get('eggChoice',-1)==-1 && r.eggChoice is int && r.eggChoice>=0 && r.eggChoice<=3
+    && r.diff(o).affectedKeys().hasOnly(['eggChoice','updatedAt']);
+  }
   function checkpoint(r,o) {
-   return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',${LEMON_TOP_TARGET},${LEMON_MS}) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0));
+   return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',${LEMON_TOP_TARGET},${LEMON_MS}) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o));
   }
   function answer(r,o) {
    let expected=question(o.day,o.index);
@@ -105,7 +115,8 @@ service cloud.firestore {
     || (o.outcome=='correct' && ((o.correct==15 && r.reason=='complete') || (o.correct<15 && (r.reason=='walk' || (r.reason=='timeout' && o.day!=today())))));
   }
   function finished(r,o,uid) {
-   return r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt']) && finishReason(r,o)
+   return r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt','attendanceReward']) && finishReason(r,o)
+    && (!o.get('dailyRewardsEnabled',false) || r.get('attendanceReward',-1)>=0)
     && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.payout is int && r.payout==(r.reason=='wrong'?floorPrize(o.correct):prize(o.correct)) && r.endedAt==request.time
     && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day;
   }
@@ -113,11 +124,23 @@ service cloud.firestore {
    return r.updatedAt==request.time && (o.phase=='playing'?(r.phase=='playing'?lifeline(r,o):answer(r,o))
     :o.phase=='reveal'?(r.phase=='playing'?advance(r,o):r.phase=='reveal'?checkpoint(r,o):finished(r,o,uid)):false);
   }
+  function attendanceStreak(p,day) {
+   return p.get('attendanceDay',-1)==day-1?p.get('attendanceStreak',0)%${ATTENDANCE_TARGET}+1:1;
+  }
+  function extraRewards(p,o,r) {
+   let streak=attendanceStreak(o,r.day);
+   let attendance=streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
+   let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r.day)&&r.get('eggChoice',-1)==${eggAnswers}[eggSlot(r.day)]?${EGG_PRIZE}:0;
+   return r.get('attendanceReward',-1)==-1
+    ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)
+    : r.attendanceReward is int && r.attendanceReward==attendance && p.attendanceDay is int && p.attendanceDay==r.day
+      && p.attendanceStreak is int && p.attendanceStreak==streak && p.dailyRewardTotal is int && p.dailyRewardTotal==o.get('dailyRewardTotal',0)+attendance+egg;
+  }
   function profileFinish(p,o,uid) {
    let r=getAfter(run(uid,o.activeDay)).data;
    let failed=r.outcome=='correct'?[]:[r.seen[r.seen.size()-1]];
-   return o.activeDay is int && p.diff(o).affectedKeys().hasOnly(['total','bestPrize','games','titles','unlocked','wrong','activeDay','lastSettledDay','updatedAt'])
-    && get(run(uid,o.activeDay)).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay
+   return o.activeDay is int && p.diff(o).affectedKeys().hasOnly(['total','bestPrize','games','titles','unlocked','wrong','activeDay','lastSettledDay','updatedAt','attendanceDay','attendanceStreak','dailyRewardTotal'])
+    && extraRewards(p,o,r) && get(run(uid,o.activeDay)).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay
     && p.total is int && p.total==o.total+r.payout && p.bestPrize==(o.bestPrize>r.payout?o.bestPrize:r.payout) && p.games==o.games+1 && p.titles==titles(p.bestPrize)
     && p.unlocked is list && p.unlocked.size()<=${QUESTIONS.length} && p.unlocked.toSet().size()==p.unlocked.size() && p.unlocked.toSet()==o.unlocked.toSet().union(r.seen.toSet())
     && p.wrong is list && p.wrong.toSet().size()==p.wrong.size() && p.wrong.toSet()==o.wrong.toSet().union(failed.toSet())

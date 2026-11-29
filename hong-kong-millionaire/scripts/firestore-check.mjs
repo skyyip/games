@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,collection,getDocs,query,limit} from 'firebase/firestore';
 import {newRun,act,questionFor,hkDay,spent,nextProfile,livesLeft,questionLimit,QUESTION_MS} from '../src/game.js';
+import {dailyRewards, eggQuestion, eggPrize} from '../src/daily-extras.js';
 import {STREET_WIN} from '../src/checkpoint-bonus.js';
 import {normalizeRun,transitionPatch} from '../src/cloud-transition.js';
 import {COLLECTIONS as C} from '../src/schema.js';
@@ -11,10 +12,10 @@ if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Run with firebase emulators
 const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',firestore:{rules:await readFile(new URL('../firestore.rules',import.meta.url),'utf8')}});
 const other=env.authenticatedContext('other').firestore(),anon=env.unauthenticatedContext().firestore();
 let checks=0;
-async function begin(uid){
+async function begin(uid,rewardAware=false){
  const db=env.authenticatedContext(uid).firestore(),day=hkDay(),pRef=doc(db,C.players,uid),rRef=doc(db,C.players,uid,'runs',String(day)),stamp=serverTimestamp();
  await assertSucceeds(setDoc(pRef,{uid,displayName:'規則測試街坊',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:null,lastSettledDay:null,createdAt:stamp,updatedAt:stamp}));checks++;
- const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
+ const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,...(rewardAware?{dailyRewardsEnabled:true}:{}),startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
  return {uid,db,day,pRef,rRef};
 }
 async function raw(a){return (await getDoc(a.rRef)).data();}
@@ -22,9 +23,10 @@ async function move(a,action){const before=await raw(a),patch=transitionPatch(be
 async function settle(a){
  const run=normalizeRun(await raw(a)),profile=(await getDoc(a.pRef)).data(),done=act(run,{type:'finish'},Date.now()),p=nextProfile(profile,done),stamp=serverTimestamp();
  const seasonRef=doc(a.db,C.seasons,a.uid+'_'+run.season),previous=(await getDoc(seasonRef)).data()??{total:0,bestPrize:0,games:0};
+ const rewards=run.dailyRewardsEnabled?dailyRewards(profile,run):null;
  const batch=writeBatch(a.db);
- batch.update(a.rRef,{phase:'finished',timeMs:done.timeMs,payout:done.payout,reason:done.reason,endedAt:stamp,updatedAt:stamp});
- batch.update(a.pRef,{total:p.total,bestPrize:p.bestPrize,games:p.games,titles:p.titles,unlocked:p.unlocked,wrong:p.wrong,activeDay:null,lastSettledDay:a.day,updatedAt:stamp});
+ batch.update(a.rRef,{phase:'finished',timeMs:done.timeMs,payout:done.payout,reason:done.reason,...(rewards?{attendanceReward:rewards.attendanceReward}:{}),endedAt:stamp,updatedAt:stamp});
+ batch.update(a.pRef,{total:p.total,bestPrize:p.bestPrize,games:p.games,titles:p.titles,unlocked:p.unlocked,wrong:p.wrong,activeDay:null,lastSettledDay:a.day,...(rewards?{attendanceDay:rewards.attendanceDay,attendanceStreak:rewards.attendanceStreak,dailyRewardTotal:rewards.dailyRewardTotal}:{}),updatedAt:stamp});
  batch.set(doc(a.db,C.results,a.uid+'_'+a.day),{uid:a.uid,day:a.day,displayName:profile.displayName,prize:done.payout,timeMs:done.timeMs,lifelinesLeft:livesLeft(done),correct:done.correct,reason:done.reason,completedAt:stamp});
  batch.set(doc(a.db,C.rankings,a.uid),{uid:a.uid,displayName:profile.displayName,total:p.total,bestPrize:p.bestPrize,games:p.games,updatedAt:stamp});
  batch.set(seasonRef,{uid:a.uid,season:run.season,displayName:profile.displayName,total:previous.total+done.payout,bestPrize:Math.max(previous.bestPrize,done.payout),games:previous.games+1,updatedAt:stamp});
@@ -118,6 +120,33 @@ try{
   const r=normalizeRun(await raw(b));await move(b,type==='wrong'?{type:'answer',choice:(questionFor(r).answer+1)%4}:{type});
   const done=await settle(b);assert.equal(done.reason,type);assert.equal(done.payout,0);assert.equal((await getDoc(b.pRef)).data().games,1);checks+=3;
  }
+ // New clients settle signed-in attendance and optional egg rewards in the same batch as daily results.
+ const extra=await begin('rules-daily-extras',true);
+ const egg=eggQuestion(extra.day);
+ await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),C.players,extra.uid),{attendanceDay:extra.day-1,attendanceStreak:4,dailyRewardTotal:1000}));
+ await assertFails(updateDoc(extra.pRef,{dailyRewardTotal:999999,updatedAt:serverTimestamp()}));checks++;
+ await assertFails(updateDoc(extra.rRef,{eggChoice:0,updatedAt:serverTimestamp()}));checks++;
+ let rewardRun=normalizeRun(await raw(extra));
+ if(egg){
+  for(let i=0;i<=egg.index;i++){
+   rewardRun=await move(extra,{type:'answer',choice:questionFor(rewardRun).answer});
+   if(i<egg.index){
+    await assertFails(updateDoc(extra.rRef,{eggChoice:egg.answer,updatedAt:serverTimestamp()}));checks++;
+    rewardRun=await move(extra,{type:'next'});
+   }
+  }
+  rewardRun=await move(extra,{type:'egg-answer',choice:egg.answer});
+  await assertFails(updateDoc(extra.rRef,{eggChoice:(egg.answer+1)%4,updatedAt:serverTimestamp()}));checks++;
+  rewardRun=await move(extra,{type:'next'});
+ }
+ rewardRun=await move(extra,{type:'walk'});
+ const extraDone=await settle(extra),credited=(await getDoc(extra.pRef)).data();
+ assert.equal((await raw(extra)).attendanceReward,10000);
+ assert.equal(credited.attendanceStreak,5);
+ assert.equal(credited.dailyRewardTotal,11000+eggPrize(rewardRun));
+ assert.equal(credited.total,extraDone.payout);
+ assert.equal((await getDoc(doc(extra.db,C.results,extra.uid+'_'+extra.day))).data().prize,extraDone.payout);checks+=5;
+ await assertFails(updateDoc(extra.rRef,{attendanceReward:20000,updatedAt:serverTimestamp()}));checks++;
  // Release-specific collections are not part of the game schema.
  await assertFails(getDoc(doc(a.db,'hkm_v4_players',a.uid)));checks++;
  console.log(JSON.stringify({checks,project:'demo-hk-millionaire',rules:'compiled and executed by Firestore Emulator',payload:'production transitionPatch',bank:won.bankVersion}));

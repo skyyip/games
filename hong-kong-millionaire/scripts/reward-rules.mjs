@@ -78,8 +78,12 @@ export function rewardRules(){
    return rwChanged(w,o,['cards','legendDraws','receipt'])&&n is int&&n>=0&&n<earned&&w.legendDraws is int&&w.legendDraws==n+1&&w.item==id
     &&w.cards.diff(o.cards).affectedKeys().hasOnly([id])&&w.cards[id] is int&&w.cards[id]==o.cards.get(id,0)+1;
   }
+  function rwAvailable(uid,o){
+   let p=get(player(uid)).data;
+   return p.total+p.get('dailyRewardTotal',0)+o.bonus-o.spent;
+  }
   function rwShop(w,o,uid){
-   return rwReceipt(w,o,uid)&&get(player(uid)).data.total+o.bonus-o.spent>=w.spent-o.spent&&(
+   return rwReceipt(w,o,uid)&&rwAvailable(uid,o)>=w.spent-o.spent&&(
     w.op=='draw'?rwDraw(w,o,false):w.op=='gold'?rwDraw(w,o,true):w.op=='legend'?rwLegend(w,o,uid):w.op=='buy'?rwBuy(w,o):
     w.op=='equip'?(rwChanged(w,o,['frame','theme','exit','prefix','receipt'])&&w.spent==o.spent&&w.item in ['frame','theme','exit','prefix']&&rwOwned(w)):
     (w.op=='pass'&&rwChanged(w,o,['pass','passUses','spent','receipt'])&&o.pass!=rwWeekend()&&w.pass is int&&w.pass==rwWeekend()&&w.passUses==0&&w.spent==o.spent+__PASS_PRICE__)
@@ -105,7 +109,7 @@ export function rewardRules(){
   }
   function rwRoomDebit(w,o,uid){
    let r=getAfter(rrPath(w.item)).data;let cost=r.entryFee+15000;
-   return rwChanged(w,o,['spent'])&&r.status=='lobby'&&uid in r.players&&r.updatedAt==request.time&&w.spent==o.spent+cost&&get(player(uid)).data.total+o.bonus-o.spent>=cost
+   return rwChanged(w,o,['spent'])&&r.status=='lobby'&&uid in r.players&&r.updatedAt==request.time&&w.spent==o.spent+cost&&rwAvailable(uid,o)>=cost
     &&(w.op=='create-room'?(r.hostUid==uid&&r.createdAt==request.time):!(uid in get(rrPath(w.item)).data.players));
   }
   function rwRoomCredit(w,o,uid){

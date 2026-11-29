@@ -1,3 +1,4 @@
+import {ATTENDANCE_TARGET, eggQuestion, offeredEgg, eggPrize, exitQuote} from './daily-extras.js';
 import {nextNameChange} from './name-policy.js';
 import {questionView} from './question-view.js';
 import {paintQuestionImage} from './visual-effects.js';
@@ -44,6 +45,10 @@ function renderLobby(){
  lobbyDay=day;put('today-label',dayLabel(day));put('challenge-label','第 '+challengeNumber(day)+' 回');
  $('start').disabled=busy||!!user&&accountLoading;
  put('start',!user?'登入／註冊，坐上熱座 ↗':today?(run.phase==='finished'?'查看今日成績 ↗':'返回今日熱座 ↗'):accountLoading?'正在連接帳戶…':'開始今日挑戰 ↗');
+ const attendance=profile?.attendanceDay===day?profile.attendanceStreak:
+   profile?.attendanceDay===day-1?(profile.attendanceStreak??0)%ATTENDANCE_TARGET:0;
+ show('attendance-progress',!!user&&!!profile);
+ put('attendance-progress','全勤進度 '+(attendance??0)+'／'+ATTENDANCE_TARGET+' 天 · 全勤獎 $10,000');
  put('lobby-status',!user?'保存成績、收藏香港故事，挑戰街坊排行榜。':'');
 }
 function renderVisual(){
@@ -52,7 +57,7 @@ function renderVisual(){
  if(!text){const image=$('question-image');image.src=ART[q.art];blur=paintQuestionImage(image,frame,q,{...p,mode,complete:run.phase!=='playing',key:run.uid+':'+run.day+':'+run.index},Date.now()-run.questionAt,questionLimit(run));}
 }
 function renderOptions(){const q=questionFor(run),order=optionOrder(run,q.id),removed=removedOptions(run),list=$('options');list.replaceChildren();for(const [i,choice]of order.entries()){const button=document.createElement('button');button.type='button';button.className='option';button.dataset.choice=choice;const letter=document.createElement('span'),text=document.createElement('span');letter.className='option-letter';letter.textContent='ABCD'[i];text.textContent=removed.includes(choice)&&run.phase==='playing'?'已刪去':q.options[choice];button.append(letter,text);button.setAttribute('aria-label','選項 '+letter.textContent+'：'+text.textContent);button.disabled=busy||pending||run.phase!=='playing'||removed.includes(choice);button.classList.toggle('is-removed',removed.includes(choice)&&run.phase==='playing');if(run.phase==='reveal'){button.classList.toggle('is-correct',choice===q.answer);button.classList.toggle('is-wrong',choice===run.choice&&run.outcome==='wrong');}button.onclick=()=>{if(busy||pending||run.phase!=='playing')return;selected=choice;put('answer-dialog-title',letter.textContent+'：'+q.options[choice]);put('host-prompt',showtime.prompt(run));dialog('answer-dialog');};list.append(button);}}
-function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q,run.phase==='playing'?presentation(run.day,run.index,run.bankVersion).mode:'original').question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));put('insurance-note',insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();$('next-question').disabled=busy;$('retry-sync').disabled=busy;$('walk').disabled=busy||pending||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新連接後會核對最新狀態。'):q.explanation);}tick();}
+function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q,run.phase==='playing'?presentation(run.day,run.index,run.bankVersion).mode:'original').question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));put('insurance-note',insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy;$('retry-sync').disabled=busy;$('walk').disabled=busy||pending||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新連接後會核對最新狀態。'):q.explanation);}tick();}
 function renderBonusControls(){
  const offer=!pending&&run.day===hkDay()?offerBonus(run):null;
  show('bonus-open',!!offer);
@@ -72,7 +77,47 @@ function renderBonusControls(){
  put('bonus-time','快閃獎勵 · 加 '+extra+' 秒');
  put('bonus-remove',run.halfFor===run.index?'本題已用 50:50 · 刪錯項留待下題':'快閃獎勵 · 刪一個錯項');
 }
-function renderResult(){closeRoundDialogs();showtime.renderBadges(run);const title=titleFor(run.payout);put('result-day',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回');renderPrefixedTitle($('result-title'),collectionUI?.wallet,title.name);put('result-reason',{wrong:'答錯了，帶走最近保險線的獎金。',walk:'識得收手，安全帶走已累積的獎金。',timeout:'時間到，保留已累積的獎金。',complete:'十五條全中，今晚你就係百萬富翁！'}[run.reason]);put('result-prize',money(run.payout));put('title-note',title.note);put('result-correct',run.correct+'／15');put('result-time',(run.timeMs/1000).toFixed(1)+'秒');put('result-lives',livesLeft(run)+'／3');const grid=$('result-grid');grid.replaceChildren();for(let i=0;i<15;i++){const cell=document.createElement('span'),a=run.answers[i];if(a)cell.className=a.outcome;cell.setAttribute('aria-label','第'+(i+1)+'題：'+(a?{correct:'答對',wrong:'答錯',walk:'未作答',timeout:'超時'}[a.outcome]:'未到達'));grid.append(cell);}put('result-account-note','已綁定登入帳戶。');show('native-share',typeof navigator.share==='function');tick();celebrateMillion(run);if(owner!=='guest'&&run.reason==='walk')playExit(run,collectionUI?.wallet?.exit,collectionUI?.soundEnabled());}
+function renderEgg(){
+ const egg=offeredEgg(run);
+ const answered=run.phase==='reveal'&&run.eggChoice!=null&&eggQuestion(run.day)?.index===run.index;
+ show('egg-question',!pending&&(!!egg||answered));
+ if(pending||(!egg&&!answered))return;
+ const question=egg??eggQuestion(run.day);
+ put('egg-prompt',question.question);
+ const options=$('egg-options');
+ show('egg-result',answered);
+ if(answered){
+  options.replaceChildren();
+  put('egg-result',(eggPrize(run)?'答啱！結算時加 $5,000。':'今次估錯，主線繼續。')+' '+question.explanation);
+  return;
+ }
+ options.replaceChildren(...question.options.map((label,choice)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='outline';
+  button.textContent=label;
+  button.disabled=busy;
+  button.onclick=()=>perform({type:'egg-answer',choice});
+  return button;
+ }));
+}
+function renderExitReview(){
+ const quote=exitQuote(run),q=questionById(run.answers?.[run.index]?.qid);
+ show('exit-review',!!quote&&!!q);
+ if(!quote||!q)return;
+ put('exit-quote',(run.reason==='wrong'?'失手安慰獎 · ':'')+quote);
+ put('exit-question',questionView(q).question);
+ put('exit-answer','正確答案：'+q.options[q.answer]);
+ put('exit-explanation',q.explanation);
+}
+function renderDailyRewards(){
+ const rewards=[];
+ if(run.attendanceReward)rewards.push('全勤獎 '+money(run.attendanceReward));
+ if(eggPrize(run))rewards.push('彩蛋獎金 '+money(eggPrize(run)));
+ show('result-rewards',rewards.length>0);
+ put('result-rewards',rewards.join(' · ')+(rewards.length?' · 已存入可用獎金':''));
+}
+function renderResult(){closeRoundDialogs();renderExitReview();renderDailyRewards();showtime.renderBadges(run);const title=titleFor(run.payout);put('result-day',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回');renderPrefixedTitle($('result-title'),collectionUI?.wallet,title.name);put('result-reason',{wrong:'答錯了，帶走最近保險線的獎金。',walk:'識得收手，安全帶走已累積的獎金。',timeout:'時間到，保留已累積的獎金。',complete:'十五條全中，今晚你就係百萬富翁！'}[run.reason]);put('result-prize',money(run.payout));put('title-note',title.note);put('result-correct',run.correct+'／15');put('result-time',(run.timeMs/1000).toFixed(1)+'秒');put('result-lives',livesLeft(run)+'／3');const grid=$('result-grid');grid.replaceChildren();for(let i=0;i<15;i++){const cell=document.createElement('span'),a=run.answers[i];if(a)cell.className=a.outcome;cell.setAttribute('aria-label','第'+(i+1)+'題：'+(a?{correct:'答對',wrong:'答錯',walk:'未作答',timeout:'超時'}[a.outcome]:'未到達'));grid.append(cell);}put('result-account-note','已綁定登入帳戶。');show('native-share',typeof navigator.share==='function');tick();celebrateMillion(run);if(owner!=='guest'&&run.reason==='walk')playExit(run,collectionUI?.wallet?.exit,collectionUI?.soundEnabled());}
 function render(){renderLobby();renderAccount();if(screen==='game')renderGame();if(screen==='result'&&run)renderResult();}
 function renderAccount(){collectionUI?.setIdentity(user?.uid??null);arcadeUI?.setIdentity(user?.uid??null);collectionUI?.restore();put('account-title',user?'帳戶設定':'加入香港熱座');show('signed-in',!!user);show('signed-out',!user);put('account-label',user?profile?.displayName??'香港街坊':'登入／註冊');put('account-avatar',user?(profile?.displayName??'香港')[0]:'港');$('account-avatar').className='profile-avatar header-avatar '+(user?collectionUI?.wallet?.frame??'none':'none');$('account-open').setAttribute('aria-label',user?'我的香港足跡：'+(profile?.displayName??'香港街坊'):'我的香港足跡：登入／註冊');put('book-player-name',user?profile?.displayName??'香港街坊':'');if(!user&&$('book-dialog').open)close('book-dialog');$('google-login').disabled=!authReady||authBusy;$('email-login').disabled=!authReady||authBusy;$('reset-password').disabled=!authReady||authBusy;$('logout').disabled=authBusy;show('google-open',!!googleAttempt?.popup?.ready&&!googleAttempt.popup.opened);show('auth-cancel',!!googleAttempt?.popup?.standalone);if(user){const nameAt=nextNameChange(profile?.nameChangedAt),locked=nameAt>Date.now();$('display-name').disabled=authBusy||locked;$('name-form').querySelector('button').disabled=authBusy||locked;put('name-change-note',locked?'下次可更改：'+new Intl.DateTimeFormat('zh-HK',{timeZone:'Asia/Hong_Kong',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(nameAt):'每三個月可更改一次稱呼。');put('account-identity',user.email??'已登入 Google 帳戶');if(document.activeElement!==$('display-name'))$('display-name').value=profile?.displayName??'';}}
 async function releaseFailedStart(mark,current){
@@ -175,7 +220,11 @@ async function openQuestionShare(q){
   show('native-question-share',typeof navigator.share==='function'&&!!navigator.canShare?.({files:[questionCardFile]}));put('question-share-status','圖片已準備好，可儲存或自行選擇分享。');
  }catch{if(version===questionCardVersion)put('question-share-status','圖片暫時未能製作，仍可複製題目文字。');}
 }
-function tick(){checkpointUI.tick();const roomRun=arcadeUI?.visibleRun;showtime.update(roomRun??run,!!roomRun||screen==='game');if(screen==='lobby'&&!busy&&lobbyDay!==hkDay()){run=null;owner=null;pending=false;pendingAttempt=null;syncMessage='';renderLobby();}if(run&&screen==='game'){const left=remaining(run),seconds=Math.ceil(left/1000);if(lastSecond!==seconds){put('timer',run.phase==='playing'?seconds:'—');lastSecond=seconds;}const urgent=seconds<=5&&run.phase==='playing';document.querySelector('.timer-box').classList.toggle('urgent',urgent);document.querySelector('.time-track').classList.toggle('urgent',urgent);$('timer-fill').style.transform='scaleX('+(run.phase==='playing'?Math.max(0,Math.min(1,left/questionLimit(run))):0)+')';if(seconds>0&&seconds<=5&&lastAnnounced!==seconds&&run.phase==='playing'){lastAnnounced=seconds;announce('剩餘'+seconds+'秒。');}if(run.phase==='playing'&&left<=0&&!busy&&!pending&&!deadlineCall){deadlineCall=true;closeRoundDialogs();perform({type:'timeout'});}else if(run.phase==='reveal'&&run.day!==hkDay()&&!busy&&!pending){perform({type:'timeout'});}}if(screen==='result'){const ms=Math.max(0,dayEnd(hkDay())-Date.now()),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;put('next-day-countdown',run?.day===hkDay()?`${h}小時 ${String(m).padStart(2,'0')}分 ${String(s).padStart(2,'0')}秒後，新一回開場。`:'今日新挑戰已開放，返回大堂即可開始。');}}
+function renderTimerAlert(left){
+ const warning=left>0&&left<=10000;
+ for(const id of ['ten-second-alert','confirm-ten-second-alert'])if($(id).hidden===warning)show(id,warning);
+}
+function tick(){checkpointUI.tick();const timeLeft=screen==='game'&&run?remaining(run):0;renderTimerAlert(timeLeft);const roomRun=arcadeUI?.visibleRun;showtime.update(roomRun??run,!!roomRun||screen==='game');if(screen==='lobby'&&!busy&&lobbyDay!==hkDay()){run=null;owner=null;pending=false;pendingAttempt=null;syncMessage='';renderLobby();}if(run&&screen==='game'){const left=timeLeft,seconds=Math.ceil(left/1000);if(lastSecond!==seconds){put('timer',run.phase==='playing'?seconds:'—');lastSecond=seconds;}const urgent=seconds<=5&&run.phase==='playing';document.querySelector('.timer-box').classList.toggle('urgent',urgent);document.querySelector('.time-track').classList.toggle('urgent',urgent);$('timer-fill').style.transform='scaleX('+(run.phase==='playing'?Math.max(0,Math.min(1,left/questionLimit(run))):0)+')';if(seconds>0&&seconds<=5&&lastAnnounced!==seconds&&run.phase==='playing'){lastAnnounced=seconds;announce('剩餘'+seconds+'秒。');}if(run.phase==='playing'&&left<=0&&!busy&&!pending&&!deadlineCall){deadlineCall=true;closeRoundDialogs();perform({type:'timeout'});}else if(run.phase==='reveal'&&run.day!==hkDay()&&!busy&&!pending){perform({type:'timeout'});}}if(screen==='result'){const ms=Math.max(0,dayEnd(hkDay())-Date.now()),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;put('next-day-countdown',run?.day===hkDay()?`${h}小時 ${String(m).padStart(2,'0')}分 ${String(s).padStart(2,'0')}秒後，新一回開場。`:'今日新挑戰已開放，返回大堂即可開始。');}}
 async function initAuth(){
  const version=++authVersion;identityVersion++;put('account-status','正在準備登入服務…');show('auth-retry',false);
  try{

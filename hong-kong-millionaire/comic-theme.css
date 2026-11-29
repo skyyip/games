@@ -72,3 +72,39 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 #bonus-cards button[aria-pressed='true']{border-color:#234e3b;background:#234e3b;color:#fffdf0}
 #bonus-progress{margin:8px 0 0;font-variant-numeric:tabular-nums}
 #bonus-card-prompt,#bonus-result{margin:6px 0;font-weight:700}
+
+.ten-second-alert {
+ position: fixed;
+ inset: calc(env(safe-area-inset-top, 0px) + 12px) 12px auto;
+ z-index: 10;
+ width: max-content;
+ max-width: calc(100% - 24px);
+ margin: 0 auto;
+ padding: .55rem .9rem;
+ border: 2px solid #572d24;
+ border-radius: .55rem;
+ background: #ffe4af;
+ color: #662b22;
+ font-weight: 750;
+ text-align: center;
+ box-shadow: 0 3px 0 #572d24;
+ pointer-events: none;
+}
+.egg-question, .exit-review {
+ margin-block: 1rem;
+ padding: .9rem;
+ background: #fff9e9;
+ color: #352c23;
+ border: 2px solid #9d7347;
+ border-radius: .55rem;
+ text-align: left;
+}
+.egg-question h3, .exit-review h2, .exit-review h3 { margin: 0 0 .45rem; }
+.egg-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.egg-options button { min-height: 44px; }
+.exit-quote, .exit-answer, .result-rewards { font-weight: 750; }
+.attendance-progress { font-size: .95rem; }
+#confirm-ten-second-alert {
+ position: static;
+ margin: 0 0 .8rem;
+}

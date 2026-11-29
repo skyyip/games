@@ -1,4 +1,4 @@
-import {cardById} from './economy.js';
+import {cardById,walletBalance} from './economy.js';
 import {parseMarketAction,sameMarketAction,marketResult} from './market-policy.js';
 const listingRef=(c,id)=>c.doc(c.db,'hkm_market_listings',id),walletRef=(c,uid)=>c.doc(c.db,'hkm_wallets',uid),receiptRef=(c,uid,id)=>c.doc(c.db,'hkm_wallets',uid,'marketReceipts',id);
 const numeric=l=>({...l,createdAt:l.createdAt?.toMillis?.()??l.createdAt,updatedAt:l.updatedAt?.toMillis?.()??l.updatedAt});
@@ -53,7 +53,7 @@ export async function marketAction(c,uid,input){
     t.update(ref,{status:'cancelled',updatedAt:stamp,cancelledAt:stamp});
    }else{
     if(listing.sellerUid===uid)throw Error('market-own-listing');if(action.price!==listing.price)throw Error('market-price-changed');
-    if(profileSnap.data().total+w.bonus-w.spent<listing.price)throw Error('insufficient-balance');
+    if(walletBalance(profileSnap.data(),w)<listing.price)throw Error('insufficient-balance');
     result=marketResult(action,listing);patch.spent=w.spent+listing.price;patch.cards={...w.cards,[listing.cardId]:(w.cards[listing.cardId]??0)+1};
     // Blind increments preserve the seller's private wallet and concurrent quiz rewards.
     t.update(walletRef(c,listing.sellerUid),{bonus:c.increment(result.proceeds),revision:c.increment(1),op:'market-sale',item:id,updatedAt:stamp});

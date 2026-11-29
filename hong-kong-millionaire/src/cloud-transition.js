@@ -6,7 +6,7 @@ export function transitionPatch(raw,action,now,serverTimestamp,expected=null){
  const old=normalizeRun(raw);
  if(old.phase==='finished'||expected&&(old.index!==expected.index||old.questionAt!==expected.questionAt||old.phase!==expected.phase))return null;
  const next=act(old,action,now,{autoFinish:false}),patch={updatedAt:serverTimestamp()};
- for(const key of ['phase','index','correct','timeMs','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','lemonTaps','streetSelection','bonusTimeFor','bonusRemoveFor','bonusRemovedChoice'])if(next[key]!==old[key])patch[key]=next[key];
+ for(const key of ['phase','index','correct','timeMs','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','lemonTaps','streetSelection','bonusTimeFor','bonusRemoveFor','bonusRemovedChoice','eggChoice'])if(next[key]!==old[key])patch[key]=next[key];
  for(const key of ['questionAt','lemonStartedAt','streetStartedAt'])if(next[key]!==old[key])patch[key]=serverTimestamp();
  if(next.answerAt!==old.answerAt){patch.answerAt=next.answerAt===null?null:serverTimestamp();if(next.answerAt!==null){patch.seen=next.seen;patch['answers.'+old.index]={...next.answers[old.index],startedAt:raw.questionAt,answeredAt:serverTimestamp()};}}
  return patch;

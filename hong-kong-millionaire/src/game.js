@@ -1,3 +1,4 @@
+import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
 import {canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TOP_TARGET} from './checkpoint-bonus.js';
@@ -45,6 +46,10 @@ export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  if(!SUPPORTED_BANK_VERSIONS.includes(run.bankVersion))throw Error('bank-version');if(run.phase==='finished')throw Error('already-finished');
  if(run.day!==hkDay(now)){const expired=run.phase==='playing'?answered(run,-1,now,'timeout'):run;return autoFinish?finish(expired,now,expired.outcome==='wrong'?'wrong':expired.correct===15&&expired.outcome==='correct'?'complete':'timeout'):expired;}
  if(run.phase==='playing'&&remaining(run,now)<=0){const expired=answered(run,-1,now,'timeout');return autoFinish?finish(expired,now):expired;}
+ if(action.type==='egg-answer'){
+  if(!offeredEgg(run)||!Number.isInteger(action.choice)||action.choice<0||action.choice>3)throw Error('invalid-choice');
+  return {...run,eggChoice:action.choice,updatedAt:now};
+ }
  if(action.type==='bonus-start'){
   if(!action.kind||offerBonus(run)!==action.kind)throw Error('bonus-unavailable');
   return {...run,[`${action.kind}StartedAt`]:now,updatedAt:now};
