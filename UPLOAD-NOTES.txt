@@ -1,8 +1,7 @@
 香港百萬富翁網站更新
-來源 2add3f7e846bad93aedd559b5d953dd37bf16c56
-版本 1a8f75aaf872a6d6
+來源 f14d79b43f88bc867f1f5d50e5d6218ad0cae3cf
+版本 e3d6963b4ae5fcbe
 
 請將解壓後資料夾內的所有內容上傳到 /games/，包括隱藏的 .htaccess、built/、assets/ 和 release.json。
 
-本版新增 24 條每日特色題，並更新稱號與累計次數、答題介面、快閃獎勵、街牌題及彩蛋題。
-請先參閱 FIREBASE-UPDATES.txt 並發布同版 Firestore 規則，再上傳網站。
+本版更新百萬富翁稱號、最後 10 秒提示動畫、街牌選項洗牌同獎勵按鈕間距。

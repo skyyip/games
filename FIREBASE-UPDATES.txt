@@ -1,10 +1,9 @@
 香港百萬富翁 Firestore 規則
 
-請在 sky-playground-millionaire 的 Firestore Database → Rules 貼上並發布完整規則，再上傳網站。
-本版規則支援新增題庫、極速篤檸檬新門檻及擴充彩蛋題庫。
+本版沿用已修正第 44 行的 Firestore 規則。需要更新時，請在 sky-playground-millionaire 的 Firestore Database → Rules 貼上並發布完整規則。
 
 完整規則
-https://github.com/skyyip/games/blob/2add3f7e846bad93aedd559b5d953dd37bf16c56/hong-kong-millionaire/firestore.rules
+https://github.com/skyyip/games/blob/f14d79b43f88bc867f1f5d50e5d6218ad0cae3cf/hong-kong-millionaire/firestore.rules
 
 部署指南
-https://github.com/skyyip/games/blob/2add3f7e846bad93aedd559b5d953dd37bf16c56/hong-kong-millionaire/FIREBASE.md
+https://github.com/skyyip/games/blob/f14d79b43f88bc867f1f5d50e5d6218ad0cae3cf/hong-kong-millionaire/FIREBASE.md
