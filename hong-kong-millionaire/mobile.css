@@ -97,3 +97,7 @@
 #result-account-note{text-align:left;margin-top:10px}
 .market-sentinel{height:1px;clear:both}
 .market-offer{content-visibility:auto;contain-intrinsic-size:auto 300px}
+
+.collection-dialog .market-controls>button{font-size:15.162px}
+@media(max-width:620px){.collection-dialog .market-controls>button{font-size:12.996px}}
+.market-proceeds{font-size:18px}

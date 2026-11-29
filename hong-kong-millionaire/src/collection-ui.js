@@ -25,9 +25,9 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
  function apply(){const w=state?.wallet;document.documentElement.dataset.hkmTheme=w?.theme??'default';document.body.dataset.hkmFrame=w?.frame??'none';onChange(state);}
  function button(label,handler,disabled=false){const b=el('button',label,'outline');b.type='button';b.disabled=disabled||busy;b.onclick=handler;return b;}
  function tile(title,copy=''){const box=el('article','','reward-tile');box.append(el('h3',title));if(copy)box.append(el('p',copy));return box;}
- function cardFace(c,owned=true){const box=el('div','','culture-face'+(c.foil?' foil':'')+(c.hidden?' legend-face':'')+(owned?'':' is-locked'));
+ function cardFace(c,owned=true,defer=false){const box=el('div','','culture-face'+(c.foil?' foil':'')+(c.hidden?' legend-face':'')+(owned?'':' is-locked'));
   if(c.hidden&&!owned){box.append(el('span','','legend-silhouette'),el('span','?','legend-seal'));box.firstChild.setAttribute('aria-hidden','true');}
-  else{const img=new Image();img.src=cultureCardImage(c);img.alt=c.name+'原創插畫';img.width=c.hidden?1122:['streets','harbour'].includes(c.series)?1448:1024;img.height=c.hidden?1402:['streets','harbour'].includes(c.series)?1086:1536;img.loading='lazy';img.decoding='async';const crop=cultureCardCrop(c);img.style.width=(crop.columns*100)+'%';img.style.height=(crop.rows*100)+'%';img.style.left=(-crop.column*100)+'%';img.style.top=(-crop.row*100)+'%';box.append(img);}
+  else{const img=new Image();if(defer){img.dataset.src=cultureCardImage(c);img.style.visibility='hidden';}else img.src=cultureCardImage(c);img.alt=c.name+'原創插畫';img.width=c.hidden?1122:['streets','harbour'].includes(c.series)?1448:1024;img.height=c.hidden?1402:['streets','harbour'].includes(c.series)?1086:1536;img.loading='lazy';img.decoding='async';const crop=cultureCardCrop(c);img.style.width=(crop.columns*100)+'%';img.style.height=(crop.rows*100)+'%';img.style.left=(-crop.column*100)+'%';img.style.top=(-crop.row*100)+'%';box.append(img);}
   box.append(el('span',c.hidden?'隱藏典藏':c.foil?'閃卡':'文化卡','card-rarity'));
   if(c.foil&&owned){
    const sparkles=el('span','','foil-sparkles');sparkles.setAttribute('aria-hidden','true');box.append(sparkles);
@@ -41,7 +41,7 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
   const link=reveal.querySelector('#culture-card-source');if(owned)link.href=c.source;else link.removeAttribute('href');link.hidden=!owned;reveal.showModal();
  }
  async function refreshMarketWallet(){const actor=uid,epoch=version,next=await cloud.wallet();if(uid!==actor||version!==epoch)return;state=next;loadedUid=uid;apply();render();}
- const market=installMarket({cloud,getUid:()=>uid,getState:()=>state,getBusy:()=>busy,visible:()=>tab==='market'&&dialog.open,refreshWallet:refreshMarketWallet,cardFace,showCard:c=>showCard(c,true,true)});
+ const market=installMarket({cloud,getUid:()=>uid,getState:()=>state,getBusy:()=>busy,visible:()=>tab==='market'&&dialog.open,refreshWallet:refreshMarketWallet,cardFace:(c,owned)=>cardFace(c,owned,true),showCard:c=>showCard(c,true,true)});
  async function request(action,title,cost=0){if(busy||!state)return;const actor=uid,epoch=version;if(pending()){if(!await load(true)||uid!==actor||version!==epoch)return;if(pending()){$('shop-status').textContent='請先核對上次操作，再開始新的購買。';return;}}intent=action;confirm.querySelector('#shop-confirm-title').textContent=title;confirm.querySelector('#shop-confirm-copy').textContent=action.type==='legend'?'使用 1 張隱藏典藏券，餘下 '+(legendTickets(state.profile,state.wallet).available-1)+' 張。':(cost?'將使用 '+money(cost)+' 獎金。':'這項設定不扣除獎金。')+' 目前可用 '+money(state.balance)+'。';confirm.showModal();}
  confirm.querySelector('#shop-confirm-buy').onclick=()=>{const action=intent;confirm.close();intent=null;if(action)transact(action);};
  async function transact(action){

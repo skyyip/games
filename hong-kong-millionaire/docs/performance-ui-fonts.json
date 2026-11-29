@@ -1,10 +1,10 @@
 {
   "fontTools": "4.61.1",
   "inputs": {
-    "index.html": "571a1900d9c343d8823aa826ff183c99a9cbb1fea28d74e54cc732930e0a0945",
+    "index.html": "29deb7b807e0a4f54c6dcb3735ca8bb81504eb7fa4ba2e849052449f019398f4",
     "src/app.js": "22d4016dde50788094559e5df8bf9890822e5a06452974fd097281bedb080471",
-    "src/collection-ui.js": "87561e1f6ec253ec5b2328525f56e9295c0cdea106937cce9022d0a4f46783c4",
-    "src/market-ui.js": "496551ab999fca684470370f5a542a036325c738d2f3471af53588027faccc88",
+    "src/collection-ui.js": "8ada81c68b7c27d6cdb7e729fedeb0b7213bacff799cda6c9a0dbe6b46183ef2",
+    "src/market-ui.js": "41bcbd3d9a0c7080e22055199565c7aba48953a77bcea098c814d5689670b520",
     "src/arcade-ui.js": "feb5cf179e13edb00481e893359a5ee084b1341a2e7f57d017f9d71a3e6f511a",
     "src/showtime.js": "336a92bcff7d2f798ae60436865707c43933814db8db240690256721f18f3c51"
   },
