@@ -1,5 +1,6 @@
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
+import {canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TOP_TARGET} from './checkpoint-bonus.js';
 export const BANK_VERSION='hk-2026-11';
 export const SUPPORTED_BANK_VERSIONS=Object.freeze([BANK_VERSION]);
 export const DAY_MS=86400000,HK_OFFSET=28800000;
@@ -25,25 +26,41 @@ export function questionFor(run){return byId.get(questionId(run.day,run.index,ru
 export function presentation(day,index,version=BANK_VERSION){const q=byId.get(questionId(day,index,version)),mode=chooseVisualMode(q,day,index);return visualSpec(q,mode);}
 export const QUESTION_MS=30000;
 export const limitMs=()=>QUESTION_MS;
+export const questionLimit=run=>limitMs(run.index)+(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps):0);
 export const earned=count=>count?PRIZES[count-1]:0;
 export const insurance=count=>count>=10?60000:count>=5?8000:0;
 export const titleFor=prize=>TITLES.filter(t=>prize>=t.min).at(-1);
 export const titleIdsFor=prize=>TITLES.filter(t=>prize>=t.min).map(t=>t.id);
 export function newRun(day=hkDay(),now=Date.now(),uid='guest'){return {version:1,bankVersion:BANK_VERSION,uid,day,season:seasonForDay(day),phase:'playing',index:0,correct:0,timeMs:0,startedAt:now,questionAt:now,answerAt:null,endedAt:null,updatedAt:now,outcome:'',choice:-1,halfFor:-1,phoneFor:-1,audienceFor:-1,audienceHadHalf:false,answers:{},seen:[],payout:0,reason:''};}
-export const elapsedQuestion=run=>run.answerAt===null?0:Math.max(0,Math.min(limitMs(run.index),run.answerAt-run.questionAt));
+export const elapsedQuestion=run=>run.answerAt===null?0:Math.max(0,Math.min(questionLimit(run),run.answerAt-run.questionAt));
 export const spent=run=>run.timeMs+(run.phase==='reveal'?elapsedQuestion(run):0);
-export const remaining=(run,now=Date.now())=>run.phase==='playing'?Math.max(0,Math.min(run.questionAt+limitMs(run.index),dayEnd(run.day))-now):0;
+export const remaining=(run,now=Date.now())=>run.phase==='playing'?Math.max(0,Math.min(run.questionAt+questionLimit(run),dayEnd(run.day))-now):0;
 export const livesLeft=run=>[run.halfFor,run.phoneFor,run.audienceFor].filter(n=>n===-1).length;
 export const terminal=run=>run.phase==='reveal'&&(run.outcome!=='correct'||run.correct===15);
-export function removedOptions(run){if(run.halfFor!==run.index)return [];const q=questionFor(run),wrong=[0,1,2,3].filter(n=>n!==q.answer),keep=wrong[hash(run.day+q.id)%3];return wrong.filter(n=>n!==keep);}
-export function audience(run){const q=questionFor(run),half=run.audienceHadHalf?removedOptions({...run,halfFor:run.index}):[],available=[0,1,2,3].filter(n=>!half.includes(n)),seed=hash(run.day+q.id+'audience'),misled=seed%100<(q.tier===1?8:q.tier===2?28:48),leader=misled?available.filter(n=>n!==q.answer)[seed%Math.max(1,available.length-1)]:q.answer,weights=[0,1,2,3].map(i=>half.includes(i)?0:i===leader?(q.tier===1?90:q.tier===2?58:39):12+(hash(seed+':'+i)%19)),total=weights.reduce((a,b)=>a+b,0),values=weights.map(n=>Math.floor(n/total*100));let rest=100-values.reduce((a,b)=>a+b,0);for(let i=0;rest;i=(i+1)%4)if(!half.includes(i)){values[i]++;rest--;}return values;}
+export function removedOptions(run){if(run.bonusRemoveFor===run.index)return [run.bonusRemovedChoice];if(run.halfFor!==run.index)return [];const q=questionFor(run),wrong=[0,1,2,3].filter(n=>n!==q.answer),keep=wrong[hash(run.day+q.id)%3];return wrong.filter(n=>n!==keep);}
+export function audience(run){const q=questionFor(run),hidden=run.bonusRemoveFor===run.index||run.audienceHadHalf?removedOptions({...run,halfFor:run.audienceHadHalf?run.index:run.halfFor}):[],available=[0,1,2,3].filter(n=>!hidden.includes(n)),seed=hash(run.day+q.id+'audience'),misled=seed%100<(q.tier===1?8:q.tier===2?28:48),leader=misled?available.filter(n=>n!==q.answer)[seed%Math.max(1,available.length-1)]:q.answer,weights=[0,1,2,3].map(i=>hidden.includes(i)?0:i===leader?(q.tier===1?90:q.tier===2?58:39):12+(hash(seed+':'+i)%19)),total=weights.reduce((a,b)=>a+b,0),values=weights.map(n=>Math.floor(n/total*100));let rest=100-values.reduce((a,b)=>a+b,0);for(let i=0;rest;i=(i+1)%4)if(!hidden.includes(i)){values[i]++;rest--;}return values;}
 function answered(run,choice,now,outcome){const q=questionFor(run);return {...run,phase:'reveal',correct:run.correct+(outcome==='correct'?1:0),answerAt:now,updatedAt:now,outcome,choice,seen:[...run.seen,q.id],answers:{...run.answers,[run.index]:{qid:q.id,choice,outcome,startedAt:run.questionAt,answeredAt:now}}};}
 export function finish(run,now=Date.now(),reason=null){if(run.phase!=='reveal')throw Error('not-ready');const why=reason??(run.correct===15&&run.outcome==='correct'?'complete':run.outcome==='correct'?'walk':run.outcome);if(why==='complete'&&run.correct!==15)throw Error('not-complete');const payout=why==='wrong'?insurance(run.correct):earned(run.correct);return {...run,phase:'finished',timeMs:spent(run),payout,reason:why,endedAt:now,updatedAt:now};}
 export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  if(!SUPPORTED_BANK_VERSIONS.includes(run.bankVersion))throw Error('bank-version');if(run.phase==='finished')throw Error('already-finished');
  if(run.day!==hkDay(now)){const expired=run.phase==='playing'?answered(run,-1,now,'timeout'):run;return autoFinish?finish(expired,now,expired.outcome==='wrong'?'wrong':expired.correct===15&&expired.outcome==='correct'?'complete':'timeout'):expired;}
  if(run.phase==='playing'&&remaining(run,now)<=0){const expired=answered(run,-1,now,'timeout');return autoFinish?finish(expired,now):expired;}
- if(action.type==='life'){if(run.phase!=='playing')throw Error('not-playing');const key={half:'halfFor',phone:'phoneFor',audience:'audienceFor'}[action.kind];if(!key||run[key]!==-1)throw Error('life-used');return {...run,[key]:run.index,...(action.kind==='audience'?{audienceHadHalf:run.halfFor===run.index}:{}),updatedAt:now};}
+ if(action.type==='bonus-start'){
+  if(!action.kind||offerBonus(run)!==action.kind)throw Error('bonus-unavailable');
+  return {...run,[`${action.kind}StartedAt`]:now,updatedAt:now};
+ }
+ if(action.type==='bonus-finish'){
+  const {kind,score}=action,key=kind==='lemon'?'lemonTaps':'streetSelection';
+  if(!kind||checkpointBonus(run)!==kind||run[`${kind}StartedAt`]==null||run[key]!=null||!Number.isInteger(score)||score<0||score>(kind==='lemon'?LEMON_TOP_TARGET:63))throw Error('bonus-unavailable');
+  return {...run,[key]:score,updatedAt:now};
+ }
+ if(action.type==='bonus-use'){
+  if(!canUseBonus(run,action.kind))throw Error('bonus-unavailable');
+  if(action.kind==='time')return {...run,bonusTimeFor:run.index,updatedAt:now};
+  const wrong=[0,1,2,3].filter(choice=>choice!==questionFor(run).answer);
+  return {...run,bonusRemoveFor:run.index,bonusRemovedChoice:wrong[Math.floor(Math.random()*wrong.length)],updatedAt:now};
+ }
+ if(action.type==='life'){if(run.phase!=='playing')throw Error('not-playing');const key={half:'halfFor',phone:'phoneFor',audience:'audienceFor'}[action.kind];if(!key||run[key]!==-1||action.kind==='half'&&run.bonusRemoveFor===run.index)throw Error('life-used');return {...run,[key]:run.index,...(action.kind==='audience'?{audienceHadHalf:run.halfFor===run.index}:{}),updatedAt:now};}
  if(action.type==='answer'){if(run.phase!=='playing'||!Number.isInteger(action.choice)||action.choice<0||action.choice>3||removedOptions(run).includes(action.choice))throw Error('invalid-choice');const next=answered(run,action.choice,now,action.choice===questionFor(run).answer?'correct':'wrong');return autoFinish&&terminal(next)?finish(next,now):next;}
  if(action.type==='walk'||action.type==='timeout'){if(action.type==='timeout'&&run.phase==='playing'&&remaining(run,now)>0)throw Error('not-expired');const next=run.phase==='playing'?answered(run,-1,now,action.type):run;return autoFinish?finish(next,now,action.type):next;}
  if(action.type==='next'){if(run.phase!=='reveal'||terminal(run))throw Error('not-ready');return {...run,phase:'playing',index:run.index+1,timeMs:spent(run),questionAt:now,answerAt:null,outcome:'',choice:-1,updatedAt:now};}

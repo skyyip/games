@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,collection,getDocs,query,limit} from 'firebase/firestore';
-import {newRun,act,questionFor,hkDay,spent,nextProfile,livesLeft,QUESTION_MS} from '../src/game.js';
+import {newRun,act,questionFor,hkDay,spent,nextProfile,livesLeft,questionLimit,QUESTION_MS} from '../src/game.js';
+import {STREET_WIN} from '../src/checkpoint-bonus.js';
 import {normalizeRun,transitionPatch} from '../src/cloud-transition.js';
 import {COLLECTIONS as C} from '../src/schema.js';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Run with firebase emulators:exec; no production access.');
@@ -61,6 +62,55 @@ try{
  const late=await begin('rules-late-answer');
  await env.withSecurityRulesDisabled(async context=>{const stamp=Timestamp.fromMillis(Date.now()-28000);await updateDoc(doc(context.firestore(),C.players,late.uid,'runs',String(late.day)),{questionAt:stamp,startedAt:stamp});});
  const lateRun=normalizeRun(await raw(late));const accepted=await move(late,{type:'answer',choice:questionFor(lateRun).answer});assert.equal(accepted.outcome,'correct');checks++;
+ const bonus=await begin('rules-bonus');
+ const bonusWrite=fields=>updateDoc(bonus.rRef,{...fields,updatedAt:serverTimestamp()});
+ await assertFails(bonusWrite({lemonStartedAt:serverTimestamp()}));checks++;
+ let checkpoint=normalizeRun(await raw(bonus));
+ for(let i=0;i<11;i++){
+  if(i===10){
+   const wrong=[0,1,2,3].find(choice=>choice!==questionFor(checkpoint).answer);
+   await assertFails(bonusWrite({bonusRemoveFor:10,bonusRemovedChoice:questionFor(checkpoint).answer}));checks++;
+   await move(bonus,{type:'life',kind:'half'});
+   await assertFails(bonusWrite({bonusRemoveFor:10,bonusRemovedChoice:wrong}));checks++;
+  }
+  checkpoint=await move(bonus,{type:'answer',choice:questionFor(checkpoint).answer});
+  if(i===4){
+   await assertFails(bonusWrite({lemonTaps:22}));checks++;
+   await move(bonus,{type:'bonus-start',kind:'lemon'});
+   await assertFails(bonusWrite({lemonTaps:22}));checks++;
+   await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),C.players,bonus.uid,'runs',String(bonus.day)),{lemonStartedAt:Timestamp.fromMillis(Date.now()-5100)}));
+   await move(bonus,{type:'bonus-finish',kind:'lemon',score:22});
+   await assertFails(bonusWrite({lemonTaps:15}));checks++;
+  }
+  if(i===9){
+   await move(bonus,{type:'bonus-start',kind:'street'});
+   await move(bonus,{type:'bonus-finish',kind:'street',score:STREET_WIN});
+  }
+  checkpoint=await move(bonus,{type:'next'});
+  if(i===4){
+   checkpoint=await move(bonus,{type:'bonus-use',kind:'time'});
+   assert.equal(questionLimit(checkpoint),40000);checks++;
+   await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),C.players,bonus.uid,'runs',String(bonus.day)),{questionAt:Timestamp.fromMillis(Date.now()-34000)}));
+   checkpoint=normalizeRun(await raw(bonus));
+  }
+ }
+ assert.equal((await move(bonus,{type:'bonus-use',kind:'remove'})).bonusRemoveFor,11);checks++;
+ await assertFails(bonusWrite({halfFor:11}));checks++;
+ const removeFirst=await begin('rules-remove-first');
+ let second=normalizeRun(await raw(removeFirst));
+ for(let i=0;i<10;i++){
+  second=await move(removeFirst,{type:'answer',choice:questionFor(second).answer});
+  if(i===9){await move(removeFirst,{type:'bonus-start',kind:'street'});await move(removeFirst,{type:'bonus-finish',kind:'street',score:STREET_WIN});}
+  second=await move(removeFirst,{type:'next'});
+ }
+ second=await move(removeFirst,{type:'bonus-use',kind:'remove'});
+ await assertFails(updateDoc(removeFirst.rRef,{halfFor:10,updatedAt:serverTimestamp()}));checks++;
+ const removed=second.bonusRemovedChoice;
+ const hiddenAnswer=transitionPatch({...await raw(removeFirst),bonusRemoveFor:9},{type:'answer',choice:removed},Date.now(),serverTimestamp);
+ await assertFails(updateDoc(removeFirst.rRef,hiddenAnswer));checks++;
+ second=await move(removeFirst,{type:'answer',choice:questionFor(second).answer});
+ await move(removeFirst,{type:'next'});
+ assert.equal((await move(removeFirst,{type:'life',kind:'half'})).halfFor,11);checks++;
  // Both first-answer failure and voluntary exit must use the same protected transition and settlement.
  for(const type of ['wrong','walk','timeout']){
   const b=await begin('rules-'+type);

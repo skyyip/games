@@ -35,6 +35,6 @@ export class DailyLedger{
   };
   return globalThis.window&&globalThis.navigator?.locks?navigator.locks.request('hk-millionaire-daily',async()=>release()):release();
  }
- async action(action,token){const change=()=>{const current=this.read();if(!current||current.owner!=='guest'||current.token!==token||!SUPPORTED_BANK_VERSIONS.includes(current.run?.bankVersion))throw Error('other-tab');return this.write({...current,revision:current.revision+1,run:act(current.run,action,this.now())});};return globalThis.window&&globalThis.navigator?.locks?navigator.locks.request('hk-millionaire-daily',async()=>change()):change();}
+ async action(action,token,expected=null){const change=()=>{const current=this.read();if(!current||current.owner!=='guest'||current.token!==token||!SUPPORTED_BANK_VERSIONS.includes(current.run?.bankVersion))throw Error('other-tab');if(expected&&Object.entries(expected).some(([key,value])=>current.run[key]!==value))return current;return this.write({...current,revision:current.revision+1,run:act(current.run,action,this.now())});};return globalThis.window&&globalThis.navigator?.locks?navigator.locks.request('hk-millionaire-daily',async()=>change()):change();}
 }
 export const LEDGER_KEY=KEY;

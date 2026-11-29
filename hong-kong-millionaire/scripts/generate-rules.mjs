@@ -2,6 +2,7 @@ import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
 import {PRIZES,BANK_VERSION,QUESTION_PLANS,QUESTION_MS} from '../src/game.js';
+import {LEMON_MS,LEMON_TARGET,LEMON_TOP_TARGET,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {COLLECTIONS as C} from '../src/schema.js';
 const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify,answers=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
 const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
@@ -31,8 +32,13 @@ service cloud.firestore {
   function floorPrize(n) { return n>=10?60000:n>=5?8000:0; }
   function titles(n) { return n>=1000000?['ordinary','neighbour','expert','peak','millionaire']:n>=500000?['ordinary','neighbour','expert','peak']:n>=60000?['ordinary','neighbour','expert']:n>=8000?['ordinary','neighbour']:['ordinary']; }
   function cap(index) { return ${QUESTION_MS}; }
-  function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(cap(r.index)+2000,'ms'); }
+  function dailyCap(r) {
+   let taps=r.get('lemonTaps',0);
+   return cap(r.index)+(r.get('bonusTimeFor',-1)!=r.index?0:taps>=${LEMON_TOP_TARGET}?10000:taps>=${LEMON_TARGET}?5000:0);
+  }
+  function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(dailyCap(r)+2000,'ms'); }
   function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap(r.index)?cap(r.index):ms; }
+  function dailyElapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); let limit=dailyCap(r); return ms>limit?limit:ms; }
   function lifeLeft(r) { return (r.halfFor==-1?1:0)+(r.phoneFor==-1?1:0)+(r.audienceFor==-1?1:0); }
   function nameValid(name) { return name is string && name.size()>=2 && name.size()<=20; }
   function nameNext(t) {
@@ -61,10 +67,24 @@ service cloud.firestore {
   function lifeline(r,o) {
    let changed=r.diff(o).affectedKeys();
    return timely(o) && (
-    (changed.hasOnly(['halfFor','updatedAt']) && o.halfFor==-1 && r.halfFor is int && r.halfFor==o.index)
+    (changed.hasOnly(['halfFor','updatedAt']) && o.halfFor==-1 && r.halfFor is int && r.halfFor==o.index && o.get('bonusRemoveFor',-1)!=o.index)
     || (changed.hasOnly(['phoneFor','updatedAt']) && o.phoneFor==-1 && r.phoneFor is int && r.phoneFor==o.index)
     || (changed.hasOnly(['audienceFor','audienceHadHalf','updatedAt']) && o.audienceFor==-1 && r.audienceFor is int && r.audienceFor==o.index && r.audienceHadHalf==(o.halfFor==o.index))
+    || (changed.hasOnly(['bonusTimeFor','updatedAt']) && o.index>=5 && o.get('lemonTaps',0)>=${LEMON_TARGET} && o.get('bonusTimeFor',-1)==-1 && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
+    || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && o.get('streetSelection',0)==${STREET_WIN} && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
+     && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=question(o.day,o.index)[1])
    );
+  }
+  function checkpointResult(r,o,index,startKey,resultKey,maxScore,minMs) {
+   let changed=r.diff(o).affectedKeys();
+   let start=o.get(startKey,null);
+   return o.index==index && (
+    (changed.hasOnly([startKey,'updatedAt']) && start==null && r[startKey]==request.time)
+    || (changed.hasOnly([resultKey,'updatedAt']) && start is timestamp && request.time>=start+duration.value(minMs,'ms') && o.get(resultKey,null)==null && r[resultKey] is int && r[resultKey]>=0 && r[resultKey]<=maxScore)
+   );
+  }
+  function checkpoint(r,o) {
+   return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',${LEMON_TOP_TARGET},${LEMON_MS}) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0));
   }
   function answer(r,o) {
    let expected=question(o.day,o.index);
@@ -73,12 +93,12 @@ service cloud.firestore {
     && r.choice is int && r.correct is int && r.answerAt==request.time && r.seen==o.seen.concat([expected[0]])
     && r.answers.size()==o.answers.size()+1 && r.answers.diff(o.answers).affectedKeys().hasOnly([string(o.index)])
     && item.keys().hasOnly(['qid','choice','outcome','startedAt','answeredAt']) && item.qid==expected[0] && item.choice==r.choice && item.outcome==r.outcome && item.startedAt==o.questionAt && item.answeredAt==request.time
-    && ((r.choice>=0 && r.choice<=3 && timely(o) && r.outcome==(r.choice==expected[1]?'correct':'wrong') && r.correct==o.correct+(r.outcome=='correct'?1:0))
-      || (r.choice==-1 && r.correct==o.correct && ((r.outcome=='walk' && timely(o)) || (r.outcome=='timeout' && (today()!=o.day || request.time>=o.questionAt+duration.value(cap(o.index),'ms'))))));
+    && ((r.choice>=0 && r.choice<=3 && timely(o) && (o.get('bonusRemoveFor',-1)!=o.index || r.choice!=o.bonusRemovedChoice) && r.outcome==(r.choice==expected[1]?'correct':'wrong') && r.correct==o.correct+(r.outcome=='correct'?1:0))
+      || (r.choice==-1 && r.correct==o.correct && ((r.outcome=='walk' && timely(o)) || (r.outcome=='timeout' && (today()!=o.day || request.time>=o.questionAt+duration.value(dailyCap(o),'ms'))))));
   }
   function advance(r,o) {
    return o.outcome=='correct' && o.correct<15 && o.day==today() && r.diff(o).affectedKeys().hasOnly(['phase','index','timeMs','questionAt','answerAt','outcome','choice','updatedAt'])
-    && r.index is int && r.index==o.index+1 && r.timeMs is int && r.timeMs==o.timeMs+elapsed(o) && r.questionAt==request.time && r.answerAt==null && r.outcome=='' && r.choice==-1;
+    && r.index is int && r.index==o.index+1 && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.questionAt==request.time && r.answerAt==null && r.outcome=='' && r.choice==-1;
   }
   function finishReason(r,o) {
    return (o.outcome=='wrong' && r.reason=='wrong') || (o.outcome=='walk' && r.reason=='walk') || (o.outcome=='timeout' && r.reason=='timeout')
@@ -86,12 +106,12 @@ service cloud.firestore {
   }
   function finished(r,o,uid) {
    return r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt']) && finishReason(r,o)
-    && r.timeMs is int && r.timeMs==o.timeMs+elapsed(o) && r.payout is int && r.payout==(r.reason=='wrong'?floorPrize(o.correct):prize(o.correct)) && r.endedAt==request.time
+    && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.payout is int && r.payout==(r.reason=='wrong'?floorPrize(o.correct):prize(o.correct)) && r.endedAt==request.time
     && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day;
   }
   function runUpdate(r,o,uid) {
    return r.updatedAt==request.time && (o.phase=='playing'?(r.phase=='playing'?lifeline(r,o):answer(r,o))
-    :o.phase=='reveal'?(r.phase=='playing'?advance(r,o):finished(r,o,uid)):false);
+    :o.phase=='reveal'?(r.phase=='playing'?advance(r,o):r.phase=='reveal'?checkpoint(r,o):finished(r,o,uid)):false);
   }
   function profileFinish(p,o,uid) {
    let r=getAfter(run(uid,o.activeDay)).data;
