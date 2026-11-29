@@ -86,3 +86,14 @@
 .market-series{margin:18px 0;padding-top:12px;border-top:1px solid #b9b59d}.market-series>h3{margin-bottom:12px}
 .daily-ticket{flex-wrap:nowrap;align-items:center}.daily-ticket>span:not(.daily-update){flex:none}.daily-ticket .daily-update{flex:1;margin-left:auto;padding-left:0;border:0;text-align:right;font-size:12px;line-height:1.5}
 *:focus,*:focus-visible{outline:none!important}
+
+/* Marketplace sizing and automatic-page rendering. */
+.collection-dialog .market-controls>button{font-size:15.96px}
+@media(max-width:620px){.collection-dialog .market-controls>button{font-size:13.68px}}
+.collection-dialog .market-total strong{font-size:clamp(12.16px,3.2vw,19.2px)}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.collection-dialog .market-total strong{font-size:clamp(13.376px,3.52vw,21.12px)}}
+@media(max-width:420px){.collection-dialog .market-total strong{font-size:clamp(11.264px,3.3792vw,14.08px)}}
+#result-home{font-size:14.4px}
+#result-account-note{text-align:left;margin-top:10px}
+.market-sentinel{height:1px;clear:both}
+.market-offer{content-visibility:auto;contain-intrinsic-size:auto 300px}
