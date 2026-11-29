@@ -42,7 +42,7 @@ try{await env.clearFirestore();for(const width of [320,390,812,1280]){
   });
   await addWin(20400);
   await p.locator('#account-open').click();
-  await p.locator('#book-player-titles .achievement-label').getByText('百萬富翁新 x1',{exact:true}).waitFor();
+  await p.locator('#book-player-titles .achievement-label').getByText('百萬富翁 x1',{exact:true}).waitFor();
   checks++;
   await p.locator('[data-close=book-dialog]').click();
   await addWin(20401);
@@ -50,7 +50,7 @@ try{await env.clearFirestore();for(const width of [320,390,812,1280]){
   await p.locator('#board-open').click();
   await p.locator('[data-board=all]').click();
   const millionaire=p.locator('.rank-name').filter({hasText:'Million Test'}).locator('.achievement-label');
-  await millionaire.getByText('百萬富翁新 x2',{exact:true}).waitFor();
+  await millionaire.getByText('百萬富翁 x2',{exact:true}).waitFor();
   check(await millionaire.evaluate(n=>getComputedStyle(n).backgroundColor)==='rgb(49, 101, 152)','millionaire badge uses the same blue style as other achievements');
   await p.locator('[data-close=board-dialog]').click();
  }

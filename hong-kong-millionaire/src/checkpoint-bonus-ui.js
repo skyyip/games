@@ -1,4 +1,3 @@
-import {hash} from './game.js';
 import {offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, STREET_MS, STREET_WIN} from './checkpoint-bonus.js';
 
 const cardSets = [
@@ -70,7 +69,7 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     $('bonus-card-prompt').textContent = set.prompt;
     const order = set.cards.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) {
-      const j = hash(`${attempt.day}:street:${i}`) % (i + 1);
+      const j = Math.floor(Math.random() * (i + 1));
       [order[i],order[j]] = [order[j],order[i]];
     }
     cards.replaceChildren(...order.map(i => {

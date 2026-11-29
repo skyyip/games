@@ -52,7 +52,7 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 /* Keep question text accessible while limiting copying during an active challenge. */
 .is-playing :is(.question-copy,#options,#visual-frame,#phone-hint,#audience-chart){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .is-playing #question-image{-webkit-user-drag:none}
-.bonus-rewards{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:7px 0 10px}
+.bonus-rewards{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 10px}
 .bonus-rewards .outline{min-height:44px;text-align:left}
 #bonus-dialog h2{margin:0 0 8px;padding:0}
 #bonus-dialog .bonus-countdown{margin:0;color:#9e392c;font-weight:700}
@@ -90,6 +90,17 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
  text-align: center;
  box-shadow: 0 3px 0 #572d24;
  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+ .ten-second-alert:not([hidden]) { animation: ten-second-pop .55s ease-out both; }
+}
+@keyframes ten-second-pop {
+ 0% { opacity: 0; transform: translateY(-12px) scale(.92); }
+ 32% { opacity: 1; transform: translateY(0) scale(1.04); }
+ 48% { transform: translateX(-4px); }
+ 64% { transform: translateX(4px); }
+ 80% { transform: translateX(-2px); }
+ 100% { transform: none; }
 }
 .egg-question, .exit-review {
  margin-block: 1rem;

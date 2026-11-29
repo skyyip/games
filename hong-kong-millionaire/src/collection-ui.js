@@ -9,7 +9,7 @@ export function prefixLabel(id){const prefix=SERIES.find(s=>s.id===id)?.prefix;r
 export function achievementLabel(title,uid,loadWins){
  const label=el('span',title,'achievement-label');
  if(title==='百萬富翁'&&uid&&loadWins){
-  void loadWins(uid).then(wins=>{if(wins>0)label.textContent=`百萬富翁新 x${wins}`;}).catch(()=>{});
+  void loadWins(uid).then(wins=>{if(wins>0)label.textContent=`${title} x${wins}`;}).catch(()=>{});
  }
  return label;
 }
