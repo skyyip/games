@@ -1,8 +1,8 @@
 {
   "fontTools": "4.61.1",
   "inputs": {
-    "index.html": "7d85731da1df02b524cb36dca7797da365dd5d215724eb8c03d2e4a2b9672712",
-    "src/app.js": "c248bb476fc4e33d7c612519b6fe84ef75b9f02f5041a30abb0458226ae56579",
+    "index.html": "031b85a790ddc1d0775419d82f7f5e819883ec8c978e911a1283185eb8c13f29",
+    "src/app.js": "2e577122c1a3aed71d3fc8849b01d43a39e3bf7af45d2a3380fa3834ec8a920d",
     "src/collection-ui.js": "0fe3d824a1f1fc95a1bcda3ef78230fb33eea2551c8a25872f66840691089914",
     "src/market-ui.js": "41bcbd3d9a0c7080e22055199565c7aba48953a77bcea098c814d5689670b520",
     "src/arcade-ui.js": "feb5cf179e13edb00481e893359a5ee084b1341a2e7f57d017f9d71a3e6f511a",
