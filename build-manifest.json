@@ -1,6 +1,6 @@
 {
-  "version": "c0f51baabc0cc7bd",
-  "builtAt": 1795918705189,
+  "version": "917798061819f214",
+  "builtAt": 1795920807101,
   "assets": {
     "beat-bad-luck/assets/icons/website-logo-180.png": "assets/website-logo-180-81135a437255.png",
     "beat-bad-luck/assets/icons/website-logo-192.png": "assets/website-logo-192-509952c410ca.png",
@@ -920,7 +920,7 @@
     "you-really-get-them/src/app.js": "built/app-23J2BRU4.js",
     "your-dream-career/src/app.js": "built/app-OKS2TK65.js",
     "grid-rush/src/pwa.js": "built/pwa-53JDBOEY.js",
-    "hong-kong-millionaire/src/app.js": "built/app-543WRM5I.js",
+    "hong-kong-millionaire/src/app.js": "built/app-6OKATTUH.js",
     "grid-rush/src/landing.js": "built/landing-ELPNZG2H.js",
     "just-a-sec/src/app.js": "built/app-7Z7DOPUM.js",
     "line-up/src/app.js": "built/app-P6VI3CHR.js",
@@ -951,7 +951,7 @@
     "you-really-get-them/styles.css": "built/styles-RMFB67H2.css",
     "your-dream-career/styles.css": "built/styles-EPARVTUD.css",
     "your-dream-career/dream.css": "built/dream-LNLKTEYZ.css",
-    "hong-kong-millionaire/mobile.css": "built/mobile-MUKROWEW.css",
+    "hong-kong-millionaire/mobile.css": "built/mobile-TKDJIZKM.css",
     "just-a-sec/styles.css": "built/styles-3Z46GVM2.css",
     "line-up/styles.css": "built/styles-FXI5OTQN.css",
     "mahjong-match/styles.css": "built/styles-LMUBMT2W.css",
