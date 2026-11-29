@@ -1,10 +1,10 @@
-香港百萬富翁每日挑戰的 Firestore 規則
+香港百萬富翁 Firestore 規則
 
 請在 sky-playground-millionaire 的 Firestore Database → Rules 貼上並發布完整規則，再上傳網站。
-規則涵蓋每兩日出現的彩蛋題、全勤獎、獎金入帳及現有快閃關。既有索引沿用本版來源所列的設定。
+本版規則同步執行週末狂熱的單場與每日獎金上限。既有索引沿用本版來源的設定。
 
 完整規則
-https://github.com/skyyip/games/blob/d271e01d223331d57c6fe6ab1e31b813c14827af/hong-kong-millionaire/firestore.rules
+https://github.com/skyyip/games/blob/cde464fb9c1c0561bc34fb06920503efacbf30a5/hong-kong-millionaire/firestore.rules
 
 部署指南
-https://github.com/skyyip/games/blob/d271e01d223331d57c6fe6ab1e31b813c14827af/hong-kong-millionaire/FIREBASE.md
+https://github.com/skyyip/games/blob/cde464fb9c1c0561bc34fb06920503efacbf30a5/hong-kong-millionaire/FIREBASE.md
