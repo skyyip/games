@@ -4,7 +4,7 @@
 本版規則支援新增題庫、極速篤檸檬新門檻及擴充彩蛋題庫。
 
 完整規則
-https://github.com/skyyip/games/blob/304bf5c57e6d45954d78ba1837919f4d10c73a5c/hong-kong-millionaire/firestore.rules
+https://github.com/skyyip/games/blob/2add3f7e846bad93aedd559b5d953dd37bf16c56/hong-kong-millionaire/firestore.rules
 
 部署指南
-https://github.com/skyyip/games/blob/304bf5c57e6d45954d78ba1837919f4d10c73a5c/hong-kong-millionaire/FIREBASE.md
+https://github.com/skyyip/games/blob/2add3f7e846bad93aedd559b5d953dd37bf16c56/hong-kong-millionaire/FIREBASE.md
