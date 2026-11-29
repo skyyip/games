@@ -3,9 +3,9 @@
 
 本次必須更新完整 Firestore Rules；專案 sky-playground-millionaire。
 
-完整 Rules：https://github.com/skyyip/games/blob/c821db074fe3c8c3165faef628bdeeedd6a41d6b/hong-kong-millionaire/firestore.rules
-部署指南：https://github.com/skyyip/games/blob/c821db074fe3c8c3165faef628bdeeedd6a41d6b/hong-kong-millionaire/FIREBASE.md
-七個索引不變：https://github.com/skyyip/games/blob/c821db074fe3c8c3165faef628bdeeedd6a41d6b/hong-kong-millionaire/firestore.indexes.json
+完整 Rules：https://github.com/skyyip/games/blob/b02b89eb165e74da402b14f186494da301d83803/hong-kong-millionaire/firestore.rules
+部署指南：https://github.com/skyyip/games/blob/b02b89eb165e74da402b14f186494da301d83803/hong-kong-millionaire/FIREBASE.md
+七個索引不變：https://github.com/skyyip/games/blob/b02b89eb165e74da402b14f186494da301d83803/hong-kong-millionaire/firestore.indexes.json
 
 在 Firestore Database → Rules 貼上完整規則並 Publish，再完整上傳新版網站。也可在來源 hong-kong-millionaire 資料夾執行 npm run rules:check、npm run firebase:check、npm run firebase:deploy；腳本只部署 Rules 及索引，不部署 Hosting 或 Functions。
 新錢包建立時 bonus 必須固定 10000；已有錢包不補發、不重設。跨裝置不重複領取，不增加排行榜或完成局數，資料仍存在 hkm_wallets/{uid}，不需新增欄位或資料遷移。
