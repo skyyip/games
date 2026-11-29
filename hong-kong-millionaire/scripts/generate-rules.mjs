@@ -144,10 +144,10 @@ service cloud.firestore {
     && id==v.uid+'_'+r.season && v.season==r.season && v.displayName==p.displayName && v.updatedAt==request.time
     && v.total==old.total+r.payout && v.games==old.games+1 && v.bestPrize==(old.bestPrize>r.payout?old.bestPrize:r.payout);
   }
-  match /${C.results}/{id} { allow get: if true; allow list: if request.query.limit<=20; allow create: if resultValid(request.resource.data,id); allow update,delete: if false; }
-  match /${C.rankings}/{uid} { allow get: if true; allow list: if request.query.limit<=20; allow create,update: if rankValid(request.resource.data,uid); allow delete: if false; }
+  match /${C.results}/{id} { allow get: if true; allow list: if request.query.limit<=50; allow create: if resultValid(request.resource.data,id); allow update,delete: if false; }
+  match /${C.rankings}/{uid} { allow get: if true; allow list: if request.query.limit<=50; allow create,update: if rankValid(request.resource.data,uid); allow delete: if false; }
   match /${C.seasons}/{id} {
-   allow get: if true; allow list: if request.query.limit<=20; allow delete: if false;
+   allow get: if true; allow list: if request.query.limit<=50; allow delete: if false;
    allow create: if seasonValid(request.resource.data,id,{'total':0,'games':0,'bestPrize':0});
    allow update: if seasonValid(request.resource.data,id,resource.data);
   }

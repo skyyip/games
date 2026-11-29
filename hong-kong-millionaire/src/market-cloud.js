@@ -21,11 +21,13 @@ export async function marketListings(c,uid,{mine=false,after=null}={}){
   if(rows.size<24)return {items,cursor:null};
  }
 }
-export async function marketHistory(c,uid,{after=null}={}){
+export async function marketHistory(c,uid,{after=null,includeTotal=false}={}){
  const filters=[c.where('sellerUid','==',uid),c.orderBy('createdAt','desc')];
  if(after){parseMarketAction({type:'cancel',requestId:after,listingId:after});const cursor=await c.getDocFromServer(c.doc(c.db,'hkm_market_trades',after));if(!cursor.exists())throw Error('market-listing-missing');filters.push(c.startAfter(cursor));}
  const rows=await c.getDocsFromServer(c.query(c.collection(c.db,'hkm_market_trades'),...filters,c.limit(24)));
- return {items:rows.docs.map(d=>numeric({id:d.id,...d.data()})),cursor:rows.size===24?rows.docs.at(-1).id:null};
+ let totalProceeds;
+ if(includeTotal){totalProceeds=0;let page=after?await c.getDocsFromServer(c.query(c.collection(c.db,'hkm_market_trades'),c.where('sellerUid','==',uid),c.orderBy('createdAt','desc'),c.limit(24))):rows;while(true){for(const doc of page.docs)totalProceeds+=doc.data().proceeds??0;if(page.size<24)break;page=await c.getDocsFromServer(c.query(c.collection(c.db,'hkm_market_trades'),c.where('sellerUid','==',uid),c.orderBy('createdAt','desc'),c.startAfter(page.docs.at(-1)),c.limit(24)));}}
+ return {items:rows.docs.map(d=>numeric({id:d.id,...d.data()})),cursor:rows.size===24?rows.docs.at(-1).id:null,...(includeTotal?{totalProceeds}:{})};
 }
 export async function marketRemove(c,uid,id){
  parseMarketAction({type:'cancel',requestId:id,listingId:id});const ref=listingRef(c,id);

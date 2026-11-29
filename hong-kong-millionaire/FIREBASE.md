@@ -1,5 +1,12 @@
 # Firebase 設定與部署
 
+## 市集分類與前50名排行榜（2026-11-29）
+
+先在 `sky-playground-millionaire` 發布本版完整 [firestore.rules](firestore.rules)，再更新網站。每日、每月及生涯榜查詢上限由20改為50，Rules允許最多50並拒絕51；七個索引不變，適用Spark，不需Functions或資料遷移。
+
+售賣記錄的「總實收」加總該玩家所有成交文件的 `proceeds`（扣除5%費用後），包含已移除掛單的成交。首次開啟／更新記錄時以每批24筆分頁讀取全部記錄，會消耗相應Firestore讀取配額；載入更多只讀下一頁，不重算全部。市集分類依目前已載入的掛單整理，不改原有游標或收費邏輯。
+
+
 ## 香港傳說・隱藏典藏（2026-11-29）
 
 **先在 `sky-playground-millionaire` 發布本版完整 [firestore.rules](firestore.rules)，再完整上傳同版網站。** 本次 Rules 有變更，七個索引維持不變；適用 Spark，不需 Functions、Blaze、清空資料或批次遷移。下方「本次沒有 Rules 變更」屬歷史紀錄。

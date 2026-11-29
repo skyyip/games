@@ -45,6 +45,7 @@
     "test:winter-cosmetics": "node scripts/winter-cosmetics-browser-check.mjs",
     "test:weekend-devices": "node scripts/weekend-device-browser-check.mjs",
     "test:purchase-recovery": "node scripts/purchase-recovery-browser-check.mjs",
+    "test:market-summary-rules": "node scripts/market-summary-firestore-check.mjs",
     "test:market-rules": "node scripts/market-firestore-check.mjs",
     "test:market": "node scripts/market-browser-check.mjs",
     "test:legend-rules": "node scripts/legend-firestore-check.mjs",

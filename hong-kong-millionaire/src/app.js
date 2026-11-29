@@ -41,7 +41,7 @@ function renderLobby(){
  lobbyDay=day;put('today-label',dayLabel(day));put('challenge-label','第 '+challengeNumber(day)+' 回');
  $('start').disabled=busy||!!user&&accountLoading;
  put('start',!user?'登入／註冊，坐上熱座 ↗':today?(run.phase==='finished'?'查看今日成績 ↗':'返回今日熱座 ↗'):accountLoading?'正在連接帳戶…':'開始今日挑戰 ↗');
- put('lobby-status',!user?'保存成績、收藏香港故事，挑戰街坊排行榜。':'每日一局 · 香港時間凌晨零時更新');
+ put('lobby-status',!user?'保存成績、收藏香港故事，挑戰街坊排行榜。':'');
 }
 function renderVisual(){
  if(!run)return;const q=questionFor(run),p=presentation(run.day,run.index,run.bankVersion),mode=run.phase==='playing'?p.mode:'original',frame=$('visual-frame'),rect=frame.getBoundingClientRect(),key=run.day+':'+run.index+':'+mode+':'+rect.width+':'+rect.height;
