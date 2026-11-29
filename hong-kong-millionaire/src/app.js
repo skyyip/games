@@ -1,6 +1,6 @@
 import {ATTENDANCE_TARGET, eggQuestion, offeredEgg, eggPrize, exitQuote} from './daily-extras.js';
 import {nextNameChange} from './name-policy.js';
-import {questionView} from './question-view.js';
+import {questionView,visualSpec} from './question-view.js';
 import {paintQuestionImage} from './visual-effects.js';
 import {optionOrder} from './choice-order.js';
 import {installIcons,iconSVG} from './hk-icons.js';
@@ -16,7 +16,7 @@ import {createQuestionCard,questionShareText} from './question-share.js';
 import {QUESTIONS} from './questions.js';
 import {ART} from './art.js';
 import {DailyLedger,pendingAccount} from './ledger.js';
-import {newRun,act,hkDay,dayEnd,dayLabel,challengeNumber,questionFor,questionById,presentation,MODE_NAMES,PRIZES,TITLES,titleFor,earned,insurance,remaining,isLastTenSeconds,questionLimit,livesLeft,removedOptions,audience,shareText,terminal,spent} from './game.js';
+import {newRun,act,hkDay,dayEnd,dayLabel,challengeNumber,questionFor,questionById,MODE_NAMES,PRIZES,TITLES,titleFor,earned,insurance,remaining,isLastTenSeconds,questionLimit,livesLeft,removedOptions,audience,shareText,terminal,spent} from './game.js';
 import * as cloud from './cloud.js';
 import '../../grid-rush/src/site-updates.js';
 const $=id=>document.getElementById(id),money=n=>'$'+Number(n).toLocaleString('en-HK'),put=(id,value)=>{const n=$(id);if(n.textContent!==String(value))n.textContent=value;},show=(id,value)=>{$(id).hidden=!value;};
@@ -34,7 +34,19 @@ function dialog(id){if(!$(id).open)$(id).showModal();}
 function close(id){if($(id).open)$(id).close();}
 function closeRoundDialogs(){for(const id of ['answer-dialog','walk-dialog','phone-dialog','audience-dialog'])close(id);}
 function timeout(task,ms=14000){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Object.assign(Error('request-timeout'),{code:'unavailable'})),ms);Promise.resolve(task).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
-function preload(q){if(q.textOnly)return Promise.resolve();const url=ART[q.art];if(!prepared.has(url))prepared.set(url,new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=()=>{prepared.delete(url);reject(Error('image-unavailable'));};image.src=url;}));return prepared.get(url);}
+function preload(q){
+ const urls=q.choiceImages??(q.textOnly?[]:[ART[q.art]]);
+ return Promise.all(urls.map(url=>{
+  if(!prepared.has(url))prepared.set(url,new Promise((resolve,reject)=>{
+   const image=new Image();
+   image.onload=resolve;
+   image.onerror=()=>{prepared.delete(url);reject(Error('image-unavailable'));};
+   image.src=url;
+  }));
+  return prepared.get(url);
+ }));
+}
+const detailArt=q=>q.choiceImages?.[q.answer]??ART[q.art];
 function page(next){if(next!=='game')checkpointUI.close();screen=next;show('lobby',next==='lobby');show('game-screen',next==='game');show('result-screen',next==='result');document.body.classList.toggle('is-playing',next==='game');if(next==='game')window.scrollTo({top:0,behavior:'instant'});}
 function renderLadders(){for(const id of ['prize-ladder','modal-ladder']){const list=$(id);list.replaceChildren();for(let i=14;i>=0;i--){const li=document.createElement('li');li.classList.toggle('safe',i===4||i===9);li.classList.toggle('current',!!run&&run.phase!=='finished'&&run.index===i);li.classList.toggle('reached',!!run&&i<run.correct);if(li.classList.contains('current'))li.setAttribute('aria-current','step');const no=document.createElement('span'),value=document.createElement('b'),mark=document.createElement('span');no.textContent=String(i+1).padStart(2,'0');value.textContent=money(PRIZES[i]);mark.innerHTML=i===4||i===9?iconSVG('lantern'):i===14?iconSVG('trophy'):'';li.append(no,value,mark);list.append(li);}}}
 // Legacy guest saves stay untouched; only authenticated cloud runs can be played.
@@ -54,12 +66,53 @@ function renderAttendanceProgress(day=hkDay()){
  put('attendance-progress','全勤進度 '+(attendance??0)+'／'+ATTENDANCE_TARGET+' 天 · 全勤獎 $10,000');
 }
 function renderVisual(){
- if(!run)return;const q=questionFor(run),p=presentation(run.day,run.index,run.bankVersion),mode=run.phase==='playing'?p.mode:'original',frame=$('visual-frame'),rect=frame.getBoundingClientRect(),key=run.day+':'+run.index+':'+mode+':'+rect.width+':'+rect.height;
- if(key===visualKey)return;visualKey=key;blur?.cancel();blur=null;const text=mode==='text';show('text-visual',text);show('question-image',!text);put('mode-label',run.phase==='playing'?MODE_NAMES[mode]:'完整插畫');
+ if(!run)return;
+ const q=questionFor(run),frame=$('visual-frame');
+ show('visual-frame',!q.choiceImages);
+ if(q.choiceImages){visualKey='';blur?.cancel();blur=null;return;}
+ const p=visualSpec(q),mode=run.phase==='playing'?p.mode:'original',rect=frame.getBoundingClientRect(),key=run.day+':'+run.index+':'+mode+':'+rect.width+':'+rect.height;
+ if(key===visualKey)return;visualKey=key;blur?.cancel();blur=null;const text=mode==='text';show('text-visual',text);show('question-image',!text);put('mode-label',mode==='text'||run.phase==='playing'?MODE_NAMES[mode]:'完整插畫');
  if(!text){const image=$('question-image');image.src=ART[q.art];blur=paintQuestionImage(image,frame,q,{...p,mode,complete:run.phase!=='playing',key:run.uid+':'+run.day+':'+run.index},Date.now()-run.questionAt,questionLimit(run));}
 }
-function renderOptions(){const q=questionFor(run),order=optionOrder(run,q.id),removed=removedOptions(run),list=$('options');list.replaceChildren();for(const [i,choice]of order.entries()){const button=document.createElement('button');button.type='button';button.className='option';button.dataset.choice=choice;const letter=document.createElement('span'),text=document.createElement('span');letter.className='option-letter';letter.textContent='ABCD'[i];text.textContent=removed.includes(choice)&&run.phase==='playing'?'已刪去':q.options[choice];button.append(letter,text);button.setAttribute('aria-label','選項 '+letter.textContent+'：'+text.textContent);button.disabled=busy||pending||run.phase!=='playing'||removed.includes(choice);button.classList.toggle('is-removed',removed.includes(choice)&&run.phase==='playing');if(run.phase==='reveal'){button.classList.toggle('is-correct',choice===q.answer);button.classList.toggle('is-wrong',choice===run.choice&&run.outcome==='wrong');}button.onclick=()=>{if(busy||pending||run.phase!=='playing')return;selected=choice;put('answer-dialog-title',letter.textContent+'：'+q.options[choice]);put('host-prompt',showtime.prompt(run));dialog('answer-dialog');};list.append(button);}}
-function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q,run.phase==='playing'?presentation(run.day,run.index,run.bankVersion).mode:'original').question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));put('insurance-note',insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy;$('retry-sync').disabled=busy;$('walk').disabled=busy||pending||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新連接後會核對最新狀態。'):q.explanation);}tick();}
+function renderOptions(){
+ const q=questionFor(run),order=optionOrder(run,q.id),removed=removedOptions(run),list=$('options'),photo=!!q.choiceImages;
+ show('photo-note',photo);
+ list.classList.toggle('photo-options',photo);
+ list.replaceChildren();
+ for(const [i,choice]of order.entries()){
+  const button=document.createElement('button'),letter=document.createElement('span');
+  button.type='button';button.className='option';button.dataset.choice=choice;
+  letter.className='option-letter';letter.textContent='ABCD'[i];
+  const eliminated=removed.includes(choice)&&run.phase==='playing',description=eliminated?'已刪去':q.options[choice];
+  button.append(letter);
+  if(photo&&!eliminated){
+   const image=document.createElement('img');
+   image.src=q.choiceImages[choice];image.alt=description;image.draggable=false;
+   button.append(image);
+  }else{
+   const text=document.createElement('span');text.textContent=description;button.append(text);
+  }
+  button.setAttribute('aria-label',(photo?'相片 ':'選項 ')+letter.textContent+'：'+description);
+  button.disabled=busy||pending||run.phase!=='playing'||removed.includes(choice);
+  button.classList.toggle('is-removed',eliminated);
+  if(run.phase==='reveal'){
+   button.classList.toggle('is-correct',choice===q.answer);
+   button.classList.toggle('is-wrong',choice===run.choice&&run.outcome==='wrong');
+  }
+  button.onclick=()=>{
+   if(busy||pending||run.phase!=='playing')return;
+   selected=choice;
+   put('answer-dialog-title',photo?'相片 '+letter.textContent:letter.textContent+'：'+description);
+   const preview=$('answer-photo');
+   show('answer-photo',photo);
+   if(photo){preview.src=q.choiceImages[choice];preview.alt=description;}
+   else preview.removeAttribute('src');
+   put('host-prompt',showtime.prompt(run));dialog('answer-dialog');
+  };
+  list.append(button);
+ }
+}
+function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q).question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));put('insurance-note',insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy;$('retry-sync').disabled=busy;$('walk').disabled=busy||pending||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新連接後會核對最新狀態。'):q.explanation);}tick();}
 function renderBonusControls(){
  const offer=!pending&&run.day===hkDay()?offerBonus(run):null;
  show('bonus-open',!!offer);
@@ -254,7 +307,7 @@ async function initAuth(){
 }
 function beginGoogle(){if(authBusy||!authReady)return;accountRequested=true;authBusy=true;put('account-status','正在準備 Google 登入…');try{const attempt=cloud.googleLogin({onReady:()=>{if(googleAttempt!==attempt)return;put('account-status','登入視窗已準備好，請按下方按鈕開啟。');renderAccount();}});googleAttempt=attempt;renderAccount();timeout(attempt.task,120000).then(()=>{if(googleAttempt===attempt&&(!user||accountLoading))put('account-status','Google 登入完成，正在載入紀錄。');}).catch(error=>{if(googleAttempt===attempt)put('account-status',cloud.errorText(error));}).finally(()=>{if(googleAttempt!==attempt)return;attempt.popup.dispose();googleAttempt=null;authBusy=false;renderAccount();});}catch(error){authBusy=false;put('account-status',cloud.errorText(error));renderAccount();}}
 async function loadBoard(type=boardType){boardType=type;const version=++boardVersion;for(const b of $('board-tabs').children)b.setAttribute('aria-pressed',String(b.dataset.board===type));put('board-note',type==='daily'?'同獎金先比較總作答時間，再比較剩餘錦囊。顯示前50名。':type==='season'?'今月累積獎金，顯示前50名。':'生涯累積獎金，顯示前50名。');put('board-status','正在讀取排行榜…');$('board-list').replaceChildren();try{const key=type+':'+hkDay(),cached=boardCache.get(key),rows=cached&&Date.now()-cached.at<10000?cached.rows:await timeout(cloud.leaderboard(type));if(version!==boardVersion)return;boardCache.set(key,{at:Date.now(),rows});let styles={};if(typeof cloud.publicStyles==='function')try{styles=await timeout(cloud.publicStyles(rows.map(r=>r.uid)),5000);}catch{}if(version!==boardVersion)return;for(const [i,r]of rows.entries()){const li=document.createElement('li'),no=document.createElement('span'),name=document.createElement('span'),value=document.createElement('strong'),meta=document.createElement('small');no.className='rank-no';if(i<3)no.innerHTML=iconSVG('trophy');else no.textContent=i+1;no.setAttribute('aria-label','第'+(i+1)+'名');name.className='rank-name';name.setAttribute('translate','no');name.textContent=r.displayName;const prefix=prefixLabel(styles[r.uid]?.prefix);if(prefix)name.append(' ',prefix);if(styles[r.uid]?.frame&&styles[r.uid].frame!=='none'){const avatar=document.createElement('span');avatar.setAttribute('translate','no');avatar.className='profile-avatar rank-avatar '+styles[r.uid].frame;avatar.textContent=r.displayName[0];no.replaceChildren(avatar);avatar.setAttribute('aria-label','第'+(i+1)+'名');}meta.textContent=type==='daily'?(r.timeMs/1000).toFixed(1)+'秒 · 錦囊剩'+r.lifelinesLeft:'完成'+r.games+'次每日挑戰';name.append(meta);value.className='rank-value';value.textContent=money(r.prize??r.total);li.append(no,name,value);$('board-list').append(li);}put('board-status',rows.length?'只顯示已完成並同步的登入玩家成績。':'暫時未有人上榜，第一位香港通可能就係你。');}catch(error){if(version===boardVersion)put('board-status',cloud.errorText(error));}}
-function questionCard(q,meta=''){const button=document.createElement('button'),image=document.createElement('img'),copy=document.createElement('span'),small=document.createElement('small'),title=document.createElement('b'),arrow=document.createElement('span');button.type='button';button.className='book-card';image.src=ART[q.art];image.alt='';image.loading='lazy';small.textContent=q.category+(meta?' · '+meta:'');title.textContent=questionView(q).question;copy.append(small,title);arrow.textContent='↗';button.append(image,copy,arrow);button.onclick=()=>openDetail(q.id);return button;}
+function questionCard(q,meta=''){const button=document.createElement('button'),image=document.createElement('img'),copy=document.createElement('span'),small=document.createElement('small'),title=document.createElement('b'),arrow=document.createElement('span');button.type='button';button.className='book-card';image.src=detailArt(q);image.alt='';image.loading='lazy';small.textContent=q.category+(meta?' · '+meta:'');title.textContent=questionView(q).question;copy.append(small,title);arrow.textContent='↗';button.append(image,copy,arrow);button.onclick=()=>openDetail(q.id);return button;}
 let bookRequest=0;
 function filterBook(){const query=$('book-search').value.trim().toLocaleLowerCase();for(const card of $('book-list').children)card.hidden=!!query&&!card.textContent.toLocaleLowerCase().includes(query);}
 function historyCard(r){
@@ -288,7 +341,7 @@ async function openBook(type=bookType){
 $('book-search').oninput=filterBook;
 
 function openReview(value=run){if(!value)return;put('review-title',dayLabel(value.day)+' · 本局香港故事');$('review-list').replaceChildren();for(const [i,a]of Object.entries(value.answers)){const q=questionById(a.qid);if(q)$('review-list').append(questionCard(q,'第'+(Number(i)+1)+'題 · '+{correct:'答啱',wrong:'答錯',walk:'未作答',timeout:'超時'}[a.outcome]));}dialog('review-dialog');}
-function openDetail(id){const q=questionById(id);if(!q)return;detailId=id;$('detail-image').src=ART[q.art];put('detail-category',q.category);put('detail-title',questionView(q).question);put('detail-answer','正確答案：'+q.options[q.answer]);put('detail-explanation',q.explanation);$('detail-source').href=q.source.url;put('detail-source','延伸閱讀：'+q.source.label+' ↗');const canFavourite=!!user&&profile?.unlocked.includes(id);show('favourite-question',canFavourite);put('favourite-question',profile?.favourites.includes(id)?'★ 已收藏，按此取消':'☆ 收藏這段香港故事');dialog('detail-dialog');}
+function openDetail(id){const q=questionById(id);if(!q)return;detailId=id;$('detail-image').src=detailArt(q);$('detail-image').alt=q.choiceImages?'合成示意相 · '+q.options[q.answer]:'香港文化漫畫插畫';put('detail-category',q.category);put('detail-title',questionView(q).question);put('detail-answer','正確答案：'+q.options[q.answer]);put('detail-explanation',q.explanation);$('detail-source').href=q.source.url;put('detail-source','延伸閱讀：'+q.source.label+' ↗');const canFavourite=!!user&&profile?.unlocked.includes(id);show('favourite-question',canFavourite);put('favourite-question',profile?.favourites.includes(id)?'★ 已收藏，按此取消':'☆ 收藏這段香港故事');dialog('detail-dialog');}
 for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>close(button.dataset.close);
 $('start').onclick=()=>{showtime.unlock();start();};$('rules-open').onclick=()=>dialog('rules-dialog');$('ladder-open').onclick=()=>{renderLadders();dialog('ladder-dialog');};$('account-open').onclick=()=>{if(user&&profile){openBook();return;}dialog('account-dialog');if(user&&!profile&&!accountLoading){accountRequested=true;initAuth();}};$('book-account-settings').onclick=()=>{bookRequest++;close('book-dialog');dialog('account-dialog');};$('board-open').onclick=()=>{dialog('board-dialog');loadBoard();};$('board-refresh').onclick=()=>loadBoard();for(const b of $('board-tabs').children)b.onclick=()=>loadBoard(b.dataset.board);for(const b of $('book-tabs').children)b.onclick=()=>openBook(b.dataset.book);
 $('confirm-answer').onclick=()=>{close('answer-dialog');if(selected!==null)perform({type:'answer',choice:selected});};$('walk').onclick=()=>{put('walk-value',money(earned(run.correct)));dialog('walk-dialog');};$('confirm-walk').onclick=()=>{close('walk-dialog');perform({type:'walk'});};$('next-question').onclick=()=>{visualKey='';lastAnnounced=-1;perform({type:'next'});};$('retry-sync').onclick=reconcile;

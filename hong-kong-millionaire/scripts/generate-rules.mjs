@@ -1,3 +1,4 @@
+import {DAILY_FEATURE_QUESTIONS,PHOTO_QUESTIONS,COLLOQUIAL_QUESTIONS,SEASON_QUESTIONS,SOLSTICE_QUESTION,MICRO_QUESTIONS} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_QUESTIONS} from '../src/daily-extras.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -10,6 +11,9 @@ const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${va
 const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
 const eggIndexes=json(EGG_QUESTIONS.map(egg=>egg.index)),eggAnswers=json(EGG_QUESTIONS.map(egg=>egg.answer));
 const ids=choose(pools.map(p=>json(p.ids))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
+const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
+const photoPairs=json(featurePairs(PHOTO_QUESTIONS)),photoIndexes=json(PHOTO_QUESTIONS.map(q=>q.index));
+const wordsPairs=json(featurePairs(COLLOQUIAL_QUESTIONS)),seasonPairs=json(SEASON_QUESTIONS.map(featurePairs)),solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]),microPairs=json(featurePairs(MICRO_QUESTIONS));
 const source=`rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
@@ -29,6 +33,18 @@ service cloud.firestore {
    let ids=${ids};
    let answers=(${keys}).split(',');
    return [ids[slot],int(answers[slot])];
+  }
+  function dailyQuestion(r) {
+   let photoSlot=int(r.day / 3)%${PHOTO_QUESTIONS.length};
+   let date=r.startedAt+duration.value(8,'h');
+   let month=date.month();
+   return r.get('dailyFeatures',false)
+    ? r.day%3==2 && r.index==${photoIndexes}[photoSlot] ? ${photoPairs}[photoSlot]
+     : r.index==3 && r.day%2==0 ? ${wordsPairs}[int(r.day / 2)%${COLLOQUIAL_QUESTIONS.length}]
+     : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : ${seasonPairs}[int((month%12) / 3)][int(r.day / 4)%${SEASON_QUESTIONS[0].length}])
+     : r.index==12 && r.day%3==1 ? ${microPairs}[int(r.day / 3)%${MICRO_QUESTIONS.length}]
+     : question(r.day,r.index)
+    : question(r.day,r.index);
   }
   function prize(n) { return n==0?0:${json(PRIZES)}[n-1]; }
   function floorPrize(n) { return n>=10?60000:n>=5?8000:0; }
@@ -58,8 +74,8 @@ service cloud.firestore {
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled'])
-    && r.get('dailyRewardsEnabled',false) is bool
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','dailyFeatures'])
+    && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
@@ -75,7 +91,7 @@ service cloud.firestore {
     || (changed.hasOnly(['audienceFor','audienceHadHalf','updatedAt']) && o.audienceFor==-1 && r.audienceFor is int && r.audienceFor==o.index && r.audienceHadHalf==(o.halfFor==o.index))
     || (changed.hasOnly(['bonusTimeFor','updatedAt']) && o.index>=5 && o.get('lemonTaps',0)>=${LEMON_TARGET} && o.get('bonusTimeFor',-1)==-1 && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
     || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && o.get('streetSelection',0)==${STREET_WIN} && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
-     && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=question(o.day,o.index)[1])
+     && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=dailyQuestion(o)[1])
    );
   }
   function checkpointResult(r,o,index,startKey,resultKey,maxScore,minMs) {
@@ -97,7 +113,7 @@ service cloud.firestore {
    return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',${LEMON_TOP_TARGET},${LEMON_MS}) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o));
   }
   function answer(r,o) {
-   let expected=question(o.day,o.index);
+   let expected=dailyQuestion(o);
    let item=r.answers[string(o.index)];
    return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly(['phase','correct','answerAt','updatedAt','outcome','choice','answers','seen'])
     && r.choice is int && r.correct is int && r.answerAt==request.time && r.seen==o.seen.concat([expected[0]])
@@ -142,7 +158,7 @@ service cloud.firestore {
    return o.activeDay is int && p.diff(o).affectedKeys().hasOnly(['total','bestPrize','games','titles','unlocked','wrong','activeDay','lastSettledDay','updatedAt','attendanceDay','attendanceStreak','dailyRewardTotal'])
     && extraRewards(p,o,r) && get(run(uid,o.activeDay)).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay
     && p.total is int && p.total==o.total+r.payout && p.bestPrize==(o.bestPrize>r.payout?o.bestPrize:r.payout) && p.games==o.games+1 && p.titles==titles(p.bestPrize)
-    && p.unlocked is list && p.unlocked.size()<=${QUESTIONS.length} && p.unlocked.toSet().size()==p.unlocked.size() && p.unlocked.toSet()==o.unlocked.toSet().union(r.seen.toSet())
+    && p.unlocked is list && p.unlocked.size()<=${QUESTIONS.length+DAILY_FEATURE_QUESTIONS.length} && p.unlocked.toSet().size()==p.unlocked.size() && p.unlocked.toSet()==o.unlocked.toSet().union(r.seen.toSet())
     && p.wrong is list && p.wrong.toSet().size()==p.wrong.size() && p.wrong.toSet()==o.wrong.toSet().union(failed.toSet())
     && getAfter(result(uid,r.day)).data.completedAt==request.time && getAfter(rank(uid)).data.updatedAt==request.time && getAfter(season(uid,r.season)).data.updatedAt==request.time;
   }
@@ -200,5 +216,5 @@ ${rewardRules()}
 }
 `;
 const file=new URL('../firestore.rules',import.meta.url);
-if(process.argv.includes('--check')){if(await readFile(file,'utf8')!==source)throw Error('Generated rules differ from the current bank');console.log(`Rules match ${QUESTIONS.length} questions and the current ${BANK_VERSION} schema.`);}
+if(process.argv.includes('--check')){if(await readFile(file,'utf8')!==source)throw Error('Generated rules differ from the current bank');console.log(`Rules match ${QUESTIONS.length} regular and ${DAILY_FEATURE_QUESTIONS.length} featured questions for ${BANK_VERSION}.`);}
 else{await writeFile(file,source);console.log('Generated single-bank rules:',source.length,'characters');}

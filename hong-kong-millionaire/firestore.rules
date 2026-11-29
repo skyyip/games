@@ -18,6 +18,18 @@ service cloud.firestore {
    let answers=(tier == 0 ? "2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,2,0,1,3,2,0,1,1,2,3,1,3,0,3,2,2,3,1,0,1,2,3,3,3,0,2,1,3,0,3,0,1,1,0,3,1,2,3,3,0,2,1,3,2,3,2,3,1,2,3,3,0,2,0,1,2,3,2,3,0,1,0,1,2,2,3,0,0,1,2,2,3,0,0,1,2,0,1,2,3,2,0,1,2,3,0,1,0,1,2,2,3,0,1,2,3,1,2,3,0,0,3,1,0,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,0,1,2,3,0,1,2,3,0,1,2,3,0,0,1,2,3,0,1,2,3,0,1,2,3,0,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3" : tier == 1 ? "3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,0,1,2,3,1,3,0,2,0,1,2,3,0,0,1,3,1,3,1,2,0,2,3,2,0,0,2,3,1,2,1,3,0,1,3,1,0,2,0,2,3,3,0,0,2,3,1,2,3,1,2,3,0,0,1,0,3,0,1,2,2,3,1,3,0,2,1,0,1,2,3,2,3,0,1,2,3,0,2,3,1,2,0,1,2,3,0,1,2,1,3,2,2,0,1,0,1,3,0,1,2,0,1,2,3,0,1,2,3,0,0,1,2,0,1,2,3,0,2,3,0,1,2,3,1,3,0,1,2,3,0,1,2,0,1,2,3,0,1,0,1,2,3,0,2,3,0,1,2,3,3,0,1,3,0,1,1,2,3,0,1,2,3,3,0,1,2,3,0,1,1,2,3,0,2,3,3,1,0,0,1,1,2,3,0,2,3,0,1,3,0,1,2,1,2,3,0,0,2,3,0,0,1,2,3,3,3,2,3,0,1,3,1,2,1,0,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,2,3,0,1,2,3,2,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,2,3,0,1,2,3,0,1,2,3,0,1,2,1,2,3,0,1,2,3,0,1,2,3,0,1,2,1,2,3,0,1,2,3,0,1,2,3,0,1,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3" : "0,1,2,3,0,2,1,3,2,3,0,1,1,2,3,2,3,3,0,2,2,0,2,3,1,1,0,1,1,0,2,0,1,2,0,0,1,3,1,2,1,2,3,2,3,0,3,1,2,3,0,1,2,3,3,0,1,0,1,2,3,1,1,2,1,2,0,2,0,1,2,3,0,1,2,1,2,3,0,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,1,0,1,2,3,0,1,2,3,0,1,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,3,0,1,2,3,0,1,2,3,0,1,2,3,3,0,1,2,3,0,1,2,3,0,1,2,3,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3").split(',');
    return [ids[slot],int(answers[slot])];
   }
+  function dailyQuestion(r) {
+   let photoSlot=int(r.day / 3)%3;
+   let date=r.startedAt+duration.value(8,'h');
+   let month=date.month();
+   return r.get('dailyFeatures',false)
+    ? r.day%3==2 && r.index==[2,6,11][photoSlot] ? [["ph01",0],["ph02",0],["ph03",0]][photoSlot]
+     : r.index==3 && r.day%2==0 ? [["sp01",1],["sp02",2],["sp03",0],["sp04",2],["sp05",3],["sp06",0],["sp07",2],["sp08",1]][int(r.day / 2)%8]
+     : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ["ss01",2] : [[["ss02",0],["ss09",0]],[["ss03",3],["ss04",0]],[["ss05",1],["ss06",2]],[["ss07",3],["ss08",0]]][int((month%12) / 3)][int(r.day / 4)%2])
+     : r.index==12 && r.day%3==1 ? [["mc01",2],["mc02",1],["mc03",3]][int(r.day / 3)%3]
+     : question(r.day,r.index)
+    : question(r.day,r.index);
+  }
   function prize(n) { return n==0?0:[1000,2000,3000,4000,8000,10000,20000,30000,40000,60000,80000,150000,250000,500000,1000000][n-1]; }
   function floorPrize(n) { return n>=10?60000:n>=5?8000:0; }
   function titles(n) { return n>=1000000?['ordinary','neighbour','expert','peak','millionaire']:n>=500000?['ordinary','neighbour','expert','peak']:n>=60000?['ordinary','neighbour','expert']:n>=8000?['ordinary','neighbour']:['ordinary']; }
@@ -46,8 +58,8 @@ service cloud.firestore {
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled'])
-    && r.get('dailyRewardsEnabled',false) is bool
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','dailyFeatures'])
+    && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.version==1 && r.bankVersion=='hk-2026-11' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
@@ -63,7 +75,7 @@ service cloud.firestore {
     || (changed.hasOnly(['audienceFor','audienceHadHalf','updatedAt']) && o.audienceFor==-1 && r.audienceFor is int && r.audienceFor==o.index && r.audienceHadHalf==(o.halfFor==o.index))
     || (changed.hasOnly(['bonusTimeFor','updatedAt']) && o.index>=5 && o.get('lemonTaps',0)>=15 && o.get('bonusTimeFor',-1)==-1 && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
     || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && o.get('streetSelection',0)==15 && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
-     && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=question(o.day,o.index)[1])
+     && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=dailyQuestion(o)[1])
    );
   }
   function checkpointResult(r,o,index,startKey,resultKey,maxScore,minMs) {
@@ -85,7 +97,7 @@ service cloud.firestore {
    return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',22,5000) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o));
   }
   function answer(r,o) {
-   let expected=question(o.day,o.index);
+   let expected=dailyQuestion(o);
    let item=r.answers[string(o.index)];
    return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly(['phase','correct','answerAt','updatedAt','outcome','choice','answers','seen'])
     && r.choice is int && r.correct is int && r.answerAt==request.time && r.seen==o.seen.concat([expected[0]])
@@ -130,7 +142,7 @@ service cloud.firestore {
    return o.activeDay is int && p.diff(o).affectedKeys().hasOnly(['total','bestPrize','games','titles','unlocked','wrong','activeDay','lastSettledDay','updatedAt','attendanceDay','attendanceStreak','dailyRewardTotal'])
     && extraRewards(p,o,r) && get(run(uid,o.activeDay)).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay
     && p.total is int && p.total==o.total+r.payout && p.bestPrize==(o.bestPrize>r.payout?o.bestPrize:r.payout) && p.games==o.games+1 && p.titles==titles(p.bestPrize)
-    && p.unlocked is list && p.unlocked.size()<=1011 && p.unlocked.toSet().size()==p.unlocked.size() && p.unlocked.toSet()==o.unlocked.toSet().union(r.seen.toSet())
+    && p.unlocked is list && p.unlocked.size()<=1034 && p.unlocked.toSet().size()==p.unlocked.size() && p.unlocked.toSet()==o.unlocked.toSet().union(r.seen.toSet())
     && p.wrong is list && p.wrong.toSet().size()==p.wrong.size() && p.wrong.toSet()==o.wrong.toSet().union(failed.toSet())
     && getAfter(result(uid,r.day)).data.completedAt==request.time && getAfter(rank(uid)).data.updatedAt==request.time && getAfter(season(uid,r.season)).data.updatedAt==request.time;
   }

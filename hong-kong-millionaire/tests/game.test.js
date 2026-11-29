@@ -1,3 +1,4 @@
+import {DAILY_FEATURE_QUESTIONS} from '../src/daily-feature-questions.js';
 import {visualModes} from '../src/question-view.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,existsSync} from 'node:fs';import {QUESTIONS} from '../src/questions.js';import {COMIC_QUESTIONS} from '../src/comic-questions.js';import {URBAN_QUESTIONS} from '../src/urban-questions.js';import {DAILY_DESIGN_QUESTIONS} from '../src/daily-design-questions.js';import {BANK_VERSION,QUESTION_PLANS} from '../src/game.js';import {questionShareText} from '../src/question-share.js';import {newRun,act,finish,hkDay,dayEnd,questionFor,questionId,challengeNumber,presentation,MODES,PRIZES,insurance,earned,titleFor,remaining,limitMs,audience,removedOptions,livesLeft,shareText,nextProfile,spent} from '../src/game.js';
 const NOW=Date.UTC(2026,10,14,4),DAY=hkDay(NOW);
@@ -27,9 +28,9 @@ test('expanded pools reach every question and never repeat within a daily plan',
  assert.equal(seen.size,QUESTIONS.length);for(const q of URBAN_QUESTIONS)assert(seen.has(q.id));
 });
 test('rules use one question bank and the standard game collections',()=>{
- const rules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');assert(rules.includes('p.unlocked.size()<='+QUESTIONS.length));
+ const rules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');assert(rules.includes('p.unlocked.size()<='+(QUESTIONS.length+DAILY_FEATURE_QUESTIONS.length)));
  assert(rules.includes(BANK_VERSION));for(const pool of QUESTION_PLANS[BANK_VERSION])assert(rules.includes(JSON.stringify(pool.ids)));
- assert(rules.includes('question(o.day,o.index)'));assert(rules.includes('hkm_players'));assert(!/hkm_v4_|hk-2026-11-v[1234]/.test(rules));
+ assert(rules.includes('dailyQuestion(o)'));assert(rules.includes('question(r.day,r.index)'));assert(rules.includes('hkm_players'));assert(!/hkm_v4_|hk-2026-11-v[1234]/.test(rules));
 });
 test('question sharing is deliberate and contains no answer key, explanation, hint or account data',()=>{
  const q={...URBAN_QUESTIONS[7],explanation:'PRIVATE_EXPLANATION',hint:'PRIVATE_HINT',answer:3,uid:'PRIVATE_UID'};

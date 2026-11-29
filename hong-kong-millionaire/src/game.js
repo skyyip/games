@@ -1,3 +1,4 @@
+import {DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion} from './daily-feature-questions.js';
 import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
@@ -9,7 +10,7 @@ export const PRIZES=Object.freeze([1000,2000,3000,4000,8000,10000,20000,30000,40
 export const TITLES=Object.freeze([{id:'ordinary',name:'運氣平平',min:0,note:'香港故事仲有好多，聽日再接再厲。'},{id:'neighbour',name:'街坊地保',min:8000,note:'街頭巷尾嘅香港常識，難唔到你。'},{id:'expert',name:'香港通',min:60000,note:'地理、節慶與文化，你都熟門熟路。'},{id:'peak',name:'太平山神',min:500000,note:'只差一步登頂，你已經站得好高。'},{id:'millionaire',name:'百萬富翁',min:1000000,note:'十五題全中，今晚香港由你話事！'}]);
 export const MODES=Object.freeze(['original','text']);
 export const MODE_NAMES=Object.freeze({original:'香港知識',text:'地膽常識'});
-const byId=new Map(QUESTIONS.map(q=>[q.id,q]));
+const byId=new Map([...QUESTIONS,...DAILY_FEATURE_QUESTIONS].map(q=>[q.id,q]));
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 function stride(size,start){while(gcd(size,start)!==1)start++;return start;}
 function plan(bank){return Object.freeze([1,2,3].map(tier=>{const ids=Object.freeze(bank.filter(q=>q.tier===tier).map(q=>q.id));return Object.freeze({ids,dayStep:stride(ids.length,17),slotStep:stride(ids.length,7)});}));}
@@ -23,7 +24,9 @@ export const challengeNumber=day=>Math.max(1,day-hkDay(Date.UTC(2026,10,25,16))+
 export function hash(text){let h=2166136261;for(const c of String(text))h=Math.imul(h^c.codePointAt(0),16777619);return h>>>0;}
 export function questionId(day,index,version=BANK_VERSION){const tier=Math.floor(index/5),pool=QUESTION_PLANS[version]?.[tier];if(!pool)throw Error('bank-version');const slot=(day*pool.dayStep+(index%5)*pool.slotStep+tier*11)%pool.ids.length;return pool.ids[slot];}
 export const questionById=id=>byId.get(id);
-export function questionFor(run){return byId.get(questionId(run.day,run.index,run.bankVersion));}
+export function questionFor(run){
+ return (run.dailyFeatures&&dailyFeatureQuestion(run.day,run.index))||byId.get(questionId(run.day,run.index,run.bankVersion));
+}
 export function presentation(day,index,version=BANK_VERSION){const q=byId.get(questionId(day,index,version)),mode=chooseVisualMode(q,day,index);return visualSpec(q,mode);}
 export const QUESTION_MS=30000;
 export const isLastTenSeconds=remainingMs=>remainingMs>0&&remainingMs<=10000;

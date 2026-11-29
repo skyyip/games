@@ -108,3 +108,24 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
  position: static;
  margin: 0 0 .8rem;
 }
+
+.photo-note { margin: 0 0 .4rem; color: #586344; font-size: .875rem; }
+.options.photo-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.options.photo-options .option { position: relative; display: grid; min-width: 0; align-content: stretch; padding: .35rem; }
+.photo-options .option img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: cover; border-radius: .3rem; }
+.photo-options .option-letter {
+ position: absolute;
+ z-index: 1;
+ inset: .55rem auto auto .55rem;
+ display: grid;
+ place-items: center;
+ width: 1.55rem;
+ height: 1.55rem;
+ border: 1px solid #243335;
+ border-radius: .3rem;
+ background: #fff5dc;
+ color: #243335;
+ font-weight: 800;
+}
+.photo-options .is-removed span:not(.option-letter) { padding: 1rem .5rem; text-align: center; }
+.answer-photo { display: block; width: min(100%, 330px); max-height: 32dvh; object-fit: contain; margin: .6rem auto; border-radius: .35rem; }
