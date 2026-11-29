@@ -1,15 +1,17 @@
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
-import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_QUESTIONS} from '../src/daily-extras.js';
+import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
 import {PRIZES,BANK_VERSION,QUESTION_PLANS,QUESTION_MS} from '../src/game.js';
-import {LEMON_MS,LEMON_TARGET,LEMON_TOP_TARGET,LEMON_TARGET_VERSION,LEGACY_LEMON_TARGET,LEGACY_LEMON_TOP_TARGET,STREET_WIN} from '../src/checkpoint-bonus.js';
+import {LEMON_RULES,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {COLLECTIONS as C} from '../src/schema.js';
 const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify,answers=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
 const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
 const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
-const eggIndexes=json(EGG_QUESTIONS.map(egg=>egg.index)),eggAnswers=json(EGG_QUESTIONS.map(egg=>egg.answer));
+const eggBank=questions=>json(questions.map(egg=>[egg.index,egg.answer]));
+const lemonVersions=json(Object.keys(LEMON_RULES).map(Number));
+const lemonField=key=>json([0,...Object.values(LEMON_RULES).map(rule=>rule[key])]);
 const ids=choose(pools.map(p=>json(p.ids.join(',')))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
 const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
@@ -64,8 +66,8 @@ service cloud.firestore {
   function cap(index) { return ${QUESTION_MS}; }
   function lemonBonus(r) {
    let taps=r.get('lemonTaps',0);
-   let latest=r.get('lemonTargetVersion',1)==${LEMON_TARGET_VERSION};
-   return taps>=(latest?${LEMON_TOP_TARGET}:${LEGACY_LEMON_TOP_TARGET})?10000:taps>=(latest?${LEMON_TARGET}:${LEGACY_LEMON_TARGET})?5000:0;
+   let version=r.get('lemonTargetVersion',1);
+   return taps>=${lemonField('top')}[version]?10000:taps>=${lemonField('target')}[version]?5000:0;
   }
   function dailyCap(r) {
    return cap(r.index)+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0);
@@ -90,8 +92,9 @@ service cloud.firestore {
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','dailyFeatures','dailyFeatureEdition'])
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
+    && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition==${EGG_EDITION}))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
     && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
@@ -116,19 +119,23 @@ service cloud.firestore {
    let start=o.get(startKey,null);
    return o.index==index && (
     (start==null && changed.hasAny([startKey]) && r[startKey]==request.time && (changed.hasOnly([startKey,'updatedAt'])
-      || (startKey=='lemonStartedAt' && changed.hasOnly([startKey,'lemonTargetVersion','updatedAt']) && r.lemonTargetVersion is int && r.lemonTargetVersion==${LEMON_TARGET_VERSION})))
+      || (startKey=='lemonStartedAt' && changed.hasOnly([startKey,'lemonTargetVersion','updatedAt']) && r.lemonTargetVersion is int && r.lemonTargetVersion in ${lemonVersions})))
     || (changed.hasOnly([resultKey,'updatedAt']) && start is timestamp && request.time>=start+duration.value(minMs,'ms') && o.get(resultKey,null)==null && r[resultKey] is int && r[resultKey]>=0 && r[resultKey]<=maxScore)
    );
   }
-  function eggSlot(day) { return int((day-${EGG_START_DAY}) / ${EGG_INTERVAL})%${EGG_QUESTIONS.length}; }
+  function scheduledEgg(r) {
+   let bank=r.get('eggEdition',1)==${EGG_EDITION}?${eggBank(EXPANDED_EGG_QUESTIONS)}:${eggBank(EGG_QUESTIONS)};
+   return bank[int((r.day-${EGG_START_DAY}) / ${EGG_INTERVAL})%bank.size()];
+  }
   function eggDay(day) { return day>=${EGG_START_DAY} && (day-${EGG_START_DAY})%${EGG_INTERVAL}==0; }
   function eggAnswer(r,o) {
-   return o.get('dailyRewardsEnabled',false) && eggDay(o.day) && o.index==${eggIndexes}[eggSlot(o.day)]
+   return o.get('dailyRewardsEnabled',false) && eggDay(o.day) && o.index==scheduledEgg(o)[0]
     && o.get('eggChoice',-1)==-1 && r.eggChoice is int && r.eggChoice>=0 && r.eggChoice<=3
     && r.diff(o).affectedKeys().hasOnly(['eggChoice','updatedAt']);
   }
   function checkpoint(r,o) {
-   return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',o.get('lemonTargetVersion',1)==${LEMON_TARGET_VERSION}?${LEMON_TOP_TARGET}:${LEGACY_LEMON_TOP_TARGET},${LEMON_MS}) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o));
+   let version=o.get('lemonTargetVersion',1);
+   return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o));
   }
   function answer(r,o) {
    let expected=dailyQuestion(o);
@@ -164,7 +171,7 @@ service cloud.firestore {
   function extraRewards(p,o,r) {
    let streak=attendanceStreak(o,r.day);
    let attendance=streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
-   let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r.day)&&r.get('eggChoice',-1)==${eggAnswers}[eggSlot(r.day)]?${EGG_PRIZE}:0;
+   let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r.day)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?${EGG_PRIZE}:0;
    return r.get('attendanceReward',-1)==-1
     ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)
     : r.attendanceReward is int && r.attendanceReward==attendance && p.attendanceDay is int && p.attendanceDay==r.day

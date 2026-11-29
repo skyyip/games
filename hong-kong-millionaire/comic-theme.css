@@ -52,7 +52,7 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 /* Keep question text accessible while limiting copying during an active challenge. */
 .is-playing :is(.question-copy,#options,#visual-frame,#phone-hint,#audience-chart){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .is-playing #question-image{-webkit-user-drag:none}
-.bonus-rewards{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.bonus-rewards{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:7px 0 10px}
 .bonus-rewards .outline{min-height:44px;text-align:left}
 #bonus-dialog h2{margin:0 0 8px;padding:0}
 #bonus-dialog .bonus-countdown{margin:0;color:#9e392c;font-weight:700}
@@ -104,9 +104,9 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 .egg-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
 .egg-options button { min-height: 44px; }
 .exit-quote, .exit-answer, .result-rewards { font-weight: 750; }
-.attendance-progress { display: flex; align-items: flex-start; gap: .35rem; margin: .25rem 0 0; font-size: .95rem; }
+.attendance-progress { display: flex; align-items: center; gap: .35rem; margin: .25rem 0 0; font-size: .9025rem; }
 .attendance-progress [data-icon] { display: flex; flex: none; }
-.attendance-progress .hk-icon { width: 1.1em; height: 1.1em; margin: .12em 0 0; }
+.attendance-progress .hk-icon { width: 1.1em; height: 1.1em; margin: 0; }
 #arcade-hint-ten-second-alert {
  position: static;
  margin: 0 0 .8rem;

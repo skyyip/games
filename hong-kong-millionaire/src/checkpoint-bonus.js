@@ -1,10 +1,11 @@
-export const LEMON_MS = 5000;
 export const STREET_MS = 10000;
-export const LEMON_TARGET = 20;
-export const LEMON_TOP_TARGET = 30;
-export const LEMON_TARGET_VERSION = 2;
-export const LEGACY_LEMON_TARGET = 15;
-export const LEGACY_LEMON_TOP_TARGET = 22;
+export const LEMON_TARGET_VERSION = 3;
+export const LEMON_RULES = {
+  1:{duration:5000, target:15, top:22},
+  2:{duration:5000, target:20, top:30},
+  3:{duration:10000, target:40, top:60}
+};
+export const {duration:LEMON_MS, target:LEMON_TARGET, top:LEMON_TOP_TARGET} = LEMON_RULES[LEMON_TARGET_VERSION];
 export const STREET_WIN = 15; // The first four cards in each set are genuine.
 
 export function checkpointBonus(run) {
@@ -20,9 +21,9 @@ export function offerBonus(run) {
 }
 
 export function lemonExtraMs(taps, version) {
-  const latest = version === LEMON_TARGET_VERSION;
-  if (taps >= (latest ? LEMON_TOP_TARGET : LEGACY_LEMON_TOP_TARGET)) return 10000;
-  if (taps >= (latest ? LEMON_TARGET : LEGACY_LEMON_TARGET)) return 5000;
+  const {target,top} = LEMON_RULES[version ?? 1];
+  if (taps >= top) return 10000;
+  if (taps >= target) return 5000;
   return 0;
 }
 

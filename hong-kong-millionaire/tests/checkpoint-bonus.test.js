@@ -24,16 +24,17 @@ function playBonus(run,kind,score) {
 }
 
 test('lemon bonus starts at question five and extends just one chosen question', () => {
-  assert.deepEqual([19,20,29,30].map(taps=>lemonExtraMs(taps,LEMON_TARGET_VERSION)),[0,5000,5000,10000]);
+  assert.deepEqual([39,40,59,60].map(taps=>lemonExtraMs(taps,LEMON_TARGET_VERSION)),[0,5000,5000,10000]);
+  assert.deepEqual([19,20,29,30].map(taps=>lemonExtraMs(taps,2)),[0,5000,5000,10000]);
   assert.deepEqual([14,15,21,22].map(taps=>lemonExtraMs(taps)),[0,5000,5000,10000]);
   const checkpoint = reachCheckpoint(5);
   assert.equal(offerBonus(checkpoint),'lemon');
   assert.throws(() => act(checkpoint,{type:'bonus-finish',kind:'lemon',score:30},now),/bonus-unavailable/);
   assert.equal(canUseBonus(next(checkpoint),'time'),false); // Skipping works with legacy runs, too.
-  const failed = playBonus(checkpoint,'lemon',19);
+  const failed = playBonus(checkpoint,'lemon',39);
   assert.equal(canUseBonus(next(failed,now+8000),'time'),false);
-  const won = playBonus(checkpoint,'lemon',30);
-  assert.throws(() => act(won,{type:'bonus-finish',kind:'lemon',score:30},now+8000),/bonus-unavailable/);
+  const won = playBonus(checkpoint,'lemon',60);
+  assert.throws(() => act(won,{type:'bonus-finish',kind:'lemon',score:60},now+8000),/bonus-unavailable/);
   const sixth = next(won,now+8000);
   const used = act(sixth,{type:'bonus-use',kind:'time'},sixth.questionAt+1000);
   assert.equal(used.questionAt,sixth.questionAt);

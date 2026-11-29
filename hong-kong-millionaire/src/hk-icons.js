@@ -7,6 +7,7 @@ const drawings={
  lantern:'<path d="M16 3v4m0 18v4M11 7h10m-10 18h10"/><path d="M10 9q-8 9 0 14h12q8-5 0-14Z" fill="#d97557"/><path d="M13 11q-3 6 0 10m6-10q3 6 0 10"/><circle cx="13" cy="17" r=".8"/><circle cx="19" cy="17" r=".8"/>',
  coin:'<circle cx="16" cy="16" r="10" fill="#e0b258"/><rect x="13" y="13" width="6" height="6" rx="1" fill="#fff2cf"/><path d="M11 7l-3 4m16 9-4 4"/>',
  card:'<path d="m9 6 16 3-3 19L6 25Z" fill="#95bba6"/><path d="m12 12 8 1m-10 7 9 1"/><circle cx="17" cy="16" r="2" fill="#f0be62"/>',
+ lightning:'<path d="M19 4 8 18h7l-2 10 11-14h-7z" fill="#f4cf7c"/>',
  trophy:'<path d="M10 6h12v8q0 8-6 8t-6-8Z" fill="#e0b258"/><path d="M10 8H5q0 10 7 9m10-9h5q0 10-7 9M16 22v4m-6 2h12"/><path d="m14 10 2 1 2-1v4h-4z" fill="#fff2cf"/>',
  star:'<path d="m16 5 3.4 6.9 7.6 1.1-5.5 5.3 1.3 7.6-6.8-3.6-6.8 3.6 1.3-7.6L5 13l7.6-1.1Z" fill="#f4cf7c"/>',
  tick:'<path d="M7 17l6 6L26 9" stroke-width="3.5"/>',
@@ -23,7 +24,7 @@ drawings.sound='<path d="M6 13h5l7-6v18l-7-6H6Z" fill="#e8b46b"/><path d="M22 11
 drawings.silent='<path d="M6 13h5l7-6v18l-7-6H6Z" fill="#e8b46b"/><path d="m23 12 6 8m0-8-6 8"/>';
 drawings.search='<circle cx="14" cy="13" r="8" fill="#b4d2c1"/><path d="m20 19 8 9M10 11q2-3 5-2"/>';
 export function iconSVG(kind='bao'){return '<svg class="hk-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="1" y="1" width="30" height="30" rx="9" fill="'+ICON_PAPER+'"/><g fill="none" stroke="'+ICON_INK+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(drawings[kind]??drawings.bao)+'</g></svg>';}
-const classify=b=>{const known={'account-open':'people','book-open':'book','board-open':'trophy','life-half':'coin','life-phone':'phone','life-audience':'people','arcade-lobby':'back','arcade-retry':'refresh','show-sound-toggle':b.getAttribute('aria-pressed')==='true'?'sound':'silent','sensory-play':'sound','sensory-caption':'book','scratch-step':'search','sensory-scratch-start':'search'};if(known[b.id])return known[b.id];const text=(b.getAttribute('aria-label')??'')+' '+b.textContent;
+const classify=b=>{const known={'account-open':'people','book-open':'book','board-open':'trophy','bonus-time':'lightning','bonus-remove':'lightning','life-half':'coin','life-phone':'phone','life-audience':'people','arcade-lobby':'back','arcade-retry':'refresh','show-sound-toggle':b.getAttribute('aria-pressed')==='true'?'sound':'silent','sensory-play':'sound','sensory-caption':'book','scratch-step':'search','sensory-scratch-start':'search'};if(known[b.id])return known[b.id];const text=(b.getAttribute('aria-label')??'')+' '+b.textContent;
  if(b.classList.contains('close-button'))return 'close';if(/取消|返回|返去|登出|離場|割禾青/.test(text))return 'back';if(/排行|成績|獎金|領取/.test(text))return 'trophy';if(/開房|遊樂場|對戰|熱座|挑戰|開始/.test(text))return 'tram';if(/加入|街坊|觀眾|好友/.test(text))return 'people';if(/電郵|email/i.test(text))return 'letter';if(/重試|核對|同步|重新/.test(text))return 'refresh';if(/朋友|來電/.test(text))return 'phone';if(/確認|確定|保存|收到|明白|套用/.test(text))return 'tick';if(/購買|費|通行|退款/.test(text))return 'coin';if(/收藏|卡|扭蛋|金蛋/.test(text))return 'card';if(/查看|解說|故事|玩法|回顧|稱號/.test(text))return 'book';return 'bao';};
 export function installIcons(){
  const make=kind=>{const holder=document.createElement('template');holder.innerHTML=iconSVG(kind);return holder.content.firstChild;};

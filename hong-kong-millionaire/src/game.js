@@ -2,7 +2,7 @@ import {DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion} from './daily-feature-ques
 import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
-import {canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TARGET_VERSION,LEMON_TOP_TARGET,LEGACY_LEMON_TOP_TARGET} from './checkpoint-bonus.js';
+import {canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TARGET_VERSION,LEMON_RULES} from './checkpoint-bonus.js';
 export const BANK_VERSION='hk-2026-11';
 export const SUPPORTED_BANK_VERSIONS=Object.freeze([BANK_VERSION]);
 export const DAY_MS=86400000,HK_OFFSET=28800000;
@@ -60,7 +60,7 @@ export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  }
  if(action.type==='bonus-finish'){
   const {kind,score}=action,key=kind==='lemon'?'lemonTaps':'streetSelection';
-  const maxScore=kind==='lemon'?(run.lemonTargetVersion===LEMON_TARGET_VERSION?LEMON_TOP_TARGET:LEGACY_LEMON_TOP_TARGET):63;
+  const maxScore=kind==='lemon'?LEMON_RULES[run.lemonTargetVersion??1].top:63;
   if(!kind||checkpointBonus(run)!==kind||run[`${kind}StartedAt`]==null||run[key]!=null||!Number.isInteger(score)||score<0||score>maxScore)throw Error('bonus-unavailable');
   return {...run,[key]:score,updatedAt:now};
  }

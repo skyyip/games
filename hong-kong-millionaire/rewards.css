@@ -137,8 +137,9 @@ button.close-button>.hk-icon{display:block;flex:none;margin:0;transform:none}
 
 .gacha-draw{display:flex;align-items:center;justify-content:center;gap:0}@media(max-width:560px){.gacha-draw{display:grid;justify-items:center;align-content:center;gap:0}.gacha-draw>.hk-icon{display:none}.gacha-draw>span{white-space:nowrap}}
 
-.prefix-label,.identity-preview .achievement-label{display:inline-block;vertical-align:middle;max-width:100%;padding:2px 7px;border:1px solid #ad8736;border-radius:5px;background:#ffe36b;color:#523019;font:700 14px/1.1 var(--body);margin-left:2px;letter-spacing:0;overflow-wrap:anywhere}
-.prefix-label{font-size:12.6px}
+.prefix-label,.achievement-label{display:inline-block;vertical-align:middle;max-width:100%;padding:2px 7px;border:1px solid #ad8736;border-radius:5px;background:#ffe36b;color:#523019;font:700 12.6px/1.1 var(--body);margin-left:2px;letter-spacing:0;overflow-wrap:anywhere}
+.achievement-label{border-color:#24517e;background:#316598;color:#fff}
+.title-collection .title-pill.unlocked{border:0;background:transparent;padding:0}
 .player-titles{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font-size:13px;font-weight:700}
 .player-titles .prefix-label{margin-left:0}
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {act, insurance, newRun, questionFor} from '../src/game.js';
-import {ATTENDANCE_PRIZE, EGG_PRIZE, EGG_START_DAY, dailyRewards, eggPrize, eggQuestion, exitQuote, offeredEgg} from '../src/daily-extras.js';
+import {ATTENDANCE_PRIZE, EGG_EDITION, EGG_PRIZE, EGG_START_DAY, dailyRewards, eggPrize, eggQuestion, exitQuote, offeredEgg} from '../src/daily-extras.js';
 import {walletBalance} from '../src/economy.js';
 
 test('full attendance pays every five consecutive settled Hong Kong days and gaps restart the count',()=>{
@@ -21,6 +21,11 @@ test('an optional egg is offered once on its scheduled question and pays indepen
   assert.equal(eggQuestion(EGG_START_DAY-4),null);
   assert.equal(eggQuestion(EGG_START_DAY+1),null);
   assert.deepEqual([0,2,4,6].map(offset=>eggQuestion(EGG_START_DAY+offset).index),[2,6,11,2]);
+  const expanded=Array.from({length:9},(_,i)=>eggQuestion(EGG_START_DAY+2*i,EGG_EDITION));
+  assert.equal(new Set(expanded.map(q=>q.question)).size,9);
+  assert.equal(eggQuestion(EGG_START_DAY+18,EGG_EDITION),expanded[0]);
+  assert.equal(eggQuestion(EGG_START_DAY+7,EGG_EDITION),null);
+  assert.equal(eggPrize({day:EGG_START_DAY+6,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:expanded[3].answer}),EGG_PRIZE);
   const day=EGG_START_DAY,now=day*86400000;
   let run={...newRun(day,now,'test'),dailyRewardsEnabled:true};
   const egg=eggQuestion(day);

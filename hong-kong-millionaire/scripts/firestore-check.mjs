@@ -5,8 +5,8 @@ import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,collection,getDocs,query,limit} from 'firebase/firestore';
 import {newRun,act,questionFor,hkDay,spent,nextProfile,livesLeft,questionLimit,QUESTION_MS} from '../src/game.js';
-import {dailyRewards, eggQuestion, eggPrize} from '../src/daily-extras.js';
-import {LEMON_TARGET_VERSION,LEMON_TOP_TARGET,STREET_WIN} from '../src/checkpoint-bonus.js';
+import {dailyRewards, eggQuestion, eggPrize, EGG_EDITION} from '../src/daily-extras.js';
+import {LEMON_MS,LEMON_TARGET_VERSION,LEMON_TOP_TARGET,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {normalizeRun,transitionPatch} from '../src/cloud-transition.js';
 import {COLLECTIONS as C} from '../src/schema.js';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Run with firebase emulators:exec; no production access.');
@@ -16,7 +16,7 @@ let checks=0;
 async function begin(uid,rewardAware=false,featured=false){
  const db=env.authenticatedContext(uid).firestore(),day=hkDay(),pRef=doc(db,C.players,uid),rRef=doc(db,C.players,uid,'runs',String(day)),stamp=serverTimestamp();
  await assertSucceeds(setDoc(pRef,{uid,displayName:'規則測試街坊',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:null,lastSettledDay:null,createdAt:stamp,updatedAt:stamp}));checks++;
- const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,...(rewardAware?{dailyRewardsEnabled:true}:{}),...(featured?{dailyFeatures:true}:{}),...(typeof featured==='number'?{dailyFeatureEdition:featured}:{}),startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
+ const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,...(rewardAware?{dailyRewardsEnabled:true,eggEdition:EGG_EDITION}:{}),...(featured?{dailyFeatures:true}:{}),...(typeof featured==='number'?{dailyFeatureEdition:featured}:{}),startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
  return {uid,db,day,pRef,rRef};
 }
 async function raw(a){return (await getDoc(a.rRef)).data();}
@@ -82,7 +82,7 @@ try{
    await move(bonus,{type:'bonus-start',kind:'lemon'});
    assert.equal((await raw(bonus)).lemonTargetVersion,LEMON_TARGET_VERSION);checks++;
    await assertFails(bonusWrite({lemonTaps:LEMON_TOP_TARGET}));checks++;
-   await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),C.players,bonus.uid,'runs',String(bonus.day)),{lemonStartedAt:Timestamp.fromMillis(Date.now()-5100)}));
+   await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),C.players,bonus.uid,'runs',String(bonus.day)),{lemonStartedAt:Timestamp.fromMillis(Date.now()-LEMON_MS-100)}));
    await assertFails(bonusWrite({lemonTaps:LEMON_TOP_TARGET+1}));checks++;
    await move(bonus,{type:'bonus-finish',kind:'lemon',score:LEMON_TOP_TARGET});
    await assertFails(bonusWrite({lemonTaps:15}));checks++;
@@ -125,7 +125,7 @@ try{
  }
  // New clients settle signed-in attendance and optional egg rewards in the same batch as daily results.
  const extra=await begin('rules-daily-extras',true);
- const egg=eggQuestion(extra.day);
+ const egg=eggQuestion(extra.day,EGG_EDITION);
  await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),C.players,extra.uid),{attendanceDay:extra.day-1,attendanceStreak:4,dailyRewardTotal:1000}));
  await assertFails(updateDoc(extra.pRef,{dailyRewardTotal:999999,updatedAt:serverTimestamp()}));checks++;
  await assertFails(updateDoc(extra.rRef,{eggChoice:0,updatedAt:serverTimestamp()}));checks++;

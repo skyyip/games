@@ -6,7 +6,19 @@ import {titleFor} from './game.js';
 const money=n=>'$'+Number(n).toLocaleString('en-HK');
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node;};
 export function prefixLabel(id){const prefix=SERIES.find(s=>s.id===id)?.prefix;return prefix?el('span',prefix,'prefix-label'):null;}
-export function renderPrefixedTitle(target,wallet,title){target.replaceChildren();const label=unlockedPrefixes(wallet).some(s=>s.id===wallet?.prefix)?prefixLabel(wallet.prefix):null;if(label)target.append(label,' ');target.append(el('span',title,'achievement-label'));}
+export function achievementLabel(title,uid,loadWins){
+ const label=el('span',title,'achievement-label');
+ if(title==='百萬富翁'&&uid&&loadWins){
+  void loadWins(uid).then(wins=>{if(wins>0)label.textContent=`百萬富翁新 x${wins}`;}).catch(()=>{});
+ }
+ return label;
+}
+export function renderPrefixedTitle(target,wallet,title,uid,loadWins){
+ target.replaceChildren();
+ const prefix=unlockedPrefixes(wallet).some(s=>s.id===wallet?.prefix)?prefixLabel(wallet.prefix):null;
+ if(prefix)target.append(prefix,' ');
+ target.append(achievementLabel(title,uid,loadWins));
+}
 export function cultureCardImage(card){if(card.hidden)return ART['legend-atlas-'+card.atlas+'.webp'];return ART['card-'+card.id+'.webp']??ART['card-'+card.id+'.svg']??ART[['streets','harbour'].includes(card.series)?'collection-streets-harbour.webp':'collection-'+card.series+'.webp'];}
 export function cultureCardCrop(card){if(card.hidden)return {column:card.panel%2,row:Math.floor(card.panel/2),columns:2,rows:2};if(ART['card-'+card.id+'.webp']||ART['card-'+card.id+'.svg'])return {column:0,row:0,columns:1,rows:1};const index=CULTURE_CARDS.filter(c=>c.series===card.series).findIndex(c=>c.id===card.id);const modern=['streets','harbour'].includes(card.series),slot=index+(card.series==='harbour'?6:0),columns=modern?4:2;return {column:slot%columns,row:Math.floor(slot/columns),columns,rows:3};}
 export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{},onArcade=()=>{}}){
@@ -76,7 +88,7 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    if(foilObserver)for(const face of list.querySelectorAll('.culture-tile.owned .foil')){face.classList.add('foil-deferred');foilObserver.observe(face);}
   }else if(tab==='market'){market.render(list);
   }else if(tab==='gear'){
-   const preview=el('div','','identity-preview'),avatar=el('span',(getProfile()?.displayName??'香港')[0],'profile-avatar '+w.frame);const title=el('strong');renderPrefixedTitle(title,w,titleFor(getProfile()?.bestPrize??0).name);avatar.setAttribute('translate','no');preview.append(avatar,title);list.append(preview,filters('gear',[{id:'frame',name:'頭像邊框'},{id:'theme',name:'香港主題'},{id:'exit',name:'離場動畫'}],gearFilter));list.querySelector('.gear-filters').scrollLeft=gearScroll;
+   const preview=el('div','','identity-preview'),avatar=el('span',(getProfile()?.displayName??'香港')[0],'profile-avatar '+w.frame);const title=el('strong');renderPrefixedTitle(title,w,titleFor(getProfile()?.bestPrize??0).name,uid,cloud.millionaireWins);avatar.setAttribute('translate','no');preview.append(avatar,title);list.append(preview,filters('gear',[{id:'frame',name:'頭像邊框'},{id:'theme',name:'香港主題'},{id:'exit',name:'離場動畫'}],gearFilter));list.querySelector('.gear-filters').scrollLeft=gearScroll;
    const grid=el('div','','reward-grid gear-grid');let previousKind='';for(const g of DISPLAY_GEAR.filter(g=>gearFilter==='all'||g.kind===gearFilter)){if(g.kind!==previousKind){if(gearFilter==='all')grid.append(el('h3',{frame:'頭像邊框',theme:'香港主題',exit:'離場動畫'}[g.kind],'gear-section-title'));previousKind=g.kind;}const owned=g.unlockOnly?legendComplete(w):w.owned.includes(g.id),active=w[g.kind]===g.id,box=tile(g.name,g.description),demo=el('div',g.kind==='frame'?'港':'',g.kind==='frame'?'profile-avatar gear-preview '+g.id:'theme-preview '+g.id);if(g.kind!=='frame'&&!g.unlockOnly){const image=new Image();const index=['theme-cafe','theme-ink','theme-harbour','theme-tram','theme-lantern','theme-porcelain'].indexOf(g.id);image.src=g.kind==='theme'?(index>=0?ART['theme-panels.webp']:ART[g.id+'.webp']):ART[g.id+'.webp'];if(g.kind==='theme'&&index<0)demo.classList.add('theme-single');if(g.kind==='theme'&&index>=0){demo.classList.add('theme-atlas');image.style.left=(-(index%2)*100)+'%';image.style.top=(-Math.floor(index/2)*100)+'%';}image.alt=g.name+'原創插畫';image.loading='lazy';image.decoding='async';demo.append(image);}box.dataset.gearId=g.id;box.dataset.gearKind=g.kind;box.dataset.gearPrice=g.price??0;box.prepend(demo);box.append(el('strong',owned?'已擁有':g.unlockOnly?'集齊 20 款隱藏典藏':money(g.price),'reward-price'),button(owned?(active?'使用中，按此還原':'套用'):g.unlockOnly?'尚未解鎖':'購買',()=>request(owned?{type:'equip',slot:g.kind,id:active?(g.kind==='frame'?'none':'default'):g.id}:{type:'buy',id:g.id},owned?'更新展示設定？':'購買'+g.name+'？',owned?0:g.price),!owned&&(g.unlockOnly||state.balance<g.price)));grid.append(box);}list.append(grid);
   }
  }
