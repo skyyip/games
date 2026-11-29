@@ -41,17 +41,17 @@ service cloud.firestore {
   function prize(n) { return n==0?0:[1000,2000,3000,4000,8000,10000,20000,30000,40000,60000,80000,150000,250000,500000,1000000][n-1]; }
   function floorPrize(n) { return n>=10?60000:n>=5?8000:0; }
   function titles(n) { return n>=1000000?['ordinary','neighbour','expert','peak','millionaire']:n>=500000?['ordinary','neighbour','expert','peak']:n>=60000?['ordinary','neighbour','expert']:n>=8000?['ordinary','neighbour']:['ordinary']; }
-  function cap(index) { return 30000; }
+  function cap() { return 30000; }
   function lemonBonus(r) {
    let taps=r.get('lemonTaps',0);
    let version=r.get('lemonTargetVersion',1);
    return taps>=[0,22,30,60][version]?10000:taps>=[0,15,20,40][version]?5000:0;
   }
   function dailyCap(r) {
-   return cap(r.index)+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0);
+   return cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0);
   }
   function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(dailyCap(r)+2000,'ms'); }
-  function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap(r.index)?cap(r.index):ms; }
+  function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap()?cap():ms; }
   function dailyElapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); let limit=dailyCap(r); return ms>limit?limit:ms; }
   function lifeLeft(r) { return (r.halfFor==-1?1:0)+(r.phoneFor==-1?1:0)+(r.audienceFor==-1?1:0); }
   function nameValid(name) { return name is string && name.size()>=2 && name.size()<=20; }
@@ -422,7 +422,7 @@ service cloud.firestore {
    return r.kind=='room'?(r.topic=='all'?question(r.seed,r.index<3?r.index:r.index<7?r.index+2:r.index+3):rsRoomQuestion(r.seed,r.index,r.topic))
     :r.kind=='retry'?rsRetryQuestion(r):question(r.seed,r.index);
   }
-  function rsTimely(r){return (r.get('roomMode','live')!='async'||request.time<r.deadlineAt)&&(r.kind=='room'||r.day==today())&&request.time>=r.questionAt&&request.time<=r.questionAt+duration.value(cap(r.index)+2000,'ms');}
+  function rsTimely(r){return (r.get('roomMode','live')!='async'||request.time<r.deadlineAt)&&(r.kind=='room'||r.day==today())&&request.time>=r.questionAt&&request.time<=r.questionAt+duration.value(cap()+2000,'ms');}
   function rsCreate(r,uid,id,roomId){
    let w=getAfter(rwPath(uid)).data;
    return r.keys().hasOnly(['id','uid','kind','seed','topic','room','bankVersion','day','count','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','outcome','choice','halfFor','phoneFor','audienceFor','answers','seen','payout','credit','credited','reason','updatedAt','roomMode','deadlineAt'])
@@ -447,7 +447,7 @@ service cloud.firestore {
     &&r.choice is int&&r.correct is int&&r.answerAt==request.time&&r.seen==o.seen.concat([expected[0]])&&r.answers.size()==o.answers.size()+1&&r.answers.diff(o.answers).affectedKeys().hasOnly([string(o.index)])
     &&item.keys().hasOnly(['qid','choice','outcome','startedAt','answeredAt'])&&item.qid==expected[0]&&item.choice==r.choice&&item.outcome==r.outcome&&item.startedAt==o.questionAt&&item.answeredAt==request.time
     &&((r.choice>=0&&r.choice<=3&&rsTimely(o)&&r.outcome==(r.choice==expected[1]?'correct':'wrong')&&r.correct==o.correct+(r.outcome=='correct'?1:0))
-     ||(r.choice==-1&&r.correct==o.correct&&((r.outcome=='walk'&&rsTimely(o))||(r.outcome=='timeout'&&((o.kind!='room'&&o.day!=today())||(o.get('roomMode','live')=='async'&&request.time>=o.deadlineAt)||request.time>=o.questionAt+duration.value(cap(o.index),'ms'))))));
+     ||(r.choice==-1&&r.correct==o.correct&&((r.outcome=='walk'&&rsTimely(o))||(r.outcome=='timeout'&&((o.kind!='room'&&o.day!=today())||(o.get('roomMode','live')=='async'&&request.time>=o.deadlineAt)||request.time>=o.questionAt+duration.value(cap(),'ms'))))));
   }
   function rsAdvance(r,o){
    return o.index<o.count-1&&(o.kind=='room'?o.outcome!='walk':(o.outcome=='correct'&&o.day==today()))

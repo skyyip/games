@@ -63,17 +63,17 @@ service cloud.firestore {
   function prize(n) { return n==0?0:${json(PRIZES)}[n-1]; }
   function floorPrize(n) { return n>=10?60000:n>=5?8000:0; }
   function titles(n) { return n>=1000000?['ordinary','neighbour','expert','peak','millionaire']:n>=500000?['ordinary','neighbour','expert','peak']:n>=60000?['ordinary','neighbour','expert']:n>=8000?['ordinary','neighbour']:['ordinary']; }
-  function cap(index) { return ${QUESTION_MS}; }
+  function cap() { return ${QUESTION_MS}; }
   function lemonBonus(r) {
    let taps=r.get('lemonTaps',0);
    let version=r.get('lemonTargetVersion',1);
    return taps>=${lemonField('top')}[version]?10000:taps>=${lemonField('target')}[version]?5000:0;
   }
   function dailyCap(r) {
-   return cap(r.index)+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0);
+   return cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0);
   }
   function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(dailyCap(r)+2000,'ms'); }
-  function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap(r.index)?cap(r.index):ms; }
+  function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap()?cap():ms; }
   function dailyElapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); let limit=dailyCap(r); return ms>limit?limit:ms; }
   function lifeLeft(r) { return (r.halfFor==-1?1:0)+(r.phoneFor==-1?1:0)+(r.audienceFor==-1?1:0); }
   function nameValid(name) { return name is string && name.size()>=2 && name.size()<=20; }

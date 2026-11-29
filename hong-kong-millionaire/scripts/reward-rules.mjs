@@ -162,7 +162,7 @@ export function rewardRules(){
    return r.kind=='room'?(r.topic=='all'?question(r.seed,r.index<3?r.index:r.index<7?r.index+2:r.index+3):rsRoomQuestion(r.seed,r.index,r.topic))
     :r.kind=='retry'?rsRetryQuestion(r):question(r.seed,r.index);
   }
-  function rsTimely(r){return (r.get('roomMode','live')!='async'||request.time<r.deadlineAt)&&(r.kind=='room'||r.day==today())&&request.time>=r.questionAt&&request.time<=r.questionAt+duration.value(cap(r.index)+2000,'ms');}
+  function rsTimely(r){return (r.get('roomMode','live')!='async'||request.time<r.deadlineAt)&&(r.kind=='room'||r.day==today())&&request.time>=r.questionAt&&request.time<=r.questionAt+duration.value(cap()+2000,'ms');}
   function rsCreate(r,uid,id,roomId){
    let w=getAfter(rwPath(uid)).data;
    return r.keys().hasOnly(['id','uid','kind','seed','topic','room','bankVersion','day','count','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','outcome','choice','halfFor','phoneFor','audienceFor','answers','seen','payout','credit','credited','reason','updatedAt','roomMode','deadlineAt'])
@@ -187,7 +187,7 @@ export function rewardRules(){
     &&r.choice is int&&r.correct is int&&r.answerAt==request.time&&r.seen==o.seen.concat([expected[0]])&&r.answers.size()==o.answers.size()+1&&r.answers.diff(o.answers).affectedKeys().hasOnly([string(o.index)])
     &&item.keys().hasOnly(['qid','choice','outcome','startedAt','answeredAt'])&&item.qid==expected[0]&&item.choice==r.choice&&item.outcome==r.outcome&&item.startedAt==o.questionAt&&item.answeredAt==request.time
     &&((r.choice>=0&&r.choice<=3&&rsTimely(o)&&r.outcome==(r.choice==expected[1]?'correct':'wrong')&&r.correct==o.correct+(r.outcome=='correct'?1:0))
-     ||(r.choice==-1&&r.correct==o.correct&&((r.outcome=='walk'&&rsTimely(o))||(r.outcome=='timeout'&&((o.kind!='room'&&o.day!=today())||(o.get('roomMode','live')=='async'&&request.time>=o.deadlineAt)||request.time>=o.questionAt+duration.value(cap(o.index),'ms'))))));
+     ||(r.choice==-1&&r.correct==o.correct&&((r.outcome=='walk'&&rsTimely(o))||(r.outcome=='timeout'&&((o.kind!='room'&&o.day!=today())||(o.get('roomMode','live')=='async'&&request.time>=o.deadlineAt)||request.time>=o.questionAt+duration.value(cap(),'ms'))))));
   }
   function rsAdvance(r,o){
    return o.index<o.count-1&&(o.kind=='room'?o.outcome!='walk':(o.outcome=='correct'&&o.day==today()))
