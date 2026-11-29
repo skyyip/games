@@ -6,7 +6,7 @@ import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/ru
 import {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,collection,getDocs,query,limit} from 'firebase/firestore';
 import {newRun,act,questionFor,hkDay,spent,nextProfile,livesLeft,questionLimit,QUESTION_MS} from '../src/game.js';
 import {dailyRewards, eggQuestion, eggPrize} from '../src/daily-extras.js';
-import {STREET_WIN} from '../src/checkpoint-bonus.js';
+import {LEMON_TARGET_VERSION,LEMON_TOP_TARGET,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {normalizeRun,transitionPatch} from '../src/cloud-transition.js';
 import {COLLECTIONS as C} from '../src/schema.js';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Run with firebase emulators:exec; no production access.');
@@ -78,11 +78,13 @@ try{
   }
   checkpoint=await move(bonus,{type:'answer',choice:questionFor(checkpoint).answer});
   if(i===4){
-   await assertFails(bonusWrite({lemonTaps:22}));checks++;
+   await assertFails(bonusWrite({lemonTaps:LEMON_TOP_TARGET}));checks++;
    await move(bonus,{type:'bonus-start',kind:'lemon'});
-   await assertFails(bonusWrite({lemonTaps:22}));checks++;
+   assert.equal((await raw(bonus)).lemonTargetVersion,LEMON_TARGET_VERSION);checks++;
+   await assertFails(bonusWrite({lemonTaps:LEMON_TOP_TARGET}));checks++;
    await env.withSecurityRulesDisabled(async ctx=>updateDoc(doc(ctx.firestore(),C.players,bonus.uid,'runs',String(bonus.day)),{lemonStartedAt:Timestamp.fromMillis(Date.now()-5100)}));
-   await move(bonus,{type:'bonus-finish',kind:'lemon',score:22});
+   await assertFails(bonusWrite({lemonTaps:LEMON_TOP_TARGET+1}));checks++;
+   await move(bonus,{type:'bonus-finish',kind:'lemon',score:LEMON_TOP_TARGET});
    await assertFails(bonusWrite({lemonTaps:15}));checks++;
   }
   if(i===9){

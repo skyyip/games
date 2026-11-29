@@ -50,7 +50,7 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 /* Keep question text accessible while limiting copying during an active challenge. */
-.is-playing :is(.question-copy,#options,#visual-frame,#answer-dialog-title,#phone-hint,#audience-chart){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.is-playing :is(.question-copy,#options,#visual-frame,#phone-hint,#audience-chart){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .is-playing #question-image{-webkit-user-drag:none}
 .bonus-rewards{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .bonus-rewards .outline{min-height:44px;text-align:left}
@@ -58,11 +58,12 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 #bonus-dialog .bonus-countdown{margin:0;color:#9e392c;font-weight:700}
 #bonus-clock{font-size:1.4em;font-variant-numeric:tabular-nums}
 #bonus-play{text-align:center}
-#bonus-tea{display:grid;justify-items:center;gap:5px;margin:6px auto 8px;padding:8px 20px;border:2px solid #6f562a;border-radius:12px;background:#f9edc8;color:#543a20;font:inherit;font-weight:700;touch-action:manipulation;user-select:none;cursor:pointer}
-.bonus-glass{position:relative;display:grid;place-items:center;width:58px;height:68px;border:2px solid #79502f;border-top:4px solid #f1dfb9;border-radius:5px 5px 14px 14px;background:linear-gradient(180deg,#fff6db 0 20%,#ac5625 21% 100%);box-shadow:inset 7px 0 #fff3cb45}
+#bonus-tea{display:grid;justify-items:center;gap:8px;width:min(100%,248px);min-height:142px;margin:6px auto 12px;padding:12px 20px;border:2px solid #6f562a;border-radius:12px;background:#f9edc8;color:#543a20;font:inherit;font-weight:700;touch-action:manipulation;user-select:none;cursor:pointer}
+.bonus-glass{position:relative;display:grid;place-items:center;width:76px;height:89px;border:2px solid #79502f;border-top:4px solid #f1dfb9;border-radius:5px 5px 14px 14px;background:linear-gradient(180deg,#fff6db 0 20%,#ac5625 21% 100%);box-shadow:inset 7px 0 #fff3cb45}
 .bonus-glass::before,.bonus-glass::after{content:'';position:absolute;top:8px;left:8px;width:11px;height:11px;border:1px solid #fff8dc;border-radius:3px;background:#fff3cb85;transform:rotate(18deg)}
 .bonus-glass::after{top:9px;left:auto;right:9px;transform:rotate(-23deg)}
-.bonus-lemon{width:35px;height:35px;border:3px solid #ffcf57;border-radius:50%;background:repeating-conic-gradient(#ffea87 0deg 5deg,#ffe05c 5deg 60deg);box-shadow:1px 2px 0 #71421c}
+.bonus-lemon{width:44px;height:44px;border:3px solid #ffcf57;border-radius:50%;background:repeating-conic-gradient(#ffea87 0deg 5deg,#ffe05c 5deg 60deg);box-shadow:1px 2px 0 #71421c}
+@media(prefers-reduced-motion:no-preference){.bonus-lemon{transition:transform .18s ease-out}}
 #bonus-tea[data-reward='5000'] .bonus-lemon{transform:scale(.83) rotate(-15deg)}
 #bonus-tea[data-reward='10000'] .bonus-lemon{transform:scale(.65) rotate(-35deg)}
 #bonus-tea:active{box-shadow:inset 0 2px 0 #b89959}
@@ -103,8 +104,10 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 .egg-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
 .egg-options button { min-height: 44px; }
 .exit-quote, .exit-answer, .result-rewards { font-weight: 750; }
-.attendance-progress { margin: .25rem 0 0; font-size: .95rem; }
-#confirm-ten-second-alert, #arcade-hint-ten-second-alert {
+.attendance-progress { display: flex; align-items: flex-start; gap: .35rem; margin: .25rem 0 0; font-size: .95rem; }
+.attendance-progress [data-icon] { display: flex; flex: none; }
+.attendance-progress .hk-icon { width: 1.1em; height: 1.1em; margin: .12em 0 0; }
+#arcade-hint-ten-second-alert {
  position: static;
  margin: 0 0 .8rem;
 }
@@ -128,4 +131,3 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
  font-weight: 800;
 }
 .photo-options .is-removed span:not(.option-letter) { padding: 1rem .5rem; text-align: center; }
-.answer-photo { display: block; width: min(100%, 330px); max-height: 32dvh; object-fit: contain; margin: .6rem auto; border-radius: .35rem; }

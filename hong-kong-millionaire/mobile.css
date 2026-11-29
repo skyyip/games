@@ -116,3 +116,31 @@
 .my-hong-kong-account{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
 .my-hong-kong-player{min-width:0;overflow-wrap:anywhere}.my-hong-kong-account>.outline{width:auto;flex:none;margin:0;min-height:44px}
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){.site-header nav,.is-playing .site-header nav{grid-template-columns:repeat(2,minmax(0,1fr))}.is-playing .site-header .nav-button{min-height:44px}.is-playing .site-header{height:auto;min-height:54px}.is-playing #main{min-height:calc(100dvh - 54px)}#account-open{gap:5px}#account-open .header-account-copy{max-width:calc(100% - 42px)}}
+
+/* Daily answer controls and typography shared across viewport sizes. */
+.answer-choices{min-width:0}
+#confirm-answer{margin-top:10px}
+#options .option[aria-pressed="true"]{background:#2f6048;color:#fff7dd;border-color:#224a36;box-shadow:inset 0 0 0 2px #e9c86a}
+#options .option[aria-pressed="true"] .option-letter{color:inherit}
+#reveal{--reveal-action-size:14px;--egg-prompt-size:14px}
+#reveal .reveal-actions{display:grid;gap:12px}
+#reveal .reveal-actions>button{margin:0}
+#next-question{font-size:calc(var(--reveal-action-size) * 1.15)}
+#reveal.has-bonus-offer :is(#bonus-open,#next-question),#egg-options button{font-size:calc(var(--reveal-action-size) * 1.1)}
+#egg-prompt{font-size:calc(var(--egg-prompt-size) * 1.1);font-weight:700}
+#walk{font-size:10.2px}
+
+@media(width > 700px) and (pointer:fine),(width > 1024px){
+ .collection-dialog .market-controls>button[data-market-view]{font-size:14.4039px}
+ #options:not(.photo-options) .option>span:last-child,.arcade-options .answer-text{font-size:1.1em}
+}
+@media(max-height:500px) and (min-width:701px){
+ .is-playing .answer-choices{grid-column:2;grid-row:4}
+ #confirm-answer{min-height:34px;margin-top:4px;padding:4px;font-size:12px}
+ #reveal{--reveal-action-size:11px;--egg-prompt-size:11px}
+ #walk{font-size:9.35px}
+}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){
+ #reveal{--reveal-action-size:12px;--egg-prompt-size:13.5px}
+ #walk{font-size:13.6px}
+}

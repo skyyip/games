@@ -53,5 +53,14 @@ export function errorText(error){const code=error?.code||error?.message||'';retu
 function featureCall(name){return async(...args)=>{const c=await database(),uid=uidOf(c);if(['wallet','createRoom','joinRoom'].includes(name))await account();return (await import('./features-cloud.js'))[name](c,uid,...args);};}
 export const wallet=featureCall('wallet'),shop=featureCall('shop'),purchaseStatus=featureCall('purchaseStatus'),activeSession=featureCall('activeSession'),getSession=featureCall('getSession'),syncSessionClock=featureCall('syncSessionClock'),resumeSession=featureCall('resumeSession'),watchSession=featureCall('watchSession'),startSession=featureCall('startSession'),moveSession=featureCall('moveSession'),settleSession=featureCall('settleSession'),createRoom=featureCall('createRoom'),getRoom=featureCall('getRoom'),joinRoom=featureCall('joinRoom'),startRoom=featureCall('startRoom'),cancelRoom=featureCall('cancelRoom'),watchRoom=featureCall('watchRoom'),finaliseRoom=featureCall('finaliseRoom'),claimRoom=featureCall('claimRoom'),myRooms=featureCall('myRooms');
 export async function publicStyles(uids){return (await import('./features-cloud.js')).publicStyles(await database(),uids);}
+export async function publicBestPrizes(uids){
+ const c=await database(),ids=[...new Set(uids)],rankings=c.collection(c.db,COLLECTIONS.rankings);
+ const pages=[];
+ for(let i=0;i<ids.length;i+=30){
+  pages.push(c.getDocs(c.query(rankings,c.where(c.documentId(),'in',ids.slice(i,i+30)),c.limit(30))));
+ }
+ const results=await Promise.allSettled(pages);
+ return Object.fromEntries(results.flatMap(result=>result.status==='fulfilled'?result.value.docs.map(doc=>[doc.id,doc.data().bestPrize]):[]));
+}
 
 export const marketAction=featureCall('marketAction'),marketStatus=featureCall('marketStatus'),marketListings=featureCall('marketListings'),marketHistory=featureCall('marketHistory'),marketRemove=featureCall('marketRemove');

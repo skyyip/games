@@ -45,7 +45,10 @@ export async function purchaseStatus(c,uid,action){
  const day=Number.isInteger(action.day)?action.day:hkDay(),owned=action.type==='pass'?saved.pass===weekendKey(day):action.type==='retry-ticket'&&saved.retryBoughtDay===day;
  return {profile,wallet:saved,balance:walletBalance(profile,saved),confirmed:!!paid||owned,outcome:paid?.item};
 }
-export async function publicStyles(c,uids){return Object.fromEntries(await Promise.all([...new Set(uids)].slice(0,20).map(async uid=>[uid,data(await c.getDoc(c.doc(c.db,FEATURE_COLLECTIONS.styles,uid)))])));}
+export async function publicStyles(c,uids){
+ const ids=[...new Set(uids)],results=await Promise.allSettled(ids.map(uid=>c.getDoc(c.doc(c.db,FEATURE_COLLECTIONS.styles,uid))));
+ return Object.fromEntries(results.flatMap((result,i)=>result.status==='fulfilled'?[[ids[i],data(result.value)]]:[]));
+}
 export async function getSession(c,uid,descriptor){return normalizeRun(data(await readServer(c,sessionRef(c,uid,descriptor))));}
 export function watchSession(c,uid,descriptor,callback,onError){return c.onSnapshot(sessionRef(c,uid,descriptor),{includeMetadataChanges:true},snap=>{if(!snap.metadata.hasPendingWrites)callback(normalizeRun(data(snap)));},onError);}
 export async function activeSession(c,uid){

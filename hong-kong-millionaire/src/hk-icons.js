@@ -8,6 +8,7 @@ const drawings={
  coin:'<circle cx="16" cy="16" r="10" fill="#e0b258"/><rect x="13" y="13" width="6" height="6" rx="1" fill="#fff2cf"/><path d="M11 7l-3 4m16 9-4 4"/>',
  card:'<path d="m9 6 16 3-3 19L6 25Z" fill="#95bba6"/><path d="m12 12 8 1m-10 7 9 1"/><circle cx="17" cy="16" r="2" fill="#f0be62"/>',
  trophy:'<path d="M10 6h12v8q0 8-6 8t-6-8Z" fill="#e0b258"/><path d="M10 8H5q0 10 7 9m10-9h5q0 10-7 9M16 22v4m-6 2h12"/><path d="m14 10 2 1 2-1v4h-4z" fill="#fff2cf"/>',
+ star:'<path d="m16 5 3.4 6.9 7.6 1.1-5.5 5.3 1.3 7.6-6.8-3.6-6.8 3.6 1.3-7.6L5 13l7.6-1.1Z" fill="#f4cf7c"/>',
  tick:'<path d="M7 17l6 6L26 9" stroke-width="3.5"/>',
  close:'<path d="m10 10 12 12m0-12L10 22" stroke-width="3"/>',
  tea:'<path d="M7 11h16v12q-8 6-16 0Z" fill="#dca968"/><path d="M23 13h5q2 9-5 8M6 28h20m-14-20q-2-3 0-5m6 5q-2-3 0-5"/><circle cx="12" cy="18" r=".8"/><circle cx="18" cy="18" r=".8"/>',

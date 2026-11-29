@@ -2,7 +2,7 @@ import {DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion} from './daily-feature-ques
 import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
-import {canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TOP_TARGET} from './checkpoint-bonus.js';
+import {canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TARGET_VERSION,LEMON_TOP_TARGET,LEGACY_LEMON_TOP_TARGET} from './checkpoint-bonus.js';
 export const BANK_VERSION='hk-2026-11';
 export const SUPPORTED_BANK_VERSIONS=Object.freeze([BANK_VERSION]);
 export const DAY_MS=86400000,HK_OFFSET=28800000;
@@ -31,7 +31,7 @@ export function presentation(day,index,version=BANK_VERSION){const q=byId.get(qu
 export const QUESTION_MS=30000;
 export const isLastTenSeconds=remainingMs=>remainingMs>0&&remainingMs<=10000;
 export const limitMs=()=>QUESTION_MS;
-export const questionLimit=run=>limitMs(run.index)+(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps):0);
+export const questionLimit=run=>limitMs(run.index)+(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps,run.lemonTargetVersion):0);
 export const earned=count=>count?PRIZES[count-1]:0;
 export const insurance=count=>count>=10?60000:count>=5?8000:0;
 export const titleFor=prize=>TITLES.filter(t=>prize>=t.min).at(-1);
@@ -56,11 +56,12 @@ export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  }
  if(action.type==='bonus-start'){
   if(!action.kind||offerBonus(run)!==action.kind)throw Error('bonus-unavailable');
-  return {...run,[`${action.kind}StartedAt`]:now,updatedAt:now};
+  return {...run,[`${action.kind}StartedAt`]:now,...(action.kind==='lemon'?{lemonTargetVersion:LEMON_TARGET_VERSION}:{}),updatedAt:now};
  }
  if(action.type==='bonus-finish'){
   const {kind,score}=action,key=kind==='lemon'?'lemonTaps':'streetSelection';
-  if(!kind||checkpointBonus(run)!==kind||run[`${kind}StartedAt`]==null||run[key]!=null||!Number.isInteger(score)||score<0||score>(kind==='lemon'?LEMON_TOP_TARGET:63))throw Error('bonus-unavailable');
+  const maxScore=kind==='lemon'?(run.lemonTargetVersion===LEMON_TARGET_VERSION?LEMON_TOP_TARGET:LEGACY_LEMON_TOP_TARGET):63;
+  if(!kind||checkpointBonus(run)!==kind||run[`${kind}StartedAt`]==null||run[key]!=null||!Number.isInteger(score)||score<0||score>maxScore)throw Error('bonus-unavailable');
   return {...run,[key]:score,updatedAt:now};
  }
  if(action.type==='bonus-use'){

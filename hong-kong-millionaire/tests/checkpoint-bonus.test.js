@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {act, hkDay, newRun, questionFor, questionLimit, remaining, removedOptions, spent, QUESTION_MS} from '../src/game.js';
-import {canUseBonus, offerBonus, lemonExtraMs, STREET_WIN} from '../src/checkpoint-bonus.js';
+import {canUseBonus, offerBonus, lemonExtraMs, LEMON_TARGET_VERSION, STREET_MS, STREET_WIN} from '../src/checkpoint-bonus.js';
 
 const now = Date.UTC(2026,10,29,6);
 const answer = (run, at=now) => act(run,{type:'answer',choice:questionFor(run).answer},at);
@@ -24,15 +24,16 @@ function playBonus(run,kind,score) {
 }
 
 test('lemon bonus starts at question five and extends just one chosen question', () => {
-  assert.deepEqual([14,15,21,22].map(lemonExtraMs),[0,5000,5000,10000]);
+  assert.deepEqual([19,20,29,30].map(taps=>lemonExtraMs(taps,LEMON_TARGET_VERSION)),[0,5000,5000,10000]);
+  assert.deepEqual([14,15,21,22].map(taps=>lemonExtraMs(taps)),[0,5000,5000,10000]);
   const checkpoint = reachCheckpoint(5);
   assert.equal(offerBonus(checkpoint),'lemon');
-  assert.throws(() => act(checkpoint,{type:'bonus-finish',kind:'lemon',score:22},now),/bonus-unavailable/);
+  assert.throws(() => act(checkpoint,{type:'bonus-finish',kind:'lemon',score:30},now),/bonus-unavailable/);
   assert.equal(canUseBonus(next(checkpoint),'time'),false); // Skipping works with legacy runs, too.
-  const failed = playBonus(checkpoint,'lemon',14);
+  const failed = playBonus(checkpoint,'lemon',19);
   assert.equal(canUseBonus(next(failed,now+8000),'time'),false);
-  const won = playBonus(checkpoint,'lemon',22);
-  assert.throws(() => act(won,{type:'bonus-finish',kind:'lemon',score:22},now+8000),/bonus-unavailable/);
+  const won = playBonus(checkpoint,'lemon',30);
+  assert.throws(() => act(won,{type:'bonus-finish',kind:'lemon',score:30},now+8000),/bonus-unavailable/);
   const sixth = next(won,now+8000);
   const used = act(sixth,{type:'bonus-use',kind:'time'},sixth.questionAt+1000);
   assert.equal(used.questionAt,sixth.questionAt);
@@ -46,6 +47,7 @@ test('lemon bonus starts at question five and extends just one chosen question',
 });
 
 test('street reward blocks 50:50 in either order and leaves the unused reward available next question', () => {
+  assert.equal(STREET_MS,10000);
   const checkpoint = reachCheckpoint(10);
   assert.equal(offerBonus(checkpoint),'street');
   assert.equal(canUseBonus(next(playBonus(checkpoint,'street',23),now+8000),'remove'),false);

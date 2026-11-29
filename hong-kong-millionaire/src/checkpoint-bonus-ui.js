@@ -1,7 +1,6 @@
 import {hash} from './game.js';
-import {offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, STREET_MS, STREET_WIN} from './checkpoint-bonus.js';
+import {offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, STREET_MS, STREET_WIN} from './checkpoint-bonus.js';
 
-const MAX_MS = 10000;
 const cardSets = [
   {prompt:'揀出 4 個香港正式街道名。', cards:['彌敦道','軒尼詩道','皇后大道中','上海街','軒尼詩街','皇后大道北']},
   {prompt:'揀出 4 個香港正式街道名。', cards:['亞皆老街','砵蘭街','德輔道中','窩打老道','亞皆老道','德輔道北']},
@@ -15,7 +14,7 @@ const games = {
   },
   street: {
     title:'真假街牌大搜查', duration:STREET_MS,
-    intro:'8 秒內揀齊 4 張真貨，贏取一次「刪一個錯項」。第 11 至 15 題可用，與 50:50 每題只可二揀一。'
+    intro:`${STREET_MS / 1000} 秒內揀齊 4 張真貨，贏取一次「刪一個錯項」。第 11 至 15 題可用，與 50:50 每題只可二揀一。`
   }
 };
 
@@ -27,12 +26,15 @@ export function installCheckpointBonus({getRun, perform, announce}) {
   const play = $('bonus-play');
   const cards = $('bonus-cards');
   const tea = $('bonus-tea');
+  const glass = tea.querySelector('.bonus-glass');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const submit = $('bonus-submit');
   const progress = $('bonus-progress');
   const meter = $('bonus-meter');
   const result = $('bonus-result');
   meter.max = LEMON_TOP_TARGET;
   let attempt = null;
+  let tapAnimation;
 
   const sameQuestion = (a, run) => run?.phase === 'reveal' && run.day === a.day && run.uid === a.uid && run.index === a.index;
   const inTime = () => attempt?.phase === 'playing' && performance.now() < attempt.deadline;
@@ -54,7 +56,7 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     const {taps} = attempt;
     progress.textContent = `${taps} 下 · 目標 ${LEMON_TARGET} ／ ${LEMON_TOP_TARGET}`;
     meter.value = taps;
-    tea.dataset.reward = String(lemonExtraMs(taps));
+    tea.dataset.reward = String(lemonExtraMs(taps, LEMON_TARGET_VERSION));
   }
 
   function renderCards() {
@@ -91,7 +93,7 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     a.phase = 'result';
     const lemon = a.kind === 'lemon';
     const score = lemon ? a.taps : [...a.selected].reduce((mask, i) => mask | (1 << i), 0);
-    const seconds = lemonExtraMs(a.taps) / 1000;
+    const seconds = lemonExtraMs(a.taps, LEMON_TARGET_VERSION) / 1000;
     const message = lemon
       ? `篤咗 ${score} 下。${seconds ? `贏到 +${seconds} 秒！` : '今關未達標。'}`
       : score === STREET_WIN ? '4 張真貨全部揀啱！贏到一次「刪一個錯項」。' : '今關未揀齊 4 張真貨。';
@@ -101,8 +103,7 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     result.focus();
     announce(message);
     void perform({type:'bonus-finish',kind:a.kind,score});
-    const resultMs = Math.max(0,Math.min(2000,a.started + MAX_MS - performance.now()));
-    setTimeout(() => { if (attempt === a) dialog.close(); },resultMs);
+    setTimeout(() => { if (attempt === a) dialog.close(); },2000);
   }
 
   function tick() {
@@ -133,8 +134,7 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     if (lemon) updateLemon();
     else renderCards();
     a.phase = 'playing';
-    a.started = performance.now();
-    a.deadline = a.started + games[a.kind].duration;
+    a.deadline = performance.now() + games[a.kind].duration;
     setTimeout(() => { if (attempt === a) tick(); },games[a.kind].duration);
     tick();
     (lemon ? tea : cards.firstElementChild).focus();
@@ -143,6 +143,15 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     if (!inTime() || attempt.taps >= LEMON_TOP_TARGET) return;
     attempt.taps++;
     updateLemon();
+    if (!reducedMotion.matches) {
+      tapAnimation?.cancel();
+      const tilt = attempt.taps % 2 ? -6 : 6;
+      tapAnimation = glass.animate([
+        {transform:`translateY(4px) rotate(${tilt}deg) scale(.94)`},
+        {transform:`translateY(-3px) rotate(${-tilt / 2}deg)`},
+        {transform:'none'}
+      ],{duration:180,easing:'ease-out'});
+    }
   };
   tea.onkeydown = event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault(); };
   submit.onclick = () => { if (inTime() && attempt.selected.size === 4) finish(); };

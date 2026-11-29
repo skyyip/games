@@ -17,7 +17,7 @@ export async function installContentAccount(context,base){
  export async function claimDaily(){return save(newRun(hkDay(),Date.now(),uid));}
  export async function move(day,action){return save(act(read(),action));}
  export async function settle(day,reason){const run=read();return run.phase==='finished'?run:save(act(run,{type:reason==='walk'?'walk':'finish'}));}
- export async function leaderboard(){return [];}export async function history(){return [];}export const favourite=account,saveName=account;
+ export async function leaderboard(){return [];}export async function publicStyles(){return {};}export async function publicBestPrizes(){return {};}export async function history(){return [];}export const favourite=account,saveName=account;
  export async function resetPassword(){}export async function logout(){}export async function emailLogin(){}export function googleLogin(){}
  export function errorText(e){return e.message;}`;
  const bundle=await build({entryPoints:[fileURLToPath(new URL('../src/app.js',import.meta.url))],bundle:true,write:false,format:'esm',logLevel:'silent',plugins:[{name:'authenticated-content',setup(b){
