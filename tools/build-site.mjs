@@ -65,6 +65,8 @@ for(const [page,text]of html){const route=page==='index.html'?'./':posix.dirname
  for(const [original,file]of assetMap)if(!/\.(?:ttf|woff2?)$/i.test(original)&&(original.startsWith(route==='./'?'grid-rush/assets/icons/':route+'assets/')||original.startsWith('grid-rush/assets/icons/')))needed.add(file);
  // Load complete Hong Kong typefaces by needed Unicode partition; used fonts are runtime-cached.
  if(route==='hong-kong-millionaire/')for(const file of needed)if(/\.(?:woff2?|ttf)$/i.test(file))needed.delete(file);
+ // Collection art is fetched on view and runtime-cached, rather than preloaded behind lazy images.
+ if(route==='hong-kong-millionaire/')for(const [original,file]of assetMap)if(/^hong-kong-millionaire\/assets\/(?:card-|collection-|legend-atlas-).*\.(?:webp|svg)$/.test(original))needed.delete(file);
  const htmlUrls=[base+route.replace('./',''),base+page],urls=[...new Set([...htmlUrls,...needed].map(x=>x.startsWith(base)?x:base+x))];
  const sw=serviceWorkerSource({version,route,urls,home:base+page});
  const file=route.replace('./','')+'sw-'+hash(sw)+'.js';workers[route]=file;await mkdir(dirname(resolve(out,file)),{recursive:true});await writeFile(resolve(out,file),sw);await writeFile(resolve(out,route.replace('./','')+'sw.js'),`// Upgrade bridge for previously installed service workers. Application assets use content hashes.\nimportScripts('./${posix.basename(file)}');self.addEventListener('install',()=>self.skipWaiting());`);
