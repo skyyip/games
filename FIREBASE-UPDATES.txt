@@ -1,24 +1,14 @@
-本次個人造型篩選橫向捲動：沒有Firestore Rules、索引或資料格式變更。已部署隱藏典藏版者不需更新Firebase；尚未部署者依下方處理。
+本次需要更新完整Firestore Rules，專案sky-playground-millionaire。
+排行榜三類查詢由20改為50，Rules同步允許最多50、拒絕51；七個索引維持不變。Spark適用，無Cloud Functions或Blaze需求，不需清空／遷移資料。
 
-本次：香港傳說・隱藏典藏（20款）
+完整Rules：https://github.com/skyyip/games/blob/1f9b27af9e319efd5db540215bdde51b9406dc4b/hong-kong-millionaire/firestore.rules
+部署指南：https://github.com/skyyip/games/blob/1f9b27af9e319efd5db540215bdde51b9406dc4b/hong-kong-millionaire/FIREBASE.md
+原有七個索引：https://github.com/skyyip/games/blob/1f9b27af9e319efd5db540215bdde51b9406dc4b/hong-kong-millionaire/firestore.indexes.json
 
-尚未部署隱藏典藏版者，需要更新完整Firestore Rules；七個索引沒有新增或刪除。先在sky-playground-millionaire發布同版完整Rules，再完整上傳網站及重新載入。
-典藏券：每收藏15款原有文化卡／閃卡得1券，每完成5次每日挑戰另得1券；舊進度計入，抽券不出售。
-適用Firebase Spark，無Cloud Functions、無需Blaze、無需資料清空／批次遷移。
+先在Firestore Database → Rules貼上完整規則並Publish，再完整更新網站；或在來源hong-kong-millionaire資料夾，以已登入正確專案的CLI執行npm run rules:check、npm run firebase:check、npm run firebase:deploy。腳本只部署Rules與索引，不部署Hosting／Functions。
+總實收按所有不可變成交的proceeds加總；首次開啟或更新售賣記錄時每批24筆讀完整個人記錄，會消耗相應讀取配額。載入更多不重算總額。原有交易費、扣款、保留最後一張及收據防重規則不改。
+正式Firebase及網站未代為部署。
 
-完整Rules：
-https://github.com/skyyip/games/blob/e48d88e01c6154ab6592a39dafdb804ecb0a2b27/hong-kong-millionaire/firestore.rules
-原有七個索引（已部署者不需變更）：
-https://github.com/skyyip/games/blob/e48d88e01c6154ab6592a39dafdb804ecb0a2b27/hong-kong-millionaire/firestore.indexes.json
-部署與欄位說明：
-https://github.com/skyyip/games/blob/e48d88e01c6154ab6592a39dafdb804ecb0a2b27/hong-kong-millionaire/FIREBASE.md
-
-Firestore Database → Rules 貼上完整Rules並Publish，或在來源hong-kong-millionaire資料夾內，以已登入正確專案的CLI執行npm run rules:check、npm run firebase:check、npm run firebase:deploy。腳本只部署該專案的Rules及索引，不部署Hosting或Functions。
-
-新hkm_wallets/{uid}.legendDraws僅代表已使用典藏券，舊錢包缺少時視為0。可用券由原有180卡的唯一款數及正式games計算，隱藏卡、重複／零／未知卡不增加收藏券。沿用receipts防重收據，Rules獨立核對資格、卡號及計數；不改普通／金蛋抽序或獎金。集齊全20款才能套用legend前綴及theme-legend主題；免費主題不能用購買繞過收集。原有餘額、卡片、造型、票券、排行及交易保留。
-
-驗證：單元144；本機官方Firestore新典藏432、普通抽212、獎勵1,822、市集114；瀏覽器新典藏114、原收藏456、真正Auth／SDK市集131、實際SW離線7。未測實體手機或正式Google OAuth；正式Firebase與網站未部署。
-
-先前蓄力連連跳前50名仍包含於網站；尚未更新者在獨立sky-playground-3c5af專案發布：
-https://github.com/skyyip/games/blob/e48d88e01c6154ab6592a39dafdb804ecb0a2b27/frogger-jump/firestore.rules
+先前蓄力連連跳前50名設定仍包含，若尚未更新，在獨立sky-playground-3c5af專案發布：
+https://github.com/skyyip/games/blob/1f9b27af9e319efd5db540215bdde51b9406dc4b/frogger-jump/firestore.rules
 兩專案規則不可混貼。
