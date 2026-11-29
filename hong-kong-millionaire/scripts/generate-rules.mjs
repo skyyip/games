@@ -1,4 +1,4 @@
-import {DAILY_FEATURE_QUESTIONS,PHOTO_QUESTIONS,COLLOQUIAL_QUESTIONS,SEASON_QUESTIONS,SOLSTICE_QUESTION,MICRO_QUESTIONS} from '../src/daily-feature-questions.js';
+import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_QUESTIONS} from '../src/daily-extras.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -10,10 +10,17 @@ const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify,answers=new Map(QUE
 const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
 const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
 const eggIndexes=json(EGG_QUESTIONS.map(egg=>egg.index)),eggAnswers=json(EGG_QUESTIONS.map(egg=>egg.answer));
-const ids=choose(pools.map(p=>json(p.ids))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
+const ids=choose(pools.map(p=>json(p.ids.join(',')))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
-const photoPairs=json(featurePairs(PHOTO_QUESTIONS)),photoIndexes=json(PHOTO_QUESTIONS.map(q=>q.index));
-const wordsPairs=json(featurePairs(COLLOQUIAL_QUESTIONS)),seasonPairs=json(SEASON_QUESTIONS.map(featurePairs)),solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]),microPairs=json(featurePairs(MICRO_QUESTIONS));
+const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
+const featurePlan=(edition)=>{
+ const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
+ return [photos.map(q=>q.index),featurePairs(photos),featurePairs(colloquial),seasons.map(featurePairs),featurePairs(micro)].map(json).join(',');
+};
+const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
+const featureSelection=featureEditions.slice(1).reverse()
+ .map(edition=>`edition==${edition} ? featuredQuestion(r,${featurePlan(edition)})`)
+ .concat(`featuredQuestion(r,${featurePlan(1)})`).join('\n      : ');
 const source=`rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
@@ -26,24 +33,29 @@ service cloud.firestore {
   function result(uid,day) { let id=uid+'_'+string(day); return /databases/$(database)/documents/${C.results}/$(id); }
   function rank(uid) { return /databases/$(database)/documents/${C.rankings}/$(uid); }
   function season(uid,s) { let id=uid+'_'+s; return /databases/$(database)/documents/${C.seasons}/$(id); }
-  // Evaluate one tier only; packed answer strings keep large pools below the expression budget.
+  // Packed strings keep large pools below the expression budget when resolving daily questions.
   function question(day,index) {
    let tier=int(index / 5);
    let slot=${slots};
-   let ids=${ids};
+   let ids=(${ids}).split(',');
    let answers=(${keys}).split(',');
    return [ids[slot],int(answers[slot])];
   }
-  function dailyQuestion(r) {
-   let photoSlot=int(r.day / 3)%${PHOTO_QUESTIONS.length};
+  function featuredQuestion(r,indexes,photos,colloquial,seasons,micro) {
+   let photoSlot=int(r.day / 3)%photos.size();
    let date=r.startedAt+duration.value(8,'h');
    let month=date.month();
+   let seasonal=seasons[int((month%12) / 3)];
+   return r.day%3==2 && r.index==indexes[photoSlot] ? photos[photoSlot]
+    : r.index==3 && r.day%2==0 ? colloquial[int(r.day / 2)%colloquial.size()]
+    : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : seasonal[int(r.day / 4)%seasonal.size()])
+    : r.index==12 && r.day%3==1 ? micro[int(r.day / 3)%micro.size()]
+    : question(r.day,r.index);
+  }
+  function dailyQuestion(r) {
+   let edition=r.get('dailyFeatureEdition',1);
    return r.get('dailyFeatures',false)
-    ? r.day%3==2 && r.index==${photoIndexes}[photoSlot] ? ${photoPairs}[photoSlot]
-     : r.index==3 && r.day%2==0 ? ${wordsPairs}[int(r.day / 2)%${COLLOQUIAL_QUESTIONS.length}]
-     : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : ${seasonPairs}[int((month%12) / 3)][int(r.day / 4)%${SEASON_QUESTIONS[0].length}])
-     : r.index==12 && r.day%3==1 ? ${microPairs}[int(r.day / 3)%${MICRO_QUESTIONS.length}]
-     : question(r.day,r.index)
+    ? (${featureSelection})
     : question(r.day,r.index);
   }
   function prize(n) { return n==0?0:${json(PRIZES)}[n-1]; }
@@ -74,8 +86,9 @@ service cloud.firestore {
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','dailyFeatures'])
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','dailyFeatures','dailyFeatureEdition'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
+    && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
     && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1

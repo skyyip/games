@@ -1,4 +1,4 @@
-import {dailyFeatureQuestion} from '../src/daily-feature-questions.js';
+import {dailyFeatureQuestion,DAILY_FEATURE_EDITION} from '../src/daily-feature-questions.js';
 // Actual production transition payloads, executed only against a demo Firestore Emulator.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -16,7 +16,7 @@ let checks=0;
 async function begin(uid,rewardAware=false,featured=false){
  const db=env.authenticatedContext(uid).firestore(),day=hkDay(),pRef=doc(db,C.players,uid),rRef=doc(db,C.players,uid,'runs',String(day)),stamp=serverTimestamp();
  await assertSucceeds(setDoc(pRef,{uid,displayName:'規則測試街坊',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:null,lastSettledDay:null,createdAt:stamp,updatedAt:stamp}));checks++;
- const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,...(rewardAware?{dailyRewardsEnabled:true}:{}),...(featured?{dailyFeatures:true}:{}),startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
+ const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,...(rewardAware?{dailyRewardsEnabled:true}:{}),...(featured?{dailyFeatures:true}:{}),...(typeof featured==='number'?{dailyFeatureEdition:featured}:{}),startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
  return {uid,db,day,pRef,rRef};
 }
 async function raw(a){return (await getDoc(a.rRef)).data();}
@@ -149,32 +149,39 @@ try{
  assert.equal((await getDoc(doc(extra.db,C.results,extra.uid+'_'+extra.day))).data().prize,extraDone.payout);checks+=5;
  await assertFails(updateDoc(extra.rRef,{attendanceReward:20000,updatedAt:serverTimestamp()}));checks++;
  // Featured daily runs use the same canonical IDs in the client transition and in the rules.
- const featured=await begin('rules-featured',true,true);
- let featuredRun=normalizeRun(await raw(featured));
- for(let index=0;index<15;index++){
-  const q=questionFor(featuredRun),scheduled=dailyFeatureQuestion(featured.day,index);
-  if(scheduled){
-   assert.equal(q.id,scheduled.id);
-   const stale=await raw(featured);
-   const oldQuestion=questionFor({...featuredRun,dailyFeatures:false});
-   const oldPatch=transitionPatch({...stale,dailyFeatures:false},{type:'answer',choice:oldQuestion.answer},Date.now(),serverTimestamp);
-   await assertFails(updateDoc(featured.rRef,oldPatch));checks++;
+ const originalFeatured=await begin('rules-featured',true,true);
+ const previousFeatured=await begin('rules-featured-previous',true,2);
+ const expandedFeatured=await begin('rules-featured-expanded',true,DAILY_FEATURE_EDITION);
+ for(const featured of [originalFeatured,previousFeatured,expandedFeatured]){
+  let featuredRun=normalizeRun(await raw(featured));
+  const edition=featuredRun.dailyFeatureEdition;
+  await assertFails(updateDoc(featured.rRef,{dailyFeatureEdition:(edition??1)===1?DAILY_FEATURE_EDITION:1,updatedAt:serverTimestamp()}));checks++;
+  for(let index=0;index<15;index++){
+   const q=questionFor(featuredRun),scheduled=dailyFeatureQuestion(featured.day,index,edition);
+   if(scheduled){
+    assert.equal(q.id,scheduled.id);
+    const stale=await raw(featured);
+    const oldQuestion=questionFor({...featuredRun,dailyFeatures:false});
+    const oldPatch=transitionPatch({...stale,dailyFeatures:false},{type:'answer',choice:oldQuestion.answer},Date.now(),serverTimestamp);
+    await assertFails(updateDoc(featured.rRef,oldPatch));checks++;
+   }
+   featuredRun=await move(featured,{type:'answer',choice:q.answer});
+   assert.equal(featuredRun.answers[index].qid,q.id);checks++;
+   if(index<14)featuredRun=await move(featured,{type:'next'});
   }
-  featuredRun=await move(featured,{type:'answer',choice:q.answer});
-  assert.equal(featuredRun.answers[index].qid,q.id);checks++;
-  if(index<14)featuredRun=await move(featured,{type:'next'});
+  assert.equal((await settle(featured)).payout,1000000);checks++;
  }
- assert.equal((await settle(featured)).payout,1000000);checks++;
  // Old-date timeouts still resolve the featured question from the run's Hong Kong season.
  for(const day of [0,3,6,9].map(month=>Math.floor(Date.UTC(2026,month,8)/86400000/4)*4).concat(Math.ceil(Date.UTC(2025,11,20)/86400000/4)*4)){
   const now=day*86400000+4*3600000,stamp=Timestamp.fromMillis(now);
+  const featured=expandedFeatured;
   const archived={...featured,day,rRef:doc(featured.db,C.players,featured.uid,'runs',String(day))};
   await env.withSecurityRulesDisabled(async ctx=>{
    const original=newRun(day,now,featured.uid);
-   await setDoc(doc(ctx.firestore(),C.players,featured.uid,'runs',String(day)),{...original,dailyFeatures:true,index:7,correct:7,startedAt:stamp,questionAt:stamp,updatedAt:stamp});
+   await setDoc(doc(ctx.firestore(),C.players,featured.uid,'runs',String(day)),{...original,dailyFeatures:true,dailyFeatureEdition:DAILY_FEATURE_EDITION,index:7,correct:7,startedAt:stamp,questionAt:stamp,updatedAt:stamp});
   });
   const expired=await move(archived,{type:'timeout'});
-  assert.equal(expired.answers[7].qid,dailyFeatureQuestion(day,7).id);checks++;
+  assert.equal(expired.answers[7].qid,dailyFeatureQuestion(day,7,DAILY_FEATURE_EDITION).id);checks++;
  }
  // Release-specific collections are not part of the game schema.
  await assertFails(getDoc(doc(a.db,'hkm_v4_players',a.uid)));checks++;

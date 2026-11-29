@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {act,newRun,questionFor,questionById,questionId} from '../src/game.js';
 import {QUESTIONS} from '../src/questions.js';
-import {DAILY_FEATURE_QUESTIONS,PHOTO_QUESTIONS,SEASON_QUESTIONS,SOLSTICE_QUESTION,dailyFeatureQuestion} from '../src/daily-feature-questions.js';
+import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,SOLSTICE_QUESTION,dailyFeatureQuestion} from '../src/daily-feature-questions.js';
 
 const day=20786,ms=86400000;
 test('all featured questions have unique IDs, four choices and usable assets, and rotate through the daily schedule',()=>{
@@ -15,7 +15,7 @@ test('all featured questions have unique IDs, four choices and usable assets, an
   assert(q.hint&&q.explanation&&q.source.url.startsWith('https://'));
   assert.equal(questionById(q.id),q);
  }
- for(const q of PHOTO_QUESTIONS){
+ for(const q of DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos){
   assert.equal(new Set(q.choiceImages).size,4);
   q.choiceImages.forEach(path=>assert(existsSync(new URL('../'+path,import.meta.url))));
  }
@@ -23,14 +23,14 @@ test('all featured questions have unique IDs, four choices and usable assets, an
  for(let today=day;today<day+370;today++){
   const activePhoto=[];
   for(let i=0;i<15;i++){
-   const q=dailyFeatureQuestion(today,i);
+   const q=dailyFeatureQuestion(today,i,DAILY_FEATURE_EDITION);
    if(!q)continue;
    assert.equal(q.tier,Math.floor(i/5)+1);
    if(q.choiceImages)activePhoto.push(q);
    if(i===7){
     const date=new Date(today*ms),month=date.getUTCMonth()+1;
     if(q===SOLSTICE_QUESTION)assert(month===12&&date.getUTCDate()>=20&&date.getUTCDate()<=23);
-    else assert(SEASON_QUESTIONS[Math.floor(month%12/3)].includes(q));
+    else assert(DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].seasons[Math.floor(month%12/3)].includes(q));
    }
    scheduled.add(q.id);
   }
@@ -54,4 +54,18 @@ test('legacy daily IDs remain stable and a featured answer keeps its canonical i
  assert(target);
  assert.equal(run.payout,1000000);
  assert.equal(run.correct,15);
+});
+
+test('each featured edition resolves its own photo question and the expansion retains the previous bank',()=>{
+ const run={...newRun(day,day*ms,'test'),dailyFeatures:true};
+ assert.equal(questionFor({...run,index:6}).id,'ph02');
+ assert.equal(questionFor({...run,index:11}).id,questionId(day,11));
+ assert.equal(questionFor({...run,index:11,dailyFeatureEdition:2}).id,'ph04');
+ assert.equal(questionFor({...run,index:2,dailyFeatureEdition:DAILY_FEATURE_EDITION}).id,'ph06');
+ const nextPhotoDay=day+3;
+ assert.equal(dailyFeatureQuestion(nextPhotoDay,11,DAILY_FEATURE_EDITION).id,'ph07');
+ const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[2];
+ const previousIds=new Set([...photos,...colloquial,...seasons.flat(),SOLSTICE_QUESTION,...micro].map(q=>q.id));
+ assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,24);
+ assert(DAILY_FEATURE_QUESTIONS.filter(q=>previousIds.has(q.id)).length===previousIds.size);
 });

@@ -25,7 +25,7 @@ export function hash(text){let h=2166136261;for(const c of String(text))h=Math.i
 export function questionId(day,index,version=BANK_VERSION){const tier=Math.floor(index/5),pool=QUESTION_PLANS[version]?.[tier];if(!pool)throw Error('bank-version');const slot=(day*pool.dayStep+(index%5)*pool.slotStep+tier*11)%pool.ids.length;return pool.ids[slot];}
 export const questionById=id=>byId.get(id);
 export function questionFor(run){
- return (run.dailyFeatures&&dailyFeatureQuestion(run.day,run.index))||byId.get(questionId(run.day,run.index,run.bankVersion));
+ return (run.dailyFeatures&&dailyFeatureQuestion(run.day,run.index,run.dailyFeatureEdition))||byId.get(questionId(run.day,run.index,run.bankVersion));
 }
 export function presentation(day,index,version=BANK_VERSION){const q=byId.get(questionId(day,index,version)),mode=chooseVisualMode(q,day,index);return visualSpec(q,mode);}
 export const QUESTION_MS=30000;
