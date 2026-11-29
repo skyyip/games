@@ -76,7 +76,7 @@ try{
  await page.locator('#options button').first().click();
  equal(await clipboard(page,'#answer-dialog-title'),{blocked:true,text:''});
  await page.locator('[data-close="answer-dialog"]').last().click();
- await page.locator('#account-open').click();await page.locator('#display-name').fill('測試街坊');
+ await page.locator('#account-open').click();if(await page.locator('#book-dialog').isVisible())await page.locator('#book-account-settings').click();await page.locator('#display-name').fill('測試街坊');
  for(const type of ['copy','cut','contextmenu'])equal(await page.locator('#display-name').evaluate((node,type)=>{
   const event=new Event(type,{bubbles:true,cancelable:true});node.dispatchEvent(event);return event.defaultPrevented;
  },type),false);

@@ -61,8 +61,8 @@ async function open({guest=null,width=390,height=900,restoredUid=null,failAccoun
  await p.goto(base,{waitUntil:'networkidle'});await p.addScriptTag({type:'module',url:harness});if(delayInitialAuth)await p.waitForFunction(()=>globalThis.hkmAuthQA&&typeof hkmAuthQA.releaseInitialAuth==='function');else await p.waitForFunction(()=>!document.querySelector('#google-login').disabled);
  return {c,p};
 }
-async function login(p){if(!await p.locator('#account-dialog').isVisible())await p.locator('#account-open').click();await p.locator('#google-login').click();await p.waitForFunction(()=>!!globalThis.hkmAuthQA.uid&&!document.querySelector('#logout').disabled);}
-async function switchGoogle(p,uid){await p.locator('#account-open').click();await p.locator('#logout').click();await p.locator('[data-close="account-dialog"]').first().click();await p.evaluate(uid=>hkmAuthQA.nextUid=uid,uid);await login(p);await p.locator('[data-close="account-dialog"]').first().click();}
+async function login(p){if(!await p.locator('#account-dialog').isVisible())await p.locator('#account-open').click();if(await p.locator('#book-dialog').isVisible())await p.locator('#book-account-settings').click();await p.locator('#google-login').click();await p.waitForFunction(()=>!!globalThis.hkmAuthQA.uid&&!document.querySelector('#logout').disabled);}
+async function switchGoogle(p,uid){await p.locator('#account-open').click();if(await p.locator('#book-dialog').isVisible())await p.locator('#book-account-settings').click();await p.locator('#logout').click();await p.locator('[data-close="account-dialog"]').first().click();await p.evaluate(uid=>hkmAuthQA.nextUid=uid,uid);await login(p);await p.locator('[data-close="account-dialog"]').first().click();}
 const state=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),LEDGER_KEY);
 const noCloudGameWrites=async p=>{const calls=await p.evaluate(()=>hkmAuthQA.calls.map(c=>c.method));assert(!calls.some(method=>['resumeAccount','claimDaily','move','settle'].includes(method)));checks++;};
 try{
