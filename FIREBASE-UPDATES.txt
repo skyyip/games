@@ -1,16 +1,9 @@
-本次只整合「我的香港」頁頂入口及帳戶導覽，Rules、資料格式及七個索引不變；不用因本次更新而部署Firebase。
+本次必須更新完整 Firestore Rules；專案 sky-playground-millionaire。
 
-尚未部署前50名版本者，需要更新完整Firestore Rules，專案sky-playground-millionaire。
-排行榜三類查詢由20改為50，Rules同步允許最多50、拒絕51；七個索引維持不變。Spark適用，無Cloud Functions或Blaze需求，不需清空／遷移資料。
+完整 Rules：https://github.com/skyyip/games/blob/eb00641d8696a291c8503f07bebdd7084e785170/hong-kong-millionaire/firestore.rules
+部署指南：https://github.com/skyyip/games/blob/eb00641d8696a291c8503f07bebdd7084e785170/hong-kong-millionaire/FIREBASE.md
+七個索引不變：https://github.com/skyyip/games/blob/eb00641d8696a291c8503f07bebdd7084e785170/hong-kong-millionaire/firestore.indexes.json
 
-完整Rules：https://github.com/skyyip/games/blob/538b46cb32ba86ad66777b90e95f9e6683647fc3/hong-kong-millionaire/firestore.rules
-部署指南：https://github.com/skyyip/games/blob/538b46cb32ba86ad66777b90e95f9e6683647fc3/hong-kong-millionaire/FIREBASE.md
-原有七個索引：https://github.com/skyyip/games/blob/538b46cb32ba86ad66777b90e95f9e6683647fc3/hong-kong-millionaire/firestore.indexes.json
-
-先在Firestore Database → Rules貼上完整規則並Publish，再完整更新網站；或在來源hong-kong-millionaire資料夾，以已登入正確專案的CLI執行npm run rules:check、npm run firebase:check、npm run firebase:deploy。腳本只部署Rules與索引，不部署Hosting／Functions。
-總實收按所有不可變成交的proceeds加總；首次開啟或更新售賣記錄時每批24筆讀完整個人記錄，會消耗相應讀取配額。載入更多不重算總額。原有交易費、扣款、保留最後一張及收據防重規則不改。
-正式Firebase及網站未代為部署。
-
-先前蓄力連連跳前50名設定仍包含，若尚未更新，在獨立sky-playground-3c5af專案發布：
-https://github.com/skyyip/games/blob/538b46cb32ba86ad66777b90e95f9e6683647fc3/frogger-jump/firestore.rules
-兩專案規則不可混貼。
+在 Firestore Database → Rules 貼上完整規則並 Publish，再完整上傳新版網站。也可在來源 hong-kong-millionaire 資料夾執行 npm run rules:check、npm run firebase:check、npm run firebase:deploy；腳本只部署 Rules 及索引，不部署 Hosting 或 Functions。
+新錢包建立時 bonus 必須固定 10000；已有錢包不補發、不重設。跨裝置不重複領取，不增加排行榜或完成局數，資料仍存在 hkm_wallets/{uid}，不需新增欄位或資料遷移。
+Spark 可用，不需升級 Blaze。正式 Firebase 及網站未代為部署。
