@@ -5,7 +5,7 @@ import {emptyWallet,weekendKey} from '../src/economy.js';
 import {hkDay} from '../src/game.js';
 
 test('another device reads the current weekend pass and balance instead of a stale cached wallet',async()=>{
- const day=hkDay(Date.UTC(2026,10,28,4)),current={...emptyWallet('same-player',0),pass:weekendKey(day),passUses:2,revision:3},cached={...current,pass:-1,passUses:5,revision:0};
+ const day=hkDay(Date.UTC(2026,10,28,4)),current={...emptyWallet('same-player',0),bonus:0,pass:weekendKey(day),passUses:2,revision:3},cached={...current,pass:-1,passUses:5,revision:0};
  const snapshot=value=>({exists:()=>true,data:()=>value}),reads=[];
  const client={db:{},doc:(_,collection,uid)=>collection+'/'+uid,
   getDoc:async ref=>snapshot(ref.startsWith('hkm_wallets/')?cached:{uid:'same-player',total:0}),

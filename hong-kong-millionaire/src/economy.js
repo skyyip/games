@@ -1,6 +1,7 @@
 import {hkDay} from './game.js';
 import {LEGEND_CARDS,LEGEND_THEME,LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP,legendComplete} from './legend-cards.js';
 export {LEGEND_CARDS,LEGEND_THEME,legendComplete} from './legend-cards.js';
+export const STARTER_FUNDS=10000;
 export const DRAW_PRICE=10000,GOLD_PRICE=80000,WEEKEND_PASS_PRICE=80000,WEEKEND_LIMIT=5,RETRY_PRICE=100000;
 export const SERIES=Object.freeze([{id:'transport',name:'交通工具',prefix:'交通達人'},{id:'heritage',name:'非物質文化遺產',prefix:'非遺守護者'},{id:'snacks',name:'街頭小吃',prefix:'食神'},{id:'streets',name:'老街日常',prefix:'老街收藏家'},{id:'harbour',name:'海港遊蹤',prefix:'海港漫遊者'},{id:'villages',name:'圍村與離島',prefix:'村落地膽'},{id:'crafts',name:'匠人手作',prefix:'手藝收藏家'},{id:'adventure',name:'山水探險家',prefix:'山水探險家'},{id:'legend',name:'香港傳說・隱藏典藏',prefix:'香江傳奇'}]);
 // Shared date-derived offer: identical on every device; Firestore recomputes it.
@@ -241,7 +242,7 @@ export function legendTickets(profile,wallet){const collected=STANDARD_CARDS.fil
 export function drawnLegend(wallet){const n=wallet.legendDraws??0,seed=Math.floor(wallet.createdAt?.toMillis?.()??wallet.createdAt??0);return LEGEND_CARDS[(seed%20+(n%20)*7+Math.floor(n/20)*3)%20].id;}
 export function weekendKey(day=hkDay()){const weekday=(day+4)%7;return weekday===0?day-1:day+(6-weekday+7)%7;}
 export const isWeekend=(day=hkDay())=>[0,6].includes((day+4)%7);
-export function emptyWallet(uid,stamp){return {uid,spent:0,bonus:0,draws:0,normalDraws:0,legendDraws:0,cards:{},owned:[],frame:'none',theme:'default',exit:'default',prefix:'',pass:-1,passUses:0,retryBoughtDay:-1,retryUsedDay:-1,practiceDay:-1,practiceEarned:0,activeSession:'',activeKind:'',activeRoom:'',revision:0,op:'create',item:'',receipt:'',createdAt:stamp,updatedAt:stamp};}
+export function emptyWallet(uid,stamp){return {uid,spent:0,bonus:STARTER_FUNDS,draws:0,normalDraws:0,legendDraws:0,cards:{},owned:[],frame:'none',theme:'default',exit:'default',prefix:'',pass:-1,passUses:0,retryBoughtDay:-1,retryUsedDay:-1,practiceDay:-1,practiceEarned:0,activeSession:'',activeKind:'',activeRoom:'',revision:0,op:'create',item:'',receipt:'',createdAt:stamp,updatedAt:stamp};}
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const stride=n=>{let step=5;while(gcd(step,n)!==1)step++;return step;};
 // Equal weights within each rarity, with an exact 23:2 (92%:8%) ratio.

@@ -5,11 +5,11 @@ import {newSession,sessionQid,sessionQuestion,sessionAct,sessionFinish,sessionRe
 import {hkDay,dayEnd,questionId} from '../src/game.js';
 const NOW=Date.UTC(2026,10,14,4),DAY=hkDay(NOW);
 test('normal cultural draws cost 10000 and enforce sufficient balance',()=>{
- assert.equal(DRAW_PRICE,10000);const wallet=emptyWallet('p',0);assert.throws(()=>walletAction({total:9999},wallet,{type:'draw'},DAY),/insufficient-balance/);assert.equal(wallet.spent,0);assert.equal(wallet.draws,0);assert.equal(walletAction({total:10000},wallet,{type:'draw'},DAY).spent,10000);
+ assert.equal(DRAW_PRICE,10000);const wallet={...emptyWallet('p',0),bonus:0};assert.throws(()=>walletAction({total:9999},wallet,{type:'draw'},DAY),/insufficient-balance/);assert.equal(wallet.spent,0);assert.equal(wallet.draws,0);assert.equal(walletAction({total:10000},wallet,{type:'draw'},DAY).spent,10000);
 });
 test('purchases spend an available balance without reducing career prize totals',()=>{
  const profile={total:1000000},old=emptyWallet('p',0),next=walletAction(profile,old,{type:'buy',id:'frame-rwb'},DAY);
- assert.equal(profile.total,1000000);assert.equal(next.spent,20000);assert.equal(walletBalance(profile,next),980000);assert.deepEqual(old.owned,[]);
+ assert.equal(profile.total,1000000);assert.equal(next.spent,20000);assert.equal(walletBalance(profile,next),990000);assert.deepEqual(old.owned,[]);
  assert.throws(()=>walletAction(profile,next,{type:'buy',id:'frame-rwb'},DAY),/already-owned/);
  assert.throws(()=>walletAction({total:0},old,{type:'gold'},DAY),/insufficient-balance/);
 });
@@ -87,7 +87,7 @@ test('new prices and daily retry purchase preserve existing ticket and profile s
  assert.equal(walletAction(p,old,{type:'pass'},day).spent,WEEKEND_PASS_PRICE);assert.equal(WEEKEND_LIMIT,5);
  const bought=walletAction(p,old,{type:'retry-ticket'},day);assert.equal(bought.spent,retryPrice(day));assert.equal(bought.retryBoughtDay,day);
  assert.throws(()=>walletAction(p,bought,{type:'retry-ticket'},day),/retry-bought/);assert.equal(walletAction(p,bought,{type:'retry-ticket'},day+1).retryBoughtDay,day+1);
- assert.throws(()=>walletAction({total:retryPrice(day)-1},old,{type:'retry-ticket'},day),/insufficient-balance/);assert.equal(p.total,1000000);
+ assert.throws(()=>walletAction({total:retryPrice(day)-1},{...old,bonus:0},{type:'retry-ticket'},day),/insufficient-balance/);assert.equal(p.total,1000000);
 });
 test('retry draws fifteen unique questions excluding today’s pure daily bank, across all tiers',()=>{
  for(let day=DAY;day<DAY+365;day++)for(const seed of [0,1,7,999999999]){
@@ -126,3 +126,11 @@ test('every card in a series is required for its prefix, including all expansion
 
 test('normal weighted decks are bijections, reshuffle each cycle, and preserve retry results',()=>{for(const createdAt of [0,1001,Date.UTC(2026,10,28)])for(const cycle of [0,1,17]){const slots=new Set();for(let i=0;i<DRAW_SLOTS;i++)slots.add(normalDrawSlot({createdAt,normalDraws:cycle*DRAW_SLOTS+i}));assert.equal(slots.size,DRAW_SLOTS);assert.equal(Math.min(...slots),0);assert.equal(Math.max(...slots),DRAW_SLOTS-1);}const first=Array.from({length:64},(_,i)=>drawnCard({createdAt:1001,normalDraws:i})),next=Array.from({length:64},(_,i)=>drawnCard({createdAt:1001,normalDraws:DRAW_SLOTS+i}));assert.notDeepEqual(first,next);assert.deepEqual(first,Array.from({length:64},(_,i)=>drawnCard({createdAt:1001,normalDraws:i})));});
 test('gold and unrelated purchases cannot skip normal draw positions; legacy wallets start at zero',()=>{const old=emptyWallet('p',1001);delete old.normalDraws;old.draws=87;const expected=drawnCard(old),paid=walletAction({total:1000000},old,{type:'draw'});assert.equal(paid.item,expected);assert.equal(paid.normalDraws,1);assert.equal(paid.draws,88);const gold=walletAction({total:1000000},old,{type:'gold'});assert.equal(gold.normalDraws,undefined);assert.equal(drawnCard(gold),expected);assert.equal(old.normalDraws,undefined);});
+
+test('starter funds buy one normal draw without increasing leaderboard totals',()=>{
+ const profile={total:0,games:0},wallet=emptyWallet('new-player',0);
+ assert.equal(wallet.bonus,10000);assert.equal(walletBalance(profile,wallet),10000);
+ const paid=walletAction(profile,wallet,{type:'draw'},DAY);
+ assert.equal(walletBalance(profile,paid),0);assert.equal(paid.bonus,10000);assert.equal(profile.total,0);assert.equal(profile.games,0);
+ assert.throws(()=>walletAction(profile,paid,{type:'draw'},DAY),/insufficient-balance/);
+});

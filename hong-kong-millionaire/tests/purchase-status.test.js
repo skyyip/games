@@ -14,7 +14,7 @@ test('a server receipt confirms the original payment even after its pass has exp
 });
 test('an equivalent pass bought on another device clears uncertainty without resetting its uses or spending',async()=>{
  const saved={...emptyWallet(uid,0),pass:weekendKey(day),passUses:2,spent:80000},state=await purchaseStatus(fixture({wallet:saved}).client,uid,action);
- assert(state.confirmed);assert.equal(state.wallet.passUses,2);assert.equal(state.wallet.spent,80000);assert.equal(state.balance,920000);
+ assert(state.confirmed);assert.equal(state.wallet.passUses,2);assert.equal(state.wallet.spent,80000);assert.equal(state.balance,930000);
 });
 test('a missing receipt without matching entitlement remains unconfirmed',async()=>{
  const state=await purchaseStatus(fixture().client,uid,action);assert.equal(state.confirmed,false);

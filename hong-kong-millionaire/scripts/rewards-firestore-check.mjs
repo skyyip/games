@@ -12,7 +12,8 @@ const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',fires
 let checks=0;
 const context=uid=>({...sdk,db:env.authenticatedContext(uid).firestore()});
 const ref=(c,...p)=>sdk.doc(c.db,...p);
-async function seed(uid,total=1000000){await env.withSecurityRulesDisabled(async ctx=>{const stamp=sdk.Timestamp.now();await sdk.setDoc(sdk.doc(ctx.firestore(),'hkm_players',uid),{uid,displayName:'街坊'+uid,total,bestPrize:1000000,games:1,titles:['ordinary','neighbour','expert','peak','millionaire'],unlocked:[],wrong:[],favourites:[],activeDay:null,activeKind:'daily',lastSettledDay:null,createdAt:stamp,updatedAt:stamp});});return context(uid);}
+// Existing-player fixtures retain zero startup bonus; new-wallet grants are tested separately.
+async function seed(uid,total=1000000){await env.withSecurityRulesDisabled(async ctx=>{const stamp=sdk.Timestamp.now();await sdk.setDoc(sdk.doc(ctx.firestore(),'hkm_players',uid),{uid,displayName:'街坊'+uid,total,bestPrize:1000000,games:1,titles:['ordinary','neighbour','expert','peak','millionaire'],unlocked:[],wrong:[],favourites:[],activeDay:null,activeKind:'daily',lastSettledDay:null,createdAt:stamp,updatedAt:stamp});await sdk.setDoc(sdk.doc(ctx.firestore(),'hkm_wallets',uid),{...emptyWallet(uid,stamp),bonus:0});});return context(uid);}
 const ok=async p=>{const at=new Error().stack;try{const r=await assertSucceeds(p);checks++;return r;}catch(error){console.error('Rules operation failed after '+checks+' checks\n'+at);throw error;}},no=async p=>{await assertFails(p);checks++;};
 try{
  await env.clearFirestore();
