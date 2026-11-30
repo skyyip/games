@@ -14,7 +14,7 @@ test('full attendance pays every five consecutive settled Hong Kong days and gap
   profile=dailyRewards(profile,{day:EGG_START_DAY+7});
   assert.equal(profile.attendanceStreak,1);
   assert.equal(profile.dailyRewardTotal,ATTENDANCE_PRIZE);
-  assert.equal(walletBalance({total:3000,...profile},{bonus:0,spent:1000}),12000);
+  assert.equal(walletBalance({total:3000,...profile},{bonus:0,spent:1000}),2000+ATTENDANCE_PRIZE);
 });
 
 test('an optional egg is offered once on its scheduled question and pays independently of insurance',()=>{

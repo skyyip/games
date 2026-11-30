@@ -1,4 +1,4 @@
-import {ATTENDANCE_TARGET, eggQuestion, offeredEgg, eggPrize, exitQuote} from './daily-extras.js';
+import {ATTENDANCE_TARGET, ATTENDANCE_PRIZE, eggQuestion, offeredEgg, eggPrize, exitQuote} from './daily-extras.js';
 import {nextNameChange} from './name-policy.js';
 import {questionView,visualSpec} from './question-view.js';
 import {paintQuestionImage} from './visual-effects.js';
@@ -63,7 +63,7 @@ function renderAttendanceProgress(day=hkDay()){
  const attendance=profile?.attendanceDay===day?profile.attendanceStreak:
    profile?.attendanceDay===day-1?(profile.attendanceStreak??0)%ATTENDANCE_TARGET:0;
  show('attendance-progress',!!user&&!!profile);
- put('attendance-progress-text','全勤進度 '+(attendance??0)+'／'+ATTENDANCE_TARGET+' 天 · 全勤獎 $10,000');
+ put('attendance-progress-text','全勤進度 '+(attendance??0)+'／'+ATTENDANCE_TARGET+' 天 · 全勤獎 '+money(ATTENDANCE_PRIZE));
 }
 function renderVisual(){
  if(!run)return;

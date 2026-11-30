@@ -1,5 +1,5 @@
 export const ATTENDANCE_TARGET = 5;
-export const ATTENDANCE_PRIZE = 10000;
+export const ATTENDANCE_PRIZE = 50000;
 export const EGG_PRIZE = 5000;
 export const EGG_INTERVAL = 2;
 export const EGG_START_DAY = Date.UTC(2026,10,29) / 86400000;

@@ -4,7 +4,7 @@ import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/ru
 import * as sdk from 'firebase/firestore';
 import * as feature from '../src/features-cloud.js';
 import {emptyWallet,isWeekend,WEEKEND_LIMIT,retryPrice,DRAW_PRICE,GOLD_PRICE,walletAction,CULTURE_CARDS,SERIES,NORMAL_CARDS,FOIL_CARDS,GEAR,drawnCard,DRAW_SLOTS} from '../src/economy.js';
-import {newSession,sessionQuestion,ROOM_INTERVAL} from '../src/session-engine.js';
+import {newSession,sessionQuestion,ROOM_INTERVAL,ROOM_FEE,ROOM_FEE_RESERVE,roomPlayerFee} from '../src/session-engine.js';
 import {hkDay} from '../src/game.js';
 import {sessionClock} from '../src/session-clock.js';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('demo emulator required');
@@ -91,10 +91,10 @@ try{
  const c=await seed('collector');let result=await ok(feature.wallet(c,'collector'));assert.equal(result.balance,1000000);
  await no(sdk.updateDoc(ref(c,'hkm_wallets','collector'),{bonus:999999,updatedAt:sdk.serverTimestamp()}));
  await no(sdk.updateDoc(ref(c,'hkm_wallets','collector'),{cards:{'tram-foil':100},updatedAt:sdk.serverTimestamp()}));
- const requestId=crypto.randomUUID();result=await ok(feature.shop(c,'collector',{type:'gold',requestId}));assert(result.outcome.endsWith('-foil'));assert.equal(result.balance,920000);const revision=result.wallet.revision;
- result=await ok(feature.shop(c,'collector',{type:'gold',requestId}));assert.equal(result.wallet.revision,revision);assert.equal(result.balance,920000);checks+=3;
+ const requestId=crypto.randomUUID();result=await ok(feature.shop(c,'collector',{type:'gold',requestId}));assert(result.outcome.endsWith('-foil'));assert.equal(result.balance,1000000-GOLD_PRICE);const revision=result.wallet.revision;
+ result=await ok(feature.shop(c,'collector',{type:'gold',requestId}));assert.equal(result.wallet.revision,revision);assert.equal(result.balance,1000000-GOLD_PRICE);checks+=3;
  await assert.rejects(feature.shop(c,'collector',{type:'equip',slot:'frame',id:'frame-gold',requestId:crypto.randomUUID()}));checks++;
- result=await ok(feature.shop(c,'collector',{type:'buy',id:'frame-rwb',requestId:crypto.randomUUID()}));assert.equal(result.balance,900000);
+ result=await ok(feature.shop(c,'collector',{type:'buy',id:'frame-rwb',requestId:crypto.randomUUID()}));assert.equal(result.balance,1000000-GOLD_PRICE-20000);
  result=await ok(feature.shop(c,'collector',{type:'equip',slot:'frame',id:'frame-rwb',requestId:crypto.randomUUID()}));assert.equal(result.wallet.frame,'frame-rwb');
  const styles=await ok(feature.publicStyles(c,['collector']));assert.equal(styles.collector.frame,'frame-rwb');checks++;
  await no(sdk.updateDoc(ref(c,'hkm_styles','collector'),{frame:'frame-gold',updatedAt:sdk.serverTimestamp()}));
@@ -158,8 +158,8 @@ try{
  for(const count of [2,3,4]){
   const people=await Promise.all(Array.from({length:count},(_,i)=>seed('table'+count+'p'+i))),uids=Array.from({length:count},(_,i)=>'table'+count+'p'+i),entryFee=50000;
   const id=await ok(feature.createRoom(people[0],uids[0],{topic:'sport',entryFee}));assert.match(id,/^[A-HJ-NP-Z2-9]{8}$/);checks++;
-  await ok(feature.createRoom(people[0],uids[0],{topic:'sport',entryFee,code:id}));assert.equal((await feature.wallet(people[0],uids[0])).balance,935000);checks++;
-  for(let i=1;i<count;i++){await ok(feature.joinRoom(people[i],uids[i],id));await ok(feature.joinRoom(people[i],uids[i],id));assert.equal((await feature.wallet(people[i],uids[i])).balance,935000);checks++;}
+  await ok(feature.createRoom(people[0],uids[0],{topic:'sport',entryFee,code:id}));assert.equal((await feature.wallet(people[0],uids[0])).balance,1000000-entryFee-ROOM_FEE_RESERVE);checks++;
+  for(let i=1;i<count;i++){await ok(feature.joinRoom(people[i],uids[i],id));await ok(feature.joinRoom(people[i],uids[i],id));assert.equal((await feature.wallet(people[i],uids[i])).balance,1000000-entryFee-ROOM_FEE_RESERVE);checks++;}
   await no(sdk.updateDoc(ref(people[0],'hkm_rooms',id),{entryFee:1000,updatedAt:sdk.serverTimestamp()}));
   if(count===4){const fifth=await seed('fifth');await assert.rejects(feature.joinRoom(fifth,'fifth',id),/room-full/);checks++;}
   await ok(feature.startRoom(people[0],uids[0],id));
@@ -169,7 +169,7 @@ try{
   assert(runs.every(r=>r.roomMode==='async'&&r.questionAt>=beforeLaunch.startedAt.toMillis()&&r.deadlineAt===Math.floor(beforeLaunch.startedAt.toMillis())+86400000));checks++;
   const afterLaunch=(await sdk.getDoc(ref(people[0],'hkm_rooms',id))).data();assert(beforeLaunch.updatedAt.isEqual(afterLaunch.updatedAt));assert.deepEqual(afterLaunch.rebates,beforeLaunch.rebates);checks+=2;
   await Promise.all(people.map((person,i)=>ok(feature.claimRoom(person,uids[i],id))));
-  for(let i=0;i<count;i++){const w=await feature.wallet(people[i],uids[i]);assert.equal(w.balance,1000000-entryFee-30000/count);checks++;}
+  for(let i=0;i<count;i++){const w=await feature.wallet(people[i],uids[i]);assert.equal(w.balance,1000000-entryFee-roomPlayerFee(beforeLaunch,uids[i]));checks++;}
   await assert.rejects(feature.finaliseRoom(people[0],uids[0],id),/room-wait/);checks++;
   // Both clients answer concurrently. Peers cannot forge the public scoreboard.
   const hostReveal=await ok(feature.moveSession(people[0],uids[0],runs[0],{type:'answer',choice:sessionQuestion(runs[0]).answer}));
@@ -177,12 +177,30 @@ try{
   await Promise.all(people.map((person,i)=>ok(feature.moveSession(person,uids[i],i===0?hostReveal:runs[i],{type:'walk'}))));
   const settled=await ok(feature.finaliseRoom(people[1],uids[1],id));assert.equal(settled.winner,uids[0]);assert.equal(settled.pool,count*entryFee);checks+=2;
   await ok(feature.claimRoom(people[0],uids[0],id));await assert.rejects(feature.claimRoom(people[0],uids[0],id),/already-claimed/);checks++;
-  const balances=await Promise.all(people.map((person,i)=>feature.wallet(person,uids[i])));assert.equal(balances.reduce((sum,w)=>sum+w.balance,0),count*1000000-30000);checks++;
+  const balances=await Promise.all(people.map((person,i)=>feature.wallet(person,uids[i])));assert.equal(balances.reduce((sum,w)=>sum+w.balance,0),count*1000000-ROOM_FEE);checks++;
   assert.equal((await ok(feature.myRooms(people[1],uids[1]))).some(r=>r.id===id),true);checks++;
  }
  const cancelHost=await seed('cancelHost'),cancelGuest=await seed('cancelGuest'),cancel=await ok(feature.createRoom(cancelHost,'cancelHost',{entryFee:1000}));
  await ok(feature.joinRoom(cancelGuest,'cancelGuest',cancel));await ok(feature.cancelRoom(cancelHost,'cancelHost',cancel));
  for(const [person,who]of [[cancelHost,'cancelHost'],[cancelGuest,'cancelGuest']]){await ok(feature.claimRoom(person,who,cancel));assert.equal((await feature.wallet(person,who)).balance,1000000);await assert.rejects(feature.claimRoom(person,who,cancel),/already-claimed/);checks+=2;}
+
+ // Stored rooms retain the deposit already charged before the fee revision.
+ const oldUids=['old-fee-host','old-fee-a','old-fee-b'];
+ const oldClients=await Promise.all(oldUids.map(uid=>seed(uid)));
+ const oldId=await ok(feature.createRoom(oldClients[0],oldUids[0],{entryFee:1000}));
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore(),room=sdk.doc(db,'hkm_rooms',oldId),wallet=sdk.doc(db,'hkm_wallets',oldUids[0]);
+  const before=(await sdk.getDoc(wallet)).data();
+  await sdk.updateDoc(room,{feeVersion:sdk.deleteField()});
+  await sdk.updateDoc(wallet,{spent:before.spent+10000});
+ });
+ for(let i=1;i<3;i++)await ok(feature.joinRoom(oldClients[i],oldUids[i],oldId));
+ await ok(feature.startRoom(oldClients[0],oldUids[0],oldId));
+ for(let i=0;i<3;i++){
+  await ok(feature.claimRoom(oldClients[i],oldUids[i],oldId));
+  assert.equal((await feature.wallet(oldClients[i],oldUids[i])).balance,989000);checks++;
+ }
+ await no(sdk.updateDoc(ref(oldClients[0],'hkm_rooms',oldId),{feeVersion:2,updatedAt:sdk.serverTimestamp()}));
  // A bad device clock must not change room day, start an early timeout, or edit the shared root.
  const skewHost=await seed('skewHost'),skewGuest=await seed('skewGuest'),skewId=await ok(feature.createRoom(skewHost,'skewHost',{entryFee:1000}));
  const nativeNow=Date.now;sessionClock.reset();let skewRun;
@@ -225,7 +243,7 @@ try{
  await no(sdk.updateDoc(ref(asyncGuest,'hkm_rooms',asyncId,'sessions','asyncGuest'),{phase:'reveal',correct:beforeExpire.correct+1,answerAt:sdk.serverTimestamp(),updatedAt:sdk.serverTimestamp(),outcome:'correct',choice:sessionQuestion(asyncRun).answer,seen:beforeExpire.seen.concat([qid]),['answers.'+beforeExpire.index]:{qid,choice:sessionQuestion(asyncRun).answer,outcome:'correct',startedAt:beforeExpire.questionAt,answeredAt:sdk.serverTimestamp()}}));
  const expiredRun=await ok(feature.resumeSession(asyncGuest,'asyncGuest',asyncRun));assert.equal(expiredRun.phase,'finished');assert.equal((await feature.getRoom(asyncGuest,'asyncGuest',asyncId)).scores.asyncGuest.finished,false);assert.equal((await feature.wallet(asyncGuest,'asyncGuest')).wallet.activeSession,'');checks+=3;
  const expiredRoom=await ok(feature.finaliseRoom(asyncHost,'asyncHost',asyncId));assert.equal(expiredRoom.status,'cancelled');checks++;
- for(const [person,who]of [[asyncHost,'asyncHost'],[asyncGuest,'asyncGuest']]){await ok(feature.claimRoom(person,who,asyncId));assert.equal((await feature.wallet(person,who)).balance,985000);checks++;}
+ for(const [person,who]of [[asyncHost,'asyncHost'],[asyncGuest,'asyncGuest']]){await ok(feature.claimRoom(person,who,asyncId));assert.equal((await feature.wallet(person,who)).balance,995000);checks++;}
  const dangling=await seed('dangling');await ok(feature.wallet(dangling,'dangling'));await env.withSecurityRulesDisabled(async ctx=>{await sdk.updateDoc(sdk.doc(ctx.firestore(),'hkm_wallets','dangling'),{activeSession:'weekend_missing',activeKind:'weekend'});});
  assert.equal(await ok(feature.activeSession(dangling,'dangling')),null);assert.equal((await feature.wallet(dangling,'dangling')).wallet.activeSession,'');checks++;
  const legacy=await seed('legacy');await ok(feature.wallet(legacy,'legacy'));

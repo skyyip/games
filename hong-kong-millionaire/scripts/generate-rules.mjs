@@ -14,10 +14,11 @@ const lemonVersions=json(Object.keys(LEMON_RULES).map(Number));
 const lemonField=key=>json([0,...Object.values(LEMON_RULES).map(rule=>rule[key])]);
 const ids=choose(pools.map(p=>json(p.ids.join(',')))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
+const featureBank=rows=>rows.map(q=>q.id+':'+q.answer).join(',');
 const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
 const featurePlan=(edition)=>{
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
- return [photos.map(q=>q.index),featurePairs(photos),featurePairs(colloquial),seasons.map(featurePairs),featurePairs(micro)].map(json).join(',');
+ return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index)return slot;}throw Error('Missing different photo stage');})].map(json).join(',');
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
 const featureSelection=featureEditions.slice(1).reverse()
@@ -43,15 +44,23 @@ service cloud.firestore {
    let answers=(${keys}).split(',');
    return [ids[slot],int(answers[slot])];
   }
-  function featuredQuestion(r,indexes,photos,colloquial,seasons,micro) {
-   let photoSlot=int(r.day / 3)%photos.size();
+  function featurePair(bank,slot) {
+   let pair=bank.split(',')[slot].split(':');
+   return [pair[0],int(pair[1])];
+  }
+  function featuredQuestion(r,indexes,photos,colloquial,seasons,micro,companions) {
+   let edition=r.get('dailyFeatureEdition',1);
+   let seed=(r.day*48271+1013904223)%2147483647;
+   let dailyPhoto=edition>=6;
+   let photoSlot=edition>=9?seed%indexes.size():int(r.day / (dailyPhoto?1:3))%indexes.size();
    let date=r.startedAt+duration.value(8,'h');
    let month=date.month();
    let seasonal=seasons[int((month%12) / 3)];
-   return r.day%3==2 && r.index==indexes[photoSlot] ? photos[photoSlot]
-    : r.index==3 && r.day%2==0 ? colloquial[int(r.day / 2)%colloquial.size()]
-    : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : seasonal[int(r.day / 4)%seasonal.size()])
-    : r.index==12 && r.day%3==1 ? micro[int(r.day / 3)%micro.size()]
+   return (dailyPhoto || r.day%3==2) && r.index==indexes[photoSlot] ? featurePair(photos,photoSlot)
+    : edition>=9 && seed%2==1 && r.index==indexes[companions[photoSlot]] ? featurePair(photos,companions[photoSlot])
+    : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
+    : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
+    : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
     : question(r.day,r.index);
   }
   function dailyQuestion(r) {

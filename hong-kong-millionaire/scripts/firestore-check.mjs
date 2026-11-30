@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp,collection,getDocs,query,limit} from 'firebase/firestore';
 import {newRun,act,questionFor,hkDay,spent,nextProfile,livesLeft,questionLimit,QUESTION_MS} from '../src/game.js';
-import {dailyRewards, eggQuestion, eggPrize, EGG_EDITION} from '../src/daily-extras.js';
+import {ATTENDANCE_PRIZE, dailyRewards, eggQuestion, eggPrize, EGG_EDITION} from '../src/daily-extras.js';
 import {LEMON_MS,LEMON_TARGET_VERSION,LEMON_TOP_TARGET,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {normalizeRun,transitionPatch} from '../src/cloud-transition.js';
 import {COLLECTIONS as C} from '../src/schema.js';
@@ -144,9 +144,9 @@ try{
  }
  rewardRun=await move(extra,{type:'walk'});
  const extraDone=await settle(extra),credited=(await getDoc(extra.pRef)).data();
- assert.equal((await raw(extra)).attendanceReward,10000);
+ assert.equal((await raw(extra)).attendanceReward,ATTENDANCE_PRIZE);
  assert.equal(credited.attendanceStreak,5);
- assert.equal(credited.dailyRewardTotal,11000+eggPrize(rewardRun));
+ assert.equal(credited.dailyRewardTotal,1000+ATTENDANCE_PRIZE+eggPrize(rewardRun));
  assert.equal(credited.total,extraDone.payout);
  assert.equal((await getDoc(doc(extra.db,C.results,extra.uid+'_'+extra.day))).data().prize,extraDone.payout);checks+=5;
  await assertFails(updateDoc(extra.rRef,{attendanceReward:20000,updatedAt:serverTimestamp()}));checks++;
@@ -184,6 +184,20 @@ try{
   });
   const expired=await move(archived,{type:'timeout'});
   assert.equal(expired.answers[7].qid,dailyFeatureQuestion(day,7,DAILY_FEATURE_EDITION).id);checks++;
+ }
+
+ // Both photo slots on a two-photo day resolve through the production timeout payload.
+ const twoPhotoDay=Array.from({length:10},(_,i)=>expandedFeatured.day-i-1).find(day=>(day*48271+1013904223)%2147483647%2===1);
+ for(const index of [2,6,11]){
+  const q=dailyFeatureQuestion(twoPhotoDay,index,DAILY_FEATURE_EDITION);
+  if(!q?.choiceImages)continue;
+  const now=twoPhotoDay*86400000+4*3600000,stamp=Timestamp.fromMillis(now);
+  const archived={...expandedFeatured,day:twoPhotoDay,rRef:doc(expandedFeatured.db,C.players,expandedFeatured.uid,'runs',String(twoPhotoDay))};
+  await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),C.players,expandedFeatured.uid,'runs',String(twoPhotoDay)),{
+   ...newRun(twoPhotoDay,now,expandedFeatured.uid),dailyFeatures:true,dailyFeatureEdition:DAILY_FEATURE_EDITION,index,correct:index,startedAt:stamp,questionAt:stamp,updatedAt:stamp
+  }));
+  const expired=await move(archived,{type:'timeout'});
+  assert.equal(expired.answers[index].qid,q.id);checks++;
  }
  // Release-specific collections are not part of the game schema.
  await assertFails(getDoc(doc(a.db,'hkm_v4_players',a.uid)));checks++;

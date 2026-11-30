@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyWallet,walletBalance,walletAction,drawnCard,CULTURE_CARDS,FOIL_CARDS,unlockedPrefixes,weekendKey,isWeekend,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,NORMAL_CARDS,NORMAL_WEIGHT,FOIL_WEIGHT,normalDrawSlot,SERIES,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,practiceReward,RETRY_PRICE,retryPrice,retryDiscount} from '../src/economy.js';
-import {newSession,sessionQid,sessionQuestion,sessionAct,sessionFinish,sessionReviewReady,ROOM_POOLS,roomWinner,ROOM_INTERVAL,roomFeeShare,roomCanFinish,roomCode,roomEntry} from '../src/session-engine.js';
+import {newSession,sessionQid,sessionQuestion,sessionAct,sessionFinish,sessionReviewReady,ROOM_POOLS,roomWinner,ROOM_INTERVAL,roomFeeShare,roomPlayerFee,roomFeeReserve,roomCanFinish,roomCode,roomEntry} from '../src/session-engine.js';
 import {hkDay,dayEnd,questionId,isLastTenSeconds} from '../src/game.js';
 const NOW=Date.UTC(2026,10,14,4),DAY=hkDay(NOW);
 test('normal cultural draws cost 10000 and enforce sufficient balance',()=>{
@@ -39,7 +39,17 @@ test('removed paid mode and ticket cannot be started or purchased',()=>{
  assert.throws(()=>walletAction({total:1000000},emptyWallet('p',0),{type:'swap'},DAY),/invalid-item/);
 });
 test('room entry bounds, eight-character codes and fair shared fee',()=>{
- for(const n of [2,3,4])assert.equal(roomFeeShare(n)*n,30000);
+ for(const n of [2,3,4]){
+  const room={feeVersion:2,hostUid:'p0',players:Array.from({length:n},(_,i)=>'p'+i)};
+  const fees=room.players.map(uid=>roomPlayerFee(room,uid));
+  assert.equal(fees.reduce((sum,fee)=>sum+fee,0),10000);
+  assert(fees.every(Number.isInteger));
+  assert(Math.max(...fees)-Math.min(...fees)<=1);
+  assert.equal(roomFeeReserve(room),5000);
+ }
+ assert.deepEqual(['a','b','c'].map(uid=>roomPlayerFee({feeVersion:2,hostUid:'a',players:['a','b','c']},uid)),[3334,3333,3333]);
+ assert.equal(roomPlayerFee({hostUid:'a',players:['a','b','c']},'a'),10000);
+ assert.equal(roomFeeReserve({}),15000);
  assert.throws(()=>roomFeeShare(5),/room-size/);
  assert.equal(roomEntry(1000),1000);assert.equal(roomEntry(500000),500000);
  for(const n of [0,999,500001,1000.5])assert.throws(()=>roomEntry(n),/invalid-entry/);

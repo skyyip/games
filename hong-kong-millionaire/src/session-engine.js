@@ -66,8 +66,11 @@ export function sessionAct(run,action,now=Date.now()){
 }
 export function roomWinner(room,sessions){return room.players.map((uid,order)=>({uid,order,run:sessions[uid]})).filter(p=>p.run?.phase==='finished').sort((a,b)=>b.run.correct-a.run.correct||a.run.timeMs-b.run.timeMs||a.order-b.order)[0]?.uid??'';}
 
-export const ROOM_LIMIT=4,ROOM_FEE=30000,ROOM_FEE_RESERVE=15000,ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
-export const roomFeeShare=count=>{if(!Number.isInteger(count)||count<2||count>ROOM_LIMIT)throw Error('room-size');return ROOM_FEE/count;};
+export const ROOM_LIMIT=4,ROOM_FEE=10000,ROOM_FEE_RESERVE=5000,ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
+export const roomFeeShare=(count,total=ROOM_FEE)=>{if(!Number.isInteger(count)||count<2||count>ROOM_LIMIT)throw Error('room-size');return Math.floor(total/count);};
+export const roomFeeTotal=room=>room.feeVersion===2?ROOM_FEE:30000;
+export const roomFeeReserve=room=>room.feeVersion===2?ROOM_FEE_RESERVE:15000;
+export const roomPlayerFee=(room,uid)=>roomFeeShare(room.players.length,roomFeeTotal(room))+(uid===room.hostUid?roomFeeTotal(room)%room.players.length:0);
 export const roomComplete=room=>room.players.every(uid=>room.scores[uid]?.finished);
 export const roomDeadline=room=>room.startedAt+(room.mode==='async'?ROOM_ASYNC_WINDOW:ROOM_DURATION+ROOM_GRACE);
 export const roomCanFinish=(room,now=Date.now())=>room.status==='playing'&&(roomComplete(room)||now>=roomDeadline(room));

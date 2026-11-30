@@ -3,7 +3,7 @@ import {sessionClock} from './session-clock.js';
 import {readServer} from './cloud-read.js';
 import {COLLECTIONS} from './schema.js';
 import {emptyWallet,walletAction,walletBalance,unlockedPrefixes,weekendKey,isWeekend,practiceReward,randomSeed,WEEKEND_LIMIT} from './economy.js';
-import {newSession,sessionAct,sessionFinish,sessionTerminal,roomWinner,asyncRoom,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_FEE_RESERVE,ROOM_LIMIT,roomFeeShare,roomCanFinish,roomCode,roomEntry} from './session-engine.js';
+import {newSession,sessionAct,sessionFinish,sessionTerminal,roomWinner,asyncRoom,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_FEE_RESERVE,ROOM_LIMIT,roomFeeShare,roomFeeTotal,roomFeeReserve,roomPlayerFee,roomCanFinish,roomCode,roomEntry} from './session-engine.js';
 import {normalizeRun} from './cloud-transition.js';
 import {hkDay,QUESTION_MS} from './game.js';
 export const FEATURE_COLLECTIONS=Object.freeze({wallets:'hkm_wallets',styles:'hkm_styles',rooms:'hkm_rooms'});
@@ -122,7 +122,7 @@ export async function createRoom(c,uid,{topic='all',entryFee=1000,code=roomCode(
  roomEntry(entryFee);if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code))throw Error('invalid-code');await wallet(c,uid);const ref=roomRef(c,code);
  await c.runTransaction(c.db,async t=>{const [p,w,existing]=await Promise.all([t.get(player(c,uid)),t.get(walletRef(c,uid)),t.get(ref)]);if(existing.exists()){if(existing.data().hostUid===uid)return;throw Error('room-code-used');}
   const old=w.data(),cost=entryFee+ROOM_FEE_RESERVE;if(walletBalance(p.data(),old)<cost)throw Error('insufficient-balance');const stamp=c.serverTimestamp();
-  t.set(ref,{id:code,hostUid:uid,hostName:p.data().displayName,players:[uid],names:{[uid]:p.data().displayName},topic,mode:'async',entryFee,pool:entryFee,feeShare:0,rebates:{[uid]:false},refunds:{[uid]:false},seed:randomSeed(),status:'lobby',scores:{[uid]:{correct:0,timeMs:0,finished:false,finishedAt:null}},winner:'',winnerOrder:-1,paidTo:'',createdAt:stamp,startedAt:null,updatedAt:stamp});
+  t.set(ref,{id:code,hostUid:uid,hostName:p.data().displayName,players:[uid],names:{[uid]:p.data().displayName},topic,mode:'async',feeVersion:2,entryFee,pool:entryFee,feeShare:0,rebates:{[uid]:false},refunds:{[uid]:false},seed:randomSeed(),status:'lobby',scores:{[uid]:{correct:0,timeMs:0,finished:false,finishedAt:null}},winner:'',winnerOrder:-1,paidTo:'',createdAt:stamp,startedAt:null,updatedAt:stamp});
   t.update(walletRef(c,uid),{spent:old.spent+cost,revision:old.revision+1,op:'create-room',item:code,updatedAt:stamp});
  });return code;
 }
@@ -130,20 +130,20 @@ export async function getRoom(c,uid,id){return normalizeRoom(data(await readServ
 export function watchRoom(c,uid,id,callback,onError){return c.onSnapshot(roomRef(c,id),snapshot=>{if(!snapshot.metadata.hasPendingWrites)callback(normalizeRoom(data(snapshot)));},onError);}
 export async function joinRoom(c,uid,id){
  await wallet(c,uid);await c.runTransaction(c.db,async t=>{const [rs,p,w]=await Promise.all([t.get(roomRef(c,id)),t.get(player(c,uid)),t.get(walletRef(c,uid))]);const r=data(rs);if(!r)throw Error('room-missing');if(r.players.includes(uid))return;
-  if(r.status!=='lobby'||r.players.length>=ROOM_LIMIT||sessionClock.ready&&sessionClock.lowerBound()>=stampNum(r.createdAt)+3600000)throw Error('room-full');const old=w.data(),cost=r.entryFee+ROOM_FEE_RESERVE;if(walletBalance(p.data(),old)<cost)throw Error('insufficient-balance');const stamp=c.serverTimestamp();
+  if(r.status!=='lobby'||r.players.length>=ROOM_LIMIT||sessionClock.ready&&sessionClock.lowerBound()>=stampNum(r.createdAt)+3600000)throw Error('room-full');const old=w.data(),cost=r.entryFee+roomFeeReserve(r);if(walletBalance(p.data(),old)<cost)throw Error('insufficient-balance');const stamp=c.serverTimestamp();
   t.update(roomRef(c,id),{players:[...r.players,uid],['names.'+uid]:p.data().displayName,['scores.'+uid]:{correct:0,timeMs:0,finished:false,finishedAt:null},['rebates.'+uid]:false,['refunds.'+uid]:false,pool:r.pool+r.entryFee,updatedAt:stamp});
   t.update(walletRef(c,uid),{spent:old.spent+cost,revision:old.revision+1,op:'join-room',item:id,updatedAt:stamp});
  });return getRoom(c,uid,id);
 }
-export async function startRoom(c,uid,id){await c.runTransaction(c.db,async t=>{const r=(await t.get(roomRef(c,id))).data();if(r.hostUid!==uid||r.status!=='lobby'||r.players.length<2)throw Error('room-not-ready');t.update(roomRef(c,id),{status:'playing',feeShare:roomFeeShare(r.players.length),startedAt:c.serverTimestamp(),updatedAt:c.serverTimestamp()});});return getRoom(c,uid,id);}
+export async function startRoom(c,uid,id){await c.runTransaction(c.db,async t=>{const r=(await t.get(roomRef(c,id))).data();if(r.hostUid!==uid||r.status!=='lobby'||r.players.length<2)throw Error('room-not-ready');t.update(roomRef(c,id),{status:'playing',feeShare:roomFeeShare(r.players.length,roomFeeTotal(r)),startedAt:c.serverTimestamp(),updatedAt:c.serverTimestamp()});});return getRoom(c,uid,id);}
 export async function cancelRoom(c,uid,id){await c.runTransaction(c.db,async t=>{const r=(await t.get(roomRef(c,id))).data();if(r.hostUid!==uid||r.status!=='lobby')throw Error('room-not-ready');t.update(roomRef(c,id),{status:'cancelled',updatedAt:c.serverTimestamp()});});return getRoom(c,uid,id);}
 export async function finaliseRoom(c,uid,id){await c.runTransaction(c.db,async t=>{const ref=roomRef(c,id),r=(await t.get(ref)).data();if(r.status!=='playing')return;if(!r.players.includes(uid)||!roomCanFinish(normalizeRoom(r),sessionClock.lowerBound()))throw Error('room-wait');
  const sessions=Object.fromEntries(r.players.map(p=>[p,{phase:r.scores[p]?.finished?'finished':'playing',correct:r.scores[p]?.correct??0,timeMs:r.scores[p]?.timeMs??0}])),winner=roomWinner(r,sessions);t.update(ref,{status:winner?'finished':'cancelled',winner,winnerOrder:winner?r.players.indexOf(winner):-1,updatedAt:c.serverTimestamp()});});return getRoom(c,uid,id);}
 export async function claimRoom(c,uid,id){
  await c.runTransaction(c.db,async t=>{const [rs,ws]=await Promise.all([t.get(roomRef(c,id)),t.get(walletRef(c,uid))]);const r=rs.data(),w=ws.data();if(!r.players.includes(uid))throw Error('room-not-ready');
   let amount=0,op='room-rebate';const patch={updatedAt:c.serverTimestamp()};
-  if(r.startedAt!==null&&!r.rebates[uid]){amount+=ROOM_FEE_RESERVE-r.feeShare;patch['rebates.'+uid]=true;}
-  if(r.status==='cancelled'&&!r.refunds[uid]){amount+=r.entryFee+(r.startedAt===null?ROOM_FEE_RESERVE:0);patch['refunds.'+uid]=true;if(r.startedAt===null)patch['rebates.'+uid]=true;op='room-refund';}
+  if(r.startedAt!==null&&!r.rebates[uid]){amount+=roomFeeReserve(r)-roomPlayerFee(r,uid);patch['rebates.'+uid]=true;}
+  if(r.status==='cancelled'&&!r.refunds[uid]){amount+=r.entryFee+(r.startedAt===null?roomFeeReserve(r):0);patch['refunds.'+uid]=true;if(r.startedAt===null)patch['rebates.'+uid]=true;op='room-refund';}
   if(r.status==='finished'&&r.winner===uid&&!r.paidTo){amount+=r.pool;patch.paidTo=uid;op='room-prize';}
   if(Object.keys(patch).length===1)throw Error('already-claimed');
   t.update(roomRef(c,id),patch);t.update(walletRef(c,uid),{bonus:w.bonus+amount,revision:w.revision+1,op,item:id,updatedAt:c.serverTimestamp()});

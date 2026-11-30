@@ -1,7 +1,7 @@
 import {marketRules} from './market-rules.mjs';
 import {STARTER_FUNDS,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_ROUND_CAP,WEEKEND_DAILY_CAP,RETRY_PRICE} from '../src/economy.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
-import {ROOM_POOLS,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE} from '../src/session-engine.js';
+import {ROOM_POOLS,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
 import {QUESTIONS} from '../src/questions.js';
 import {QUESTION_PLANS,BANK_VERSION} from '../src/game.js';
 const json=JSON.stringify,keys=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
@@ -9,6 +9,7 @@ export function rewardRules(){
  const prefixes=CULTURE_CARDS.reduce((out,c)=>{(out[c.series]??=[]).push(c.id);return out;},{});
  const prefixCheck=Object.entries(prefixes).map(([id,ids])=>'(w.prefix=='+json(id)+'&&'+ids.map(key=>'w.cards.get('+json(key)+',0)>0').join('&&')+')').join('||');
  const placeholders={
+  __ROOM_FEE__:String(ROOM_FEE),__ROOM_RESERVE__:String(ROOM_FEE_RESERVE),
   __STARTER_FUNDS__:String(STARTER_FUNDS),
   __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_ROUND_CAP__:String(WEEKEND_ROUND_CAP),__WEEKEND_DAILY_CAP__:String(WEEKEND_DAILY_CAP),
   __RETRY_DAYSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.dayStep)),__RETRY_SLOTSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.slotStep)),__DRAW_PRICE__:String(DRAW_PRICE),__GOLD_PRICE__:String(GOLD_PRICE),__DRAW_SLOTS__:String(DRAW_SLOTS),__GOLD_STRIDE__:String(GOLD_STRIDE),__NORMAL_SLOTS__:String(NORMAL_CARDS.length*NORMAL_WEIGHT),__NORMAL_WEIGHT__:String(NORMAL_WEIGHT),__FOIL_WEIGHT__:String(FOIL_WEIGHT),__DRAW_COLUMNS__:String(DRAW_COLUMNS),__DRAW_ROWS__:String(DRAW_ROWS),__FOIL_COUNT__:String(FOIL_CARDS.length),__PASS_PRICE__:String(WEEKEND_PASS_PRICE),__PASS_LIMIT__:String(WEEKEND_LIMIT),__RETRY_UNIT__:String(RETRY_PRICE/10),
@@ -110,7 +111,7 @@ export function rewardRules(){
     &&(r.kind=='weekend'?(r.day>=o.practiceDay&&w.practiceDay==r.day&&w.practiceEarned==oldEarned+credit&&w.practiceEarned<=__WEEKEND_DAILY_CAP__):(w.practiceDay==o.practiceDay&&w.practiceEarned==o.practiceEarned));
   }
   function rwRoomDebit(w,o,uid){
-   let r=getAfter(rrPath(w.item)).data;let cost=r.entryFee+15000;
+   let r=getAfter(rrPath(w.item)).data;let cost=r.entryFee+rrReserve(r);
    return rwChanged(w,o,['spent'])&&r.status=='lobby'&&uid in r.players&&r.updatedAt==request.time&&w.spent==o.spent+cost&&rwAvailable(uid,o)>=cost
     &&(w.op=='create-room'?(r.hostUid==uid&&r.createdAt==request.time):!(uid in get(rrPath(w.item)).data.players));
   }
@@ -213,17 +214,20 @@ export function rewardRules(){
    allow update:if owner(uid)&&rsUpdate(request.resource.data,resource.data,uid);
   }
 
+  function rrFeeTotal(r){return r.get('feeVersion',1)==2?__ROOM_FEE__:30000;}
+  function rrReserve(r){return r.get('feeVersion',1)==2?__ROOM_RESERVE__:15000;}
+  function rrPlayerFee(r,uid){return r.feeShare+(uid==r.hostUid?rrFeeTotal(r)%r.players.size():0);}
   function rrEmpty(){return {'correct':0,'timeMs':0,'finished':false,'finishedAt':null};}
   function rrDebit(uid,id,cost,op){let w=getAfter(rwPath(uid)).data;return w.op==op&&w.item==id&&w.updatedAt==request.time&&w.spent==get(rwPath(uid)).data.spent+cost;}
   function rrCreate(v,id){
    let uid=request.auth.uid;
-   return v.keys().hasOnly(['id','hostUid','hostName','players','names','topic','entryFee','pool','feeShare','rebates','refunds','seed','status','scores','winner','winnerOrder','paidTo','createdAt','startedAt','updatedAt','mode'])
+   return v.keys().hasOnly(['id','hostUid','hostName','players','names','topic','entryFee','pool','feeShare','rebates','refunds','seed','status','scores','winner','winnerOrder','paidTo','createdAt','startedAt','updatedAt','mode','feeVersion'])
     &&id.matches('^[A-HJ-NP-Z2-9]{8}$')&&v.id==id&&v.hostUid==uid&&v.hostName==get(player(uid)).data.displayName&&v.players==[uid]&&v.names.size()==1&&v.names.keys().hasOnly([uid])&&v.names[uid]==v.hostName&&v.scores.size()==1&&v.scores.keys().hasOnly([uid])&&v.scores[uid]==rrEmpty()
     &&v.rebates.size()==1&&v.rebates.keys().hasOnly([uid])&&v.rebates[uid]==false&&v.refunds.size()==1&&v.refunds.keys().hasOnly([uid])&&v.refunds[uid]==false
     &&v.entryFee is int&&v.entryFee>=1000&&v.entryFee<=500000&&v.pool==v.entryFee&&v.feeShare==0
-    &&v.mode=='async'&&v.topic in ['all','sport','places']&&v.seed is int&&v.seed>=0&&v.seed<=1000000000
+    &&v.feeVersion==2&&v.mode=='async'&&v.topic in ['all','sport','places']&&v.seed is int&&v.seed>=0&&v.seed<=1000000000
     &&v.status=='lobby'&&v.winner==''&&v.winnerOrder==-1&&v.paidTo==''&&v.createdAt==request.time&&v.startedAt==null&&v.updatedAt==request.time
-    &&rrDebit(uid,id,v.entryFee+15000,'create-room');
+    &&rrDebit(uid,id,v.entryFee+rrReserve(v),'create-room');
   }
   function rrJoin(v,o,id){
    let uid=request.auth.uid;
@@ -231,7 +235,7 @@ export function rewardRules(){
     &&v.players==o.players.concat([uid])&&v.names.diff(o.names).affectedKeys().hasOnly([uid])&&v.names[uid]==get(player(uid)).data.displayName
     &&v.scores.diff(o.scores).affectedKeys().hasOnly([uid])&&v.scores[uid]==rrEmpty()&&v.pool==o.pool+o.entryFee
     &&v.rebates.diff(o.rebates).affectedKeys().hasOnly([uid])&&v.rebates[uid]==false&&v.refunds.diff(o.refunds).affectedKeys().hasOnly([uid])&&v.refunds[uid]==false
-    &&rrDebit(uid,id,o.entryFee+15000,'join-room');
+    &&rrDebit(uid,id,o.entryFee+rrReserve(o),'join-room');
   }
   function rrReport(v,o,id){
    let uid=request.auth.uid;let r=getAfter(rrSession(id,uid)).data;let item=v.scores[uid];
@@ -247,7 +251,7 @@ export function rewardRules(){
   function rrAll(o){return o.scores[o.players[0]].finished&&o.scores[o.players[1]].finished&&(o.players.size()<3||o.scores[o.players[2]].finished)&&(o.players.size()<4||o.scores[o.players[3]].finished);}
   function rrNone(o){return !o.scores[o.players[0]].finished&&!o.scores[o.players[1]].finished&&(o.players.size()<3||!o.scores[o.players[2]].finished)&&(o.players.size()<4||!o.scores[o.players[3]].finished);}
   function rrCreditAmount(o,uid){
-   return (o.startedAt!=null&&!o.rebates[uid]?15000-o.feeShare:0)+(o.status=='cancelled'&&!o.refunds[uid]?o.entryFee+(o.startedAt==null?15000:0):0)+(o.status=='finished'&&o.winner==uid&&o.paidTo==''?o.pool:0);
+   return (o.startedAt!=null&&!o.rebates[uid]?rrReserve(o)-rrPlayerFee(o,uid):0)+(o.status=='cancelled'&&!o.refunds[uid]?o.entryFee+(o.startedAt==null?rrReserve(o):0):0)+(o.status=='finished'&&o.winner==uid&&o.paidTo==''?o.pool:0);
   }
   function rrPayment(v,o,id){
    let uid=request.auth.uid;let w=getAfter(rwPath(uid)).data;
@@ -262,7 +266,7 @@ export function rewardRules(){
    let uid=request.auth.uid;let changed=v.diff(o).affectedKeys();
    return v.updatedAt==request.time&&(
     changed.hasOnly(['players','names','scores','pool','rebates','refunds','updatedAt'])&&v.players!=o.players?rrJoin(v,o,id):
-    changed.hasOnly(['status','startedAt','feeShare','updatedAt'])&&v.status=='playing'?(o.status=='lobby'&&uid==o.hostUid&&o.players.size()>=2&&request.time<o.createdAt+duration.value(1,'h')&&v.startedAt==request.time&&v.feeShare==int(30000 / o.players.size())):
+    changed.hasOnly(['status','startedAt','feeShare','updatedAt'])&&v.status=='playing'?(o.status=='lobby'&&uid==o.hostUid&&o.players.size()>=2&&request.time<o.createdAt+duration.value(1,'h')&&v.startedAt==request.time&&v.feeShare==int(rrFeeTotal(o) / o.players.size())):
     changed.hasOnly(['status','updatedAt'])&&v.status=='cancelled'&&o.status=='lobby'?(uid==o.hostUid):
     changed.hasOnly(['scores','updatedAt'])?rrReport(v,o,id):
     o.status=='playing'&&changed.hasOnly(['status','winner','winnerOrder','updatedAt'])?(uid in o.players&&(rrAll(o)||request.time>=o.startedAt+duration.value(o.get('mode','live')=='async'?__ASYNC_SECONDS__:__ROOM_DEADLINE__,'s'))&&(v.status=='finished'?rrWinner(v,o):(v.status=='cancelled'&&v.winner==''&&v.winnerOrder==-1&&rrNone(o)))):
