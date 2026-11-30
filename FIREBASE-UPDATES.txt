@@ -1,9 +1,6 @@
-香港百萬富翁 Firestore 規則
+上傳網站前，請先在 Firebase Firestore Database 的 Rules 頁面發布同版本完整規則。
 
-本版沿用已修正第 44 行的 Firestore 規則。需要更新時，請在 sky-playground-millionaire 的 Firestore Database → Rules 貼上並發布完整規則。
+https://github.com/skyyip/games/blob/56eca17eecf0ff6282a4ef1e2278daeb23a9aa20/hong-kong-millionaire/firestore.rules
 
-完整規則
-https://github.com/skyyip/games/blob/34419221c34d9b4e3497f9f5b9d4ae96e0de6a65/hong-kong-millionaire/firestore.rules
-
-部署指南
-https://github.com/skyyip/games/blob/34419221c34d9b4e3497f9f5b9d4ae96e0de6a65/hong-kong-millionaire/FIREBASE.md
+規則包含每日隨機 1–2 條看圖題、全勤獎 $50,000、閃卡金蛋 $50,000、新房間開房費 $10,000 及預收 $5,000。
+正式 Firebase 規則需另外發布。

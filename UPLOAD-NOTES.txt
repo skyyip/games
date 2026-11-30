@@ -1,7 +1,10 @@
-香港百萬富翁網站更新
-來源 34419221c34d9b4e3497f9f5b9d4ae96e0de6a65
-版本 7cd2d366eaf58444
+香港百萬富翁更新
+來源提交 56eca17eecf0ff6282a4ef1e2278daeb23a9aa20
+網站版本 b3cb1981fabb87cb
 
-請將解壓後資料夾內的所有內容上傳到 /games/，包括隱藏的 .htaccess、built/、assets/ 和 release.json。
-
-頁尾左側新增 Contact Me 電郵連結。
+請完整上傳本資料夾所有內容至 /games/，包括隱藏的 .htaccess、assets、built 及全部遊戲資料夾。
+上傳前先依 FIREBASE-UPDATES.txt 發布同版完整 Firestore 規則。
+看圖題合共 65 條，每日隨機安排 1–2 條。
+全勤獎及閃卡金蛋抽取價格為 $50,000。
+新房間開房費為 $10,000，由 2–4 人分擔，預收參加費加 $5,000，開局結算差額。
+3 人時房主分擔 $3,334，其餘各 $3,333。
