@@ -337,26 +337,26 @@ async function loadBoard(type=boardType){
   for(const [i,row] of rows.entries()){
    const li=document.createElement('li'),no=document.createElement('span'),name=document.createElement('span');
    const titles=document.createElement('span'),value=document.createElement('strong'),meta=document.createElement('small');
+   const style=styles[row.uid],prefix=prefixLabel(style?.prefix);
    no.className='rank-no';
-   if(i<3)no.innerHTML=iconSVG('trophy');
-   else no.textContent=i+1;
+   no.setAttribute('role','img');
    no.setAttribute('aria-label','第'+(i+1)+'名');
+   if(style?.frame&&style.frame!=='none'){
+    const avatar=document.createElement('span');
+    no.classList.add('has-frame');
+    avatar.className='profile-avatar rank-avatar '+style.frame;
+    avatar.textContent=row.displayName[0];
+    avatar.setAttribute('translate','no');
+    avatar.setAttribute('aria-hidden','true');
+    no.append(avatar);
+   }else no.textContent=i+1;
    name.className='rank-name';
    name.setAttribute('translate','no');
    name.textContent=row.displayName;
    titles.className='player-titles';
    titles.setAttribute('translate','yes');
-   const style=styles[row.uid],prefix=prefixLabel(style?.prefix);
    if(prefix)titles.append(prefix);
    titles.append(achievementLabel(titleFor(bestPrizes[row.uid]??row.bestPrize??row.prize??0).name,row.uid,cloud.millionaireWins));
-   if(style?.frame&&style.frame!=='none'){
-    const avatar=document.createElement('span');
-    avatar.className='profile-avatar rank-avatar '+style.frame;
-    avatar.textContent=row.displayName[0];
-    avatar.setAttribute('translate','no');
-    avatar.setAttribute('aria-label','第'+(i+1)+'名');
-    no.replaceChildren(avatar);
-   }
    meta.setAttribute('translate','yes');
    meta.textContent=type==='daily'?(row.timeMs/1000).toFixed(1)+'秒 · 錦囊剩'+row.lifelinesLeft:'完成'+row.games+'次每日挑戰';
    name.append(titles,meta);

@@ -67,6 +67,7 @@
 
 /* Reserve the entire decorated avatar, including its frame, within each rank slot. */
 .board-list .rank-no{width:44px;height:44px;flex:0 0 44px;overflow:hidden;position:relative}
+.board-list .rank-no.has-frame{background:transparent;border:0;overflow:visible}
 .board-list .rank-no>.rank-avatar{width:30px;height:30px;margin:0;font-size:16px}
 .board-list .rank-avatar[class*="frame-"]::after{inset:-20%}
 
