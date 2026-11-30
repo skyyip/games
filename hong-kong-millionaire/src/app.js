@@ -338,18 +338,19 @@ async function loadBoard(type=boardType){
    const li=document.createElement('li'),no=document.createElement('span'),name=document.createElement('span');
    const titles=document.createElement('span'),value=document.createElement('strong'),meta=document.createElement('small');
    const style=styles[row.uid],prefix=prefixLabel(style?.prefix);
+   const rank=i+1;
    no.className='rank-no';
    no.setAttribute('role','img');
-   no.setAttribute('aria-label','第'+(i+1)+'名');
+   no.setAttribute('aria-label','第'+rank+'名');
    if(style?.frame&&style.frame!=='none'){
     const avatar=document.createElement('span');
     no.classList.add('has-frame');
     avatar.className='profile-avatar rank-avatar '+style.frame;
-    avatar.textContent=row.displayName[0];
+    avatar.textContent=rank;
     avatar.setAttribute('translate','no');
     avatar.setAttribute('aria-hidden','true');
     no.append(avatar);
-   }else no.textContent=i+1;
+   }else no.textContent=rank;
    name.className='rank-name';
    name.setAttribute('translate','no');
    name.textContent=row.displayName;
