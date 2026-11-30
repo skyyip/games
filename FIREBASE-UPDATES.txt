@@ -3,7 +3,7 @@
 本版沿用已修正第 44 行的 Firestore 規則。需要更新時，請在 sky-playground-millionaire 的 Firestore Database → Rules 貼上並發布完整規則。
 
 完整規則
-https://github.com/skyyip/games/blob/1025d134608b3287da956153642997c9e0639ca1/hong-kong-millionaire/firestore.rules
+https://github.com/skyyip/games/blob/34419221c34d9b4e3497f9f5b9d4ae96e0de6a65/hong-kong-millionaire/firestore.rules
 
 部署指南
-https://github.com/skyyip/games/blob/1025d134608b3287da956153642997c9e0639ca1/hong-kong-millionaire/FIREBASE.md
+https://github.com/skyyip/games/blob/34419221c34d9b4e3497f9f5b9d4ae96e0de6a65/hong-kong-millionaire/FIREBASE.md
