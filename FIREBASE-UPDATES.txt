@@ -1,6 +1,6 @@
 上傳網站前，請先在 Firebase Firestore Database 的 Rules 頁面發布同版本完整規則。
 
-https://github.com/skyyip/games/blob/56eca17eecf0ff6282a4ef1e2278daeb23a9aa20/hong-kong-millionaire/firestore.rules
+https://github.com/skyyip/games/blob/e77a8b0d9f8847283d0d14f39708b62a807a622e/hong-kong-millionaire/firestore.rules
 
-規則包含每日隨機 1–2 條看圖題、全勤獎 $50,000、閃卡金蛋 $50,000、新房間開房費 $10,000 及預收 $5,000。
+本版規則加入週末狂熱券每日折扣，以及常見題材到專門題材的出題排序。
 正式 Firebase 規則需另外發布。
