@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyWallet,walletBalance,walletAction,drawnCard,CULTURE_CARDS,FOIL_CARDS,unlockedPrefixes,weekendKey,isWeekend,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,NORMAL_CARDS,NORMAL_WEIGHT,FOIL_WEIGHT,normalDrawSlot,SERIES,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,practiceReward,RETRY_PRICE,retryPrice,retryDiscount} from '../src/economy.js';
+import {emptyWallet,walletBalance,walletAction,drawnCard,CULTURE_CARDS,FOIL_CARDS,unlockedPrefixes,weekendKey,isWeekend,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,NORMAL_CARDS,NORMAL_WEIGHT,FOIL_WEIGHT,normalDrawSlot,SERIES,WEEKEND_PASS_PRICE,weekendPassPrice,WEEKEND_LIMIT,practiceReward,RETRY_PRICE,retryPrice,retryDiscount} from '../src/economy.js';
 import {newSession,sessionQid,sessionQuestion,sessionAct,sessionFinish,sessionReviewReady,ROOM_POOLS,roomWinner,ROOM_INTERVAL,roomFeeShare,roomPlayerFee,roomFeeReserve,roomCanFinish,roomCode,roomEntry} from '../src/session-engine.js';
 import {hkDay,dayEnd,questionId,isLastTenSeconds} from '../src/game.js';
 const NOW=Date.UTC(2026,10,14,4),DAY=hkDay(NOW);
@@ -94,7 +94,7 @@ test('comic icon outlines exceed the requested 2.5:1 against their plaques',asyn
 test('new prices and daily retry purchase preserve existing ticket and profile state',()=>{
  const p={total:1000000},old=emptyWallet('a',0),day=hkDay(NOW);
  assert.equal(walletAction(p,old,{type:'draw'},day).spent,DRAW_PRICE);assert.equal(walletAction(p,old,{type:'gold'},day).spent,GOLD_PRICE);
- assert.equal(walletAction(p,old,{type:'pass'},day).spent,WEEKEND_PASS_PRICE);assert.equal(WEEKEND_LIMIT,5);
+ assert.equal(walletAction(p,old,{type:'pass'},day).spent,weekendPassPrice(day));assert.equal(WEEKEND_LIMIT,5);
  const bought=walletAction(p,old,{type:'retry-ticket'},day);assert.equal(bought.spent,retryPrice(day));assert.equal(bought.retryBoughtDay,day);
  assert.throws(()=>walletAction(p,bought,{type:'retry-ticket'},day),/retry-bought/);assert.equal(walletAction(p,bought,{type:'retry-ticket'},day+1).retryBoughtDay,day+1);
  assert.throws(()=>walletAction({total:retryPrice(day)-1},{...old,bonus:0},{type:'retry-ticket'},day),/insufficient-balance/);assert.equal(p.total,1000000);
@@ -156,4 +156,15 @@ test('weekend rewards are capped per run and per Hong Kong day',()=>{
 });
 test('the countdown banner appears at ten seconds and stops at expiry',()=>{
  assert.deepEqual([10001,10000,1,0,-1].map(isLastTenSeconds),[false,true,true,false,false]);
+});
+
+test('weekend passes share the daily retry discount and reject stale or incorrect quotes',()=>{
+ const profile={total:1000000};
+ for(let day=20790;day<20820;day++){
+  const cost=weekendPassPrice(day),wallet=emptyWallet('pass-player',0);
+  assert.equal(cost,WEEKEND_PASS_PRICE/10*retryDiscount(day));
+  assert.equal(walletAction(profile,wallet,{type:'pass',day,price:cost},day).spent,cost);
+  assert.throws(()=>walletAction(profile,wallet,{type:'pass',day,price:cost-1},day),/quote-expired/);
+  assert.throws(()=>walletAction(profile,wallet,{type:'pass',day:day-1,price:cost},day),/quote-expired/);
+ }
 });

@@ -1,9 +1,10 @@
+import {progressionRules} from './progression-rules.mjs';
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
-import {PRIZES,BANK_VERSION,QUESTION_PLANS,QUESTION_MS} from '../src/game.js';
+import {PRIZES,BANK_VERSION,QUESTION_PLANS,QUESTION_PROGRESSION,QUESTION_MS} from '../src/game.js';
 import {LEMON_RULES,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {COLLECTIONS as C} from '../src/schema.js';
 const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify,answers=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
@@ -44,6 +45,10 @@ service cloud.firestore {
    let answers=(${keys}).split(',');
    return [ids[slot],int(answers[slot])];
   }
+${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
+  function regularDailyQuestion(r) {
+   return r.get('questionOrderEdition',1)>=2?orderedQuestion(r.day,r.index,-1):question(r.day,r.index);
+  }
   function featurePair(bank,slot) {
    let pair=bank.split(',')[slot].split(':');
    return [pair[0],int(pair[1])];
@@ -61,13 +66,13 @@ service cloud.firestore {
     : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
     : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
     : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
-    : question(r.day,r.index);
+    : regularDailyQuestion(r);
   }
   function dailyQuestion(r) {
    let edition=r.get('dailyFeatureEdition',1);
    return r.get('dailyFeatures',false)
     ? (${featureSelection})
-    : question(r.day,r.index);
+    : regularDailyQuestion(r);
   }
   function prize(n) { return n==0?0:${json(PRIZES)}[n-1]; }
   function floorPrize(n) { return n>=10?60000:n>=5?8000:0; }
@@ -101,11 +106,11 @@ service cloud.firestore {
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition'])
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition==${EGG_EDITION}))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
-    && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
+    && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false

@@ -7,6 +7,7 @@ export const SERIES=Object.freeze([{id:'transport',name:'交通工具',prefix:'�
 // Shared date-derived offer: identical on every device; Firestore recomputes it.
 export function retryDiscount(day=hkDay()){const seed=(day*48271+1013904223)%2147483647;return 5+((seed*48271+1013904223)%2147483647)%5;}
 export const retryPrice=(day=hkDay())=>RETRY_PRICE/10*retryDiscount(day);
+export const weekendPassPrice=(day=hkDay())=>WEEKEND_PASS_PRICE/10*retryDiscount(day);
 const tourism='https://www.discoverhongkong.com/tc/culture.html',ich='https://www.icho.hk/tc/web/icho/home.html';
 const cards=[
  ['hotdog','transport','熱狗巴士',false,'「熱狗」是香港人對昔日沒有空調巴士的俗稱，記錄公共交通設備的變遷。',tourism],
@@ -272,7 +273,7 @@ export function walletAction(profile,wallet,action,day=hkDay()){
   if(action.slot==='prefix'){if(action.id!==''&&!unlockedPrefixes(wallet).some(s=>s.id===action.id))throw Error('not-owned');next.prefix=action.id;}
   else{if(!['frame','theme','exit'].includes(action.slot))throw Error('invalid-item');const reset=action.slot==='frame'?'none':'default',legendTheme=action.slot==='theme'&&action.id===LEGEND_THEME.id&&legendComplete(wallet);if(action.id!==reset&&!legendTheme&&(!wallet.owned.includes(action.id)||gearById(action.id)?.kind!==action.slot))throw Error('not-owned');next[action.slot]=action.id;}
   next.item=action.slot;
- }else if(action.type==='pass'){if(action.day!==undefined&&(!Number.isInteger(action.day)||weekendKey(action.day)!==weekendKey(day)))throw Error('quote-expired');if(wallet.pass===weekendKey(day))throw Error('already-owned');cost=WEEKEND_PASS_PRICE;next.pass=weekendKey(day);next.passUses=0;}
+ }else if(action.type==='pass'){if(action.day!==undefined&&(!Number.isInteger(action.day)||weekendKey(action.day)!==weekendKey(day)))throw Error('quote-expired');if(wallet.pass===weekendKey(day))throw Error('already-owned');if(action.day!==undefined&&action.day!==day)throw Error('quote-expired');cost=weekendPassPrice(day);if(action.price!==undefined&&action.price!==cost)throw Error('quote-expired');next.pass=weekendKey(day);next.passUses=0;}
  else if(action.type==='retry-ticket'){if(wallet.retryBoughtDay===day)throw Error('retry-bought');if(action.day!==undefined&&action.day!==day)throw Error('quote-expired');cost=retryPrice(day);if(action.price!==undefined&&action.price!==cost)throw Error('quote-expired');next.retryBoughtDay=day;}
  else throw Error('invalid-item');
  if(walletBalance(profile,wallet)<cost)throw Error('insufficient-balance');next.spent+=cost;return next;

@@ -1,3 +1,4 @@
+import {withDialogScroll,openModal} from './dialog-scroll.js';
 import {CULTURE_CARDS,SERIES,cardById} from './economy.js';
 import {MARKET_MAX_PRICE,validMarketPrice,marketFee,parseMarketAction} from './market-policy.js';
 const money=n=>'$'+Number(n).toLocaleString('en-HK');
@@ -17,7 +18,7 @@ export function installMarket({cloud,getUid,getState,getBusy,visible,refreshWall
  function button(text,fn,off=false){const b=el('button',text,'outline');b.type='button';b.disabled=disabled()||off;b.onclick=fn;return b;}
  function ask(action,card,count=1){if(disabled()||pending())return;intent=Array.from({length:count},()=>({...action,requestId:crypto.randomUUID()}));const fee=action.type==='list'?marketFee(action.price):0;
   confirm.querySelector('#market-confirm-title').textContent=(action.type==='list'?'掛出':action.type==='buy'?'購買':'取消')+'「'+card.name+'」'+(action.type==='cancel'?'掛單？':count+'張？');
-  confirm.querySelector('#market-confirm-copy').textContent=action.type==='list'?'每張售價 '+money(action.price)+'；每張成交費5% '+money(fee)+'，實收 '+money(action.price-fee)+'。共預留'+count+'張，逐張掛出。':action.type==='buy'?'將扣除 '+money(action.price)+'，卡片直接加入你的卡冊。':'這張卡會退回你的卡冊，不收費。';confirm.showModal();
+  confirm.querySelector('#market-confirm-copy').textContent=action.type==='list'?'每張售價 '+money(action.price)+'；每張成交費5% '+money(fee)+'，實收 '+money(action.price-fee)+'。共預留'+count+'張，逐張掛出。':action.type==='buy'?'將扣除 '+money(action.price)+'，卡片直接加入你的卡冊。':'這張卡會退回你的卡冊，不收費。';openModal(confirm);
  }
  confirm.querySelector('#market-confirm-submit').onclick=()=>{const action=intent;confirm.close();if(action)submit(action);};
  async function checkPending(uid,version){const a=pending();if(!a)return;const checked=await cloud.marketStatus(a);if(!current(uid,version))return;
@@ -54,7 +55,8 @@ export function installMarket({cloud,getUid,getState,getBusy,visible,refreshWall
   imageObserver=new IntersectionObserver(entries=>{for(const entry of entries){const img=entry.target;if(!entry.isIntersecting||!img.isConnected||!img.dataset.src||!visible())continue;img.onload=()=>{img.style.visibility='';};img.src=img.dataset.src;delete img.dataset.src;imageObserver.unobserve(img);}},{root:root.closest('dialog'),rootMargin:'0px',threshold:0});
   for(const img of root.querySelectorAll('img[data-src]'))imageObserver.observe(img);
  }
- function render(container){imageObserver?.disconnect();pageObserver?.disconnect();if(container)root=container;if(!root||!visible())return;const toolbarScroll=root.querySelector('.market-controls')?.scrollLeft??0;root.replaceChildren();const toolbar=el('div','','market-controls');toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','市集分類');
+ function render(container){
+  return withDialogScroll(root?.closest('dialog'),()=>{imageObserver?.disconnect();pageObserver?.disconnect();if(container)root=container;if(!root||!visible())return;const toolbarScroll=root.querySelector('.market-controls')?.scrollLeft??0;root.replaceChildren();const toolbar=el('div','','market-controls');toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','市集分類');
   for(const [id,label]of [['browse','買卡'],['mine','我的掛單'],['history','售賣記錄']]){const b=button(label,()=>{view=id;items=[];cursor=null;totalProceeds=null;render();load();});b.dataset.marketView=id;b.setAttribute('aria-pressed',String(view===id));b.setAttribute('data-no-icon','');toolbar.append(b);}const refresh=button('更新市集',()=>load());refresh.id='market-refresh';refresh.setAttribute('data-no-icon','');toolbar.append(refresh);root.append(toolbar);toolbar.scrollLeft=toolbarScroll;
   const note=el('p',status,'status');note.id='market-status';note.setAttribute('role','status');root.append(note);
   const saved=pending();if(saved){const recovery=el('div','','market-recovery');recovery.append(button('核對上次操作',recover),button('重試上次操作',()=>submit(saved)));root.append(recovery);}
@@ -76,6 +78,7 @@ export function installMarket({cloud,getUid,getState,getBusy,visible,refreshWall
   const sections=new Map();for(const series of SERIES){const section=el('section','','market-series'),grid=el('div','','market-grid');section.dataset.series=series.id;section.append(el('h3',series.name),grid);sections.set(series.id,{section,grid});}for(const item of items){const card=cardById(item.cardId);if(!card)continue;const grid=sections.get(card.series)?.grid;if(!grid)continue;const own=item.sellerUid===getUid();if(view==='browse'&&own)continue;const box=el('article','','culture-tile owned market-offer'),preview=el('button','','market-preview');preview.type='button';preview.setAttribute('data-no-icon','');preview.append(cardFace(card,true),el('b',card.name));preview.onclick=()=>showCard(card);box.append(preview,el('strong',money(item.price),'reward-price'));if(own)box.append(el('small',(item.status==='sold'?'已入帳 ':'成交可收 ')+money(item.price-marketFee(item.price))));if(own&&item.status==='sold'){box.append(el('span','已售出','market-sold'));const dismiss=button('移除',()=>remove(item.id),!!saved);dismiss.dataset.marketRemove=item.id;box.append(dismiss);grid.append(box);continue;}if(view==='browse'&&(getState()?.wallet?.cards?.[card.id]??0)>0)box.append(el('span','已獲得','market-owned'));const buy=button(own?'取消掛單':'購買',()=>ask(own?{type:'cancel',listingId:item.id}:{type:'buy',listingId:item.id,price:item.price},card),!!saved||!own&&(getState()?.balance??0)<item.price);buy.dataset.marketListing=item.id;box.append(buy);grid.append(box);}for(const {section,grid}of sections.values())if(grid.children.length)root.append(section);
   if(!items.length&&!loading)root.append(el('p',view==='mine'?'暫時沒有掛單。':cursor?'正在尋找其他街坊掛單。':'暫時未有其他街坊掛出卡片。','empty-book'));
   observeImages();pagination();
+  });
  }
  return {render,load,reset(){imageObserver?.disconnect();pageObserver?.disconnect();autoFailed=false;epoch++;root=null;view='browse';items=[];cursor=null;totalProceeds=null;status='';loading=busy=false;selected=price='';quantity=1;intent=null;confirm.close();}};
 }

@@ -1,3 +1,4 @@
+import {questionProgression,progressionId} from './question-progression.js';
 import {DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion} from './daily-feature-questions.js';
 import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
@@ -15,6 +16,7 @@ const gcd=(a,b)=>b?gcd(b,a%b):a;
 function stride(size,start){while(gcd(size,start)!==1)start++;return start;}
 function plan(bank){return Object.freeze([1,2,3].map(tier=>{const ids=Object.freeze(bank.filter(q=>q.tier===tier).map(q=>q.id));return Object.freeze({ids,dayStep:stride(ids.length,17),slotStep:stride(ids.length,7)});}));}
 // The game uses one current question bank.
+export const QUESTION_PROGRESSION=questionProgression(QUESTIONS);
 export const QUESTION_PLANS=Object.freeze({[BANK_VERSION]:plan(QUESTIONS)});
 export const hkDay=(now=Date.now())=>Math.floor((now+HK_OFFSET)/DAY_MS);
 export const dayEnd=day=>(day+1)*DAY_MS-HK_OFFSET;
@@ -22,10 +24,10 @@ export const seasonForDay=day=>new Date(day*DAY_MS).toISOString().slice(0,7);
 export const dayLabel=day=>new Intl.DateTimeFormat('zh-HK',{timeZone:'UTC',month:'long',day:'numeric'}).format(new Date(day*DAY_MS));
 export const challengeNumber=day=>Math.max(1,day-hkDay(Date.UTC(2026,10,25,16))+1);
 export function hash(text){let h=2166136261;for(const c of String(text))h=Math.imul(h^c.codePointAt(0),16777619);return h>>>0;}
-export function questionId(day,index,version=BANK_VERSION){const tier=Math.floor(index/5),pool=QUESTION_PLANS[version]?.[tier];if(!pool)throw Error('bank-version');const slot=(day*pool.dayStep+(index%5)*pool.slotStep+tier*11)%pool.ids.length;return pool.ids[slot];}
+export function questionId(day,index,version=BANK_VERSION,orderEdition=2){if(orderEdition>=2){if(version!==BANK_VERSION)throw Error('bank-version');return progressionId(QUESTION_PROGRESSION,day,index);}const tier=Math.floor(index/5),pool=QUESTION_PLANS[version]?.[tier];if(!pool)throw Error('bank-version');const slot=(day*pool.dayStep+(index%5)*pool.slotStep+tier*11)%pool.ids.length;return pool.ids[slot];}
 export const questionById=id=>byId.get(id);
 export function questionFor(run){
- return (run.dailyFeatures&&dailyFeatureQuestion(run.day,run.index,run.dailyFeatureEdition))||byId.get(questionId(run.day,run.index,run.bankVersion));
+ return (run.dailyFeatures&&dailyFeatureQuestion(run.day,run.index,run.dailyFeatureEdition))||byId.get(questionId(run.day,run.index,run.bankVersion,run.questionOrderEdition??1));
 }
 export function presentation(day,index,version=BANK_VERSION){const q=byId.get(questionId(day,index,version)),mode=chooseVisualMode(q,day,index);return visualSpec(q,mode);}
 export const QUESTION_MS=30000;
@@ -36,7 +38,7 @@ export const earned=count=>count?PRIZES[count-1]:0;
 export const insurance=count=>count>=10?60000:count>=5?8000:0;
 export const titleFor=prize=>TITLES.filter(t=>prize>=t.min).at(-1);
 export const titleIdsFor=prize=>TITLES.filter(t=>prize>=t.min).map(t=>t.id);
-export function newRun(day=hkDay(),now=Date.now(),uid='guest'){return {version:1,bankVersion:BANK_VERSION,uid,day,season:seasonForDay(day),phase:'playing',index:0,correct:0,timeMs:0,startedAt:now,questionAt:now,answerAt:null,endedAt:null,updatedAt:now,outcome:'',choice:-1,halfFor:-1,phoneFor:-1,audienceFor:-1,audienceHadHalf:false,answers:{},seen:[],payout:0,reason:''};}
+export function newRun(day=hkDay(),now=Date.now(),uid='guest'){return {version:1,bankVersion:BANK_VERSION,questionOrderEdition:2,uid,day,season:seasonForDay(day),phase:'playing',index:0,correct:0,timeMs:0,startedAt:now,questionAt:now,answerAt:null,endedAt:null,updatedAt:now,outcome:'',choice:-1,halfFor:-1,phoneFor:-1,audienceFor:-1,audienceHadHalf:false,answers:{},seen:[],payout:0,reason:''};}
 export const elapsedQuestion=run=>run.answerAt===null?0:Math.max(0,Math.min(questionLimit(run),run.answerAt-run.questionAt));
 export const spent=run=>run.timeMs+(run.phase==='reveal'?elapsedQuestion(run):0);
 export const remaining=(run,now=Date.now())=>run.phase==='playing'?Math.max(0,Math.min(run.questionAt+questionLimit(run),dayEnd(run.day))-now):0;

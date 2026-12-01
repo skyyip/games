@@ -1,3 +1,4 @@
+import {withDialogScroll,openModal} from './dialog-scroll.js';
 import {installMarket} from './market-ui.js';
 import {ART} from './art.js';
 import {CULTURE_CARDS,STANDARD_CARDS,SERIES,GEAR,DISPLAY_GEAR,cardById,gearById,unlockedPrefixes,walletBalance,DRAW_PRICE,GOLD_PRICE,legendTickets,legendComplete} from './economy.js';
@@ -50,11 +51,11 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
  function showCard(c,owned=true,marketPreview=false,firstReveal=false){
   if(!c)return;reveal.classList.toggle('legend-first-reveal',!!(c.hidden&&owned&&firstReveal));reveal.querySelector('.card-done').textContent=marketPreview?'返回市集':'收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(cardFace(c,owned));reveal.querySelector('#culture-card-title').textContent=c.hidden&&!owned?'未揭曉的典藏':c.name;
   reveal.querySelector('#culture-card-story').textContent=owned?c.story:c.hidden?c.clue:'仲差呢張！抽中之後，就可以睇埋背後嘅香港小故事。';
-  const link=reveal.querySelector('#culture-card-source');if(owned)link.href=c.source;else link.removeAttribute('href');link.hidden=!owned;reveal.showModal();
+  const link=reveal.querySelector('#culture-card-source');if(owned)link.href=c.source;else link.removeAttribute('href');link.hidden=!owned;openModal(reveal);
  }
  async function refreshMarketWallet(){const actor=uid,epoch=version,next=await cloud.wallet();if(uid!==actor||version!==epoch)return;state=next;loadedUid=uid;apply();render();}
  const market=installMarket({cloud,getUid:()=>uid,getState:()=>state,getBusy:()=>busy,visible:()=>tab==='market'&&dialog.open,refreshWallet:refreshMarketWallet,cardFace:(c,owned)=>cardFace(c,owned,true),showCard:c=>showCard(c,true,true)});
- async function request(action,title,cost=0){if(busy||!state)return;const actor=uid,epoch=version;if(pending()){if(!await load(true)||uid!==actor||version!==epoch)return;if(pending()){$('shop-status').textContent='請先核對上次操作，再開始新的購買。';return;}}intent=action;confirm.querySelector('#shop-confirm-title').textContent=title;confirm.querySelector('#shop-confirm-copy').textContent=action.type==='legend'?'使用 1 張隱藏典藏券，餘下 '+(legendTickets(state.profile,state.wallet).available-1)+' 張。':(cost?'將使用 '+money(cost)+' 獎金。':'這項設定不扣除獎金。')+' 目前可用 '+money(state.balance)+'。';confirm.showModal();}
+ async function request(action,title,cost=0){if(busy||!state)return;const actor=uid,epoch=version;if(pending()){if(!await load(true)||uid!==actor||version!==epoch)return;if(pending()){$('shop-status').textContent='請先核對上次操作，再開始新的購買。';return;}}intent=action;confirm.querySelector('#shop-confirm-title').textContent=title;confirm.querySelector('#shop-confirm-copy').textContent=action.type==='legend'?'使用 1 張隱藏典藏券，餘下 '+(legendTickets(state.profile,state.wallet).available-1)+' 張。':(cost?'將使用 '+money(cost)+' 獎金。':'這項設定不扣除獎金。')+' 目前可用 '+money(state.balance)+'。';openModal(confirm);}
  confirm.querySelector('#shop-confirm-buy').onclick=()=>{const action=intent;confirm.close();intent=null;if(action)transact(action);};
  async function transact(action){
   if(busy||!uid)return;const actor=uid,epoch=version,requestId=action.requestId??crypto.randomUUID(),payload={...action,requestId};busy=true;
@@ -71,6 +72,7 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
   for(const item of [{id:'all',name:'全部'},...items]){const b=button(item.name,()=>{if(kind==='cards')cardFilter=item.id;else gearFilter=item.id;render();dialog.querySelector('[data-filter-kind="'+kind+'"][data-filter="'+item.id+'"]')?.focus({preventScroll:true});});b.setAttribute('data-no-icon','');b.dataset.filterKind=kind;b.dataset.filter=item.id;b.setAttribute('aria-pressed',String(selected===item.id));if(kind==='gear')b.onfocus=()=>{if(b.matches(':focus-visible'))b.scrollIntoView({block:'nearest',inline:'nearest'});};nav.append(b);}return nav;
  }
  function render(){
+  return withDialogScroll(dialog,()=>{
   foilObserver?.disconnect();
   for(const b of dialog.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
   $('wallet-balance').textContent=state?money(state.balance):'—';$('shop-recover').hidden=!pending();$('shop-recover').disabled=busy;$('shop-refresh').disabled=busy;
@@ -91,6 +93,7 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    const preview=el('div','','identity-preview'),avatar=el('span',(getProfile()?.displayName??'香港')[0],'profile-avatar '+w.frame);const title=el('strong');renderPrefixedTitle(title,w,titleFor(getProfile()?.bestPrize??0).name,uid,cloud.millionaireWins);avatar.setAttribute('translate','no');preview.append(avatar,title);list.append(preview,filters('gear',[{id:'frame',name:'頭像邊框'},{id:'theme',name:'香港主題'},{id:'exit',name:'離場動畫'}],gearFilter));list.querySelector('.gear-filters').scrollLeft=gearScroll;
    const grid=el('div','','reward-grid gear-grid');let previousKind='';for(const g of DISPLAY_GEAR.filter(g=>gearFilter==='all'||g.kind===gearFilter)){if(g.kind!==previousKind){if(gearFilter==='all')grid.append(el('h3',{frame:'頭像邊框',theme:'香港主題',exit:'離場動畫'}[g.kind],'gear-section-title'));previousKind=g.kind;}const owned=g.unlockOnly?legendComplete(w):w.owned.includes(g.id),active=w[g.kind]===g.id,box=tile(g.name,g.description),demo=el('div',g.kind==='frame'?'港':'',g.kind==='frame'?'profile-avatar gear-preview '+g.id:'theme-preview '+g.id);if(g.kind!=='frame'&&!g.unlockOnly){const image=new Image();const index=['theme-cafe','theme-ink','theme-harbour','theme-tram','theme-lantern','theme-porcelain'].indexOf(g.id);image.src=g.kind==='theme'?(index>=0?ART['theme-panels.webp']:ART[g.id+'.webp']):ART[g.id+'.webp'];if(g.kind==='theme'&&index<0)demo.classList.add('theme-single');if(g.kind==='theme'&&index>=0){demo.classList.add('theme-atlas');image.style.left=(-(index%2)*100)+'%';image.style.top=(-Math.floor(index/2)*100)+'%';}image.alt=g.name+'原創插畫';image.loading='lazy';image.decoding='async';demo.append(image);}box.dataset.gearId=g.id;box.dataset.gearKind=g.kind;box.dataset.gearPrice=g.price??0;box.prepend(demo);box.append(el('strong',owned?'已擁有':g.unlockOnly?'集齊 20 款隱藏典藏':money(g.price),'reward-price'),button(owned?(active?'使用中，按此還原':'套用'):g.unlockOnly?'尚未解鎖':'購買',()=>request(owned?{type:'equip',slot:g.kind,id:active?(g.kind==='frame'?'none':'default'):g.id}:{type:'buy',id:g.id},owned?'更新展示設定？':'購買'+g.name+'？',owned?0:g.price),!owned&&(g.unlockOnly||state.balance<g.price)));grid.append(box);}list.append(grid);
   }
+  });
  }
  for(const b of dialog.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;render();if(tab==='market')market.load();};
  $('shop-recover').onclick=()=>{const action=pending();if(['pass','retry-ticket'].includes(action?.type)){dialog.close();onArcade();}else if(action)transact(action);};$('shop-refresh').onclick=()=>load(true);$('shop-arcade').onclick=()=>{dialog.close();onArcade();};
@@ -105,6 +108,6 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
   }catch(error){if(uid===actor&&version===epoch){loadedUid=uid;$('shop-status').textContent=cloud.errorText(error);render();}return false;}finally{if(version===epoch)loadingUid=null;}
  }
  function setIdentity(next){if(uid!==next){uid=next;version++;state=null;loadedUid=null;loadingUid=null;busy=false;cardFilter=gearFilter='all';market.reset();apply();dialog.close();reveal.close();confirm.close();}}
- async function open(nextTab=tab){setIdentity(getUser()?.uid??null);if(!uid){login();return;}tab=['draw','cards','gear','market'].includes(nextTab)?nextTab:'draw';dialog.showModal();render();await load();if(tab==='market')await market.load({refresh:false});}
+ async function open(nextTab=tab){setIdentity(getUser()?.uid??null);if(!uid){login();return;}tab=['draw','cards','gear','market'].includes(nextTab)?nextTab:'draw';openModal(dialog);render();await load();if(tab==='market')await market.load({refresh:false});}
  return {open,setIdentity,restore:()=>{setIdentity(getUser()?.uid??null);if(uid&&loadedUid!==uid&&getProfile()?.uid===uid)load();},reload:()=>load(true),get wallet(){return state?.wallet??null;},get state(){return state;},soundEnabled};
 }

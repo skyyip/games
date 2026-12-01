@@ -1,3 +1,4 @@
+import {openModal,withDialogScroll} from './dialog-scroll.js';
 import {ATTENDANCE_TARGET, ATTENDANCE_PRIZE, eggQuestion, offeredEgg, eggPrize, exitQuote} from './daily-extras.js';
 import {nextNameChange} from './name-policy.js';
 import {questionView,visualSpec} from './question-view.js';
@@ -30,7 +31,7 @@ let lobbyDay=hkDay(),pendingAttempt=null,syncMessage='';
 const questionState=r=>({index:r.index,questionAt:r.questionAt,phase:r.phase});
 function syncProblem(error,stage='progress-read'){const names={'answer-write':'提交答案','progress-write':'保存進度','progress-read':'核對雲端進度',settlement:'結算成績'},code=String(error?.code??'unknown').replace(/[^a-z0-9_/-]/gi,'').slice(0,70)||'unknown';syncMessage=(names[error?.stage??stage]??'同步進度')+'未完成（'+code+'）。'+cloud.errorText(error);put('game-status',syncMessage);}
 function announce(text){put('announcer',text);}
-function dialog(id){if(!$(id).open)$(id).showModal();}
+function dialog(id){openModal($(id));}
 function close(id){if($(id).open)$(id).close();}
 function closeRoundDialogs(){for(const id of ['walk-dialog','phone-dialog','audience-dialog'])close(id);}
 function timeout(task,ms=14000){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Object.assign(Error('request-timeout'),{code:'unavailable'})),ms);Promise.resolve(task).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
@@ -322,7 +323,6 @@ async function loadBoard(type=boardType){
  for(const button of $('board-tabs').children)button.setAttribute('aria-pressed',String(button.dataset.board===type));
  put('board-note',type==='daily'?'同獎金先比較總作答時間，再比較剩餘錦囊。顯示前50名。':type==='season'?'今月累積獎金，顯示前50名。':'生涯累積獎金，顯示前50名。');
  put('board-status','正在讀取排行榜…');
- $('board-list').replaceChildren();
  try{
   const key=type+':'+hkDay(),cached=boardCache.get(key);
   const rows=cached&&Date.now()-cached.at<10000?cached.rows:await timeout(cloud.leaderboard(type));
@@ -334,6 +334,7 @@ async function loadBoard(type=boardType){
    type==='all'?{}:timeout(cloud.publicBestPrizes(uids),5000).catch(()=>({}))
   ]):[{},{}];
   if(version!==boardVersion)return;
+  const entries=document.createDocumentFragment();
   for(const [i,row] of rows.entries()){
    const li=document.createElement('li'),no=document.createElement('span'),name=document.createElement('span');
    const titles=document.createElement('span'),value=document.createElement('strong'),meta=document.createElement('small');
@@ -364,8 +365,9 @@ async function loadBoard(type=boardType){
    value.className='rank-value';
    value.textContent=money(row.prize??row.total);
    li.append(no,name,value);
-   $('board-list').append(li);
+   entries.append(li);
   }
+  withDialogScroll($('board-dialog'),()=>$('board-list').replaceChildren(entries));
   put('board-status',rows.length?'只顯示已完成並同步的登入玩家成績。':'暫時未有人上榜，第一位香港通可能就係你。');
  }catch(error){if(version===boardVersion)put('board-status',cloud.errorText(error));}
 }
@@ -382,7 +384,7 @@ async function openBook(type=bookType){
  if(!user){dialog('account-dialog');put('account-status','登入後可累積永久稱號、錯題本與收藏。');return;}
  const request=++bookRequest,uid=user.uid;bookType=type;dialog('book-dialog');
  for(const b of $('book-tabs').children)b.setAttribute('aria-pressed',String(b.dataset.book===type));
- $('book-search').value='';$('book-list').replaceChildren();$('book-summary').replaceChildren();$('title-collection').replaceChildren();put('book-status','正在載入…');
+ $('book-search').value='';put('book-status','正在載入…');
  try{
   const nextProfile=await timeout(cloud.account());if(request!==bookRequest||user?.uid!==uid)return;profile=nextProfile;
   renderBookPlayer();
@@ -392,10 +394,10 @@ async function openBook(type=bookType){
   for(const t of TITLES){const span=document.createElement('span');span.className='title-pill'+(profile.titles.includes(t.id)?' unlocked':'');if(profile.titles.includes(t.id))span.append(achievementLabel(t.name,uid,cloud.millionaireWins));else span.textContent=t.name;if(profile.titles.includes(t.id))span.insertAdjacentHTML('afterbegin',iconSVG('trophy'));collection.append(span);}
   if(type==='history'){
    const rows=await timeout(cloud.history());if(request!==bookRequest||user?.uid!==uid)return;historyRows=rows;
-   for(const r of rows)$('book-list').append(historyCard(r));put('book-status',rows.length?'最近 '+rows.length+' 次已完成挑戰（含額外模式）；點選成績查看作答回顧。':'完成一次登入挑戰，這裏就會留下你的第一筆成績。');
+   withDialogScroll($('book-dialog'),()=>{$('book-list').replaceChildren();for(const r of rows)$('book-list').append(historyCard(r));});put('book-status',rows.length?'最近 '+rows.length+' 次已完成挑戰（含額外模式）；點選成績查看作答回顧。':'完成一次登入挑戰，這裏就會留下你的第一筆成績。');
   }else{
    const ids=type==='wrong'?profile.wrong:profile.favourites;
-   for(const id of ids){const q=questionById(id);if(q)$('book-list').append(questionCard(q,type==='wrong'?'曾答錯或未作答':''));}
+   withDialogScroll($('book-dialog'),()=>{$('book-list').replaceChildren();for(const id of ids){const q=questionById(id);if(q)$('book-list').append(questionCard(q,type==='wrong'?'曾答錯或未作答':''));}});
    put('book-status',ids.length?type==='wrong'?'點選題目，看看答案與解說。':'你親手收藏的香港故事。':type==='wrong'?'目前沒有錯題，完成挑戰後可回來重溫。':'在題目詳情按「收藏」，就能隨時回來重溫。');
   }
  }catch(error){if(request===bookRequest&&user?.uid===uid)put('book-status',cloud.errorText(error));}

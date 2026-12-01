@@ -1,6 +1,7 @@
+import {questionProgression,progressionId} from './question-progression.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
-import {questionId,questionById,QUESTION_PLANS,BANK_VERSION,hkDay,dayEnd,hash,PRIZES,QUESTION_MS} from './game.js';
+import {questionId,questionById,QUESTION_PLANS,QUESTION_PROGRESSION,BANK_VERSION,hkDay,dayEnd,hash,PRIZES,QUESTION_MS} from './game.js';
 export const ROOM_ASYNC_WINDOW=24*60*60*1000;
 export const asyncRoom=run=>run?.roomMode==='async';
 export const ROOM_QUESTIONS=10,ROOM_REVEAL_MS=2500,ROOM_INTERVAL=QUESTION_MS+ROOM_REVEAL_MS;
@@ -8,20 +9,25 @@ export const TOPICS=Object.freeze([{id:'all',name:'香港綜合'},{id:'sport',na
 const topicMatch={all:()=>true,sport:q=>/體育|奧運|賽馬|劍擊|運動/.test(q.category),places:q=>/景點|郊遊|地質|水塘|地名|圍村|文物徑|地理|山|海岸|古蹟/.test(q.category)};
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 export const ROOM_POOLS=Object.freeze(Object.fromEntries(TOPICS.map(t=>{const ids=QUESTIONS.filter(topicMatch[t.id]).map(q=>q.id);let stride=7;while(gcd(stride,ids.length)!==1)stride++;return [t.id,Object.freeze({ids:Object.freeze(ids),stride})];})));
+export const ROOM_PROGRESSION=Object.fromEntries(TOPICS.map(topic=>[topic.id,questionProgression(QUESTIONS.filter(topicMatch[topic.id]),[3,4,3])]));
 export function sessionQid(run,index=run.index){
+ if(run.questionOrderEdition>=2){
+  const plan=run.kind==='room'?ROOM_PROGRESSION[run.topic]:QUESTION_PROGRESSION;
+  return progressionId(plan,run.kind==='retry'?run.day:run.seed,index,run.kind==='retry'?run.seed:-1);
+ }
  if(run.kind==='retry'){const tier=Math.floor(index/5),pool=QUESTION_PLANS[run.bankVersion][tier],offset=5+(run.seed%Math.floor((pool.ids.length-5)/5))*5;return pool.ids[(run.day*pool.dayStep+(offset+index%5)*pool.slotStep+tier*11)%pool.ids.length];}
- if(run.kind==='room'&&run.topic==='all')return questionId(run.seed,index<3?index:index<7?index+2:index+3);
+ if(run.kind==='room'&&run.topic==='all')return questionId(run.seed,index<3?index:index<7?index+2:index+3,run.bankVersion,1);
  if(run.kind==='room'){const pool=ROOM_POOLS[run.topic];if(!pool)throw Error('invalid-topic');return pool.ids[(run.seed*17+index*pool.stride)%pool.ids.length];}
- return questionId(run.seed,index);
+ return questionId(run.seed,index,run.bankVersion,1);
 }
 export const sessionQuestion=run=>questionById(sessionQid(run));
 export const sessionLimit=()=>QUESTION_MS;
 export const sessionRemaining=(run,now=Date.now())=>run.phase==='playing'?Math.max(0,Math.min(run.questionAt+sessionLimit(run),run.kind==='room'?(asyncRoom(run)?run.deadlineAt:Infinity):dayEnd(run.day))-now):0;
 export const sessionTerminal=(run,now=Date.now())=>run.phase==='reveal'&&(asyncRoom(run)&&now>=run.deadlineAt|| (run.kind==='room'?run.index===run.count-1||run.outcome==='walk':run.outcome!=='correct'||run.correct===15));
 export const sessionSpent=run=>run.timeMs+(run.answerAt===null?0:Math.max(0,Math.min(sessionLimit(run),run.answerAt-run.questionAt)));
-export function newSession({id,uid,kind,seed,topic='all',room='',roomMode,deadlineAt},now=Date.now(),roomStartedAt=null){
+export function newSession({id,uid,kind,seed,topic='all',room='',roomMode,deadlineAt,questionOrderEdition=2},now=Date.now(),roomStartedAt=null){
  if(!['weekend','retry','room'].includes(kind)||!Number.isInteger(seed)||seed<0||seed>1000000000||!ROOM_POOLS[topic])throw Error('invalid-session');
- return {id,uid,kind,seed,topic,room,...(kind==='room'&&roomMode==='async'?{roomMode,deadlineAt}:{}),bankVersion:BANK_VERSION,day:hkDay(now),count:kind==='room'?ROOM_QUESTIONS:15,phase:'playing',index:0,correct:0,timeMs:0,startedAt:now,questionAt:kind==='room'&&roomMode!=='async'?roomStartedAt:now,answerAt:null,endedAt:null,outcome:'',choice:-1,halfFor:-1,phoneFor:-1,audienceFor:-1,answers:{},seen:[],payout:0,credit:0,credited:false,reason:'',updatedAt:now};
+ return {id,uid,kind,seed,topic,room,questionOrderEdition,...(kind==='room'&&roomMode==='async'?{roomMode,deadlineAt}:{}),bankVersion:BANK_VERSION,day:hkDay(now),count:kind==='room'?ROOM_QUESTIONS:15,phase:'playing',index:0,correct:0,timeMs:0,startedAt:now,questionAt:kind==='room'&&roomMode!=='async'?roomStartedAt:now,answerAt:null,endedAt:null,outcome:'',choice:-1,halfFor:-1,phoneFor:-1,audienceFor:-1,answers:{},seen:[],payout:0,credit:0,credited:false,reason:'',updatedAt:now};
 }
 export function sessionRemoved(run){if(run.halfFor!==run.index)return [];const q=sessionQuestion(run),wrong=[0,1,2,3].filter(i=>i!==q.answer),keep=wrong[hash(run.seed+q.id)%3];return wrong.filter(i=>i!==keep);}
 export function sessionVotes(run){

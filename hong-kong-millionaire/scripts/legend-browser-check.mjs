@@ -1,4 +1,4 @@
-import {CULTURE_CARDS,SERIES,retryPrice,drawnCard,WEEKEND_PASS_PRICE,LEGEND_CARDS,STANDARD_CARDS,drawnLegend} from '../src/economy.js';
+import {CULTURE_CARDS,SERIES,retryPrice,drawnCard,weekendPassPrice,LEGEND_CARDS,STANDARD_CARDS,drawnLegend} from '../src/economy.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
