@@ -400,7 +400,7 @@ service cloud.firestore {
   }
   function rwAvailable(uid,o){
    let p=get(player(uid)).data;
-   return p.total+p.get('dailyRewardTotal',0)+o.bonus-o.spent;
+   return p.total+p.get('dailyRewardTotal',0)+o.bonus+o.get('supportGift',0)-o.spent;
   }
   function rwShop(w,o,uid){
    return rwReceipt(w,o,uid)&&rwAvailable(uid,o)>=w.spent-o.spent&&(
@@ -442,9 +442,12 @@ service cloud.firestore {
    return rwChanged(w,o,['activeSession','activeKind','activeRoom'])&&o.activeSession!=''&&w.item==o.activeSession&&w.activeSession==''&&w.activeKind==''&&w.activeRoom==''
     &&(!(o.activeKind in ['room','weekend','retry'])||(o.activeKind=='room'&&(!exists(rrPath(o.activeRoom))||!get(rrPath(o.activeRoom)).data.keys().hasAny(['entryFee'])))||!exists(rwActivePath(uid,o))||get(rwActivePath(uid,o)).data.phase=='finished');
   }
+  function rwSupportGift(w,o){
+   return rwChanged(w,o,['supportGift'])&&o.get('supportGift',0)==0&&w.supportGift is int&&w.supportGift==50000&&w.item=='';
+  }
   function rwUpdate(w,o,uid){
    return w.updatedAt==request.time&&w.revision is int&&w.revision==o.revision+1&&w.spent is int&&w.spent>=0&&w.spent<=1000000000000&&w.bonus is int&&w.bonus>=0&&w.bonus<=1000000000000
-    &&(w.op in ['draw','gold','legend','buy','equip','pass','retry-ticket']?rwShop(w,o,uid):w.op=='market-list'?mkWalletList(w,o,uid):w.op=='market-cancel'?mkWalletCancel(w,o,uid):w.op=='market-buy'?mkWalletBuy(w,o,uid):w.op=='start-session'?rwStart(w,o,uid):w.op=='settle-session'?rwSettle(w,o,uid):w.op=='retire-extra'?rwRetire(w,o,uid):w.op in ['create-room','join-room']?rwRoomDebit(w,o,uid):w.op in ['room-prize','room-refund','room-rebate']?rwRoomCredit(w,o,uid):false);
+    &&(w.op=='support-gift'?rwSupportGift(w,o):w.op in ['draw','gold','legend','buy','equip','pass','retry-ticket']?rwShop(w,o,uid):w.op=='market-list'?mkWalletList(w,o,uid):w.op=='market-cancel'?mkWalletCancel(w,o,uid):w.op=='market-buy'?mkWalletBuy(w,o,uid):w.op=='start-session'?rwStart(w,o,uid):w.op=='settle-session'?rwSettle(w,o,uid):w.op=='retire-extra'?rwRetire(w,o,uid):w.op in ['create-room','join-room']?rwRoomDebit(w,o,uid):w.op in ['room-prize','room-refund','room-rebate']?rwRoomCredit(w,o,uid):false);
   }
   match /hkm_wallets/{uid}{
    allow get:if owner(uid);allow list,delete:if false;

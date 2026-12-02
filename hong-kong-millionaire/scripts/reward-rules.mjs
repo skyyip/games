@@ -1,6 +1,6 @@
 import {progressionRules} from './progression-rules.mjs';
 import {marketRules} from './market-rules.mjs';
-import {STARTER_FUNDS,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_ROUND_CAP,WEEKEND_DAILY_CAP,RETRY_PRICE} from '../src/economy.js';
+import {STARTER_FUNDS,SUPPORT_GIFT,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_ROUND_CAP,WEEKEND_DAILY_CAP,RETRY_PRICE} from '../src/economy.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
 import {ROOM_POOLS,ROOM_PROGRESSION,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
 import {QUESTIONS} from '../src/questions.js';
@@ -12,6 +12,7 @@ export function rewardRules(){
  const placeholders={
   __ROOM_FEE__:String(ROOM_FEE),__ROOM_RESERVE__:String(ROOM_FEE_RESERVE),
   __STARTER_FUNDS__:String(STARTER_FUNDS),
+  __SUPPORT_GIFT__:String(SUPPORT_GIFT),
   __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_ROUND_CAP__:String(WEEKEND_ROUND_CAP),__WEEKEND_DAILY_CAP__:String(WEEKEND_DAILY_CAP),
   __RETRY_DAYSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.dayStep)),__RETRY_SLOTSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.slotStep)),__DRAW_PRICE__:String(DRAW_PRICE),__GOLD_PRICE__:String(GOLD_PRICE),__DRAW_SLOTS__:String(DRAW_SLOTS),__GOLD_STRIDE__:String(GOLD_STRIDE),__NORMAL_SLOTS__:String(NORMAL_CARDS.length*NORMAL_WEIGHT),__NORMAL_WEIGHT__:String(NORMAL_WEIGHT),__FOIL_WEIGHT__:String(FOIL_WEIGHT),__DRAW_COLUMNS__:String(DRAW_COLUMNS),__DRAW_ROWS__:String(DRAW_ROWS),__FOIL_COUNT__:String(FOIL_CARDS.length),__PASS_PRICE__:String(WEEKEND_PASS_PRICE),__PASS_LIMIT__:String(WEEKEND_LIMIT),__RETRY_UNIT__:String(RETRY_PRICE/10),
   __RETRY_POOL_IDS__: [1,2,3].map((_,i)=>JSON.stringify(QUESTION_PLANS[BANK_VERSION][i].ids)).reduceRight((tail,ids,i)=>i===2?ids:'tier=='+i+'?'+ids+':'+tail,''),
@@ -83,7 +84,7 @@ export function rewardRules(){
   }
   function rwAvailable(uid,o){
    let p=get(player(uid)).data;
-   return p.total+p.get('dailyRewardTotal',0)+o.bonus-o.spent;
+   return p.total+p.get('dailyRewardTotal',0)+o.bonus+o.get('supportGift',0)-o.spent;
   }
   function rwShop(w,o,uid){
    return rwReceipt(w,o,uid)&&rwAvailable(uid,o)>=w.spent-o.spent&&(
@@ -125,9 +126,12 @@ export function rewardRules(){
    return rwChanged(w,o,['activeSession','activeKind','activeRoom'])&&o.activeSession!=''&&w.item==o.activeSession&&w.activeSession==''&&w.activeKind==''&&w.activeRoom==''
     &&(!(o.activeKind in ['room','weekend','retry'])||(o.activeKind=='room'&&(!exists(rrPath(o.activeRoom))||!get(rrPath(o.activeRoom)).data.keys().hasAny(['entryFee'])))||!exists(rwActivePath(uid,o))||get(rwActivePath(uid,o)).data.phase=='finished');
   }
+  function rwSupportGift(w,o){
+   return rwChanged(w,o,['supportGift'])&&o.get('supportGift',0)==0&&w.supportGift is int&&w.supportGift==__SUPPORT_GIFT__&&w.item=='';
+  }
   function rwUpdate(w,o,uid){
    return w.updatedAt==request.time&&w.revision is int&&w.revision==o.revision+1&&w.spent is int&&w.spent>=0&&w.spent<=1000000000000&&w.bonus is int&&w.bonus>=0&&w.bonus<=1000000000000
-    &&(w.op in ['draw','gold','legend','buy','equip','pass','retry-ticket']?rwShop(w,o,uid):w.op=='market-list'?mkWalletList(w,o,uid):w.op=='market-cancel'?mkWalletCancel(w,o,uid):w.op=='market-buy'?mkWalletBuy(w,o,uid):w.op=='start-session'?rwStart(w,o,uid):w.op=='settle-session'?rwSettle(w,o,uid):w.op=='retire-extra'?rwRetire(w,o,uid):w.op in ['create-room','join-room']?rwRoomDebit(w,o,uid):w.op in ['room-prize','room-refund','room-rebate']?rwRoomCredit(w,o,uid):false);
+    &&(w.op=='support-gift'?rwSupportGift(w,o):w.op in ['draw','gold','legend','buy','equip','pass','retry-ticket']?rwShop(w,o,uid):w.op=='market-list'?mkWalletList(w,o,uid):w.op=='market-cancel'?mkWalletCancel(w,o,uid):w.op=='market-buy'?mkWalletBuy(w,o,uid):w.op=='start-session'?rwStart(w,o,uid):w.op=='settle-session'?rwSettle(w,o,uid):w.op=='retire-extra'?rwRetire(w,o,uid):w.op in ['create-room','join-room']?rwRoomDebit(w,o,uid):w.op in ['room-prize','room-refund','room-rebate']?rwRoomCredit(w,o,uid):false);
   }
   match /hkm_wallets/{uid}{
    allow get:if owner(uid);allow list,delete:if false;

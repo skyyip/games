@@ -2,7 +2,7 @@ export {marketAction,marketStatus,marketListings,marketHistory,marketRemove} fro
 import {sessionClock} from './session-clock.js';
 import {readServer} from './cloud-read.js';
 import {COLLECTIONS} from './schema.js';
-import {emptyWallet,walletAction,walletBalance,unlockedPrefixes,weekendKey,isWeekend,practiceReward,randomSeed,WEEKEND_LIMIT} from './economy.js';
+import {emptyWallet,walletAction,walletBalance,unlockedPrefixes,weekendKey,isWeekend,practiceReward,randomSeed,WEEKEND_LIMIT,SUPPORT_GIFT} from './economy.js';
 import {newSession,sessionAct,sessionFinish,sessionTerminal,roomWinner,asyncRoom,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_FEE_RESERVE,ROOM_LIMIT,roomFeeShare,roomFeeTotal,roomFeeReserve,roomPlayerFee,roomCanFinish,roomCode,roomEntry} from './session-engine.js';
 import {normalizeRun} from './cloud-transition.js';
 import {hkDay,QUESTION_MS} from './game.js';
@@ -14,6 +14,13 @@ export const normalizeRoom=r=>r?{...r,...Object.fromEntries(['createdAt','starte
 export async function wallet(c,uid){
  const ref=walletRef(c,uid);let w=await readServer(c,ref);
  if(!w.exists()){await c.runTransaction(c.db,async t=>{const [p,latest]=await Promise.all([t.get(player(c,uid)),t.get(ref)]);if(!p.exists())throw Error('login-required');if(!latest.exists())t.set(ref,emptyWallet(uid,c.serverTimestamp()));});w=await readServer(c,ref);}
+ // A transaction and permanent campaign field make the welcome gift safe across devices and retries.
+ if(!w.data().supportGift){
+  await c.runTransaction(c.db,async t=>{
+   const latest=(await t.get(ref)).data();if(latest.supportGift)return;
+   t.update(ref,{supportGift:SUPPORT_GIFT,revision:latest.revision+1,op:'support-gift',item:'',updatedAt:c.serverTimestamp()});
+  });w=await readServer(c,ref);
+ }
  // Retire a prefix made incomplete by a catalogue expansion once, without changing cards, funds or other cosmetics.
  if(w.data().prefix&&!unlockedPrefixes(w.data()).some(s=>s.id===w.data().prefix)){
   const requestId=crypto.randomUUID();

@@ -150,12 +150,12 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     updateLemon();
     if (!reducedMotion.matches) {
       tapAnimation?.cancel();
-      const tilt = attempt.taps % 2 ? -6 : 6;
+      const tilt = attempt.taps % 2 ? -14 : 14;
       tapAnimation = glass.animate([
-        {transform:`translateY(4px) rotate(${tilt}deg) scale(.94)`},
-        {transform:`translateY(-3px) rotate(${-tilt / 2}deg)`},
+        {transform:`translateY(12px) rotate(${tilt}deg) scale(.86)`},
+        {transform:`translateY(-10px) rotate(${-tilt / 2}deg) scale(1.08)`},
         {transform:'none'}
-      ],{duration:180,easing:'ease-out'});
+      ],{duration:240,easing:'cubic-bezier(.18,.8,.25,1)'});
     }
   };
   tea.onkeydown = event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault(); };

@@ -147,3 +147,27 @@
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){
  #reveal{--reveal-action-size:12px;--egg-prompt-size:13.5px}
 }
+
+/* Give the two secondary game entrances a clear filled-button treatment. */
+:is(#lobby-arcade,#arcade-open,#result-arcade,#lobby-collection,#collection-open,#result-collection){
+ min-height:56px;
+ padding:14px 18px;
+ border:2px solid var(--ink);
+ box-shadow:3px 4px 0 var(--ink);
+ font-weight:800;
+}
+:is(#lobby-arcade,#arcade-open,#result-arcade){
+ background:#245d49;
+ color:#fffbea;
+}
+:is(#lobby-collection,#collection-open,#result-collection){
+ background:#f5ce70;
+ color:#302719;
+}
+:is(#lobby-arcade,#arcade-open,#result-arcade,#lobby-collection,#collection-open,#result-collection):hover:not(:disabled){
+ filter:brightness(1.08);
+}
+:is(#lobby-arcade,#arcade-open,#result-arcade,#lobby-collection,#collection-open,#result-collection):active:not(:disabled){
+ transform:translateY(2px);
+ box-shadow:1px 2px 0 var(--ink);
+}

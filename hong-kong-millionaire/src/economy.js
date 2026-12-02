@@ -2,6 +2,7 @@ import {hkDay} from './game.js';
 import {LEGEND_CARDS,LEGEND_THEME,LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP,legendComplete} from './legend-cards.js';
 export {LEGEND_CARDS,LEGEND_THEME,legendComplete} from './legend-cards.js';
 export const STARTER_FUNDS=10000;
+export const SUPPORT_GIFT=50000;
 export const DRAW_PRICE=10000,GOLD_PRICE=50000,WEEKEND_PASS_PRICE=80000,WEEKEND_LIMIT=5,RETRY_PRICE=100000;
 export const SERIES=Object.freeze([{id:'transport',name:'交通工具',prefix:'交通達人'},{id:'heritage',name:'非物質文化遺產',prefix:'非遺守護者'},{id:'snacks',name:'街頭小吃',prefix:'食神'},{id:'streets',name:'老街日常',prefix:'老街收藏家'},{id:'harbour',name:'海港遊蹤',prefix:'海港漫遊者'},{id:'villages',name:'圍村與離島',prefix:'村落地膽'},{id:'crafts',name:'匠人手作',prefix:'手藝收藏家'},{id:'adventure',name:'山水探險家',prefix:'山水探險家'},{id:'legend',name:'香港傳說・隱藏典藏',prefix:'香江傳奇'}]);
 // Shared date-derived offer: identical on every device; Firestore recomputes it.
@@ -237,7 +238,7 @@ export const NORMAL_CARDS=Object.freeze(STANDARD_CARDS.filter(c=>!c.foil).map(c=
 export const FOIL_CARDS=Object.freeze(STANDARD_CARDS.filter(c=>c.foil).map(c=>c.id));
 export const cardById=id=>CULTURE_CARDS.find(c=>c.id===id);
 export const gearById=id=>GEAR.find(c=>c.id===id);
-export const walletBalance=(profile,wallet)=>Math.max(0,(profile?.total??0)+(profile?.dailyRewardTotal??0)+(wallet?.bonus??0)-(wallet?.spent??0));
+export const walletBalance=(profile,wallet)=>Math.max(0,(profile?.total??0)+(profile?.dailyRewardTotal??0)+(wallet?.bonus??0)+(wallet?.supportGift??0)-(wallet?.spent??0));
 export const unlockedPrefixes=wallet=>SERIES.filter(s=>CULTURE_CARDS.filter(c=>c.series===s.id).every(c=>(wallet?.cards?.[c.id]??0)>0));
 export function legendTickets(profile,wallet){const collected=STANDARD_CARDS.filter(c=>(wallet?.cards?.[c.id]??0)>0).length,games=profile?.games??0,earned=Math.floor(collected/LEGEND_COLLECTION_STEP)+Math.floor(games/LEGEND_GAMES_STEP);return {collected,games,earned,available:Math.max(0,earned-(wallet?.legendDraws??0))};}
 export function drawnLegend(wallet){const n=wallet.legendDraws??0,seed=Math.floor(wallet.createdAt?.toMillis?.()??wallet.createdAt??0);return LEGEND_CARDS[(seed%20+(n%20)*7+Math.floor(n/20)*3)%20].id;}
