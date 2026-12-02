@@ -38,11 +38,11 @@ try{
  // Repeating the same receipt concurrently returns one result, not two cards.
  console.log('one-ticket concurrency passed');
  const replay=await seed('replay',{games:5}),requestId=crypto.randomUUID(),same=await Promise.allSettled([shop(replay,'replay',{type:'legend',requestId}),shop(client('replay'),'replay',{type:'legend',requestId})]);assert(same.some(r=>r.status==='fulfilled'));const recovered=await ok(purchaseStatus(replay,'replay',{type:'legend',requestId}));assert(recovered.confirmed);for(const result of same.filter(r=>r.status==='fulfilled'))assert.equal(result.value.outcome,recovered.outcome);assert.equal((await wallet(replay,'replay')).wallet.legendDraws,1);checks+=3;
- // Last-copy retention and atomic fee settlement also cover hidden cards.
+ // Last-copy retention and full settlement also cover hidden cards.
  console.log('same-receipt concurrency passed');
  const hidden=LEGEND_CARDS[0].id,seller=await seed('seller',{cards:{[hidden]:2}}),buyer=await seed('buyer');const listed=await ok(marketAction(seller,'seller',{type:'list',cardId:hidden,price:101,requestId:crypto.randomUUID()}));
  await assert.rejects(marketAction(seller,'seller',{type:'list',cardId:hidden,price:101,requestId:crypto.randomUUID()}));checks++;
- await ok(marketAction(buyer,'buyer',{type:'buy',listingId:listed.listingId,price:101,requestId:crypto.randomUUID()}));const sw=(await wallet(seller,'seller')).wallet,bw=(await wallet(buyer,'buyer')).wallet;assert.equal(sw.cards[hidden],1);assert.equal(bw.cards[hidden],1);assert.equal(sw.bonus,95);assert.equal(bw.spent,101);checks+=4;
+ const beforeSale=(await wallet(seller,'seller')).wallet.bonus;await ok(marketAction(buyer,'buyer',{type:'buy',listingId:listed.listingId,price:101,requestId:crypto.randomUUID()}));const sw=(await wallet(seller,'seller')).wallet,bw=(await wallet(buyer,'buyer')).wallet;assert.equal(sw.cards[hidden],1);assert.equal(bw.cards[hidden],1);assert.equal(sw.bonus-beforeSale,101);assert.equal(bw.spent,101);checks+=4;
  const fresh=await seed('create');await env.withSecurityRulesDisabled(ctx=>sdk.deleteDoc(sdk.doc(ctx.firestore(),'hkm_wallets','create')));await no(sdk.setDoc(ref(fresh,'create'),{...emptyWallet('create',sdk.serverTimestamp()),legendDraws:1}));
  console.log('Hidden collection Firestore: '+checks+' checks passed; milestones, legacy, 20-card cycles, replay/recovery, concurrent devices, forged counters/cards/rewards, and market settlement.');
 }finally{await env.cleanup();}

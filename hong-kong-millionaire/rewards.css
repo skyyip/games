@@ -152,7 +152,7 @@ button.close-button>.hk-icon{display:block;flex:none;margin:0;transform:none}
 #market-status:empty{display:none}
 .market-sell{display:grid;gap:8px;margin:16px 0 22px;padding:16px;background:#e8efdc;border:1px solid #93aa83;border-radius:10px}
 .market-sell label{font-weight:700}.market-sell input,.market-sell select{width:100%;min-width:0;min-height:44px;font-size:16px}
-.market-sell>button{margin:0}.market-quote{margin:5px 0;color:#3d5137;font-weight:700;font-size:14px;line-height:1.7}
+.market-sell>button{margin:0}
 .market-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .market-offer{position:relative;align-content:start}.market-offer small{overflow-wrap:anywhere}.market-offer>.outline{margin:0;min-height:44px;align-self:end}
 .market-owned{position:absolute;top:8px;right:8px;z-index:2;padding:3px 7px;border:1px solid #285d49;border-radius:6px;background:#285d49;color:#fff9e9;font-size:12px;font-weight:700;pointer-events:none}

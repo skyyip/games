@@ -58,7 +58,7 @@ export async function marketAction(c,uid,input){
     // Blind increments preserve the seller's private wallet and concurrent quiz rewards.
     t.update(walletRef(c,listing.sellerUid),{bonus:c.increment(result.proceeds),revision:c.increment(1),op:'market-sale',item:id,updatedAt:stamp});
     t.update(ref,{status:'sold',updatedAt:stamp,soldAt:stamp});
-    t.set(c.doc(c.db,'hkm_market_trades',id),{listingId:id,buyerUid:uid,buyerName:profileSnap.data().displayName,sellerUid:listing.sellerUid,cardId:listing.cardId,price:listing.price,fee:result.fee,proceeds:result.proceeds,requestId:action.requestId,createdAt:stamp});
+    t.set(c.doc(c.db,'hkm_market_trades',id),{listingId:id,buyerUid:uid,buyerName:profileSnap.data().displayName,sellerUid:listing.sellerUid,cardId:listing.cardId,price:listing.price,proceeds:result.proceeds,requestId:action.requestId,createdAt:stamp});
    }
    result??=marketResult(action,listing);
   }

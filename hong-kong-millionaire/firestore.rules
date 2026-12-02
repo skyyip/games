@@ -247,8 +247,7 @@ service cloud.firestore {
   function mkReceipt(uid,id){return /databases/$(database)/documents/hkm_wallets/$(uid)/marketReceipts/$(id);}
   function mkId(id){return id is string&&id.matches('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$');}
   function mkPrice(n){return n is int&&n>=1&&n<=1000000000;}
-  function mkFee(n){return int((n+19) / 20);}
-  function mkResult(l,id,kind){let fee=kind=='cancel'?0:mkFee(l.price);return {'type':kind,'listingId':id,'cardId':l.cardId,'price':l.price,'fee':fee,'proceeds':kind=='cancel'?0:l.price-fee,'status':kind=='buy'?'sold':kind=='cancel'?'cancelled':'active'};}
+  function mkResult(l,id,kind){return {'type':kind,'listingId':id,'cardId':l.cardId,'price':l.price,'proceeds':kind=='cancel'?0:l.price,'status':kind=='buy'?'sold':kind=='cancel'?'cancelled':'active'};}
   function mkReceiptLink(w,uid,kind){
    let r=getAfter(mkReceipt(uid,w.receipt)).data;
    let l=getAfter(mkListing(w.item)).data;
@@ -293,8 +292,8 @@ service cloud.firestore {
   }
   function mkTradeCreate(t,id){
    let l=get(mkListing(id)).data;let a=getAfter(mkListing(id)).data;let s=get(rwPath(l.sellerUid)).data;let w=getAfter(rwPath(l.sellerUid)).data;
-   return t.keys().hasOnly(['listingId','buyerUid','buyerName','sellerUid','cardId','price','fee','proceeds','requestId','createdAt'])&&t.listingId==id&&t.buyerUid==request.auth.uid&&t.buyerName==get(player(request.auth.uid)).data.displayName&&t.sellerUid==l.sellerUid&&t.buyerUid!=t.sellerUid
-    &&l.status=='active'&&a.status=='sold'&&a.updatedAt==request.time&&t.cardId==l.cardId&&t.price==l.price&&t.fee==mkFee(l.price)&&t.proceeds==l.price-t.fee&&t.createdAt==request.time
+   return t.keys().hasOnly(['listingId','buyerUid','buyerName','sellerUid','cardId','price','proceeds','requestId','createdAt'])&&t.listingId==id&&t.buyerUid==request.auth.uid&&t.buyerName==get(player(request.auth.uid)).data.displayName&&t.sellerUid==l.sellerUid&&t.buyerUid!=t.sellerUid
+    &&l.status=='active'&&a.status=='sold'&&a.updatedAt==request.time&&t.cardId==l.cardId&&t.price==l.price&&t.proceeds==l.price&&t.createdAt==request.time
     &&mkBuyerLink(id,t.requestId)&&w.op=='market-sale'&&w.item==id&&w.revision==s.revision+1&&w.updatedAt==request.time;
   }
   function mkReceiptCreate(r,uid,id){
