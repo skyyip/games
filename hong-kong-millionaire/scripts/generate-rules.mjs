@@ -22,7 +22,7 @@ const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
 const festivalMatch=FESTIVALS.map((_,i)=>`string(day).matches('^(${Object.entries(FESTIVAL_WINDOWS).filter(([,id])=>id===i).map(([day])=>day).join('|')})$')?${i}`).join(':')+':-1';
 const featurePlan=(edition)=>{
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
- return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
+ return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}).join(','),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
 const featureSelection=featureEditions.slice(1).reverse()
@@ -58,16 +58,17 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   }
   function festivalIndex(day){return ${festivalMatch};}
   function featuredQuestion(r,indexes,photos,colloquial,seasons,micro,extras) {
-   let companions=extras[0];let reasoning=extras[1];
+   let companions=extras[0].split(',');let reasoning=extras[1];
    let edition=r.get('dailyFeatureEdition',1);
    let rotationDay=edition>=14?r.day-int(r.day / 5):r.day;
    let seed=(rotationDay*48271+1013904223)%2147483647;
    let dailyPhoto=edition>=6;
-   let photoSlot=edition>=14&&r.day%5==0?indexes.size()-(edition>=15?6:3)+int(r.day / 5)%(edition>=15?6:3):edition>=9?seed%(edition>=15?indexes.size()-6:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
+   let rareCount=edition>=17?18:edition>=16?12:edition>=15?6:3;
+   let photoSlot=edition>=14&&r.day%5==0?indexes.size()-rareCount+int(r.day / 5)%rareCount:edition>=9?seed%(edition>=15?indexes.size()-rareCount:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
    let date=r.startedAt+duration.value(8,'h');
    let seasonal=seasons[int((date.month()%12) / 3)];
    return (dailyPhoto || r.day%3==2) && r.index==indexes[photoSlot] ? featurePair(photos,photoSlot)
-    : edition>=9 && (edition>=12 || seed%2==1) && r.index==indexes[companions[photoSlot]] ? featurePair(photos,companions[photoSlot])
+    : edition>=9 && (edition>=12 || seed%2==1) && r.index==indexes[int(companions[photoSlot])] ? featurePair(photos,int(companions[photoSlot]))
     : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(reasoning,int(r.day / 2)%reasoning.split(',').size())
     : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
     : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? ${json(FESTIVALS.map(f=>[f.question.id,f.question.answer]))}[festivalIndex(r.day)]

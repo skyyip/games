@@ -72,6 +72,6 @@ test('each featured edition resolves its own photo question and the expansion re
  }
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[4];
  const previousIds=new Set([...photos,...colloquial,...seasons.flat(),SOLSTICE_QUESTION,...micro].map(q=>q.id));
- assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,171);
+ assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,199);
  assert(DAILY_FEATURE_QUESTIONS.filter(q=>previousIds.has(q.id)).length===previousIds.size);
 });

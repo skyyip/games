@@ -1,3 +1,5 @@
+import {STREET_VISUAL_QUESTIONS} from './street-visual-questions.js';
+import {VISUAL_VARIATION_QUESTIONS} from './visual-variation-questions.js';
 import {FESTIVALS,EXTRA_SEASONS,festivalForDay} from './calendar-features.js';
 // Daily-only features use stable IDs. Each row keeps its canonical choice order for Firestore.
 const source=(label,url)=>({label,url});
@@ -850,7 +852,10 @@ const editionFifteen={...editionFourteen,photos:[...editionFourteen.photos,
 {"id": "ph114", "tier": 2, "index": 6, "category": "四圖找破綻 · 三真一錯", "learningTopic": "視覺觀察", "polarity": "incorrect", "rareVisual": true, "question": "四張車頭／車尾配對中，只有一張把香港一般汽車前後車牌底色倒轉。邊張出咗事？", "options": ["白底車頭、黃底車尾樣本一", "白底車頭、黃底車尾樣本二", "白底車頭、黃底車尾樣本三", "黃底車頭、白底車尾"], "answer": 3, "explanation": "一般前車牌白底黑字，後車牌黃底黑字。第四個原始樣本把底色倒轉；畫面選項會打亂。只比較底色，號碼省略。", "hint": "今次搵唯一反常嘅圖片，唔係搵唯一正確嗰張。", "source": {"label": "運輸署 · 道路使用者守則", "url": "https://www.td.gov.hk/tc/road_safety/road_users_code/index.html"}, "choiceImages": ["./assets/find-hk-glitch-plates-1.webp", "./assets/find-hk-glitch-plates-2.webp", "./assets/find-hk-glitch-plates-3.webp", "./assets/find-hk-glitch-plates-4.webp"]},
 {"id": "ph115", "tier": 2, "index": 6, "category": "四圖找破綻 · 三真一錯", "learningTopic": "視覺觀察", "polarity": "incorrect", "rareVisual": true, "question": "三張係靠左指示，一張只把箭嘴方向改反。邊張唔符合靠左標誌？", "options": ["斜指左下樣本一", "斜指左下樣本二", "斜指右下", "斜指左下樣本三"], "answer": 2, "explanation": "靠左標誌嘅白箭嘴斜指左下；指向右下嗰張唔符合題設。只比較箭嘴方向，背景唔計。", "hint": "今次搵唯一反常嘅圖片，唔係搵唯一正確嗰張。", "source": {"label": "運輸署 · 道路使用者守則", "url": "https://www.td.gov.hk/tc/road_safety/road_users_code/index.html"}, "choiceImages": ["./assets/find-hk-glitch-arrow-1.webp", "./assets/find-hk-glitch-arrow-2.webp", "./assets/find-hk-glitch-arrow-3.webp", "./assets/find-hk-glitch-arrow-4.webp"]},
 {"id": "ph116", "tier": 2, "index": 6, "category": "四圖找破綻 · 三真一錯", "learningTopic": "視覺觀察", "polarity": "incorrect", "rareVisual": true, "question": "四張本應係香港行人紅燈，其中一張被換成另一種圖案。邊張出咗事？", "options": ["靜止人形樣本一", "單車圖案", "靜止人形樣本二", "靜止人形樣本三"], "answer": 1, "explanation": "香港常見行人紅燈用靜止人形，單車圖案唔符合本題指定嘅行人號誌。四張均為 AI 示意，紅燈時不可開始過路。", "hint": "今次搵唯一反常嘅圖片，唔係搵唯一正確嗰張。", "source": {"label": "運輸署 · 道路使用者守則", "url": "https://www.td.gov.hk/tc/road_safety/road_users_code/index.html"}, "choiceImages": ["./assets/find-hk-glitch-human-1.webp", "./assets/find-hk-glitch-human-2.webp", "./assets/find-hk-glitch-human-3.webp", "./assets/find-hk-glitch-human-4.webp"]}]};
-export const DAILY_FEATURE_EDITION=15;
+const isRarePhoto=q=>q.rareVisual||q.category.includes('雙胞胎');
+const editionSixteen={...editionFifteen,photos:[...editionFifteen.photos.filter(q=>!isRarePhoto(q)),...VISUAL_VARIATION_QUESTIONS.filter(q=>!isRarePhoto(q)),...editionFifteen.photos.filter(isRarePhoto),...VISUAL_VARIATION_QUESTIONS.filter(isRarePhoto)]};
+const editionSeventeen={...editionSixteen,photos:[...editionSixteen.photos.filter(q=>!isRarePhoto(q)),...STREET_VISUAL_QUESTIONS.filter(q=>!isRarePhoto(q)),...editionSixteen.photos.filter(isRarePhoto),...STREET_VISUAL_QUESTIONS.filter(isRarePhoto)]};
+export const DAILY_FEATURE_EDITION=17;
 // A round uses the same edition for all 15 questions, including after resuming.
 export const DAILY_FEATURE_BANKS={
  1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
@@ -867,7 +872,9 @@ export const DAILY_FEATURE_BANKS={
  12:editionTwelve,
  13:editionThirteen,
  14:editionFourteen,
- 15:editionFifteen
+ 15:editionFifteen,
+ 16:editionSixteen,
+ 17:editionSeventeen
 };
 const current=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION];
 export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro,...(current.reasoning??[]),...(DAILY_FEATURE_EDITION>=14?FESTIVALS.map(f=>f.question):[])];
@@ -877,7 +884,7 @@ export function dailyFeatureQuestion(day,index,edition=1){
  if(edition>=9){
   const rotationDay=edition>=14?day-Math.floor(day/5):day;
   const seed=(rotationDay*48271+1013904223)%2147483647;
-  const rareCount=edition>=15?6:3;
+  const rareCount=edition>=17?18:edition>=16?12:edition>=15?6:3;
   const slot=edition>=14&&day%5===0?photos.length-rareCount+Math.floor(day/5)%rareCount:seed%(edition>=15?photos.length-rareCount:photos.length),photo=photos[slot];
   if(index===photo.index)return photo;
   if(edition>=12||seed%2===1){
