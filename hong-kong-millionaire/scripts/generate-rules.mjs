@@ -1,6 +1,8 @@
+import {FESTIVALS,FESTIVAL_WINDOWS} from '../src/calendar-features.js';
 import {progressionRules} from './progression-rules.mjs';
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS,DAILY_EGG_QUESTIONS,EXPANDED_DAILY_EGG_QUESTIONS,HARD_EGG_QUESTIONS} from '../src/daily-extras.js';
+import {CHECK_IN_PRIZE} from '../src/attendance.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
@@ -10,16 +12,17 @@ import {COLLECTIONS as C} from '../src/schema.js';
 const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify,answers=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
 const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
 const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
-const eggBank=questions=>json(questions.map(egg=>[egg.index,egg.answer]));
+const eggBank=questions=>json(questions.map(egg=>egg.index+':'+egg.answer).join(','));
 const lemonVersions=json(Object.keys(LEMON_RULES).map(Number));
 const lemonField=key=>json([0,...Object.values(LEMON_RULES).map(rule=>rule[key])]);
 const ids=choose(pools.map(p=>json(p.ids.join(',')))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
 const featureBank=rows=>rows.map(q=>q.id+':'+q.answer).join(',');
 const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
+const festivalMatch=FESTIVALS.map((_,i)=>`string(day).matches('^(${Object.entries(FESTIVAL_WINDOWS).filter(([,id])=>id===i).map(([day])=>day).join('|')})$')?${i}`).join(':')+':-1';
 const featurePlan=(edition)=>{
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
- return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index)return slot;}throw Error('Missing different photo stage');}),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
+ return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
 const featureSelection=featureEditions.slice(1).reverse()
@@ -53,20 +56,22 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    let pair=bank.split(',')[slot].split(':');
    return [pair[0],int(pair[1])];
   }
+  function festivalIndex(day){return ${festivalMatch};}
   function featuredQuestion(r,indexes,photos,colloquial,seasons,micro,extras) {
    let companions=extras[0];let reasoning=extras[1];
    let edition=r.get('dailyFeatureEdition',1);
-   let seed=(r.day*48271+1013904223)%2147483647;
+   let rotationDay=edition>=14?r.day-int(r.day / 5):r.day;
+   let seed=(rotationDay*48271+1013904223)%2147483647;
    let dailyPhoto=edition>=6;
-   let photoSlot=edition>=9?seed%indexes.size():int(r.day / (dailyPhoto?1:3))%indexes.size();
+   let photoSlot=edition>=14&&r.day%5==0?indexes.size()-(edition>=15?6:3)+int(r.day / 5)%(edition>=15?6:3):edition>=9?seed%(edition>=15?indexes.size()-6:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
    let date=r.startedAt+duration.value(8,'h');
-   let month=date.month();
-   let seasonal=seasons[int((month%12) / 3)];
+   let seasonal=seasons[int((date.month()%12) / 3)];
    return (dailyPhoto || r.day%3==2) && r.index==indexes[photoSlot] ? featurePair(photos,photoSlot)
     : edition>=9 && (edition>=12 || seed%2==1) && r.index==indexes[companions[photoSlot]] ? featurePair(photos,companions[photoSlot])
     : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(reasoning,int(r.day / 2)%reasoning.split(',').size())
     : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
-    : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
+    : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? ${json(FESTIVALS.map(f=>[f.question.id,f.question.answer]))}[festivalIndex(r.day)]
+    : r.index==7 && (edition>=14?r.day%4<2:r.day%4==0) ? (date.month()==12 && date.day()>=(edition>=14?17:20) && date.day()<=23 ? ${solsticePair} : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
     : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
     : regularDailyQuestion(r);
   }
@@ -110,7 +115,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function start(r,uid,day) {
    return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
-    && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,${EGG_EDITION}]))
+    && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,${EGG_EDITION}]))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
     && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
@@ -142,7 +147,9 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function scheduledEgg(r) {
    let bank=r.get('eggEdition',1)>=5?${eggBank(HARD_EGG_QUESTIONS)}:r.get('eggEdition',1)==4?${eggBank(EXPANDED_DAILY_EGG_QUESTIONS)}:r.get('eggEdition',1)==3?${eggBank(DAILY_EGG_QUESTIONS)}:r.get('eggEdition',1)==2?${eggBank(EXPANDED_EGG_QUESTIONS)}:${eggBank(EGG_QUESTIONS)};
    let interval=r.get('eggEdition',1)>=3?${EGG_INTERVAL}:2;
-   return bank[int((r.day-${EGG_START_DAY}) / interval)%bank.size()];
+   let rows=bank.split(',');
+   let pair=(r.get('eggEdition',1)>=6&&festivalIndex(r.day)>=0?${eggBank(FESTIVALS.map(f=>f.egg))}.split(',')[festivalIndex(r.day)]:rows[int((r.day-${EGG_START_DAY}) / interval)%rows.size()]).split(':');
+   return [int(pair[0]),int(pair[1])];
   }
   function eggDay(r) { let interval=r.get('eggEdition',1)>=3?${EGG_INTERVAL}:2; return r.day>=${EGG_START_DAY} && (r.day-${EGG_START_DAY})%interval==0; }
   function eggAnswer(r,o) {
@@ -173,7 +180,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     || (o.outcome=='correct' && ((o.correct==15 && r.reason=='complete') || (o.correct<15 && (r.reason=='walk' || (r.reason=='timeout' && o.day!=today())))));
   }
   function finished(r,o,uid) {
-   return r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt','attendanceReward']) && finishReason(r,o)
+   return r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt','attendanceReward','checkInHandled']) && finishReason(r,o)
     && (!o.get('dailyRewardsEnabled',false) || r.get('attendanceReward',-1)>=0)
     && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.payout is int && r.payout==(r.reason=='wrong'?floorPrize(o.correct):prize(o.correct)) && r.endedAt==request.time
     && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day;
@@ -183,15 +190,17 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     :o.phase=='reveal'?(r.phase=='playing'?advance(r,o):r.phase=='reveal'?checkpoint(r,o):finished(r,o,uid)):false);
   }
   function attendanceStreak(p,day) {
-   return p.get('attendanceDay',-1)==day-1?p.get('attendanceStreak',0)%${ATTENDANCE_TARGET}+1:1;
+   return p.get('attendanceDay',-1)>=day?p.get('attendanceStreak',0):p.get('attendanceDay',-1)==day-1?p.get('attendanceStreak',0)%${ATTENDANCE_TARGET}+1:1;
   }
   function extraRewards(p,o,r) {
    let streak=attendanceStreak(o,r.day);
-   let attendance=streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
+   let attendance=o.get('attendanceDay',-1)<r.day&&streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
    let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?${EGG_PRIZE}:0;
-   return r.get('attendanceReward',-1)==-1
+   return r.get('checkInHandled',false)
+    ? (exists(checkInPath(r.uid))?r.attendanceReward==0&&p.get('attendanceDay',-1)==o.get('attendanceDay',-1)&&p.get('attendanceStreak',0)==o.get('attendanceStreak',0)&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+egg:checkInCredit(p,o,getAfter(checkInPath(r.uid)).data,egg)&&r.attendanceReward==getAfter(checkInPath(r.uid)).data.attendanceReward)
+    : r.get('attendanceReward',-1)==-1
     ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)
-    : r.attendanceReward is int && r.attendanceReward==attendance && p.attendanceDay is int && p.attendanceDay==r.day
+    : r.attendanceReward is int && r.attendanceReward==attendance && p.attendanceDay is int && p.attendanceDay==(o.get('attendanceDay',-1)>r.day?o.attendanceDay:r.day)
       && p.attendanceStreak is int && p.attendanceStreak==streak && p.dailyRewardTotal is int && p.dailyRewardTotal==o.get('dailyRewardTotal',0)+attendance+egg;
   }
   function profileFinish(p,o,uid) {
@@ -208,17 +217,43 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    return o.activeDay is int&&o.get('activeKind','daily')!='daily'&&!exists(run(uid,o.activeDay))&&p.diff(o).affectedKeys().hasOnly(['activeDay','activeKind','lastSettledDay','updatedAt'])
     &&p.activeDay==null&&p.get('activeKind','daily')=='daily'&&p.lastSettledDay==o.activeDay;
   }
+  function checkInPath(uid){let id=string(today());return /databases/$(database)/documents/hkm_players/$(uid)/attendance/$(id);}
+  function checkInSource(uid,a){return a.kind=='daily'?run(uid,a.runDay):a.kind=='room'?/databases/$(database)/documents/hkm_rooms/$(a.room)/sessions/$(uid):/databases/$(database)/documents/hkm_players/$(uid)/sessions/$(a.runId);}
+  function checkInLink(a,uid){
+   let r=getAfter(checkInSource(uid,a)).data;
+   return a.keys().hasOnly(['uid','day','kind','runId','runDay','room','amount','attendanceReward','createdAt'])&&a.uid==uid&&a.day==today()&&a.kind in ['daily','retry','weekend','room']&&a.runDay is int&&a.runId is string&&a.room is string
+    &&a.amount==${CHECK_IN_PRIZE}&&a.createdAt==request.time&&!exists(checkInPath(uid))&&r.uid==uid&&r.phase=='finished'&&r.reason in ['wrong','timeout','walk','complete']&&r.endedAt is timestamp&&int((r.endedAt.toMillis()+28800000) / 86400000)==today()
+    &&r.day==a.runDay&&(a.kind=='daily'?a.runId==string(a.runDay)&&a.room=='':r.kind==a.kind&&r.id==a.runId&&r.room==a.room);
+  }
+  function checkInCredit(p,o,a,extra){
+   let streak=attendanceStreak(o,today());let bonus=o.get('attendanceDay',-1)!=today()&&streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
+   return !exists(checkInPath(a.uid))&&a.uid==p.uid&&a.day==today()&&a.amount==${CHECK_IN_PRIZE}&&a.createdAt==request.time&&p.attendanceDay==today()&&p.attendanceStreak==streak&&a.attendanceReward==bonus&&p.dailyRewardTotal is int&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+${CHECK_IN_PRIZE}+bonus+extra;
+  }
+  function checkInProfile(p,o,uid){
+   let a=getAfter(checkInPath(uid)).data;let streak=attendanceStreak(o,today());let bonus=o.get('attendanceDay',-1)!=today()&&streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
+   return checkInLink(a,uid)&&p.diff(o).affectedKeys().hasOnly(['attendanceDay','attendanceStreak','dailyRewardTotal','updatedAt'])&&p.updatedAt==request.time
+    &&p.attendanceDay==today()&&p.attendanceStreak==streak&&a.attendanceReward==bonus&&p.dailyRewardTotal is int&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+${CHECK_IN_PRIZE}+bonus;
+  }
+  function checkInReceipt(a,uid){
+   let before=get(player(uid)).data;let after=getAfter(player(uid)).data;let source=get(checkInSource(uid,a)).data;let completed=getAfter(checkInSource(uid,a)).data;
+   let egg=a.kind=='daily'&&source.phase!='finished'&&completed.get('dailyRewardsEnabled',false)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?${EGG_PRIZE}:0;
+   return checkInLink(a,uid)&&after.updatedAt==request.time&&after.dailyRewardTotal==before.get('dailyRewardTotal',0)+${CHECK_IN_PRIZE}+a.attendanceReward+egg;
+  }
   function profileUpdate(p,o,uid) {
    let changed=p.diff(o).affectedKeys();
    return p.updatedAt==request.time && (
     changed.hasOnly(['displayName','nameChangedAt','favourites','updatedAt'])?(nameChange(p,o) && p.favourites is list && p.favourites.toSet().size()==p.favourites.size() && p.favourites.hasOnly(o.unlocked))
     :changed.hasOnly(['activeDay','activeKind','updatedAt'])?(o.activeDay==null && o.lastSettledDay!=today() && p.get('activeKind','daily')=='daily' && p.activeDay is int && p.activeDay==today() && getAfter(run(uid,today())).data.phase=='playing')
+    :changed.hasOnly(['attendanceDay','attendanceStreak','dailyRewardTotal','updatedAt'])?checkInProfile(p,o,uid)
     :(retireExtraProfile(p,o,uid)||profileFinish(p,o,uid)));
   }
   match /${C.players}/{uid} {
    allow get: if owner(uid); allow list,delete: if false;
    allow create: if owner(uid) && profileCreate(request.resource.data,uid);
    allow update: if owner(uid) && profileUpdate(request.resource.data,resource.data,uid);
+   match /attendance/{day}{allow get:if owner(uid);allow list,update,delete:if false;
+    allow create:if owner(uid)&&day==string(today())&&checkInReceipt(request.resource.data,uid);
+   }
    match /runs/{day} {
     allow get: if owner(uid); allow list: if owner(uid) && request.query.limit<=60; allow delete: if false;
     allow create: if owner(uid) && start(request.resource.data,uid,day);

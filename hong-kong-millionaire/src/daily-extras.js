@@ -1,9 +1,10 @@
+import {festivalForDay} from './calendar-features.js';
 export const ATTENDANCE_TARGET = 5;
 export const ATTENDANCE_PRIZE = 50000;
 export const EGG_PRIZE = 5000;
 export const EGG_INTERVAL = 1;
 export const EGG_START_DAY = Date.UTC(2026,10,29) / 86400000;
-export const EGG_EDITION = 5;
+export const EGG_EDITION = 6;
 
 export const EGG_QUESTIONS = [
   {index:2, question:'茶餐廳水吧叫「飛砂走奶」，杯咖啡要點沖？', options:['多糖多奶','走糖走奶','走冰走奶','走糖加奶'], answer:1, explanation:'「砂」指砂糖，「奶」就係奶。飛砂走奶即係咖啡唔加糖、唔加奶。'},
@@ -65,6 +66,7 @@ export const HARD_EGG_QUESTIONS=[...EXPANDED_DAILY_EGG_QUESTIONS,
 
 export function eggQuestion(day, edition=1) {
   const days = day - EGG_START_DAY;
+  if(edition>=6&&days>=0&&festivalForDay(day))return festivalForDay(day).egg;
   const questions=edition>=5?HARD_EGG_QUESTIONS:edition===4?EXPANDED_DAILY_EGG_QUESTIONS:edition===3?DAILY_EGG_QUESTIONS:edition===2?EXPANDED_EGG_QUESTIONS:EGG_QUESTIONS;
   const interval=edition>=3?EGG_INTERVAL:2;
   return days >= 0 && days % interval === 0 ? questions[days / interval % questions.length] : null;
@@ -82,18 +84,18 @@ export function eggPrize(run) {
 }
 
 export function dailyRewards(profile, run) {
-  const attendanceStreak = Number.isInteger(profile.attendanceDay) && profile.attendanceDay === run.day - 1
+  const attendanceStreak = profile.attendanceDay>=run.day?profile.attendanceStreak:Number.isInteger(profile.attendanceDay) && profile.attendanceDay === run.day - 1
     ? ((profile.attendanceStreak ?? 0) % ATTENDANCE_TARGET) + 1 : 1;
-  const attendanceReward = attendanceStreak === ATTENDANCE_TARGET ? ATTENDANCE_PRIZE : 0;
+  const attendanceReward = profile.attendanceDay!==run.day && (profile.attendanceDay??-1)<run.day && attendanceStreak === ATTENDANCE_TARGET ? ATTENDANCE_PRIZE : 0;
   return {
     attendanceStreak,
-    attendanceDay: run.day,
+    attendanceDay: Math.max(profile.attendanceDay??-1,run.day),
     attendanceReward,
     dailyRewardTotal: (profile.dailyRewardTotal ?? 0) + attendanceReward + eggPrize(run)
   };
 }
 
-export function exitQuote(run) {
+function baseExitQuote(run) {
   if (run.reason === 'wrong') {
     if (run.correct < 5) return '熱身題先跌一跌，當行快咗撞到閘機，下一轉再拍卡。';
     if (run.correct < 10) return '好彩有保險線兜住，杯凍檸茶仲叫得起。';
@@ -105,3 +107,5 @@ export function exitQuote(run) {
   }
   return run.reason === 'timeout' ? '個鐘跑得快過尾班車，睇埋解析，下次早一站落車。' : '';
 }
+
+export function exitQuote(run){return [baseExitQuote(run),festivalForDay(run.day)?.quote].filter(Boolean).join(" ");}

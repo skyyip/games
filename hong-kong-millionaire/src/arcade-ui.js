@@ -11,7 +11,7 @@ import {celebrateMillion} from './celebrations.js';
 import {playExit} from './reward-effects.js';
 const money=n=>'$'+Number(n).toLocaleString('en-HK'),el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
 const snapshotKey=r=>r?[r.id,r.index,r.phase,r.questionAt,r.halfFor,r.phoneFor,r.audienceFor,r.correct,r.credited].join(':'):'';
-export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onChange=()=>{},canStart=()=>true,soundEnabled=()=>false,showtime=null}){
+export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onChange=()=>{},onComplete=()=>{},onLearning=()=>{},canStart=()=>true,soundEnabled=()=>false,showtime=null}){
  const dialog=el('dialog','','wide-dialog arcade-dialog');dialog.id='arcade-dialog';dialog.setAttribute('aria-labelledby','arcade-title');
  dialog.innerHTML='<header class="arcade-header"><div><h2 id="arcade-title">街坊遊樂場</h2></div><button class="close-button" type="button" aria-label="關閉遊樂場">×</button></header><p id="arcade-status" class="status" role="status" aria-live="polite"></p><button id="arcade-ticket-recover" class="outline" type="button" hidden>核對上次購票</button><main id="arcade-content"></main><footer class="arcade-footer"><button id="arcade-retry" class="outline" type="button">重新連接</button><button id="arcade-lobby" class="text-button" type="button">遊樂場首頁</button></footer>';
  document.body.append(dialog);const $=id=>dialog.querySelector('#'+id);dialog.querySelector('.close-button').onclick=()=>dialog.close();
@@ -93,6 +93,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
  function acceptRun(next){
   if(run?.id===next.id){if(next.index<run.index||run.phase==='finished'&&next.phase!=='finished')return;if(next.index===run.index&&run.phase==='reveal'&&next.phase==='playing')return;}
   const changed=snapshotKey(next)!==snapshotKey(run),finished=next.phase==='finished'&&run?.phase!=='finished';run=next;if(changed){selection=null;lastRender='';hint.close();render();}
+  if(finished)onComplete(next);
   if(finished)wallet().then(()=>{if(run?.id===next.id){render();celebrateMillion(next);}}).catch(()=>{});
  }
  async function move(action,{automatic=false}={}){
@@ -122,7 +123,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
    else updateRoomProgress();
   },error=>{if(epoch===version)status(cloud.errorText(error));});if(version!==epoch)stop?.();else stopRoom=stop;
  }
- function updateRoomProgress(){const info=$('room-live');if(info&&room)info.textContent=room.players.filter(p=>room.scores[p]?.finished).length+'／'+room.players.length+' 人已交卷';const ready=$('room-finish');if(ready)ready.disabled=!!pending||!roomCanFinish(room,cloud.sessionSafeNow?.()??now());const review=$('arcade-review-open');if(review)review.disabled=!reviewReady();const note=$('arcade-review-wait');if(note)note.hidden=reviewReady();}
+ function updateRoomProgress(){const info=$('room-live');if(info&&room)info.textContent=room.players.filter(p=>room.scores[p]?.finished).length+'／'+room.players.length+' 人已交卷';const ready=$('room-finish');if(ready)ready.disabled=!!pending||!roomCanFinish(room,cloud.sessionSafeNow?.()??now());const review=$('arcade-review-open');if(review)review.disabled=!reviewReady();const note=$('arcade-review-wait');if(note)note.hidden=reviewReady();const result=$('arcade-content').querySelector('.arcade-result');if(result&&run?.kind==='room'&&reviewReady()&&!result.querySelector('.learning-radar'))onLearning(result,run);}
  function showHint(kind){const body=hint.querySelector('#arcade-hint-body');body.replaceChildren();hint.querySelector('h2').textContent=kind==='phone'?'香港地膽・模擬朋友':'模擬現場觀眾';if(kind==='phone'){body.append(el('p',sessionQuestion(run).hint),el('small','題庫預設的方向提示，不保證直接提供答案。'));}else{const votes=sessionVotes(run);optionOrder(run,sessionQuestion(run).id).forEach((choice,i)=>{const v=votes[choice];const row=el('div','','audience-row'),bar=el('progress');bar.max=100;bar.value=v;row.append(el('b','ABCD'[i]),bar,el('span',v+'%'));body.append(row);});body.append(el('small','系統模擬投票，觀眾亦可能答錯。'));}openModal(hint);}
  async function life(kind){const key={half:'halfFor',phone:'phoneFor',audience:'audienceFor'}[kind];if(run[key]>=0)return;await move({type:'life',kind});if(run?.[key]===run.index&&kind!=='half')showHint(kind);}
  const isRevealed=()=>run?.phase==='reveal'&&(run.kind!=='room'||asyncRoom(run)||now()>=run.questionAt+QUESTION_MS);
@@ -133,7 +134,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
    const review=button('查看本局解說',()=>{if(!reviewReady())return;hint.querySelector('h2').textContent='本局香港故事';const body=hint.querySelector('#arcade-hint-body');body.replaceChildren();for(const a of Object.values(run.answers)){const question=questionById(a.qid);if(question){const item=el('article','','arcade-review');item.append(el('h3',questionView(question).question),el('p','答案：'+question.options[question.answer]),el('p',question.explanation));body.append(item);}}openModal(hint);},!reviewReady());review.id='arcade-review-open';result.append(review);
    if(run.kind==='room'){const note=el('small',asyncRoom(run)?'全員交卷或房間結算後，即可查看解說。':'本題揭曉或全員交卷後，即可查看解說。');note.id='arcade-review-wait';result.append(note);}
    if(run.kind==='room'){result.append(button('查看房間及結算',()=>operation('room',()=>attach(run.room)),false,'primary'));const live=el('p');live.id='room-live';result.append(live);}
-   else result.append(button('返回遊樂場',()=>{view='home';render();}));list.append(result);updateRoomProgress();celebrateMillion(run);if(run.reason==='walk')playExit(run,state?.wallet?.exit,soundEnabled());return;
+   else result.append(button('返回遊樂場',()=>{view='home';render();}));list.append(result);if(run.kind!=='room'||reviewReady())onLearning(result,run);updateRoomProgress();celebrateMillion(run);onComplete(run);if(run.reason==='walk')playExit(run,state?.wallet?.exit,soundEnabled());return;
   }
   const timer=el('div','','arcade-timer');timer.id='arcade-clock';timer.setAttribute('role','timer');list.append(timer);
   const p=sessionPresentation(run,now()),shown=questionView(q,p.mode),visual=el('div','','arcade-visual');let image=null;

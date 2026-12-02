@@ -1,3 +1,4 @@
+import {festivalForDay} from '../src/calendar-features.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
@@ -29,7 +30,8 @@ test('all featured questions have unique IDs, four choices and usable assets, an
    if(q.choiceImages)activePhoto.push(q);
    if(i===7){
     const date=new Date(today*ms),month=date.getUTCMonth()+1;
-    if(q===SOLSTICE_QUESTION)assert(month===12&&date.getUTCDate()>=20&&date.getUTCDate()<=23);
+    if(q===festivalForDay(today)?.question)assert.equal(q.index,7);
+    else if(q===SOLSTICE_QUESTION)assert(month===12&&date.getUTCDate()>=17&&date.getUTCDate()<=23);
     else assert(DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].seasons[Math.floor(month%12/3)].includes(q));
    }
    scheduled.add(q.id);
@@ -70,6 +72,6 @@ test('each featured edition resolves its own photo question and the expansion re
  }
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[4];
  const previousIds=new Set([...photos,...colloquial,...seasons.flat(),SOLSTICE_QUESTION,...micro].map(q=>q.id));
- assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,149);
+ assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,171);
  assert(DAILY_FEATURE_QUESTIONS.filter(q=>previousIds.has(q.id)).length===previousIds.size);
 });

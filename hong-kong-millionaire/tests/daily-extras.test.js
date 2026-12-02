@@ -1,3 +1,4 @@
+import {festivalForDay} from '../src/calendar-features.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {act, insurance, newRun, questionFor} from '../src/game.js';
@@ -62,7 +63,7 @@ test('current edition schedules exactly one rotating egg every day, with four ch
  assert.equal(new Set(HARD_EGG_QUESTIONS.map(q=>q.question)).size,45);
  for(let offset=0;offset<84;offset++){
   const day=EGG_START_DAY+offset,q=eggQuestion(day,EGG_EDITION);
-  assert.equal(q,HARD_EGG_QUESTIONS[offset%45]);
+  assert.equal(q,festivalForDay(day)?.egg??HARD_EGG_QUESTIONS[offset%45]);
   assert.equal(new Set(q.options).size,4);
   assert.equal(eggPrize({day,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:q.answer}),EGG_PRIZE);
   assert.equal(eggPrize({day,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:(q.answer+1)%4}),0);

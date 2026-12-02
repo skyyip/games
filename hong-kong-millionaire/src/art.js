@@ -1,4 +1,13 @@
 export const ART=Object.freeze({
+ 'clue-dragon':new URL('../assets/clue-dragon.webp',import.meta.url).href,
+ 'clue-buntower':new URL('../assets/clue-buntower.webp',import.meta.url).href,
+ 'clue-villain':new URL('../assets/clue-villain.webp',import.meta.url).href,
+ 'clue-tea':new URL('../assets/clue-tea.webp',import.meta.url).href,
+ 'clue-mix':new URL('../assets/clue-mix.webp',import.meta.url).href,
+ 'clue-trail':new URL('../assets/clue-trail.webp',import.meta.url).href,
+ 'clue-wedding':new URL('../assets/clue-wedding.webp',import.meta.url).href,
+ 'clue-stilt':new URL('../assets/clue-stilt.webp',import.meta.url).href,
+
  'legend-atlas-0.webp':new URL('../assets/legend-atlas-0.webp',import.meta.url).href,
  'legend-atlas-1.webp':new URL('../assets/legend-atlas-1.webp',import.meta.url).href,
  'legend-atlas-2.webp':new URL('../assets/legend-atlas-2.webp',import.meta.url).href,

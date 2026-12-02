@@ -1,3 +1,6 @@
+export {learningHistory} from './learning-cloud.js';
+import {claimAttendance,attendanceUpdate} from './attendance-cloud.js';
+export {claimAttendance} from './attendance-cloud.js';
 export {marketAction,marketStatus,marketListings,marketHistory,marketRemove} from './market-cloud.js';
 import {sessionClock} from './session-clock.js';
 import {readServer} from './cloud-read.js';
@@ -117,13 +120,14 @@ export async function moveSession(c,uid,descriptor,action,{expected=null}={}){
 }
 export async function settleSession(c,uid,descriptor){
  const ref=sessionRef(c,uid,descriptor);
- await c.runTransaction(c.db,async t=>{const [r,w,rs]=await Promise.all([t.get(ref),t.get(walletRef(c,uid)),descriptor.kind==='room'?t.get(roomRef(c,descriptor.room)):Promise.resolve(null)]);
-  if(!r.exists())throw Error('run-missing');const old=normalizeRun(r.data());if(old.phase==='finished')return;const oldWallet=w.data(),done=sessionFinish(old,sessionClock.now()),stamp=c.serverTimestamp();
+ await c.runTransaction(c.db,async t=>{const attendanceDay=hkDay(),attendanceRef=c.doc(c.db,'hkm_players',uid,'attendance',String(attendanceDay)),[r,w,rs,p,a]=await Promise.all([t.get(ref),t.get(walletRef(c,uid)),descriptor.kind==='room'?t.get(roomRef(c,descriptor.room)):Promise.resolve(null),t.get(player(c,uid)),t.get(attendanceRef)]);
+  if(!r.exists())throw Error('run-missing');const old=normalizeRun(r.data());if(old.phase==='finished')return;const oldWallet=w.data(),done=sessionFinish(old,sessionClock.now()),stamp=c.serverTimestamp(),checkIn=attendanceUpdate(p.data(),a.exists(),uid,{...descriptor,day:old.day},attendanceDay,stamp);
+  if(checkIn.receipt){t.update(player(c,uid),checkIn.profilePatch);t.set(attendanceRef,checkIn.receipt);}
   const already=oldWallet.practiceDay===old.day?oldWallet.practiceEarned:0,credit=old.kind==='weekend'?practiceReward(done.correct,already):old.kind==='retry'?done.payout:0;
   t.update(ref,{phase:'finished',timeMs:done.timeMs,payout:done.payout,reason:done.reason,endedAt:stamp,updatedAt:stamp,credit,credited:true});
   t.update(walletRef(c,uid),{bonus:oldWallet.bonus+credit,activeSession:'',activeKind:'',activeRoom:'',...(old.kind==='weekend'?{practiceDay:old.day,practiceEarned:already+credit}:{}),revision:oldWallet.revision+1,op:'settle-session',item:old.id,updatedAt:stamp});
   if(old.kind==='room'&&rs.data().status==='playing'&&(!asyncRoom(old)||sessionClock.lowerBound()<old.deadlineAt))t.update(roomRef(c,descriptor.room),{['scores.'+uid]:{correct:done.correct,timeMs:done.timeMs,finished:true,finishedAt:stamp},updatedAt:stamp});
- });return getSession(c,uid,descriptor);
+ });const completed=await getSession(c,uid,descriptor);try{await claimAttendance(c,uid,{...descriptor,day:completed.day});}catch{}return completed;
 }
 export async function createRoom(c,uid,{topic='all',entryFee=1000,code=roomCode()}){
  roomEntry(entryFee);if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code))throw Error('invalid-code');await wallet(c,uid);const ref=roomRef(c,code);

@@ -1,3 +1,4 @@
+import {FESTIVALS,EXTRA_SEASONS,festivalForDay} from './calendar-features.js';
 // Daily-only features use stable IDs. Each row keeps its canonical choice order for Firestore.
 const source=(label,url)=>({label,url});
 const words=word=>source('粵典 · '+word,'https://words.hk/zidin/'+encodeURIComponent(word));
@@ -6,6 +7,10 @@ const trails=source('漁護署 · 郊野公園遠足安全指引','https://www.a
 const sayings=source('香港警務處 · 廣東話歇後語','https://www.police.gov.hk/offbeat/924/chi/h13.htm');
 
 const photoImages={
+ twin_turn:["./assets/find-hk-twin-turn-1.webp", "./assets/find-hk-twin-turn-2.webp", "./assets/find-hk-twin-turn-3.webp", "./assets/find-hk-twin-turn-4.webp"],
+ twin_left:["./assets/find-hk-twin-left-1.webp", "./assets/find-hk-twin-left-2.webp", "./assets/find-hk-twin-left-3.webp", "./assets/find-hk-twin-left-4.webp"],
+ twin_red:["./assets/find-hk-twin-red-1.webp", "./assets/find-hk-twin-red-2.webp", "./assets/find-hk-twin-red-3.webp", "./assets/find-hk-twin-red-4.webp"],
+
  pawn_sign:["./assets/find-hk-pawn-sign-1.webp", "./assets/find-hk-pawn-sign-2.webp", "./assets/find-hk-pawn-sign-3.webp", "./assets/find-hk-pawn-sign-4.webp"],
  centuryegg:["./assets/find-hk-centuryegg-1.webp", "./assets/find-hk-centuryegg-2.webp", "./assets/find-hk-centuryegg-3.webp", "./assets/find-hk-centuryegg-4.webp"],
  saltedegg:["./assets/find-hk-saltedegg-1.webp", "./assets/find-hk-saltedegg-2.webp", "./assets/find-hk-saltedegg-3.webp", "./assets/find-hk-saltedegg-4.webp"],
@@ -837,7 +842,15 @@ quiz("sphard09",3,"街坊推理 · 語境拆局","街坊問「加管理費，你
 quiz("sphard10",3,"街坊推理 · 語境拆局","師傅話「有碗話碗，有碟話碟；未驗過嘅嘢唔好話一定冇問題」。佢要求？",["所有工具逐件報價", "據事實講清楚，未知就承認未知", "為免尷尬一律答冇問題", "將估計包裝成保證"],1,"慣用語強調直說實情；「未驗過」限制咗能作出嘅結論，唔宜作十足保證。",words("有碗話碗有碟話碟")),
 quiz("sphard11",3,"街坊推理 · 語境拆局","買賣雙方「打開口牌」，各自講出最低要求後，仍未傾掂。邊項係已知？",["交易已完成", "價錢已獲雙方接受", "彼此條件較透明，但未達協議", "賣方必定願意減價"],2,"「打開口牌」指坦白交代立場或條件，唔等於已答應對方要求。",words("打開口牌")),
 quiz("sphard12",3,"街坊推理 · 語境拆局","通告寫「預計星期六重開，以正式通知為準」。街坊話「佢仲留返條尾」。即係提醒你？",["星期六一定取消", "所有通知都唔可信", "已保證星期六準時開門", "重開日期仍有保留，需等正式確認"],3,"「預計」同「以正式通知為準」保留變動空間；不能轉述成保證，也不能推斷一定取消。",words("留返條尾"))]};
-export const DAILY_FEATURE_EDITION=13;
+const editionFourteen={...editionThirteen,photos:[...editionThirteen.photos,
+photo("ph111","twin_turn",6,"四張只改咗箭嘴。要搵「禁止右轉」標誌，邊張黑箭嘴方向先啱？",["向上後右轉", "向上後左轉", "掉頭", "直行"],"紅圈斜線表示禁止，黑箭嘴指定禁止嘅方向。呢題只比較箭嘴，唔以街道背景判分。 四張都係 AI 示意圖。",source("運輸署 · 道路使用者守則","https://www.td.gov.hk/tc/road_safety/road_users_code/index.html")),
+photo("ph112","twin_left",6,"四張藍色標誌只改箭嘴。香港道路「靠左行駛」分流標誌，邊張箭嘴方向最符合？",["斜指左下", "斜指右下", "斜指左上", "斜指右上"],"藍色圓形靠左標誌以白箭嘴斜指左下，指示車輛由障礙物左側通過。只比較標誌箭嘴。 四張都係 AI 示意圖。",source("運輸署 · 道路使用者守則","https://www.td.gov.hk/tc/road_safety/road_users_code/index.html")),
+photo("ph113","twin_red",6,"四張都亮紅燈，但只一款係香港常見行人紅燈嘅靜止人形。邊張先啱？",["直立靜止人形", "張腿步行人形", "雙手高舉人形", "單車形"],"香港行人紅燈常用靜止人形；綠燈用步行人形。呢題只比較圖案，紅燈時不可開始過路。 四張都係 AI 示意圖。",source("運輸署 · 道路使用者守則","https://www.td.gov.hk/tc/road_safety/road_users_code/index.html"))].map(q=>q.id.startsWith('ph11')&&Number(q.id.slice(2))>=111?{...q,category:'真假雙胞胎 · 微調細節',hint:'四張構圖相同；只比較符號、箭嘴方向或人形姿態。'}:q),seasons:editionThirteen.seasons.map((qs,i)=>[...qs,...EXTRA_SEASONS[i]])};
+const editionFifteen={...editionFourteen,photos:[...editionFourteen.photos,
+{"id": "ph114", "tier": 2, "index": 6, "category": "四圖找破綻 · 三真一錯", "learningTopic": "視覺觀察", "polarity": "incorrect", "rareVisual": true, "question": "四張車頭／車尾配對中，只有一張把香港一般汽車前後車牌底色倒轉。邊張出咗事？", "options": ["白底車頭、黃底車尾樣本一", "白底車頭、黃底車尾樣本二", "白底車頭、黃底車尾樣本三", "黃底車頭、白底車尾"], "answer": 3, "explanation": "一般前車牌白底黑字，後車牌黃底黑字。第四個原始樣本把底色倒轉；畫面選項會打亂。只比較底色，號碼省略。", "hint": "今次搵唯一反常嘅圖片，唔係搵唯一正確嗰張。", "source": {"label": "運輸署 · 道路使用者守則", "url": "https://www.td.gov.hk/tc/road_safety/road_users_code/index.html"}, "choiceImages": ["./assets/find-hk-glitch-plates-1.webp", "./assets/find-hk-glitch-plates-2.webp", "./assets/find-hk-glitch-plates-3.webp", "./assets/find-hk-glitch-plates-4.webp"]},
+{"id": "ph115", "tier": 2, "index": 6, "category": "四圖找破綻 · 三真一錯", "learningTopic": "視覺觀察", "polarity": "incorrect", "rareVisual": true, "question": "三張係靠左指示，一張只把箭嘴方向改反。邊張唔符合靠左標誌？", "options": ["斜指左下樣本一", "斜指左下樣本二", "斜指右下", "斜指左下樣本三"], "answer": 2, "explanation": "靠左標誌嘅白箭嘴斜指左下；指向右下嗰張唔符合題設。只比較箭嘴方向，背景唔計。", "hint": "今次搵唯一反常嘅圖片，唔係搵唯一正確嗰張。", "source": {"label": "運輸署 · 道路使用者守則", "url": "https://www.td.gov.hk/tc/road_safety/road_users_code/index.html"}, "choiceImages": ["./assets/find-hk-glitch-arrow-1.webp", "./assets/find-hk-glitch-arrow-2.webp", "./assets/find-hk-glitch-arrow-3.webp", "./assets/find-hk-glitch-arrow-4.webp"]},
+{"id": "ph116", "tier": 2, "index": 6, "category": "四圖找破綻 · 三真一錯", "learningTopic": "視覺觀察", "polarity": "incorrect", "rareVisual": true, "question": "四張本應係香港行人紅燈，其中一張被換成另一種圖案。邊張出咗事？", "options": ["靜止人形樣本一", "單車圖案", "靜止人形樣本二", "靜止人形樣本三"], "answer": 1, "explanation": "香港常見行人紅燈用靜止人形，單車圖案唔符合本題指定嘅行人號誌。四張均為 AI 示意，紅燈時不可開始過路。", "hint": "今次搵唯一反常嘅圖片，唔係搵唯一正確嗰張。", "source": {"label": "運輸署 · 道路使用者守則", "url": "https://www.td.gov.hk/tc/road_safety/road_users_code/index.html"}, "choiceImages": ["./assets/find-hk-glitch-human-1.webp", "./assets/find-hk-glitch-human-2.webp", "./assets/find-hk-glitch-human-3.webp", "./assets/find-hk-glitch-human-4.webp"]}]};
+export const DAILY_FEATURE_EDITION=15;
 // A round uses the same edition for all 15 questions, including after resuming.
 export const DAILY_FEATURE_BANKS={
  1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
@@ -852,19 +865,23 @@ export const DAILY_FEATURE_BANKS={
  10:editionTen,
  11:editionEleven,
  12:editionTwelve,
- 13:editionThirteen
+ 13:editionThirteen,
+ 14:editionFourteen,
+ 15:editionFifteen
 };
 const current=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION];
-export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro,...(current.reasoning??[])];
+export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro,...(current.reasoning??[]),...(DAILY_FEATURE_EDITION>=14?FESTIVALS.map(f=>f.question):[])];
 
 export function dailyFeatureQuestion(day,index,edition=1){
  const {photos,colloquial,seasons,micro,reasoning=[]}=DAILY_FEATURE_BANKS[edition];
  if(edition>=9){
-  const seed=(day*48271+1013904223)%2147483647;
-  const slot=seed%photos.length,photo=photos[slot];
+  const rotationDay=edition>=14?day-Math.floor(day/5):day;
+  const seed=(rotationDay*48271+1013904223)%2147483647;
+  const rareCount=edition>=15?6:3;
+  const slot=edition>=14&&day%5===0?photos.length-rareCount+Math.floor(day/5)%rareCount:seed%(edition>=15?photos.length-rareCount:photos.length),photo=photos[slot];
   if(index===photo.index)return photo;
   if(edition>=12||seed%2===1){
-   const second=photos.slice(slot+1).concat(photos.slice(0,slot)).find(q=>q.index!==photo.index);
+   const second=photos.slice(slot+1).concat(photos.slice(0,slot)).find(q=>q.index!==photo.index&&(edition>=15?!q.rareVisual&&!q.category.includes('雙胞胎'):(edition<14||!q.category.includes('雙胞胎')||photo.category.includes('雙胞胎'))));
    if(index===second.index)return second;
   }
  }
@@ -875,9 +892,10 @@ export function dailyFeatureQuestion(day,index,edition=1){
  }
  if(edition>=13&&index===13&&day%2===0)return reasoning[Math.floor(day/2)%reasoning.length];
  if(index===3&&day%2===0)return colloquial[Math.floor(day/2)%colloquial.length];
- if(index===7&&day%4===0){
+ if(edition>=14&&index===7&&festivalForDay(day))return festivalForDay(day).question;
+ if(index===7&&(edition>=14?day%4<2:day%4===0)){
   const date=new Date(day*86400000),month=date.getUTCMonth()+1;
-  if(month===12&&date.getUTCDate()>=20&&date.getUTCDate()<=23)return SOLSTICE_QUESTION;
+  if(month===12&&date.getUTCDate()>=(edition>=14?17:20)&&date.getUTCDate()<=23)return SOLSTICE_QUESTION;
   const season=seasons[Math.floor(month%12/3)];
   return season[Math.floor(day/4)%season.length];
  }
