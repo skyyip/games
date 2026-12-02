@@ -1,6 +1,5 @@
-上傳網站前，請先在 Firebase Firestore Database 的 Rules 頁面發布同版本完整規則。
+請先在 Firebase Firestore Database 的 Rules 頁面發布同版本完整規則，再上傳網站。
 
-https://github.com/skyyip/games/blob/e77a8b0d9f8847283d0d14f39708b62a807a622e/hong-kong-millionaire/firestore.rules
+https://github.com/skyyip/games/blob/13d01c2bae51a900f6dc44764a7006c139274ebf/hong-kong-millionaire/firestore.rules
 
-本版規則加入週末狂熱券每日折扣，以及常見題材到專門題材的出題排序。
-正式 Firebase 規則需另外發布。
+街坊市集的新成交不收手續費，舊成交保留原實收。索引不變。
