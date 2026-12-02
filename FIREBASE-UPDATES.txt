@@ -1,5 +1,0 @@
-請先在 Firebase Firestore Database 的 Rules 頁面發布同版本完整規則，再上傳網站。
-
-https://github.com/skyyip/games/blob/13d01c2bae51a900f6dc44764a7006c139274ebf/hong-kong-millionaire/firestore.rules
-
-街坊市集的新成交不收手續費，舊成交保留原實收。索引不變。

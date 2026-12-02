@@ -1,2 +1,2 @@
 // Upgrade bridge for previously installed service workers. Application assets use content hashes.
-importScripts('./sw-6efae9903d28.js');self.addEventListener('install',()=>self.skipWaiting());
+importScripts('./sw-9f2f34543879.js');self.addEventListener('install',()=>self.skipWaiting());

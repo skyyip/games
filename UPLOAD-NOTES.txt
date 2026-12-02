@@ -1,6 +1,0 @@
-香港百萬富翁：移除街坊市集成交手續費
-來源提交 13d01c2bae51a900f6dc44764a7006c139274ebf
-網站版本 f3ca780bc1a98690
-
-請完整上傳本資料夾所有內容至 /games/，包括隱藏的 .htaccess、assets、built 及全部遊戲資料夾。
-上傳前先依 FIREBASE-UPDATES.txt 發布同版完整 Firestore 規則。
