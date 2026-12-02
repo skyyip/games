@@ -6,6 +6,54 @@ const trails=source('漁護署 · 郊野公園遠足安全指引','https://www.a
 const sayings=source('香港警務處 · 廣東話歇後語','https://www.police.gov.hk/offbeat/924/chi/h13.htm');
 
 const photoImages={
+ pawn_sign:["./assets/find-hk-pawn-sign-1.webp", "./assets/find-hk-pawn-sign-2.webp", "./assets/find-hk-pawn-sign-3.webp", "./assets/find-hk-pawn-sign-4.webp"],
+ centuryegg:["./assets/find-hk-centuryegg-1.webp", "./assets/find-hk-centuryegg-2.webp", "./assets/find-hk-centuryegg-3.webp", "./assets/find-hk-centuryegg-4.webp"],
+ saltedegg:["./assets/find-hk-saltedegg-1.webp", "./assets/find-hk-saltedegg-2.webp", "./assets/find-hk-saltedegg-3.webp", "./assets/find-hk-saltedegg-4.webp"],
+ beanpudding:["./assets/find-hk-beanpudding-1.webp", "./assets/find-hk-beanpudding-2.webp", "./assets/find-hk-beanpudding-3.webp", "./assets/find-hk-beanpudding-4.webp"],
+ gingerroot:["./assets/find-hk-gingerroot-1.webp", "./assets/find-hk-gingerroot-2.webp", "./assets/find-hk-gingerroot-3.webp", "./assets/find-hk-gingerroot-4.webp"],
+ staranise:["./assets/find-hk-staranise-1.webp", "./assets/find-hk-staranise-2.webp", "./assets/find-hk-staranise-3.webp", "./assets/find-hk-staranise-4.webp"],
+ peelpith:["./assets/find-hk-peelpith-1.webp", "./assets/find-hk-peelpith-2.webp", "./assets/find-hk-peelpith-3.webp", "./assets/find-hk-peelpith-4.webp"],
+ lotusveins:["./assets/find-hk-lotusveins-1.webp", "./assets/find-hk-lotusveins-2.webp", "./assets/find-hk-lotusveins-3.webp", "./assets/find-hk-lotusveins-4.webp"],
+ radishslice:["./assets/find-hk-radishslice-1.webp", "./assets/find-hk-radishslice-2.webp", "./assets/find-hk-radishslice-3.webp", "./assets/find-hk-radishslice-4.webp"],
+ taroslice:["./assets/find-hk-taroslice-1.webp", "./assets/find-hk-taroslice-2.webp", "./assets/find-hk-taroslice-3.webp", "./assets/find-hk-taroslice-4.webp"],
+ waterchestnut:["./assets/find-hk-waterchestnut-1.webp", "./assets/find-hk-waterchestnut-2.webp", "./assets/find-hk-waterchestnut-3.webp", "./assets/find-hk-waterchestnut-4.webp"],
+ layercake:["./assets/find-hk-layercake-1.webp", "./assets/find-hk-layercake-2.webp", "./assets/find-hk-layercake-3.webp", "./assets/find-hk-layercake-4.webp"],
+ springrollskin:["./assets/find-hk-springrollskin-1.webp", "./assets/find-hk-springrollskin-2.webp", "./assets/find-hk-springrollskin-3.webp", "./assets/find-hk-springrollskin-4.webp"],
+ tartshell:["./assets/find-hk-tartshell-1.webp", "./assets/find-hk-tartshell-2.webp", "./assets/find-hk-tartshell-3.webp", "./assets/find-hk-tartshell-4.webp"],
+ shrimpfilling:["./assets/find-hk-shrimpfilling-1.webp", "./assets/find-hk-shrimpfilling-2.webp", "./assets/find-hk-shrimpfilling-3.webp", "./assets/find-hk-shrimpfilling-4.webp"],
+ wontonfold:["./assets/find-hk-wontonfold-1.webp", "./assets/find-hk-wontonfold-2.webp", "./assets/find-hk-wontonfold-3.webp", "./assets/find-hk-wontonfold-4.webp"],
+ watersleeves:["./assets/find-hk-watersleeves-1.webp", "./assets/find-hk-watersleeves-2.webp", "./assets/find-hk-watersleeves-3.webp", "./assets/find-hk-watersleeves-4.webp"],
+ abacuscount:["./assets/find-hk-abacuscount-1.webp", "./assets/find-hk-abacuscount-2.webp", "./assets/find-hk-abacuscount-3.webp", "./assets/find-hk-abacuscount-4.webp"],
+ dovetail:["./assets/find-hk-dovetail-1.webp", "./assets/find-hk-dovetail-2.webp", "./assets/find-hk-dovetail-3.webp", "./assets/find-hk-dovetail-4.webp"],
+ peachcrease:["./assets/find-hk-peachcrease-1.webp", "./assets/find-hk-peachcrease-2.webp", "./assets/find-hk-peachcrease-3.webp", "./assets/find-hk-peachcrease-4.webp"],
+
+ frogbutton:["./assets/find-hk-frogbutton-1.webp", "./assets/find-hk-frogbutton-2.webp", "./assets/find-hk-frogbutton-3.webp", "./assets/find-hk-frogbutton-4.webp"],
+ mahjongdots:["./assets/find-hk-mahjongdots-1.webp", "./assets/find-hk-mahjongdots-2.webp", "./assets/find-hk-mahjongdots-3.webp", "./assets/find-hk-mahjongdots-4.webp"],
+ birdcage:["./assets/find-hk-birdcage-1.webp", "./assets/find-hk-birdcage-2.webp", "./assets/find-hk-birdcage-3.webp", "./assets/find-hk-birdcage-4.webp"],
+ backscratcher:["./assets/find-hk-backscratcher-1.webp", "./assets/find-hk-backscratcher-2.webp", "./assets/find-hk-backscratcher-3.webp", "./assets/find-hk-backscratcher-4.webp"],
+ featherduster:["./assets/find-hk-featherduster-1.webp", "./assets/find-hk-featherduster-2.webp", "./assets/find-hk-featherduster-3.webp", "./assets/find-hk-featherduster-4.webp"],
+ macaroni:["./assets/find-hk-macaroni-1.webp", "./assets/find-hk-macaroni-2.webp", "./assets/find-hk-macaroni-3.webp", "./assets/find-hk-macaroni-4.webp"],
+ tongbutlat:["./assets/find-hk-tongbutlat-1.webp", "./assets/find-hk-tongbutlat-2.webp", "./assets/find-hk-tongbutlat-3.webp", "./assets/find-hk-tongbutlat-4.webp"],
+ sachima:["./assets/find-hk-sachima-1.webp", "./assets/find-hk-sachima-2.webp", "./assets/find-hk-sachima-3.webp", "./assets/find-hk-sachima-4.webp"],
+ wafflemould:["./assets/find-hk-wafflemould-1.webp", "./assets/find-hk-wafflemould-2.webp", "./assets/find-hk-wafflemould-3.webp", "./assets/find-hk-wafflemould-4.webp"],
+ mooncake:["./assets/find-hk-mooncake-1.webp", "./assets/find-hk-mooncake-2.webp", "./assets/find-hk-mooncake-3.webp", "./assets/find-hk-mooncake-4.webp"],
+ bamboosieve:["./assets/find-hk-bamboosieve-1.webp", "./assets/find-hk-bamboosieve-2.webp", "./assets/find-hk-bamboosieve-3.webp", "./assets/find-hk-bamboosieve-4.webp"],
+ marketlamp:["./assets/find-hk-marketlamp-1.webp", "./assets/find-hk-marketlamp-2.webp", "./assets/find-hk-marketlamp-3.webp", "./assets/find-hk-marketlamp-4.webp"],
+ washboard:["./assets/find-hk-washboard-1.webp", "./assets/find-hk-washboard-2.webp", "./assets/find-hk-washboard-3.webp", "./assets/find-hk-washboard-4.webp"],
+ barberpole:["./assets/find-hk-barberpole-1.webp", "./assets/find-hk-barberpole-2.webp", "./assets/find-hk-barberpole-3.webp", "./assets/find-hk-barberpole-4.webp"],
+ woodclogs:["./assets/find-hk-woodclogs-1.webp", "./assets/find-hk-woodclogs-2.webp", "./assets/find-hk-woodclogs-3.webp", "./assets/find-hk-woodclogs-4.webp"],
+ tactilewarning:["./assets/find-hk-tactilewarning-1.webp", "./assets/find-hk-tactilewarning-2.webp", "./assets/find-hk-tactilewarning-3.webp", "./assets/find-hk-tactilewarning-4.webp"],
+ chessriver:["./assets/find-hk-chessriver-1.webp", "./assets/find-hk-chessriver-2.webp", "./assets/find-hk-chessriver-3.webp", "./assets/find-hk-chessriver-4.webp"],
+ driedpeel:["./assets/find-hk-driedpeel-1.webp", "./assets/find-hk-driedpeel-2.webp", "./assets/find-hk-driedpeel-3.webp", "./assets/find-hk-driedpeel-4.webp"],
+ steamerlid:["./assets/find-hk-steamerlid-1.webp", "./assets/find-hk-steamerlid-2.webp", "./assets/find-hk-steamerlid-3.webp", "./assets/find-hk-steamerlid-4.webp"],
+ wok:["./assets/find-hk-wok-1.webp", "./assets/find-hk-wok-2.webp", "./assets/find-hk-wok-3.webp", "./assets/find-hk-wok-4.webp"],
+
+ taxirear:["./assets/find-hk-taxirear-1.webp", "./assets/find-hk-taxirear-2.webp", "./assets/find-hk-taxirear-3.webp", "./assets/find-hk-taxirear-4.webp"],
+ walklight:["./assets/find-hk-walklight-1.webp", "./assets/find-hk-walklight-2.webp", "./assets/find-hk-walklight-3.webp", "./assets/find-hk-walklight-4.webp"],
+ abacus:["./assets/find-hk-abacus-1.webp", "./assets/find-hk-abacus-2.webp", "./assets/find-hk-abacus-3.webp", "./assets/find-hk-abacus-4.webp"],
+ frenchtoast:["./assets/find-hk-frenchtoast-1.webp", "./assets/find-hk-frenchtoast-2.webp", "./assets/find-hk-frenchtoast-3.webp", "./assets/find-hk-frenchtoast-4.webp"],
+ steelyard:["./assets/find-hk-steelyard-1.webp", "./assets/find-hk-steelyard-2.webp", "./assets/find-hk-steelyard-3.webp", "./assets/find-hk-steelyard-4.webp"],
+
  murray:['./assets/find-hk-murray-1.webp','./assets/find-hk-murray-2.webp','./assets/find-hk-murray-3.webp','./assets/find-hk-murray-4.webp'],
  pavilion:['./assets/find-hk-pavilion-1.webp','./assets/find-hk-pavilion-2.webp','./assets/find-hk-pavilion-3.webp','./assets/find-hk-pavilion-4.webp'],
  tombolo:['./assets/find-hk-tombolo-1.webp','./assets/find-hk-tombolo-2.webp','./assets/find-hk-tombolo-3.webp','./assets/find-hk-tombolo-4.webp'],
@@ -705,7 +753,91 @@ const editionTen={
    source("香港旅遊發展局 · 黃大仙祠","https://www.discoverhongkong.com/eng/place-to-go/travel.guide-wong-tai-sin-temple.html"))
  ]
 };
-export const DAILY_FEATURE_EDITION=10;
+const editionEleven={...editionTen,photos:[...editionTen.photos,
+photo("ph66","taxirear",2,"市區的士車尾，邊張號碼牌底色符合香港規定？只比較後車牌底色。",["黃底", "白底", "淺藍底", "粉紅底"],"香港一般汽車前車牌白底、後車牌黃底，字體為黑色。圖中號碼省略，只按後牌底色判分。 四張都係 AI 示意圖。",source("運輸署 · 登記號碼展示規定","https://www.td.gov.hk/filemanager/common/cap%20374e%20schedule%204%20eng.pdf")),
+photo("ph67","walklight",2,"香港行人過路燈亮綠燈時，邊款圖案先係行人燈嘅常見標誌？",["步行人形", "單車", "五角星", "箭嘴"],"行人燈以人形標誌提示行人。綠色人形亮起仍須留意交通；閃動時不要開始橫過。此題只比較圖案。 四張都係 AI 示意圖。",source("運輸署 · 道路使用者守則","https://www.td.gov.hk/tc/road_safety/road_users_code/index.html")),
+photo("ph68","abacus",11,"老舖掌櫃話「以前用撥珠計數，唔使電」。邊件先係佢講嘅算盤？",["有橫樑及成排算珠嘅木框", "電子計數機", "收據紙卷", "金色硬幣"],"算盤以框內算珠沿杆移動表示數值。呢題辨識器具，唔以算珠粒數或地方制式判分。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph69","frenchtoast",6,"茶餐廳點咗花生醬西多士，切開後邊張最啱單？只比較夾餡。",["啡色花生醬薄層", "青瓜片", "生菜葉", "西瓜片"],"花生醬西多士以麵包夾花生醬，再裹蛋漿煎炸。此題指定花生醬版本，其他店舖亦有不同餡料。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港美食","https://www.discoverhongkong.com/tc/explore/dining.html")),
+photo("ph70","steelyard",11,"舊式街市檔用「戥秤」秤貨，會沿秤杆移動秤砣取平衡。邊張先符合呢種結構？",["帶秤盤、秤杆及可移動秤砣嘅杆秤", "電子浴室磅", "沙漏", "廚房計時器"],"杆秤利用槓桿原理，移動秤砣令秤杆平衡，再讀刻度。呢題比較結構，唔以圖中貨物重量判分。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html"))],colloquial:[...editionTen.colloquial,
+quiz("spnew01",1,"街坊推理 · 粵語情境","阿姐話「落雨都照開檔，唔好放飛機」。佢最擔心你點做？",["臨時失約唔出現", "搭飛機返工", "提早到場", "帶雨傘"],0,"「放飛機」指失約，對話已講明約好開檔。",words("放飛機")),
+quiz("spnew02",1,"街坊推理 · 粵語情境","同事遞嚟份難做嘅工作，話「呢個鑊你孭住先」。最合理嘅意思係？",["代買廚具", "暫時承擔責任", "加熱午餐", "收埋證據"],1,"「孭鑊」用來形容承擔責任，常帶有承受過失後果嘅意味。",words("孭鑊")),
+quiz("spnew03",1,"街坊推理 · 粵語情境","波友話「今晚差一腳，你可唔可以攝位？」佢想你點？",["影張合照", "帶張摺凳", "補上缺少嗰個人", "改球場地址"],2,"「攝位」指補入空缺；「差一腳」提供缺人嘅線索。",words("攝位")),
+quiz("spnew04",1,"街坊推理 · 粵語情境","阿爸見你為幾毫子爭論，話「唔好咁牙煙，呢級樓梯鬆咗」。呢度「牙煙」形容乜？",["嘈吵", "煙味濃", "牙齒痛", "危險"],3,"「牙煙」解危險；鬆動樓梯係判斷語境嘅關鍵，唔係價錢。",words("牙煙")),
+quiz("spnew05",1,"街坊推理 · 粵語情境","街坊話「佢成日口噏噏，講完又唔做」。街坊批評佢乜？",["淨係講而欠實際行動", "說話太細聲", "做事太快", "唔識講廣東話"],0,"「口噏噏」在此指不斷空談，後句指出行動不足。",words("噏")),
+quiz("spnew06",1,"街坊推理 · 粵語情境","檔主話「今朝手緊，找唔開一千蚊」。呢度「手緊」係？",["手腕受傷", "手頭現金唔充裕", "雙手綁住", "唔肯賣貨"],1,"「手緊」可指資金不充裕；找錢情境限制咗意思。",words("手緊")),
+quiz("spnew07",1,"街坊推理 · 粵語情境","朋友連講三次同一個故事，你話「知啦，唔使再翻煲」。意思係？",["停止煮湯", "重買個煲", "唔使重複講同一件事", "調低電視音量"],2,"「翻煲」字面係再次加熱，引申重看或重講。",words("翻煲")),
+quiz("spnew08",1,"街坊推理 · 粵語情境","阿姨提醒「份表聽朝要交，唔好臨急抱佛腳」。即係叫你？",["搵寺廟蓋印", "用雙腳送表", "到限期先開始", "提早準備好"],3,"「臨急抱佛腳」形容平日冇準備，到緊急關頭先設法補救。",words("臨急抱佛腳")),
+quiz("spnew09",1,"街坊推理 · 粵語情境","茶友話「傾咗半個鐘都未入正題，唔好再兜圈」。要求係？",["直接講重點", "沿街行多圈", "先轉茶杯", "暫停討論"],0,"「兜圈」喺談話語境指迂迴繞開重點。",words("兜圈")),
+quiz("spnew10",1,"街坊推理 · 粵語情境","朋友話「訂位嗰邊未覆，唔好訂住，等我扑槌先」。你應該？",["即刻帶鎚仔出門", "等佢作最後決定", "取消所有訂位", "代佢答應價錢"],1,"「扑槌」引申拍板定案，未覆表示事情未落實。",words("扑槌")),
+quiz("spnew11",1,"街坊推理 · 粵語情境","鄰居見你慢慢摸索新手機，話「唔使一步登天」。佢想你？",["立即換最新款", "去天台收訊號", "循序漸進學識使用", "完全唔好學"],2,"「一步登天」形容一下子達到很高境地，呢度係勸人逐步學。",words("一步登天")),
+quiz("spnew12",1,"街坊推理 · 粵語情境","同事話「呢個方案未傾掂，唔好打包票」。即係提醒你？",["取消外賣", "先買郵票", "將文件放入袋", "唔好作出十足保證"],3,"「打包票」係作出肯定保證；方案未談妥，所以唔宜保證。",words("打包票"))]};
+const editionTwelve={...editionEleven,photos:[...editionEleven.photos,
+photo("ph71","frogbutton",2,"傳統旗袍領口嘅「盤扣」，邊張先呈現以布條打結嘅做法？",["布結鈕扣配斜襟", "外露拉鏈", "鞋帶蝴蝶結", "皮帶金屬扣"],"盤扣以布條盤結成鈕與扣圈，常見於傳統旗袍。本題只比較領口扣件。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph72","mahjongdots",2,"街坊打麻雀叫「五筒」，邊張牌面嘅圖案先符合「筒子」花色？",["五個圓圈", "五段竹枝", "五片葉", "五粒星"],"筒子以圓形圈紋表示數目，索子則用竹索圖案。此題只辨識花色，唔按牌背或字體判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph73","birdcage",6,"行過雀仔街，邊件先係傳統竹製雀籠？",["有竹枝籠身同掛鈎", "透明玻璃魚缸", "紙鞋盒", "電單車頭盔"],"傳統雀籠以竹條構成，常有掛鈎、企棍及食水杯。此題只辨識籠具，唔以雀仔品種判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph74","backscratcher",6,"老舖話呢件竹器叫「不求人」，用嚟搲背。邊件外形最啱？",["長柄配彎曲爪頭", "牙刷", "湯勺", "餐叉"],"「不求人」可指長柄搲背器，讓人自行搲到背部，呢題比較長柄爪頭結構。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph75","featherduster",6,"老式家品舖賣「雞毛掃」，邊件先符合呢種掃塵工具？",["羽毛束配長柄", "金屬鋼絲刷", "棉線地拖", "矽膠刮刀"],"雞毛掃以羽毛束掃走表面塵埃。此題比較材料與結構，唔以羽毛顏色判分。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph76","macaroni",2,"茶記早餐點咗「通粉」，邊碗嘅短彎管形最啱單？",["短彎管通心粉", "幼長米粉", "闊身河粉", "彎曲即食麵"],"通粉常用短小彎管狀意粉，與米粉、河粉或即食麵嘅形態不同。只比較粉麵形狀。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph77","tongbutlat",6,"糖水舖要出一碟「糖不甩」，邊款最符合常見糯米丸造型？",["圓糯米丸沾花生碎", "有洞冬甩", "長條意粉", "藍色啫喱粒"],"糖不甩通常以糯米丸拌糖漿，再沾花生、芝麻等碎料。此題只比較丸狀主體，唔按配料比例判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph78","sachima",6,"餅舖嘅沙琪瑪切開後，邊張最符合炸麵條黏合成塊嘅質地？",["金黃色條狀碎團黏成塊", "朱古力忌廉蛋糕", "透明綠啫喱", "白色瓷磚"],"沙琪瑪由炸過嘅麵條拌糖漿後壓成塊，切面可見條狀結構。本題唔按有冇葡萄乾判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph79","wafflemould",11,"雞蛋仔檔打開鑄模，邊款凹槽先能做出一粒粒蛋形凸泡？",["多個半球形凹槽", "方格凹槽", "長條平行坑紋", "全平底盤"],"雞蛋仔嘅蛋形凸泡由模具嘅半球形凹槽定形。此題比較模具，而非焗好嘅小食。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph80","mooncake",6,"中秋買咗「蛋黃蓮蓉月餅」，邊張切面最符合題目指定餡料？",["蓮蓉餡中有橙色鹹蛋黃", "鮮忌廉配士多啤梨", "青瓜片", "西瓜片"],"蛋黃蓮蓉月餅以蓮蓉為主餡，加入鹹蛋黃。現代月餅有很多口味，本題只按指定品名判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph81","bamboosieve",11,"老舖以竹篩篩揀穀物，邊件最符合能讓細屑穿過嘅編織結構？",["淺身竹編網孔盤", "不鏽鋼湯碗", "實心玻璃碗", "膠水桶"],"竹篩以竹篾編織，網孔可篩分物料。此題只辨識網孔結構，唔以器具大小判分。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph82","marketlamp",2,"街市肉檔常見俗稱「紅膠燈」嘅燈罩，邊隻顏色符合呢個叫法？",["紅色", "藍色", "綠色", "粉紅色"],"「紅膠燈」係香港街市熟悉嘅視覺符號。此題只按名稱比較燈罩顏色，唔代表所有肉檔必用同一款燈。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph83","washboard",11,"阿婆話以前會喺洗衫板上搓衣服。邊件先有方便搓洗嘅坑紋？",["橫向凹凸紋木板", "平滑砧板", "黑白棋盤", "乒乓球拍"],"洗衫板表面有規律凹凸紋，配合搓洗衣物使用。本題只比較板面用途同結構。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph84","barberpole",2,"傳統理髮店門口嘅三色轉燈，邊款最符合常見圖案？",["紅白藍螺旋斜紋", "黑白棋盤格", "全綠色", "黃底粉紅圓點"],"紅白藍螺旋斜紋係常見理髮店標誌。店舖可有不同設計，本題指定傳統三色款。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph85","woodclogs",11,"舊式家品舖嘅木屐，邊張最符合木底配鞋面帶嘅結構？",["厚木底配闊鞋帶", "包腳運動鞋", "長筒水靴", "毛冷襪"],"木屐以木製鞋底配鞋面帶承托腳部，係昔日生活用品。本題唔以鞋帶顏色判分。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph86","tactilewarning",11,"行人路嘅點狀警示觸覺磚，邊款表面先係題目所指？",["一粒粒凸起圓點", "長條平行凸線", "平滑地磚", "星形裝飾"],"警示觸覺磚以凸點提示使用者留意前方環境；導向磚則常用條狀凸線。實際過路仍須留意訊號與路況。 四張都係 AI 示意圖。",source("屋宇署 · 暢通無阻的通道","https://www.bd.gov.hk/tc/resources/codes-and-references/code-and-design-manuals/barrier-free-access.html")),
+photo("ph87","chessriver",6,"公園街坊落象棋，棋盤中間「楚河漢界」所指嘅河界，邊張結構最符合？",["方格中央有橫向空隙", "黑白棋格", "螺旋路徑", "蜂巢六角格"],"中國象棋盤中央有河界，把兩邊分開。本題只比較棋盤結構，圖中省略文字。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph88","driedpeel",6,"海味舖玻璃樽裝住陳皮，邊張最符合曬乾柑橘果皮嘅外觀？",["捲曲啡色乾果皮", "新鮮青檸", "紅色玻璃珠", "白色方糖"],"陳皮係經乾燥及陳放嘅柑橘果皮。本題只辨識乾果皮，唔從圖片推斷年份、產地或療效。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph89","steamerlid",6,"茶樓傳統竹蒸籠嘅籠蓋，邊張材料及結構最吻合？",["竹篾編蓋配小提柄", "透明玻璃煲蓋", "藍膠桶蓋", "不鏽鋼鍋蓋"],"傳統竹蒸籠配竹製編蓋，能讓水蒸氣通過。此題指定竹籠款，唔係其他材質蒸鍋。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph90","wok",11,"大牌檔師傅用大鑊拋炒，邊件最符合闊口、弧形鑊底嘅炒鑊？",["黑色闊口弧底鐵鑊", "高身直筒湯煲", "密封壓力煲", "電飯煲"],"中式炒鑊有闊口與弧形底，方便翻炒。此題比較形狀，唔從相片推斷火力或食物味道。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化","https://www.discoverhongkong.com/tc/culture.html"))],colloquial:[...editionEleven.colloquial,
+quiz("spnew13",1,"街坊推理 · 粵語情境","同事話「老闆一問就卸膊，冇人肯跟進」。佢批評大家點做？",["推卸責任", "脫去外套", "提早收工", "主動分工"],0,"「卸膊」引申把責任推走；「冇人肯跟進」係語境線索。",words("卸膊")),
+quiz("spnew14",1,"街坊推理 · 粵語情境","朋友答應借車，轉頭又反口，你話佢「彈弓手」。即係形容佢？",["擅長射箭", "說話反覆，答應後反悔", "駕車太慢", "借車唔收錢"],1,"「彈弓手」用嚟形容答允後又反悔嘅人，唔係真係玩彈弓。",words("彈弓手")),
+quiz("spnew15",1,"街坊推理 · 粵語情境","你冇睇營業時間就去舖頭，去到先知休息。朋友話「摸門釘啦」。意思係？",["買咗釘仔", "入咗新貨", "白行一趟，未能入內辦事", "店主請飲茶"],2,"「摸門釘」可以指去到目的地但關門，或者被拒諸門外。",words("摸門釘")),
+quiz("spnew16",1,"街坊推理 · 粵語情境","同事返工只顧玩手機，大家話佢「揸流攤」。即係？",["擺街邊攤檔", "揸住一袋湯", "搬辦公枱", "敷衍工作，唔認真做"],3,"「揸流攤」形容做事敷衍塞責；返工玩手機係題目線索。",words("揸流攤")),
+quiz("spnew17",1,"街坊推理 · 粵語情境","報表錯字明明唔係你打，卻要你負責。你話「今次食死貓」。即係？",["無辜受責，替人孭錯", "食咗難食午餐", "真係吞咗隻貓", "領到額外獎金"],0,"「食死貓」指無辜承受指責或罪名，係比喻講法。",words("食死貓")),
+quiz("spnew18",1,"街坊推理 · 粵語情境","朋友話「今晚兩公婆撐枱腳，你唔好跟嚟」。佢哋打算？",["修理餐枱", "兩人單獨食飯", "替枱加木腳", "抬枱搬屋"],1,"「撐枱腳」喺呢個情境指兩個人一齊食飯，常帶約會意味。",words("撐枱腳")),
+quiz("spnew19",1,"街坊推理 · 粵語情境","打牌時有人偷偷睇別人底牌，大家叫「唔准出貓」。意思係？",["唔准帶寵物", "唔准離座", "唔准作弊", "唔准報牌名"],2,"「出貓」指作弊，唔同動物出場有關。",words("出貓")),
+quiz("spnew20",1,"街坊推理 · 粵語情境","條路封咗，其他出口又關，街坊話「真係冇符」。即係？",["冇帶紙筆", "唔識寫字", "冇帶護身符", "暫時冇辦法"],3,"「冇符」可解冇辦法，題目中所有出口都受阻。",words("冇符")),
+quiz("spnew21",1,"街坊推理 · 粵語情境","你將九龍灣睇成九龍塘，約錯地點。朋友話「擺烏龍」。即係？",["搞錯咗，出現誤會", "沖咗烏龍茶", "買錯車款", "特登整蠱"],0,"「擺烏龍」即弄錯事情；地名睇錯係原因。",words("擺烏龍")),
+quiz("spnew22",1,"街坊推理 · 粵語情境","比賽對手退出，你唔使比就獲獎，朋友笑你「執雞」。意思係？",["去街市買雞", "意外得到現成好處", "主動放棄獎項", "辛苦練咗好耐"],1,"「執雞」喺呢度指意外得到好處或機會，唔係真係執起一隻雞。",words("執雞")),
+quiz("spnew23",1,"街坊推理 · 粵語情境","人哋客氣讚你一次，你就不斷要求更多方便，旁人話「打蛇隨棍上」。意思係？",["熟悉捉蛇技巧", "擅長爬樹", "借勢順住機會進一步要求", "立即停止要求"],2,"「打蛇隨棍上」比喻順住別人提供嘅機會或話頭，進一步有所行動。",words("打蛇隨棍上")),
+quiz("spnew24",1,"街坊推理 · 粵語情境","阿媽問你有冇整爛花瓶，你明明整爛卻「扮唔知」。呢度「扮」即係？",["打扮靚啲", "扮演話劇角色", "分配花瓶", "假裝唔知道"],3,"「扮」可以指假裝；知道但裝作唔知，就係「扮唔知」。",words("扮"))]};
+const editionThirteen={...editionTwelve,photos:[...editionTwelve.photos,
+photo("ph91","pawn_sign",11,"傳統當舖招牌常以「蝠鼠吊金錢」取吉祥意頭。只比較上方動物嘅翼形，邊張最符合？",["蝙蝠翼配金錢", "蝴蝶翼配金錢", "羽毛鳥翼配金錢", "蜻蜓翼配金錢"],"「蝠」與「福」諧音，蝙蝠吊金錢係傳統當舖熟悉嘅標誌。此題只比較動物翼形，唔判招牌字款或裝飾細節。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph92","centuryegg",11,"買咗皮蛋拌豆腐，邊個切面最符合皮蛋蛋白呈啫喱狀、蛋黃較深色嘅特徵？",["透光琥珀色蛋白、灰綠蛋黃", "不透光白蛋白、橙蛋黃", "茶色花紋實心蛋白、黃蛋黃", "不透光白蛋白、淡黃蛋黃"],"皮蛋經加工後，蛋白常呈深琥珀色啫喱狀，蛋黃可呈灰綠深色。此題唔憑照片判斷品質或能否食用。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph93","saltedegg",11,"師傅打開一隻未煮熟嘅鹹鴨蛋，邊碗最符合橙色凝實蛋黃配液態蛋白嘅常見狀態？",["橙色蛋黃、液態淡色蛋白", "灰綠蛋黃、深琥珀色蛋白", "淡黃蛋黃、清稀蛋白", "橙色半流心蛋黃、凝固白蛋白"],"生鹹鴨蛋常見凝實橙色蛋黃，蛋白仍屬液態。此題指定生鹹鴨蛋，唔係皮蛋、普通生雞蛋或半熟蛋；唔以顏色作食物安全判斷。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph94","beanpudding",11,"傳統紅豆砵仔糕切面應見紅豆。四件棕色糕中，邊件配料最符合題設？",["完整紅豆粒", "細黑芝麻粒", "細白米粒", "綠色豌豆粒"],"紅豆砵仔糕會加入紅豆。此題比較粒料形態，唔以有冇竹籤、紅豆多少或糖色深淺判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph95","gingerroot",11,"海味舖要生薑煲湯，邊款根莖嘅外皮同斷面最符合常見生薑？",["米啡色多節、淡黃斷面", "粉紅節皮、近白斷面", "橙色細根、深橙斷面", "白色圓柱、斷面多孔"],"常見生薑呈多節塊狀，外皮米啡、內部淡黃。干擾項分別近似南薑、薑黃及蓮藕。本題唔以外觀判斷食材安全或產地。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph96","staranise",11,"滷水香料配方寫「八角」。比較果莢結構，邊款先符合？",["星形放射木質果莢", "有圓頭嘅短梗香料", "細長綠色籽粒", "捲成筒嘅樹皮"],"八角果實有星形放射狀果莢；丁香、茴香籽及桂皮嘅形態不同。只辨識圖中香料，唔鼓勵自行採摘不明植物。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph97","peelpith",11,"陳皮內側白色海綿層稱為橘白。邊張正面最符合呢層嘅紋理？",["淺色啞面、多孔纖維", "橙色光面、有油點", "橙色平滑面、無纖維", "青綠光面、有油點"],"橘白係果皮內側較淺色嘅海綿纖維層；外皮則可見油點。題目只比較內外側，唔從相片估陳化年份或療效。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph98","lotusveins",11,"茶樓包荷葉飯用嘅荷葉攤開後，邊款葉脈走向最符合？",["闊圓葉片、葉脈放射", "長葉片、葉脈大致平行", "狹長小葉、成束排列", "橢圓葉片、有粗白中肋"],"荷葉片大致圓闊，葉脈向外放射；蕉葉、竹葉及椰菜葉有不同結構。此題以葉脈判分，唔以新鮮或乾燥色澤判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph99","radishslice",11,"指定要有蘿蔔絲嘅蘿蔔糕。四片煎糕外表相近，邊個切面最吻合？",["淺色糕身、白色長條蘿蔔絲", "淺色糕身、細紫色芋纖維", "淺色糕身、橙色甘筍絲", "淺色糕身、整粒紅豆"],"白蘿蔔絲可留喺蘿蔔糕切面；有些配方磨得較細，所以此題明確指定有蘿蔔絲版本，唔否定其他做法。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph100","taroslice",11,"指定要見到芋粒同芋纖維嘅芋頭糕，邊個切面最符合？",["灰白糕身、芋粒帶紫色纖維", "白色糕身、白色蘿蔔絲", "白色糕身、黃色粟米粒", "透明琥珀色啫喱狀糕身"],"芋頭糕可見芋粒及淡紫色纖維。此題指定保留芋粒版本，唔按所有芋糕都一定要有相同切面判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph101","waterchestnut",11,"馬蹄糕指定加入切粒馬蹄，邊個切面最符合馬蹄粉糕身與配料嘅組合？",["透光淡黃糕身、白色不規則粒", "不透光白色糕身、無粒料", "透光糕身、橙色幼絲", "透光糕身、白色圓形西米粒"],"馬蹄糕以馬蹄粉製成，常加入白色爽脆馬蹄粒；西米則呈細圓粒。此題唔以甜度或馬蹄粒數判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph102","layercake",11,"指定「椰汁、黃糖交替逐層蒸」嘅千層糕，邊個切面最能對應呢個做法？",["啡白相間橫向薄層", "單一白色糕身", "啡白隨機雲石紋", "啡白直向棋盤格"],"逐層蒸製會形成橫向交替層次；雲石紋同棋盤格唔係題目描述嘅結構。唔按實際層數判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph103","springrollskin",11,"四款包法都有菜餡。邊款外皮最符合廣東炸春卷嘅薄皮起泡特徵？",["薄金黃卷皮、表面細泡", "厚白蒸包皮", "半月形摺邊餃子皮", "多層鬆散酥皮"],"炸春卷通常用薄皮包成卷，炸後金黃微起泡；包餡相同唔代表外皮做法相同。此題只比較皮。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph104","tartshell",11,"茶記指定要「酥皮蛋撻」，邊個側面最能分辨佢同曲奇皮款？",["撻殼有清楚薄酥層", "撻殼平滑而密實", "撻殼似鬆軟麵包", "撻殼有窩夫方格"],"酥皮有層層薄片，曲奇皮較均勻密實。兩款都係香港常見蛋撻，本題指定酥皮，唔以餡色判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph105","shrimpfilling",11,"四碟腸粉皮相近，單上指定「鮮蝦腸」。邊個切口嘅餡料最吻合？",["完整粉橙色蝦仁", "灰色免治肉", "紅邊叉燒粒", "黃色炒蛋"],"鮮蝦腸以蝦仁為主要餡料；牛肉、叉燒等亦係真實腸粉款式，但唔符合呢張單。只比較餡料。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph106","wontonfold",11,"師傅要「薄黃方皮鬆包、邊角自然散開」嘅廣東雲吞。邊款摺法最接近指示？",["薄皮鬆束成小包、邊角散開", "厚白皮半月摺邊", "圓包頂部細密旋摺", "厚白包皮頂部十字切口"],"廣東雲吞常以薄黃皮鬆包。雲吞有不同包法，所以題目指定師傅要求，唔宣稱只有一款形狀先係真雲吞。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html")),
+photo("ph107","watersleeves",11,"粵劇身段表演中講嘅「水袖」，邊張最符合用來拋、揚嘅長白綢袖延伸？",["手腕外延伸長白綢", "止於手腕嘅白色喇叭袖口", "白手套", "胸前垂下白圍巾"],"水袖係戲服袖口外延伸嘅長綢段，配合演員動作表情達意。本題只比較延伸結構，唔判戲服角色或年代。 四張都係 AI 示意圖。",source("非物質文化遺產辦事處 · 粵劇","https://www.icho.hk/tc/web/icho/cantonese_opera.html")),
+photo("ph108","abacuscount",11,"傳統「上二下五」算盤，將橫樑視為分界。四條算杆邊款配置先吻合？",["上二珠、下五珠", "上一珠、下五珠", "上二珠、下四珠", "上三珠、下五珠"],"題目指定上二下五嘅傳統算盤配置。上一下五亦係真實算盤制式，唔符合本題指定版本，並非一概錯誤器具。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph109","dovetail",11,"修復木器時，師傅指定「燕尾榫」：榫頭外端較闊、內側較窄。邊個接合最吻合？",["外闊內窄梯形榫配相應槽", "等闊直身矩形榫", "圓木釘插圓孔", "金屬角碼鎖螺絲"],"燕尾榫以外闊內窄嘅形狀增加抗拉脫能力。其他接合方法亦可用於木工，但唔係指定燕尾榫。 四張都係 AI 示意圖。",source("香港歷史博物館 · 館藏","https://hk.history.museum/tc/web/mh/collections/collections.html")),
+photo("ph110","peachcrease",11,"賀壽用嘅桃形壽包，師傅指定保留「桃尖同縱向桃溝」。邊款同時做到？",["尖頂配中間縱溝", "平滑圓球、無尖無溝", "方形粉紅包", "中間穿孔嘅環形包"],"桃形壽包取壽桃寓意；此題要同時見到桃尖與桃溝，唔按粉紅色深淺或其他創意造型判分。 四張都係 AI 示意圖。",source("香港旅遊發展局 · 香港文化與飲食","https://www.discoverhongkong.com/tc/culture.html"))],reasoning:[
+quiz("sphard01",3,"街坊推理 · 語境拆局","店主話「唔係話唔做你生意，不過未收到訂金，個位就唔敢留」。邊句轉述最準確？",["願意接單，但留位以收到訂金為條件", "拒絕接單，訂金都唔收", "已承諾無條件留位", "只要問過就永久保留"],0,"「唔係話唔做」否定拒絕接單；「不過」後面先係留位條件。唔可以省略訂金要求。",words("唔係")),
+quiz("sphard02",3,"街坊推理 · 語境拆局","師傅話「先旨聲明，呢個價只包安裝，拆舊另計」。邊項理解最有根據？",["所有費用已包晒", "預先講清楚報價範圍，拆舊要另付", "師傅拒絕安裝", "拆舊一定免費"],1,"「先旨聲明」指預先說明；句內已明示安裝與拆舊係不同收費範圍。",words("先旨聲明")),
+quiz("sphard03",3,"街坊推理 · 語境拆局","朋友想一個人接三場活動，長輩勸「有咁大個頭，先戴咁大頂帽」。重點係？",["帽子愈大愈得體", "接咗先慢慢諗點做", "承擔要配合自身能力", "只可做一場活動"],2,"比喻承擔要量力而為，唔係指定永遠只准接一場，亦唔係叫人拒絕所有挑戰。",words("有咁大個頭先戴咁大頂帽")),
+quiz("sphard04",3,"街坊推理 · 語境拆局","過年前檔主笑住話「呢幾日豬籠入水，忙到冇停手」。邊個解讀最符合語氣與情境？",["舖頭水浸要停業", "貨物全部濕晒", "工作多但一定蝕本", "生意興旺，財源不斷"],3,"「豬籠入水」喺祝福或生意語境比喻財源廣進；笑住同忙碌提供正面線索，但唔等於已知實際利潤數字。",words("豬籠入水")),
+quiz("sphard05",3,"街坊推理 · 語境拆局","教練話「十隻手指有長短，唔使人人跑一樣快，但要各自盡力」。佢主要強調？",["能力有差異，仍各有努力責任", "較慢嘅人可以唔練", "較快嘅人永遠唔會犯錯", "所有隊員必須相同時間完賽"],0,"手指長短比喻個體差異；後半句保留每人盡力嘅要求，唔係取消標準。",words("十隻手指有長短")),
+quiz("sphard06",3,"街坊推理 · 語境拆局","檔主話「食住個勢，今個週末再加開一場」，但同時提醒「要睇住成本」。佢嘅想法係？",["加場必定賺錢，毋須計數", "趁有利勢頭嘗試，同時控制支出", "已決定無論成本幾高都照做", "生意唔好所以永久結業"],1,"「食住個勢」指借有利趨勢行動；成本提醒表示仍要評估，唔係保證成功。",words("食住個勢")),
+quiz("sphard07",3,"街坊推理 · 語境拆局","老闆話「唔怕慢，最怕站。每星期改善一項，做錯就改」。邊個做法最貼近？",["趕快完成，唔檢查", "原地等到有完美方案", "持續小步改善，按結果修正", "不論效果都照舊做"],2,"重點係持續前進，並有「做錯就改」作限制，唔等於盲目重複或一味求快。",words("唔怕慢最怕站")),
+quiz("sphard08",3,"街坊推理 · 語境拆局","同事明知交貨延遲，卻「收收埋埋」唔通知客戶。主管批評嘅係乜？",["文件分類太細", "貨物包裝太好", "太早公開私人資料", "刻意隱瞞重要進度"],3,"「收收埋埋」喺此處係隱瞞已知延誤；題目並非單講收納或保密責任。",words("收收埋埋")),
+quiz("sphard09",3,"街坊推理 · 語境拆局","街坊問「加管理費，你冇聲出即係贊成啦？」對方一直沉默。單憑呢段，最穩妥係？",["未足以判斷贊成，應直接確認", "一定完全贊成", "一定完全反對", "沉默已證明冇交過管理費"],0,"「冇聲出」只描述未表態。未有明確約定時，單靠沉默唔足以推斷立場，應再問清楚。",words("冇聲出")),
+quiz("sphard10",3,"街坊推理 · 語境拆局","師傅話「有碗話碗，有碟話碟；未驗過嘅嘢唔好話一定冇問題」。佢要求？",["所有工具逐件報價", "據事實講清楚，未知就承認未知", "為免尷尬一律答冇問題", "將估計包裝成保證"],1,"慣用語強調直說實情；「未驗過」限制咗能作出嘅結論，唔宜作十足保證。",words("有碗話碗有碟話碟")),
+quiz("sphard11",3,"街坊推理 · 語境拆局","買賣雙方「打開口牌」，各自講出最低要求後，仍未傾掂。邊項係已知？",["交易已完成", "價錢已獲雙方接受", "彼此條件較透明，但未達協議", "賣方必定願意減價"],2,"「打開口牌」指坦白交代立場或條件，唔等於已答應對方要求。",words("打開口牌")),
+quiz("sphard12",3,"街坊推理 · 語境拆局","通告寫「預計星期六重開，以正式通知為準」。街坊話「佢仲留返條尾」。即係提醒你？",["星期六一定取消", "所有通知都唔可信", "已保證星期六準時開門", "重開日期仍有保留，需等正式確認"],3,"「預計」同「以正式通知為準」保留變動空間；不能轉述成保證，也不能推斷一定取消。",words("留返條尾"))]};
+export const DAILY_FEATURE_EDITION=13;
 // A round uses the same edition for all 15 questions, including after resuming.
 export const DAILY_FEATURE_BANKS={
  1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
@@ -717,18 +849,21 @@ export const DAILY_FEATURE_BANKS={
  7:editionSeven,
  8:editionEight,
  9:editionEight,
- 10:editionTen
+ 10:editionTen,
+ 11:editionEleven,
+ 12:editionTwelve,
+ 13:editionThirteen
 };
 const current=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION];
-export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro];
+export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro,...(current.reasoning??[])];
 
 export function dailyFeatureQuestion(day,index,edition=1){
- const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
+ const {photos,colloquial,seasons,micro,reasoning=[]}=DAILY_FEATURE_BANKS[edition];
  if(edition>=9){
   const seed=(day*48271+1013904223)%2147483647;
   const slot=seed%photos.length,photo=photos[slot];
   if(index===photo.index)return photo;
-  if(seed%2===1){
+  if(edition>=12||seed%2===1){
    const second=photos.slice(slot+1).concat(photos.slice(0,slot)).find(q=>q.index!==photo.index);
    if(index===second.index)return second;
   }
@@ -738,6 +873,7 @@ export function dailyFeatureQuestion(day,index,edition=1){
   const photo=photos[Math.floor(day/photoInterval)%photos.length];
   if(index===photo.index)return photo;
  }
+ if(edition>=13&&index===13&&day%2===0)return reasoning[Math.floor(day/2)%reasoning.length];
  if(index===3&&day%2===0)return colloquial[Math.floor(day/2)%colloquial.length];
  if(index===7&&day%4===0){
   const date=new Date(day*86400000),month=date.getUTCMonth()+1;

@@ -91,9 +91,9 @@
 /* Marketplace sizing and automatic-page rendering. */
 .collection-dialog .market-controls>button{font-size:15.96px}
 @media(max-width:620px){.collection-dialog .market-controls>button{font-size:13.68px}}
-.collection-dialog .market-total strong{font-size:clamp(12.16px,3.2vw,19.2px)}
-@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.collection-dialog .market-total strong{font-size:clamp(13.376px,3.52vw,21.12px)}}
-@media(max-width:420px){.collection-dialog .market-total strong{font-size:clamp(11.264px,3.3792vw,14.08px)}}
+.collection-dialog .market-total strong{font-size:clamp(13.376px,3.52vw,21.12px)}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.collection-dialog .market-total strong{font-size:clamp(14.7136px,3.872vw,23.232px)}}
+@media(max-width:420px){.collection-dialog .market-total strong{font-size:clamp(12.3904px,3.71712vw,15.488px)}}
 #result-home{font-size:14.4px}
 #result-account-note{text-align:left;margin-top:10px}
 .market-sentinel{height:1px;clear:both}

@@ -5,7 +5,7 @@ import {paintQuestionImage} from './visual-effects.js';
 import {optionOrder} from './choice-order.js';
 import {ART} from './art.js';
 import {titleFor,PRIZES,MODE_NAMES,questionById,QUESTION_MS,hkDay,isLastTenSeconds} from './game.js';
-import {isWeekend,weekendKey,WEEKEND_LIMIT,WEEKEND_PASS_PRICE,WEEKEND_ROUND_CAP,WEEKEND_DAILY_CAP,RETRY_PRICE,retryPrice,retryDiscount,weekendPassPrice} from './economy.js';
+import {isWeekend,weekendKey,WEEKEND_LIMIT,WEEKEND_PASS_PRICE,WEEKEND_ROUND_CAP,WEEKEND_DAILY_CAP,RETRY_PRICE,retryPrice,retryDiscount,weekendDiscount,weekendPassPrice} from './economy.js';
 import {TOPICS,asyncRoom,roomDeadline,sessionQuestion,sessionRemaining,sessionRemoved,sessionVotes,sessionPresentation,sessionReviewReady,sessionTerminal,ROOM_INTERVAL,ROOM_DURATION,ROOM_FEE_RESERVE,roomCode,roomFeeReserve,roomPlayerFee,roomCanFinish} from './session-engine.js';
 import {celebrateMillion} from './celebrations.js';
 import {playExit} from './reward-effects.js';
@@ -157,7 +157,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   price.append(el('del',money(RETRY_PRICE),'original-price'),el('span','今日'+retryDiscount(today)+'折','daily-discount'),el('strong',money(cost),'reward-price'));
   retry.append(el('h3','再挑戰一次'),el('p','全新隨機15題，最高1,000,000。每天最多購買及使用一次，不計純每日榜。'),price,el('b',ready?'今天尚有1次機會':bought?'今天機會已使用':'今日限用一次'),button(ready?'開始再挑戰':bought?'明天再嚟':'購買今天再挑戰券',()=>ready?startWeekend('retry'):requestTicket({type:'retry-ticket',day:today,price:cost},'購買今天再挑戰券？',cost),blocked||bought&&!ready||!bought&&state?.balance<cost,'primary'));
   const passCost=weekendPassPrice(today),passPrice=el('div','','ticket-price');
-  passPrice.append(el('del',money(WEEKEND_PASS_PRICE),'original-price'),el('span','今日'+retryDiscount(today)+'折','daily-discount'),el('strong',money(passCost),'reward-price'));
+  passPrice.append(el('del',money(WEEKEND_PASS_PRICE),'original-price'),el('span','今日'+weekendDiscount(today)+'折','daily-discount'),el('strong',money(passCost),'reward-price'));
   const passDay=weekendKey(),dates=[passDay,passDay+1].map(d=>new Intl.DateTimeFormat('zh-HK',{timeZone:'UTC',month:'numeric',day:'numeric'}).format(new Date(d*86400000))).join('—'),pass=el('section','','weekend-compact');
   pass.append(el('h3','週末狂熱'),el('p',dates+'（香港時間）· 隨機15題，整個週末合共最多玩5次。每場最多 '+money(WEEKEND_ROUND_CAP)+'，每日上限 '+money(WEEKEND_DAILY_CAP)+'；不計每日榜。'));
   const owned=w?.pass===passDay,left=owned?Math.max(0,WEEKEND_LIMIT-(w.passUses??0)):0;pass.append(passPrice,el('b',owned?'本週末剩餘 '+left+'／5 次':'一張通行券，五次挑戰'),button(owned?(isWeekend()?'開始週末挑戰':'星期六、日開放'):'購買本週末通行',()=>owned?startWeekend():requestTicket({type:'pass',day:today,price:passCost},'購買週末通行？',passCost),blocked||owned&&(!isWeekend()||!left)||!owned&&state?.balance<passCost,'primary'));list.append(button('我的房間紀錄',()=>loadRooms()),retry,pass);

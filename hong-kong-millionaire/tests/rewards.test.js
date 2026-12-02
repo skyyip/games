@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyWallet,walletBalance,walletAction,drawnCard,CULTURE_CARDS,FOIL_CARDS,unlockedPrefixes,weekendKey,isWeekend,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,NORMAL_CARDS,NORMAL_WEIGHT,FOIL_WEIGHT,normalDrawSlot,SERIES,WEEKEND_PASS_PRICE,weekendPassPrice,WEEKEND_LIMIT,practiceReward,RETRY_PRICE,retryPrice,retryDiscount} from '../src/economy.js';
+import {emptyWallet,walletBalance,walletAction,drawnCard,CULTURE_CARDS,FOIL_CARDS,unlockedPrefixes,weekendKey,isWeekend,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,NORMAL_CARDS,NORMAL_WEIGHT,FOIL_WEIGHT,normalDrawSlot,SERIES,WEEKEND_PASS_PRICE,weekendPassPrice,WEEKEND_LIMIT,practiceReward,RETRY_PRICE,retryPrice,retryDiscount,weekendDiscount} from '../src/economy.js';
 import {newSession,sessionQid,sessionQuestion,sessionAct,sessionFinish,sessionReviewReady,ROOM_POOLS,roomWinner,ROOM_INTERVAL,roomFeeShare,roomPlayerFee,roomFeeReserve,roomCanFinish,roomCode,roomEntry} from '../src/session-engine.js';
 import {hkDay,dayEnd,questionId,isLastTenSeconds} from '../src/game.js';
 const NOW=Date.UTC(2026,10,14,4),DAY=hkDay(NOW);
@@ -158,13 +158,25 @@ test('the countdown banner appears at ten seconds and stops at expiry',()=>{
  assert.deepEqual([10001,10000,1,0,-1].map(isLastTenSeconds),[false,true,true,false,false]);
 });
 
-test('weekend passes share the daily retry discount and reject stale or incorrect quotes',()=>{
+test('weekend passes use their independent daily discount and reject stale or incorrect quotes',()=>{
  const profile={total:1000000};
  for(let day=20790;day<20820;day++){
   const cost=weekendPassPrice(day),wallet=emptyWallet('pass-player',0);
-  assert.equal(cost,WEEKEND_PASS_PRICE/10*retryDiscount(day));
+  assert.equal(cost,WEEKEND_PASS_PRICE/10*weekendDiscount(day));
   assert.equal(walletAction(profile,wallet,{type:'pass',day,price:cost},day).spent,cost);
   assert.throws(()=>walletAction(profile,wallet,{type:'pass',day,price:cost-1},day),/quote-expired/);
   assert.throws(()=>walletAction(profile,wallet,{type:'pass',day:day-1,price:cost},day),/quote-expired/);
  }
+});
+
+test('retry and weekend discounts draw separately while remaining stable across devices',()=>{
+ const pairs=new Set();let matches=0;
+ for(let day=20790;day<21155;day++){
+  const retry=retryDiscount(day),weekend=weekendDiscount(day);
+  assert(Number.isInteger(weekend)&&weekend>=5&&weekend<=9);
+  assert.equal(weekend,weekendDiscount(day));
+  pairs.add(retry+':'+weekend);if(retry===weekend)matches++;
+ }
+ assert.equal(pairs.size,25);
+ assert(matches>0&&matches<150);
 });

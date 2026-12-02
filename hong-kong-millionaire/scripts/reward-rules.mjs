@@ -41,6 +41,7 @@ export function rewardRules(){
   function rwChanged(w,o,keys){return w.diff(o).affectedKeys().hasOnly(keys.concat(['revision','op','item','updatedAt']));}
   function rwWeekend(){let d=today();let n=(d+4)%7;return n==0?d-1:d+(6-n+7)%7;}
   function rwRetryPrice(day){let seed=(day*48271+1013904223)%2147483647;let bucket=((seed*48271+1013904223)%2147483647)%5;return __RETRY_UNIT__*(5+bucket);}
+  function rwWeekendPrice(day){let seed=(day*69621+12345)%2147483647;let bucket=((seed*48271+1013904223)%2147483647)%5;return int(__PASS_PRICE__ / 10)*(5+bucket);}
   function rwIsWeekend(){return (today()+4)%7 in [0,6];}
   function rwLegendComplete(w){return __LEGEND_COMPLETE__;}
   function rwOwned(w){return (w.frame=='none'||(w.frame in __FRAMES__&&w.frame in w.owned))&&(w.theme=='default'||(w.theme=='theme-legend'&&rwLegendComplete(w))||(w.theme in __THEMES__&&w.theme in w.owned))&&(w.exit=='default'||(w.exit in __EXITS__&&w.exit in w.owned))&&(w.prefix==''||__PREFIX_CHECK__);}
@@ -90,7 +91,7 @@ export function rewardRules(){
    return rwReceipt(w,o,uid)&&rwAvailable(uid,o)>=w.spent-o.spent&&(
     w.op=='draw'?rwDraw(w,o,false):w.op=='gold'?rwDraw(w,o,true):w.op=='legend'?rwLegend(w,o,uid):w.op=='buy'?rwBuy(w,o):
     w.op=='equip'?(rwChanged(w,o,['frame','theme','exit','prefix','receipt'])&&w.spent==o.spent&&w.item in ['frame','theme','exit','prefix']&&rwOwned(w)):
-    (w.op=='pass'&&rwChanged(w,o,['pass','passUses','spent','receipt'])&&o.pass!=rwWeekend()&&w.pass is int&&w.pass==rwWeekend()&&w.passUses==0&&w.spent==o.spent+int(__PASS_PRICE__ / 10)*(5+(((today()*48271+1013904223)%2147483647*48271+1013904223)%2147483647)%5))
+    (w.op=='pass'&&rwChanged(w,o,['pass','passUses','spent','receipt'])&&o.pass!=rwWeekend()&&w.pass is int&&w.pass==rwWeekend()&&w.passUses==0&&w.spent==o.spent+rwWeekendPrice(today()))
     ||(w.op=='retry-ticket'&&rwChanged(w,o,['retryBoughtDay','spent','receipt'])&&o.get('retryBoughtDay',-1)!=today()&&w.retryBoughtDay is int&&w.retryBoughtDay==today()&&w.spent==o.spent+rwRetryPrice(today())));
   }
   function rwStart(w,o,uid){

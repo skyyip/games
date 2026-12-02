@@ -1,6 +1,6 @@
 import {progressionRules} from './progression-rules.mjs';
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
-import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS} from '../src/daily-extras.js';
+import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS,DAILY_EGG_QUESTIONS,EXPANDED_DAILY_EGG_QUESTIONS,HARD_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
@@ -19,7 +19,7 @@ const featureBank=rows=>rows.map(q=>q.id+':'+q.answer).join(',');
 const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
 const featurePlan=(edition)=>{
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
- return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index)return slot;}throw Error('Missing different photo stage');})].map(json).join(',');
+ return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index)return slot;}throw Error('Missing different photo stage');}),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
 const featureSelection=featureEditions.slice(1).reverse()
@@ -53,7 +53,8 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    let pair=bank.split(',')[slot].split(':');
    return [pair[0],int(pair[1])];
   }
-  function featuredQuestion(r,indexes,photos,colloquial,seasons,micro,companions) {
+  function featuredQuestion(r,indexes,photos,colloquial,seasons,micro,extras) {
+   let companions=extras[0];let reasoning=extras[1];
    let edition=r.get('dailyFeatureEdition',1);
    let seed=(r.day*48271+1013904223)%2147483647;
    let dailyPhoto=edition>=6;
@@ -62,7 +63,8 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    let month=date.month();
    let seasonal=seasons[int((month%12) / 3)];
    return (dailyPhoto || r.day%3==2) && r.index==indexes[photoSlot] ? featurePair(photos,photoSlot)
-    : edition>=9 && seed%2==1 && r.index==indexes[companions[photoSlot]] ? featurePair(photos,companions[photoSlot])
+    : edition>=9 && (edition>=12 || seed%2==1) && r.index==indexes[companions[photoSlot]] ? featurePair(photos,companions[photoSlot])
+    : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(reasoning,int(r.day / 2)%reasoning.split(',').size())
     : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
     : r.index==7 && r.day%4==0 ? (month==12 && date.day()>=20 && date.day()<=23 ? ${solsticePair} : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
     : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
@@ -108,7 +110,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function start(r,uid,day) {
    return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
-    && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition==${EGG_EDITION}))
+    && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,${EGG_EDITION}]))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
     && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
@@ -138,12 +140,13 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    );
   }
   function scheduledEgg(r) {
-   let bank=r.get('eggEdition',1)==${EGG_EDITION}?${eggBank(EXPANDED_EGG_QUESTIONS)}:${eggBank(EGG_QUESTIONS)};
-   return bank[int((r.day-${EGG_START_DAY}) / ${EGG_INTERVAL})%bank.size()];
+   let bank=r.get('eggEdition',1)>=5?${eggBank(HARD_EGG_QUESTIONS)}:r.get('eggEdition',1)==4?${eggBank(EXPANDED_DAILY_EGG_QUESTIONS)}:r.get('eggEdition',1)==3?${eggBank(DAILY_EGG_QUESTIONS)}:r.get('eggEdition',1)==2?${eggBank(EXPANDED_EGG_QUESTIONS)}:${eggBank(EGG_QUESTIONS)};
+   let interval=r.get('eggEdition',1)>=3?${EGG_INTERVAL}:2;
+   return bank[int((r.day-${EGG_START_DAY}) / interval)%bank.size()];
   }
-  function eggDay(day) { return day>=${EGG_START_DAY} && (day-${EGG_START_DAY})%${EGG_INTERVAL}==0; }
+  function eggDay(r) { let interval=r.get('eggEdition',1)>=3?${EGG_INTERVAL}:2; return r.day>=${EGG_START_DAY} && (r.day-${EGG_START_DAY})%interval==0; }
   function eggAnswer(r,o) {
-   return o.get('dailyRewardsEnabled',false) && eggDay(o.day) && o.index==scheduledEgg(o)[0]
+   return o.get('dailyRewardsEnabled',false) && eggDay(o) && o.index==scheduledEgg(o)[0]
     && o.get('eggChoice',-1)==-1 && r.eggChoice is int && r.eggChoice>=0 && r.eggChoice<=3
     && r.diff(o).affectedKeys().hasOnly(['eggChoice','updatedAt']);
   }
@@ -185,7 +188,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function extraRewards(p,o,r) {
    let streak=attendanceStreak(o,r.day);
    let attendance=streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
-   let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r.day)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?${EGG_PRIZE}:0;
+   let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?${EGG_PRIZE}:0;
    return r.get('attendanceReward',-1)==-1
     ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)
     : r.attendanceReward is int && r.attendanceReward==attendance && p.attendanceDay is int && p.attendanceDay==r.day

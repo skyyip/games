@@ -462,4 +462,6 @@ for(const id of ['arcade-open','lobby-arcade','result-arcade'])$(id).onclick=()=
 $('download-result-card').onclick=async()=>{try{await downloadResultCard({run,name:profile?.displayName??'香港街坊',wallet:collectionUI.wallet,badge:showtime.shareBadge(run)});put('share-status','分享卡已準備下載；不含題目及答案。');}catch{put('share-status','圖片未能產生，仍可複製成績。');}};
 
 installIcons();
-renderLadders();render();if(run?.phase==='playing'&&remaining(run)<=0)perform({type:'timeout'});initAuth();dialog('support-gift-dialog');setInterval(tick,250);
+renderLadders();render();if(run?.phase==='playing'&&remaining(run)<=0)perform({type:'timeout'});initAuth();
+try{if(localStorage.getItem('sky.hkm.support-gift.seen.v1')!=='1'){dialog('support-gift-dialog');localStorage.setItem('sky.hkm.support-gift.seen.v1','1');}}catch{dialog('support-gift-dialog');}
+setInterval(tick,250);

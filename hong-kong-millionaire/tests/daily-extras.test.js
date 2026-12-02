@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {act, insurance, newRun, questionFor} from '../src/game.js';
-import {ATTENDANCE_PRIZE, EGG_EDITION, EGG_PRIZE, EGG_START_DAY, dailyRewards, eggPrize, eggQuestion, exitQuote, offeredEgg} from '../src/daily-extras.js';
+import {ATTENDANCE_PRIZE, EGG_EDITION, EGG_PRIZE, EGG_START_DAY, HARD_EGG_QUESTIONS, dailyRewards, eggPrize, eggQuestion, exitQuote, offeredEgg} from '../src/daily-extras.js';
 import {walletBalance} from '../src/economy.js';
 
 test('full attendance pays every five consecutive settled Hong Kong days and gaps restart the count',()=>{
@@ -21,11 +21,11 @@ test('an optional egg is offered once on its scheduled question and pays indepen
   assert.equal(eggQuestion(EGG_START_DAY-4),null);
   assert.equal(eggQuestion(EGG_START_DAY+1),null);
   assert.deepEqual([0,2,4,6].map(offset=>eggQuestion(EGG_START_DAY+offset).index),[2,6,11,2]);
-  const expanded=Array.from({length:9},(_,i)=>eggQuestion(EGG_START_DAY+2*i,EGG_EDITION));
+  const expanded=Array.from({length:9},(_,i)=>eggQuestion(EGG_START_DAY+2*i,2));
   assert.equal(new Set(expanded.map(q=>q.question)).size,9);
-  assert.equal(eggQuestion(EGG_START_DAY+18,EGG_EDITION),expanded[0]);
-  assert.equal(eggQuestion(EGG_START_DAY+7,EGG_EDITION),null);
-  assert.equal(eggPrize({day:EGG_START_DAY+6,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:expanded[3].answer}),EGG_PRIZE);
+  assert.equal(eggQuestion(EGG_START_DAY+18,2),expanded[0]);
+  assert.equal(eggQuestion(EGG_START_DAY+7,2),null);
+  assert.equal(eggPrize({day:EGG_START_DAY+6,dailyRewardsEnabled:true,eggEdition:2,eggChoice:expanded[3].answer}),EGG_PRIZE);
   const day=EGG_START_DAY,now=day*86400000;
   let run={...newRun(day,now,'test'),dailyRewardsEnabled:true};
   const egg=eggQuestion(day);
@@ -55,4 +55,21 @@ test('exit copy covers lockouts and voluntary exits without adding a financial c
   assert.match(exitQuote({reason:'walk',payout:60000}),/識時務者為俊傑/);
   assert.ok(exitQuote({reason:'timeout'}));
   assert.equal(exitQuote({reason:'complete'}),'');
+});
+
+test('current edition schedules exactly one rotating egg every day, with four choices and independent prize',()=>{
+ assert.equal(HARD_EGG_QUESTIONS.length,45);
+ assert.equal(new Set(HARD_EGG_QUESTIONS.map(q=>q.question)).size,45);
+ for(let offset=0;offset<84;offset++){
+  const day=EGG_START_DAY+offset,q=eggQuestion(day,EGG_EDITION);
+  assert.equal(q,HARD_EGG_QUESTIONS[offset%45]);
+  assert.equal(new Set(q.options).size,4);
+  assert.equal(eggPrize({day,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:q.answer}),EGG_PRIZE);
+  assert.equal(eggPrize({day,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:(q.answer+1)%4}),0);
+  const run={day,index:q.index,phase:'reveal',outcome:'correct',dailyRewardsEnabled:true,eggEdition:EGG_EDITION};
+  assert.equal(offeredEgg(run),q);
+  assert.equal(offeredEgg({...run,eggChoice:q.answer}),null);
+  assert.equal(offeredEgg({...run,index:q.index+1}),null);
+ }
+ assert.equal(eggQuestion(EGG_START_DAY-1,EGG_EDITION),null);
 });
