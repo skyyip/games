@@ -8,7 +8,7 @@ const money=n=>'$'+Number(n).toLocaleString('en-HK');
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node;};
 export function prefixLabel(id){const prefix=SERIES.find(s=>s.id===id)?.prefix;return prefix?el('span',prefix,'prefix-label'):null;}
 export function achievementLabel(title,uid,loadWins){
- const label=el('span',title,'achievement-label');
+ const label=el('span',title,'achievement-label'+(title==='「孖寶（Double or Nothing）」挑戰至尊'?' double-champion':''));
  if(title==='百萬富翁'&&uid&&loadWins){
   void loadWins(uid).then(wins=>{if(wins>0)label.textContent=`${title} x${wins}`;}).catch(()=>{});
  }

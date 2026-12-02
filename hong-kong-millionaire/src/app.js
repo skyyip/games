@@ -19,7 +19,7 @@ import {createQuestionCard,questionShareText} from './question-share.js';
 import {QUESTIONS} from './questions.js';
 import {ART} from './art.js';
 import {DailyLedger,pendingAccount} from './ledger.js';
-import {newRun,act,hkDay,dayEnd,dayLabel,challengeNumber,questionFor,questionById,MODE_NAMES,PRIZES,TITLES,titleFor,earned,insurance,remaining,isLastTenSeconds,questionLimit,livesLeft,removedOptions,audience,shareText,terminal,spent} from './game.js';
+import {newRun,act,hkDay,dayEnd,dayLabel,challengeNumber,questionFor,questionById,MODE_NAMES,PRIZES,TITLES,titleFor,earned,insurance,remaining,questionLimit,doubleOffer,livesLeft,removedOptions,audience,shareText,terminal,spent} from './game.js';
 import * as cloud from './cloud.js';
 import '../../grid-rush/src/site-updates.js';
 const $=id=>document.getElementById(id),money=n=>'$'+Number(n).toLocaleString('en-HK'),put=(id,value)=>{const n=$(id);if(n.textContent!==String(value))n.textContent=value;},show=(id,value)=>{$(id).hidden=!value;};
@@ -35,7 +35,7 @@ function syncProblem(error,stage='progress-read'){const names={'answer-write':'�
 function announce(text){put('announcer',text);}
 function dialog(id){openModal($(id));}
 function close(id){if($(id).open)$(id).close();}
-function closeRoundDialogs(){for(const id of ['walk-dialog','phone-dialog','audience-dialog'])close(id);}
+function closeRoundDialogs(){for(const id of ['walk-dialog','phone-dialog','audience-dialog','double-dialog'])close(id);}
 function timeout(task,ms=14000){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Object.assign(Error('request-timeout'),{code:'unavailable'})),ms);Promise.resolve(task).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});}
 function preload(q){
  const urls=q.choiceImages??(q.textOnly?[]:[ART[q.art]]);
@@ -51,7 +51,7 @@ function preload(q){
 }
 const detailArt=q=>q.choiceImages?.[q.answer]??ART[q.art];
 function page(next){if(next!=='game')checkpointUI.close();selected=null;screen=next;show('lobby',next==='lobby');show('game-screen',next==='game');show('result-screen',next==='result');document.body.classList.toggle('is-playing',next==='game');if(next==='game')window.scrollTo({top:0,behavior:'instant'});}
-function renderLadders(){for(const id of ['prize-ladder','modal-ladder']){const list=$(id);list.replaceChildren();for(let i=14;i>=0;i--){const li=document.createElement('li');li.classList.toggle('safe',i===4||i===9);li.classList.toggle('current',!!run&&run.phase!=='finished'&&run.index===i);li.classList.toggle('reached',!!run&&i<run.correct);if(li.classList.contains('current'))li.setAttribute('aria-current','step');const no=document.createElement('span'),value=document.createElement('b'),mark=document.createElement('span');no.textContent=String(i+1).padStart(2,'0');value.textContent=money(PRIZES[i]);mark.innerHTML=i===4||i===9?iconSVG('lantern'):i===14?iconSVG('trophy'):'';li.append(no,value,mark);list.append(li);}}}
+function renderLadders(){for(const id of ['prize-ladder','modal-ladder']){const list=$(id);list.replaceChildren();for(let i=14;i>=0;i--){const li=document.createElement('li');li.classList.toggle('safe',run?.doubleMode!==true&&(i===4||i===9));li.classList.toggle('current',!!run&&run.phase!=='finished'&&run.index===i);li.classList.toggle('reached',!!run&&i<run.correct);if(li.classList.contains('current'))li.setAttribute('aria-current','step');const no=document.createElement('span'),value=document.createElement('b'),mark=document.createElement('span');no.textContent=String(i+1).padStart(2,'0');value.textContent=money(run?.doubleMode===true&&i===14?2000000:PRIZES[i]);mark.innerHTML=i===4||i===9?iconSVG('lantern'):i===14?iconSVG('trophy'):'';li.append(no,value,mark);list.append(li);}}}
 // Legacy guest saves stay untouched; only authenticated cloud runs can be played.
 const canRecordAccount=()=>ledger.available&&ledger.read()?.owner!=='guest';
 function activeAction(version,actor){return version===actionVersion&&owner===actor&&user?.uid===actor;}
@@ -118,7 +118,7 @@ function renderOptions(){
  }
  renderAnswerSelection();
 }
-function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q).question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));put('insurance-note',insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy;$('retry-sync').disabled=busy;show('walk',run.phase!=='finished'&&!terminal(run));$('walk').disabled=busy||pending||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新連接後會核對最新狀態。'):q.explanation);}tick();}
+function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q).question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(run.doubleMode===true&&run.index===14?2000000:PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));$('game-screen').classList.toggle('is-double',run.doubleMode===true);show('double-mode-note',run.doubleMode===true);for(const note of document.querySelectorAll('.ladder-note'))note.textContent=run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰：第11至15題總限時減半；答錯／超時歸零，割禾青保留當前獎金。':'◇ 第5、10題是保險線；答錯跌回保險線，割禾青或超時保留已累積獎金。';put('insurance-note',run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰已啟用 · 答錯／超時 $0 · 割禾青保留獎金':insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy;$('retry-sync').disabled=busy;show('walk',run.phase!=='finished'&&!terminal(run));$('walk').disabled=busy||pending||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新連接後會核對最新狀態。'):q.explanation);}tick();}
 function renderBonusControls(){
  const offer=!pending&&run.day===hkDay()?offerBonus(run):null;
  show('bonus-open',!!offer);
@@ -136,7 +136,7 @@ function renderBonusControls(){
  show('bonus-remove',remove);
  $('bonus-time').disabled=busy||pending||!canUseBonus(run,'time');
  $('bonus-remove').disabled=busy||pending||!canUseBonus(run,'remove');
- put('bonus-time','加 '+extra+' 秒');
+ put('bonus-time','加 '+(run.doubleMode===true?extra/2:extra)+' 秒');
  put('bonus-remove',run.halfFor===run.index?'本題已用 50:50 · 刪錯項留待下題':'刪一個錯項');
 }
 function renderEgg(){
@@ -179,7 +179,7 @@ function renderDailyRewards(){
  show('result-rewards',rewards.length>0);
  put('result-rewards',rewards.join(' · ')+(rewards.length?' · 已存入可用獎金':''));
 }
-function renderResult(){attendanceUI.finish(run);learningUI.mount($('result-screen'),run);closeRoundDialogs();renderExitReview();renderDailyRewards();showtime.renderBadges(run);const title=titleFor(run.payout);put('result-day',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回');renderPrefixedTitle($('result-title'),collectionUI?.wallet,title.name,owner,cloud.millionaireWins);put('result-reason',{wrong:'答錯了，帶走最近保險線的獎金。',walk:'識得收手，安全帶走已累積的獎金。',timeout:'時間到，保留已累積的獎金。',complete:'十五條全中，今晚你就係百萬富翁！'}[run.reason]);put('result-prize',money(run.payout));put('title-note',title.note);put('result-correct',run.correct+'／15');put('result-time',(run.timeMs/1000).toFixed(1)+'秒');put('result-lives',livesLeft(run)+'／3');const grid=$('result-grid');grid.replaceChildren();for(let i=0;i<15;i++){const cell=document.createElement('span'),a=run.answers[i];if(a)cell.className=a.outcome;cell.setAttribute('aria-label','第'+(i+1)+'題：'+(a?{correct:'答對',wrong:'答錯',walk:'未作答',timeout:'超時'}[a.outcome]:'未到達'));grid.append(cell);}put('result-account-note','已綁定登入帳戶。');show('native-share',typeof navigator.share==='function');tick();celebrateMillion(run);if(owner!=='guest'&&run.reason==='walk')playExit(run,collectionUI?.wallet?.exit,collectionUI?.soundEnabled());}
+function renderResult(){attendanceUI.finish(run);learningUI.mount($('result-screen'),run);closeRoundDialogs();renderExitReview();renderDailyRewards();showtime.renderBadges(run);const title=titleFor(run.payout);put('result-day',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回');renderPrefixedTitle($('result-title'),collectionUI?.wallet,title.name,owner,cloud.millionaireWins);put('result-reason',run.doubleMode===true?{wrong:'「孖寶（Double or Nothing）」挑戰失手，本局獎金歸零。下次再挑戰！',timeout:'「孖寶（Double or Nothing）」挑戰超時，本局獎金歸零。下次手快啲！',walk:'「孖寶（Double or Nothing）」挑戰識收手，保留當前累積獎金。',complete:'「孖寶（Double or Nothing）」挑戰全中！雙倍 $2,000,000，金色「孖寶（Double or Nothing）」挑戰至尊稱號到手！'}[run.reason]:{wrong:'答錯了，帶走最近保險線的獎金。',walk:'識得收手，安全帶走已累積的獎金。',timeout:'時間到，保留已累積的獎金。',complete:'十五條全中，今晚你就係百萬富翁！'}[run.reason]);put('result-prize',money(run.payout));put('title-note',title.note);put('result-correct',run.correct+'／15');put('result-time',(run.timeMs/1000).toFixed(1)+'秒');put('result-lives',livesLeft(run)+'／3');const grid=$('result-grid');grid.replaceChildren();for(let i=0;i<15;i++){const cell=document.createElement('span'),a=run.answers[i];if(a)cell.className=a.outcome;cell.setAttribute('aria-label','第'+(i+1)+'題：'+(a?{correct:'答對',wrong:'答錯',walk:'未作答',timeout:'超時'}[a.outcome]:'未到達'));grid.append(cell);}put('result-account-note','已綁定登入帳戶。');show('native-share',typeof navigator.share==='function');tick();celebrateMillion(run);if(owner!=='guest'&&run.reason==='walk')playExit(run,collectionUI?.wallet?.exit,collectionUI?.soundEnabled());}
 function render(){renderLobby();renderAccount();if(screen==='game')renderGame();if(screen==='result'&&run)renderResult();}
 function renderBookPlayer(){
  put('book-player-name',user?profile?.displayName??'香港街坊':'');
@@ -248,7 +248,7 @@ async function perform(action){
   return run;
  }catch(error){
   if(!current())return;
-  if(error.run?.uid===actor)run=error.run;pendingAttempt=['answer','bonus-finish'].includes(action.type)?{action:{...action},expected:questionState(previous)}:null;pending=true;syncProblem(error,action.type==='answer'?'answer-write':previous.phase==='reveal'?'settlement':'progress-write');
+  if(error.run?.uid===actor)run=error.run;pendingAttempt=['answer','bonus-finish','double-choice'].includes(action.type)?{action:{...action},expected:questionState(previous)}:null;pending=true;syncProblem(error,action.type==='answer'?'answer-write':previous.phase==='reveal'?'settlement':'progress-write');
  }finally{if(current()){busy=false;if(run?.phase!=='playing')closeRoundDialogs();render();deadlineCall=false;}}
 }
 async function reconcile(){
@@ -259,7 +259,7 @@ async function reconcile(){
   // Inspect the authoritative state before resending. Accepted answers are never sent twice.
   run=next;
   const attempt=pendingAttempt,same=attempt&&next.phase===attempt.expected.phase&&next.index===attempt.expected.index&&next.questionAt===attempt.expected.questionAt;
-  const bonusRecorded=attempt?.action.type==='bonus-finish'&&next[attempt.action.kind==='lemon'?'lemonTaps':'streetSelection']!=null;
+  const bonusRecorded=attempt?.action.type==='double-choice'?next.doubleMode!=null:attempt?.action.type==='bonus-finish'&&next[attempt.action.kind==='lemon'?'lemonTaps':'streetSelection']!=null;
   if(same&&!bonusRecorded)next=await timeout(cloud.move(day,attempt.action,{expected:attempt.expected}));
   else if(next.phase==='playing'&&remaining(next)<=0)next=await timeout(cloud.move(day,{type:'timeout'},{expected:questionState(next)}));
   if(!current())return;run=next;
@@ -289,7 +289,8 @@ async function openQuestionShare(q){
  }catch{if(version===questionCardVersion)put('question-share-status','圖片暫時未能製作，仍可複製題目文字。');}
 }
 function renderTimerAlert(left){
- const warning=isLastTenSeconds(left);
+ const seconds=run?.doubleMode===true?5:10,warning=left>0&&left<=seconds*1000;
+ put('ten-second-alert','最後 '+seconds+' 秒，記得鎖定答案！');
  if($('ten-second-alert').hidden===warning)show('ten-second-alert',warning);
 }
 function tick(){checkpointUI.tick();const timeLeft=screen==='game'&&run?remaining(run):0;renderTimerAlert(timeLeft);const roomRun=arcadeUI?.visibleRun;showtime.update(roomRun??run,!!roomRun||screen==='game');if(screen==='lobby'&&!busy&&lobbyDay!==hkDay()){run=null;owner=null;pending=false;pendingAttempt=null;syncMessage='';renderLobby();renderAttendanceProgress();}if(run&&screen==='game'){const left=timeLeft,seconds=Math.ceil(left/1000);if(lastSecond!==seconds){put('timer',run.phase==='playing'?seconds:'—');lastSecond=seconds;}const urgent=seconds<=5&&run.phase==='playing';document.querySelector('.timer-box').classList.toggle('urgent',urgent);document.querySelector('.time-track').classList.toggle('urgent',urgent);$('timer-fill').style.transform='scaleX('+(run.phase==='playing'?Math.max(0,Math.min(1,left/questionLimit(run))):0)+')';if(seconds>0&&seconds<=5&&lastAnnounced!==seconds&&run.phase==='playing'){lastAnnounced=seconds;announce('剩餘'+seconds+'秒。');}if(run.phase==='playing'&&left<=0&&!busy&&!pending&&!deadlineCall){deadlineCall=true;closeRoundDialogs();perform({type:'timeout'});}else if(run.phase==='reveal'&&run.day!==hkDay()&&!busy&&!pending){perform({type:'timeout'});}}if(screen==='result'){const ms=Math.max(0,dayEnd(hkDay())-Date.now()),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;put('next-day-countdown',run?.day===hkDay()?`${h}小時 ${String(m).padStart(2,'0')}分 ${String(s).padStart(2,'0')}秒後，新一回開場。`:'今日新挑戰已開放，返回大堂即可開始。');}}
@@ -411,7 +412,9 @@ function openDetail(id){const q=questionById(id);if(!q)return;detailId=id;$('det
 for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>close(button.dataset.close);
 $('support-gift-join').onclick=()=>{close('support-gift-dialog');if(!user)dialog('account-dialog');};
 $('start').onclick=()=>{showtime.unlock();start();};$('rules-open').onclick=()=>dialog('rules-dialog');$('ladder-open').onclick=()=>{renderLadders();dialog('ladder-dialog');};$('account-open').onclick=()=>{if(user&&profile){openBook();return;}dialog('account-dialog');if(user&&!profile&&!accountLoading){accountRequested=true;initAuth();}};$('book-account-settings').onclick=()=>{bookRequest++;close('book-dialog');dialog('account-dialog');};$('board-open').onclick=()=>{dialog('board-dialog');loadBoard();};$('board-refresh').onclick=()=>loadBoard();for(const b of $('board-tabs').children)b.onclick=()=>loadBoard(b.dataset.board);for(const b of $('book-tabs').children)b.onclick=()=>openBook(b.dataset.book);
-$('confirm-answer').onclick=()=>{if(run?.phase==='playing'&&selected)perform({type:'answer',choice:selected.choice});};$('walk').onclick=()=>{put('walk-value',money(earned(run.correct)));dialog('walk-dialog');};$('confirm-walk').onclick=()=>{close('walk-dialog');perform({type:'walk'});};$('next-question').onclick=()=>{visualKey='';lastAnnounced=-1;perform({type:'next'});};$('retry-sync').onclick=reconcile;
+$('confirm-answer').onclick=()=>{if(run?.phase==='playing'&&selected)perform({type:'answer',choice:selected.choice});};$('walk').onclick=()=>{put('walk-value',money(earned(run.correct)));dialog('walk-dialog');};$('confirm-walk').onclick=()=>{close('walk-dialog');perform({type:'walk'});};async function advanceDaily(){if(!run||busy||pending)return;if(doubleOffer(run)&&run.day===hkDay()){dialog('double-dialog');return;}visualKey='';lastAnnounced=-1;return perform({type:'next'});}
+$('next-question').onclick=advanceDaily;
+for(const [id,accept]of [['double-accept',true],['double-decline',false]])$(id).onclick=async()=>{if(!run||busy||pending||!doubleOffer(run))return;const actor=owner,day=run.day;close('double-dialog');const next=await perform({type:'double-choice',accept});if(next&&owner===actor&&run?.day===day&&run.phase==='reveal'&&run.index===9)await advanceDaily();};$('retry-sync').onclick=reconcile;
 $('bonus-time').onclick=()=>perform({type:'bonus-use',kind:'time'});
 $('bonus-remove').onclick=()=>perform({type:'bonus-use',kind:'remove'});
 for(const kind of ['half','phone','audience'])$('life-'+kind).onclick=()=>{if(!run||run.phase!=='playing')return;const key={half:'halfFor',phone:'phoneFor',audience:'audienceFor'}[kind];if(run[key]>=0)return;perform({type:'life',kind});};

@@ -96,6 +96,7 @@ export function dailyRewards(profile, run) {
 }
 
 function baseExitQuote(run) {
+  if (run.doubleMode === true && ['wrong','timeout'].includes(run.reason)) return '「孖寶（Double or Nothing）」挑戰今次清袋，學到嘅香港故事唔會歸零，下次再戰！';
   if (run.reason === 'wrong') {
     if (run.correct < 5) return '熱身題先跌一跌，當行快咗撞到閘機，下一轉再拍卡。';
     if (run.correct < 10) return '好彩有保險線兜住，杯凍檸茶仲叫得起。';

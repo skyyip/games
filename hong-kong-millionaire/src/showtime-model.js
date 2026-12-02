@@ -15,7 +15,7 @@ export function hostPrompt(run){
 export function resultBadges(run){
  if(run?.phase!=='finished')return [];
  const badges=[];
- if(run.reason==='wrong'&&run.correct===14)badges.push({id:'rollercoaster',name:'過山車苦主',line:'由五十萬回到保險線，膽識已經滿分。'});
+ if(run.reason==='wrong'&&run.correct===14)badges.push({id:'rollercoaster',name:'過山車苦主',line:run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰由五十萬歸零，膽識已經滿分。':'由五十萬回到保險線，膽識已經滿分。'});
  if(run.reason==='wrong'&&run.index===0&&run.correct===0)badges.push({id:'visitor',name:'遊客體驗卡',line:'下一站，香港通！街坊聽日再嚟。'});
  if(run.reason==='wrong'&&[run.halfFor,run.phoneFor,run.audienceFor].every(n=>n>=0))badges.push({id:'all-in',name:'錦囊用盡都搏過',line:'朋友、觀眾都問過，今場真係搏盡。'});
  if(run.reason==='walk'&&run.payout>=8000)badges.push({id:'wise',name:'識收手街坊',line:'帶住獎金離場，識停都係智慧。'});

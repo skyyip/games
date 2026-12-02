@@ -8,7 +8,7 @@ export const BANK_VERSION='hk-2026-11';
 export const SUPPORTED_BANK_VERSIONS=Object.freeze([BANK_VERSION]);
 export const DAY_MS=86400000,HK_OFFSET=28800000;
 export const PRIZES=Object.freeze([1000,2000,3000,4000,8000,10000,20000,30000,40000,60000,80000,150000,250000,500000,1000000]);
-export const TITLES=Object.freeze([{id:'ordinary',name:'運氣平平',min:0,note:'香港故事仲有好多，聽日再接再厲。'},{id:'neighbour',name:'街坊地保',min:8000,note:'街頭巷尾嘅香港常識，難唔到你。'},{id:'expert',name:'香港通',min:60000,note:'地理、節慶與文化，你都熟門熟路。'},{id:'peak',name:'太平山神',min:500000,note:'只差一步登頂，你已經站得好高。'},{id:'millionaire',name:'百萬富翁',min:1000000,note:'十五題全中，今晚香港由你話事！'}]);
+export const TITLES=Object.freeze([{id:'ordinary',name:'運氣平平',min:0,note:'香港故事仲有好多，聽日再接再厲。'},{id:'neighbour',name:'街坊地保',min:8000,note:'街頭巷尾嘅香港常識，難唔到你。'},{id:'expert',name:'香港通',min:60000,note:'地理、節慶與文化，你都熟門熟路。'},{id:'peak',name:'太平山神',min:500000,note:'只差一步登頂，你已經站得好高。'},{id:'millionaire',name:'百萬富翁',min:1000000,note:'十五題全中，今晚香港由你話事！'},{id:'double-champion',name:'「孖寶（Double or Nothing）」挑戰至尊',min:2000000,note:'地獄模式十五題全中，勇奪雙倍獎金與專屬金色稱號！'}]);
 export const MODES=Object.freeze(['original','text']);
 export const MODE_NAMES=Object.freeze({original:'香港知識',text:'地膽常識'});
 const byId=new Map([...QUESTIONS,...DAILY_FEATURE_QUESTIONS].map(q=>[q.id,q]));
@@ -33,7 +33,8 @@ export function presentation(day,index,version=BANK_VERSION){const q=byId.get(qu
 export const QUESTION_MS=30000;
 export const isLastTenSeconds=remainingMs=>remainingMs>0&&remainingMs<=10000;
 export const limitMs=()=>QUESTION_MS;
-export const questionLimit=run=>limitMs(run.index)+(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps,run.lemonTargetVersion):0);
+export const doubleOffer=run=>!!run&&(!run.kind||run.kind==='daily')&&run.phase==='reveal'&&run.index===9&&run.correct===10&&run.outcome==='correct'&&run.doubleMode==null;
+export const questionLimit=run=>(limitMs(run.index)+(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps,run.lemonTargetVersion):0))/(run.doubleMode===true&&run.index>=10?2:1);
 export const earned=count=>count?PRIZES[count-1]:0;
 export const insurance=count=>count>=10?60000:count>=5?8000:0;
 export const titleFor=prize=>TITLES.filter(t=>prize>=t.min).at(-1);
@@ -47,11 +48,15 @@ export const terminal=run=>run.phase==='reveal'&&(run.outcome!=='correct'||run.c
 export function removedOptions(run){if(run.bonusRemoveFor===run.index)return [run.bonusRemovedChoice];if(run.halfFor!==run.index)return [];const q=questionFor(run),wrong=[0,1,2,3].filter(n=>n!==q.answer),keep=wrong[hash(run.day+q.id)%3];return wrong.filter(n=>n!==keep);}
 export function audience(run){const q=questionFor(run),hidden=run.bonusRemoveFor===run.index||run.audienceHadHalf?removedOptions({...run,halfFor:run.audienceHadHalf?run.index:run.halfFor}):[],available=[0,1,2,3].filter(n=>!hidden.includes(n)),seed=hash(run.day+q.id+'audience'),misled=seed%100<(q.tier===1?8:q.tier===2?28:48),leader=misled?available.filter(n=>n!==q.answer)[seed%Math.max(1,available.length-1)]:q.answer,weights=[0,1,2,3].map(i=>hidden.includes(i)?0:i===leader?(q.tier===1?90:q.tier===2?58:39):12+(hash(seed+':'+i)%19)),total=weights.reduce((a,b)=>a+b,0),values=weights.map(n=>Math.floor(n/total*100));let rest=100-values.reduce((a,b)=>a+b,0);for(let i=0;rest;i=(i+1)%4)if(!hidden.includes(i)){values[i]++;rest--;}return values;}
 function answered(run,choice,now,outcome){const q=questionFor(run);return {...run,phase:'reveal',correct:run.correct+(outcome==='correct'?1:0),answerAt:now,updatedAt:now,outcome,choice,seen:[...run.seen,q.id],answers:{...run.answers,[run.index]:{qid:q.id,choice,outcome,startedAt:run.questionAt,answeredAt:now}}};}
-export function finish(run,now=Date.now(),reason=null){if(run.phase!=='reveal')throw Error('not-ready');const why=reason??(run.correct===15&&run.outcome==='correct'?'complete':run.outcome==='correct'?'walk':run.outcome);if(why==='complete'&&run.correct!==15)throw Error('not-complete');const payout=why==='wrong'?insurance(run.correct):earned(run.correct);return {...run,phase:'finished',timeMs:spent(run),payout,reason:why,endedAt:now,updatedAt:now};}
+export function finish(run,now=Date.now(),reason=null){if(run.phase!=='reveal')throw Error('not-ready');const why=reason??(run.correct===15&&run.outcome==='correct'?'complete':run.outcome==='correct'?'walk':run.outcome);if(why==='complete'&&run.correct!==15)throw Error('not-complete');const payout=run.doubleMode===true?(why==='complete'?2000000:['wrong','timeout'].includes(why)?0:earned(run.correct)):why==='wrong'?insurance(run.correct):earned(run.correct);return {...run,phase:'finished',timeMs:spent(run),payout,reason:why,endedAt:now,updatedAt:now};}
 export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  if(!SUPPORTED_BANK_VERSIONS.includes(run.bankVersion))throw Error('bank-version');if(run.phase==='finished')throw Error('already-finished');
  if(run.day!==hkDay(now)){const expired=run.phase==='playing'?answered(run,-1,now,'timeout'):run;return autoFinish?finish(expired,now,expired.outcome==='wrong'?'wrong':expired.correct===15&&expired.outcome==='correct'?'complete':'timeout'):expired;}
  if(run.phase==='playing'&&remaining(run,now)<=0){const expired=answered(run,-1,now,'timeout');return autoFinish?finish(expired,now):expired;}
+ if(action.type==='double-choice'){
+  if(!doubleOffer(run)||typeof action.accept!=='boolean')throw Error('double-unavailable');
+  return {...run,doubleMode:action.accept,updatedAt:now};
+ }
  if(action.type==='egg-answer'){
   if(!offeredEgg(run)||!Number.isInteger(action.choice)||action.choice<0||action.choice>3)throw Error('invalid-choice');
   return {...run,eggChoice:action.choice,updatedAt:now};
@@ -79,5 +84,5 @@ export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  if(action.type==='finish')return finish(run,now,action.reason);
  throw Error('unknown-action');
 }
-export function shareText(run,url){const line=Object.values(run.answers).map(a=>a.outcome==='correct'?'🟩':a.outcome==='wrong'?'🟥':a.outcome==='timeout'?'⏱️':'⬜').join(''),used=[run.halfFor>=0?'50:50':null,run.phoneFor>=0?'來電':null,run.audienceFor>=0?'觀眾':null].filter(Boolean),reason={wrong:'答錯退回保險線',walk:'割禾青',timeout:'時間到',complete:'十五題全中'}[run.reason];return `💰 香港百萬富翁 #Day${challengeNumber(run.day)}\n🏆 ${titleFor(run.payout).name}（$${run.payout.toLocaleString('en-HK')}）\n${line}\n${reason} · ${used.length?'錦囊：'+used.join('／'):'三個錦囊全部留低'}\n來挑戰你的香港知識：${url}`;}
+export function shareText(run,url){const line=Object.values(run.answers).map(a=>a.outcome==='correct'?'🟩':a.outcome==='wrong'?'🟥':a.outcome==='timeout'?'⏱️':'⬜').join(''),used=[run.halfFor>=0?'50:50':null,run.phoneFor>=0?'來電':null,run.audienceFor>=0?'觀眾':null].filter(Boolean),reason=run.doubleMode===true?{wrong:'「孖寶（Double or Nothing）」挑戰答錯，本局歸零',walk:'「孖寶（Double or Nothing）」挑戰割禾青',timeout:'「孖寶（Double or Nothing）」挑戰超時，本局歸零',complete:'「孖寶（Double or Nothing）」挑戰十五題全中'}[run.reason]:{wrong:'答錯退回保險線',walk:'割禾青',timeout:'時間到',complete:'十五題全中'}[run.reason];return `💰 香港百萬富翁 #Day${challengeNumber(run.day)}\n🏆 ${titleFor(run.payout).name}（$${run.payout.toLocaleString('en-HK')}）\n${line}\n${reason} · ${used.length?'錦囊：'+used.join('／'):'三個錦囊全部留低'}\n來挑戰你的香港知識：${url}`;}
 export function nextProfile(profile,run){const seen=Object.values(run.answers).map(a=>a.qid),wrong=Object.values(run.answers).filter(a=>a.outcome!=='correct').map(a=>a.qid),bestPrize=Math.max(profile.bestPrize,run.payout);return {...profile,total:profile.total+run.payout,games:profile.games+1,bestPrize,titles:titleIdsFor(bestPrize),unlocked:[...new Set([...profile.unlocked,...seen])],wrong:[...new Set([...profile.wrong,...wrong])],activeDay:null,lastSettledDay:run.day};}
