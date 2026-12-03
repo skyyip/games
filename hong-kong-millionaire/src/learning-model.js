@@ -1,6 +1,4 @@
-import {QUESTIONS} from './questions.js';
-import {questionById,questionFor,newRun,hkDay,hash} from './game.js';
-import {DAILY_FEATURE_BANKS,DAILY_FEATURE_QUESTIONS} from './daily-feature-questions.js';
+import {questionById} from './game.js';
 export function learningTopic(q){
  if(q.learningTopic)return q.learningTopic;
  if(q.choiceImages)return '視覺觀察';
@@ -30,16 +28,4 @@ export function weaknessSummary(runs,uid){
  const rows=[...topics.values()].map(r=>({...r,accuracy:r.correct/r.attempts})).sort((a,b)=>a.accuracy-b.accuracy||b.attempts-a.attempts||a.topic.localeCompare(b.topic,'zh-HK'));
  const comparable=rows.filter(r=>r.attempts>=3),weakest=comparable[0];
  return {rows,games,attempts,comparable:comparable.length,weakest:weakest?.misses>=2?weakest:null};
-}
-export function reservedDailyQuestions(day,uid){
- const reserved=new Set(),base=newRun(day,day*86400000,uid);
- for(const edition of [null,...Object.keys(DAILY_FEATURE_BANKS)])for(let index=0;index<15;index++){
-  const run={...base,index,...(edition?{dailyFeatures:true,dailyFeatureEdition:Number(edition)}:{})};reserved.add(questionFor(run).id);
- }
- return reserved;
-}
-export function revengeQuestions(topic,{day=hkDay(),uid,run,count=3}={}){
- const reserved=reservedDailyQuestions(day,uid);for(const a of Object.values(run?.answers??{}))reserved.add(a.qid);
- return [...QUESTIONS,...DAILY_FEATURE_QUESTIONS].filter(q=>learningTopic(q)===topic&&!reserved.has(q.id))
-  .sort((a,b)=>hash(uid+':'+day+':'+learningRunKey(run??{})+':'+a.id)-hash(uid+':'+day+':'+learningRunKey(run??{})+':'+b.id)||a.id.localeCompare(b.id)).slice(0,count);
 }

@@ -1,4 +1,5 @@
 import {offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, STREET_MS, STREET_WIN} from './checkpoint-bonus.js';
+import {installLemonAnimation} from './lemon-animation.js';
 
 export const cardSets = [
   {"prompt": "揀出 4 個屬中西區嘅街道；另外兩個名稱雖然存在，但唔屬於指定分類。", "cards": ["皇后大道中", "德輔道中", "干諾道中", "些利街", "軒尼詩道", "彌敦道"]},
@@ -70,15 +71,13 @@ export function installCheckpointBonus({getRun, perform, announce}) {
   const play = $('bonus-play');
   const cards = $('bonus-cards');
   const tea = $('bonus-tea');
-  const glass = tea.querySelector('.bonus-glass');
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const lemonAnimation = installLemonAnimation(tea);
   const submit = $('bonus-submit');
   const progress = $('bonus-progress');
   const meter = $('bonus-meter');
   const result = $('bonus-result');
   meter.max = LEMON_TOP_TARGET;
   let attempt = null;
-  let tapAnimation;
 
   const sameQuestion = (a, run) => run?.phase === 'reveal' && run.day === a.day && run.uid === a.uid && run.index === a.index;
   const inTime = () => attempt?.phase === 'playing' && performance.now() < attempt.deadline;
@@ -135,6 +134,7 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     const a = attempt;
     if (a?.phase !== 'playing') return;
     a.phase = 'result';
+    lemonAnimation.stop();
     const lemon = a.kind === 'lemon';
     const score = lemon ? a.taps : [...a.selected].reduce((mask, i) => mask | (1 << i), 0);
     const seconds = lemonExtraMs(a.taps, LEMON_TARGET_VERSION) / 1000;
@@ -175,7 +175,7 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     play.hidden = false;
     tea.hidden = meter.hidden = !lemon;
     $('bonus-street').hidden = lemon;
-    if (lemon) updateLemon();
+    if (lemon) { lemonAnimation.reset(); updateLemon(); }
     else renderCards();
     a.phase = 'playing';
     a.deadline = performance.now() + games[a.kind].duration;
@@ -184,23 +184,15 @@ export function installCheckpointBonus({getRun, perform, announce}) {
     (lemon ? tea : cards.firstElementChild).focus();
   };
   tea.onclick = () => {
-    if (!inTime() || attempt.taps >= LEMON_TOP_TARGET) return;
-    attempt.taps++;
-    updateLemon();
-    if (!reducedMotion.matches) {
-      tapAnimation?.cancel();
-      const tilt = attempt.taps % 2 ? -14 : 14;
-      tapAnimation = glass.animate([
-        {transform:`translateY(12px) rotate(${tilt}deg) scale(.86)`},
-        {transform:`translateY(-10px) rotate(${-tilt / 2}deg) scale(1.08)`},
-        {transform:'none'}
-      ],{duration:240,easing:'cubic-bezier(.18,.8,.25,1)'});
-    }
+    if (!inTime()) return;
+    if (attempt.taps < LEMON_TOP_TARGET) { attempt.taps++; updateLemon(); }
+    lemonAnimation.tap(attempt.taps);
   };
   tea.onkeydown = event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault(); };
   submit.onclick = () => { if (inTime() && attempt.selected.size === 4) finish(); };
   dialog.oncancel = event => { if (attempt?.phase !== 'intro') event.preventDefault(); };
   dialog.onclose = () => {
+    lemonAnimation.stop();
     attempt = null;
     if ($('bonus-open').hidden && !$('next-question').hidden && !$('next-question').disabled) $('next-question').focus();
   };

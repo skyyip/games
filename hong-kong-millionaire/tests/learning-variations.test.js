@@ -6,7 +6,7 @@ import {QUESTIONS} from '../src/questions.js';
 import {act,newRun,questionFor,questionId,QUESTION_PLANS,BANK_VERSION} from '../src/game.js';
 import {newSession,sessionQid} from '../src/session-engine.js';
 import {DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,dailyFeatureQuestion} from '../src/daily-feature-questions.js';
-import {learningTopic,weaknessSummary,revengeQuestions,reservedDailyQuestions} from '../src/learning-model.js';
+import {learningTopic,weaknessSummary} from '../src/learning-model.js';
 const day=20786,uid='learner';
 test('new reasoning records are unique, source-backed, grade correctly, and put the clue puzzles after the $60,000 safety line',()=>{
  assert.equal(VARIATION_QUESTIONS.length,28);assert.equal(new Set(VARIATION_QUESTIONS.map(q=>q.id)).size,28);
@@ -25,8 +25,8 @@ test('new reasoning records are unique, source-backed, grade correctly, and put 
   assert(VARIATION_QUESTIONS.every(q=>seen.has(q.id)),kind);
  }
 });
-test('nine spot-the-glitch packs contain one canonical wrong detail and appear occasionally among exactly two daily photos',()=>{
- const glitch=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos.filter(q=>q.category.startsWith('四圖找破綻'));assert.equal(glitch.length,9);assert.deepEqual(glitch.map(q=>q.answer),[3,2,1,1,2,3,0,3,2]);
+test('fourteen spot-the-glitch packs contain one canonical wrong detail and appear occasionally among exactly two daily photos',()=>{
+ const glitch=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos.filter(q=>q.category.startsWith('四圖找破綻'));assert.equal(glitch.length,14);assert.deepEqual(glitch.map(q=>q.answer),[3,2,1,1,2,3,0,3,2,1,2,3,0,2]);
  let appearances=0;
  for(let d=day;d<day+370;d++){
   const photos=Array.from({length:15},(_,i)=>dailyFeatureQuestion(d,i,DAILY_FEATURE_EDITION)).filter(q=>q?.choiceImages);
@@ -44,16 +44,4 @@ test('weaknesses use actual owner answers, deduplicate runs, and exclude unanswe
  const summary=weaknessSummary([run,run,malformed,{...run,id:'unfinished',phase:'playing'},{...run,id:'foreign',uid:'other'},{...run,id:'practice',kind:'revenge'}],uid);
  assert.equal(summary.attempts,6);assert.equal(summary.weakest.topic,'書法與象形文字');assert.equal(summary.weakest.correct,1);assert.equal(summary.weakest.attempts,3);assert.equal(summary.comparable,2);
  assert.equal(weaknessSummary([finished('small',[answer(writing[0],false),answer(writing[1],false)])],uid).weakest,null);
-});
-test('revenge practice never reveals any current daily edition or a question from the current round',()=>{
- for(const offset of [0,1,17,133,250]){
-  const d=day+offset,reserved=reservedDailyQuestions(d,uid),run=finished('round',QUESTIONS.slice(0,3).map(q=>answer(q,false)));
-  const questions=revengeQuestions('香港文化與歷史',{day:d,uid,run});assert.equal(questions.length,3);assert.equal(new Set(questions.map(q=>q.id)).size,3);
-  assert(questions.every(q=>!reserved.has(q.id)&&!Object.values(run.answers).some(a=>a.qid===q.id)));assert.deepEqual(questions,revengeQuestions('香港文化與歷史',{day:d,uid,run}));
- }
-});
-
-test('visual weaknesses can use safe photo practice, including reverse-image questions',()=>{
- const photos=revengeQuestions('視覺觀察',{day,uid,run:finished('photos',[])}),reserved=reservedDailyQuestions(day,uid);
- assert.equal(photos.length,3);assert(photos.every(q=>q.choiceImages?.length===4&&!reserved.has(q.id)));
 });

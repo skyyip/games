@@ -1,3 +1,4 @@
+import {DAILY_VISUAL_EXPANSION} from './daily-visual-expansion.js';
 import {STREET_VISUAL_QUESTIONS} from './street-visual-questions.js';
 import {VISUAL_VARIATION_QUESTIONS} from './visual-variation-questions.js';
 import {FESTIVALS,EXTRA_SEASONS,festivalForDay} from './calendar-features.js';
@@ -855,7 +856,8 @@ const editionFifteen={...editionFourteen,photos:[...editionFourteen.photos,
 const isRarePhoto=q=>q.rareVisual||q.category.includes('雙胞胎');
 const editionSixteen={...editionFifteen,photos:[...editionFifteen.photos.filter(q=>!isRarePhoto(q)),...VISUAL_VARIATION_QUESTIONS.filter(q=>!isRarePhoto(q)),...editionFifteen.photos.filter(isRarePhoto),...VISUAL_VARIATION_QUESTIONS.filter(isRarePhoto)]};
 const editionSeventeen={...editionSixteen,photos:[...editionSixteen.photos.filter(q=>!isRarePhoto(q)),...STREET_VISUAL_QUESTIONS.filter(q=>!isRarePhoto(q)),...editionSixteen.photos.filter(isRarePhoto),...STREET_VISUAL_QUESTIONS.filter(isRarePhoto)]};
-export const DAILY_FEATURE_EDITION=17;
+const editionEighteen={...editionSeventeen,photos:[...editionSeventeen.photos.filter(q=>!isRarePhoto(q)),...DAILY_VISUAL_EXPANSION.filter(q=>!isRarePhoto(q)),...editionSeventeen.photos.filter(isRarePhoto),...DAILY_VISUAL_EXPANSION.filter(isRarePhoto)]};
+export const DAILY_FEATURE_EDITION=18;
 // A round uses the same edition for all 15 questions, including after resuming.
 export const DAILY_FEATURE_BANKS={
  1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
@@ -874,7 +876,8 @@ export const DAILY_FEATURE_BANKS={
  14:editionFourteen,
  15:editionFifteen,
  16:editionSixteen,
- 17:editionSeventeen
+ 17:editionSeventeen,
+ 18:editionEighteen
 };
 const current=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION];
 export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro,...(current.reasoning??[]),...(DAILY_FEATURE_EDITION>=14?FESTIVALS.map(f=>f.question):[])];
@@ -884,7 +887,7 @@ export function dailyFeatureQuestion(day,index,edition=1){
  if(edition>=9){
   const rotationDay=edition>=14?day-Math.floor(day/5):day;
   const seed=(rotationDay*48271+1013904223)%2147483647;
-  const rareCount=edition>=17?18:edition>=16?12:edition>=15?6:3;
+  const rareCount=edition>=18?29:edition>=17?18:edition>=16?12:edition>=15?6:3;
   const slot=edition>=14&&day%5===0?photos.length-rareCount+Math.floor(day/5)%rareCount:seed%(edition>=15?photos.length-rareCount:photos.length),photo=photos[slot];
   if(index===photo.index)return photo;
   if(edition>=12||seed%2===1){
