@@ -222,5 +222,5 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
  document.addEventListener('visibilitychange',reconnectVisible);window.addEventListener('pageshow',event=>{if(event.persisted)reconnectVisible();});
  $('arcade-ticket-recover').onclick=recoverPurchase;$('arcade-retry').onclick=()=>view==='home'&&purchasePending()?recoverPurchase():recover();$('arcade-lobby').onclick=()=>{view='home';render();};dialog.addEventListener('close',()=>{hint.close();confirm.close();ticketIntent=null;visualObserver?.disconnect();visualAnimation?.cancel();visualObserver=visualAnimation=null;});setInterval(clock,150);
  for(const type of ['copy','cut','contextmenu','selectstart','dragstart'])dialog.addEventListener(type,event=>{if(view==='game'&&run?.phase!=='finished'&&event.target.closest?.('.arcade-question,.arcade-options,.arcade-visual'))event.preventDefault();});
- return {open,setIdentity,get run(){return run;},get visibleRun(){return dialog.open&&view==='game'?run:null;}};
+ return {open,setIdentity,get run(){return run;},get visibleRun(){return dialog.open&&view==='game'?run:null;},get visibleTimeLeft(){return dialog.open&&view==='game'&&run?sessionRemaining(run,now()):0;}};
 }
