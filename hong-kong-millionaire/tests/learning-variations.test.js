@@ -25,8 +25,8 @@ test('new reasoning records are unique, source-backed, grade correctly, and put 
   assert(VARIATION_QUESTIONS.every(q=>seen.has(q.id)),kind);
  }
 });
-test('fourteen spot-the-glitch packs contain one canonical wrong detail and appear occasionally among exactly two daily photos',()=>{
- const glitch=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos.filter(q=>q.category.startsWith('四圖找破綻'));assert.equal(glitch.length,14);assert.deepEqual(glitch.map(q=>q.answer),[3,2,1,1,2,3,0,3,2,1,2,3,0,2]);
+test('nineteen spot-the-glitch packs contain one canonical wrong detail and appear occasionally among exactly two daily photos',()=>{
+ const glitch=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos.filter(q=>q.category.startsWith('四圖找破綻'));assert.equal(glitch.length,19);assert.deepEqual(glitch.map(q=>q.answer),[3,2,1,1,2,3,0,3,2,1,2,3,0,2,1,3,0,2,1]);
  let appearances=0;
  for(let d=day;d<day+370;d++){
   const photos=Array.from({length:15},(_,i)=>dailyFeatureQuestion(d,i,DAILY_FEATURE_EDITION)).filter(q=>q?.choiceImages);

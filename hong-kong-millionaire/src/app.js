@@ -371,7 +371,7 @@ async function loadBoard(type=boardType){
    entries.append(li);
   }
   withDialogScroll($('board-dialog'),()=>$('board-list').replaceChildren(entries));
-  put('board-status',rows.length?'只顯示已完成並同步的登入玩家成績。':'暫時未有人上榜，第一位香港通可能就係你。');
+  put('board-status',rows.length?'':'暫時未有人上榜，第一位香港通可能就係你。');
  }catch(error){if(version===boardVersion)put('board-status',cloud.errorText(error));}
 }
 function questionCard(q,meta=''){const button=document.createElement('button'),image=document.createElement('img'),copy=document.createElement('span'),small=document.createElement('small'),title=document.createElement('b'),arrow=document.createElement('span');button.type='button';button.className='book-card';image.src=detailArt(q);image.alt='';image.loading='lazy';small.textContent=q.category+(meta?' · '+meta:'');title.textContent=questionView(q).question;copy.append(small,title);arrow.textContent='↗';button.append(image,copy,arrow);button.onclick=()=>openDetail(q.id);return button;}

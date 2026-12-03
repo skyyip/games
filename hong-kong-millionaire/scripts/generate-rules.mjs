@@ -63,7 +63,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    let rotationDay=edition>=14?r.day-int(r.day / 5):r.day;
    let seed=(rotationDay*48271+1013904223)%2147483647;
    let dailyPhoto=edition>=6;
-   let rareCount=edition>=18?29:edition>=17?18:edition>=16?12:edition>=15?6:3;
+   let rareCount=edition>=19?40:edition>=18?29:edition>=17?18:edition>=16?12:edition>=15?6:3;
    let photoSlot=edition>=14&&r.day%5==0?indexes.size()-rareCount+int(r.day / 5)%rareCount:edition>=9?seed%(edition>=15?indexes.size()-rareCount:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
    let date=r.startedAt+duration.value(8,'h');
    let seasonal=seasons[int((date.month()%12) / 3)];

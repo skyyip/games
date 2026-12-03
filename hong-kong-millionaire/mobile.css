@@ -122,14 +122,14 @@
 .answer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .answer-actions:not(:has(>button:not([hidden]))){display:none}
 .answer-actions>#walk{grid-column:2}
-#game-screen .answer-actions>button{width:100%;min-width:0;margin:0;font-size:14px}
+#game-screen .answer-actions>button{width:100%;min-width:0;margin:0;font-size:15.4px}
 #options .option[aria-pressed="true"]{background:#2f6048;color:#fff7dd;border-color:#224a36;box-shadow:inset 0 0 0 2px #e9c86a}
 #options .option[aria-pressed="true"] .option-letter{color:inherit}
 #options.photo-options .option[aria-pressed="true"] .option-letter{color:#17342a;background:#fff;border-color:#17342a}
 #reveal{--reveal-action-size:14px;--egg-prompt-size:14px}
 #reveal .reveal-actions{display:grid;gap:12px}
 #reveal .reveal-actions>button{margin:0}
-#next-question{font-size:calc(var(--reveal-action-size) * 1.15)}
+#next-question{font-size:calc(var(--reveal-action-size) * 1.265)}
 #reveal.has-bonus-offer :is(#bonus-open,#next-question),#egg-options button{font-size:calc(var(--reveal-action-size) * 1.1)}
 #egg-prompt{font-size:calc(var(--egg-prompt-size) * 1.1);font-weight:700}
 
@@ -140,7 +140,7 @@
 @media(max-height:500px) and (min-width:701px){
  .is-playing .answer-choices{grid-column:2;grid-row:4}
  .answer-actions{margin-top:4px}
- #game-screen .answer-actions>button{min-height:34px;padding:4px;font-size:12px}
+ #game-screen .answer-actions>button{min-height:34px;padding:4px;font-size:13.2px}
  #reveal{--reveal-action-size:11px;--egg-prompt-size:11px}
 }
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){
@@ -201,3 +201,13 @@ body.show-gentle .is-double #ten-second-alert:not([hidden]){animation:none}
  #result-screen .result-actions>.primary,#result-screen .result-actions>.outline{font-size:13.8px}
  #rules-open{font-size:12.1px}
 }
+
+/* Requested reading sizes for the challenge and check-in controls. */
+#reveal.has-bonus-offer #next-question{font-size:calc(var(--reveal-action-size) * 1.21)}
+#attendance-dialog>.primary{font-size:15.4px}
+#attendance-dialog>p:first-of-type{font-size:16.1px}
+#board-tabs>button{font-size:13.65px}
+.arcade-playing .arcade-actions>button.arcade-confirm-answer{font-size:15.4px}
+@media(max-width:620px){#board-tabs>button{font-size:12.6px}}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing .arcade-actions>button.arcade-confirm-answer{font-size:17.6px}}
+@media(max-width:360px){#game-screen .answer-actions>button{padding-inline:8px}}
