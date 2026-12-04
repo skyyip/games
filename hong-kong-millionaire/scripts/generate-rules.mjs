@@ -29,7 +29,7 @@ const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
 const featureSelection=featureEditions.slice(1).reverse()
  .map(edition=>`edition==${edition} ? [${featurePlan(edition)}]`)
  .concat(`[${featurePlan(1)}]`).join('\n      : ');
-const source=`rules_version = '2';
+let source=`rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
   function signedPlayer() { return request.auth != null && request.auth.token.get('firebase',{}).get('sign_in_provider','custom') != 'anonymous'; }
@@ -77,8 +77,8 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
     : regularDailyQuestion(r);
   }
-  // Select historical data before resolving the question to avoid expanding the resolver once per edition.
   function featuredDailyQuestion(r) {
+   // Select historical data before resolving the question to avoid expanding the resolver once per edition.
    let edition=r.get('dailyFeatureEdition',1);
    let bank=(${featureSelection});
    return featuredQuestion(r,bank[0],bank[1],bank[2],bank[3],bank[4],bank[5]);
@@ -302,6 +302,18 @@ ${rewardRules()}
  }
 }
 `;
+// Keep the large daily-only resolver out of the scope inherited by unrelated collections.
+// These callers form a closed group: no function outside the runs match calls them.
+const dailyOnly=['featurePair','regularDailyQuestion','featuredQuestion','featuredDailyQuestion','dailyQuestion','answer','lifeline','runUpdate'];
+const dailyBodies=dailyOnly.map(name=>{
+ const pattern=new RegExp('^  function '+name+'\\([^\\n]*\\) *\\{(?:[^\\n]*\\}\\n|[\\s\\S]*?\\n  \\}\\n)','m');
+ const match=source.match(pattern);if(!match)throw Error('Missing daily-only function: '+name);
+ source=source.replace(pattern,'');
+ return match[0].trimEnd().split('\n').map(line=>'  '+line).join('\n');
+});
+const runScope='   match /runs/{day} {';
+if(!source.includes(runScope))throw Error('Missing daily run scope');
+source=source.replace(runScope,runScope+'\n'+dailyBodies.join('\n'));
 const file=new URL('../firestore.rules',import.meta.url);
 if(process.argv.includes('--check')){if(await readFile(file,'utf8')!==source)throw Error('Generated rules differ from the current bank');console.log(`Rules match ${QUESTIONS.length} regular and ${DAILY_FEATURE_QUESTIONS.length} featured questions for ${BANK_VERSION}.`);}
 else{await writeFile(file,source);console.log('Generated single-bank rules:',source.length,'characters');}
