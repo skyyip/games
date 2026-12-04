@@ -27,8 +27,8 @@ const featurePlan=(edition)=>{
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
 const featureSelection=featureEditions.slice(1).reverse()
- .map(edition=>`edition==${edition} ? featuredQuestion(r,${featurePlan(edition)})`)
- .concat(`featuredQuestion(r,${featurePlan(1)})`).join('\n      : ');
+ .map(edition=>`edition==${edition} ? [${featurePlan(edition)}]`)
+ .concat(`[${featurePlan(1)}]`).join('\n      : ');
 const source=`rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
@@ -77,11 +77,14 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
     : regularDailyQuestion(r);
   }
-  function dailyQuestion(r) {
+  // Select historical data before resolving the question to avoid expanding the resolver once per edition.
+  function featuredDailyQuestion(r) {
    let edition=r.get('dailyFeatureEdition',1);
-   return r.get('dailyFeatures',false)
-    ? (${featureSelection})
-    : regularDailyQuestion(r);
+   let bank=(${featureSelection});
+   return featuredQuestion(r,bank[0],bank[1],bank[2],bank[3],bank[4],bank[5]);
+  }
+  function dailyQuestion(r) {
+   return r.get('dailyFeatures',false)?featuredDailyQuestion(r):regularDailyQuestion(r);
   }
   function prize(n) { return n==0?0:${json(PRIZES)}[n-1]; }
   function floorPrize(n) { return n>=10?60000:n>=5?8000:0; }
