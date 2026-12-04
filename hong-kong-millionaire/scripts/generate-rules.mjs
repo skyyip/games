@@ -302,18 +302,36 @@ ${rewardRules()}
  }
 }
 `;
-// Keep the large daily-only resolver out of the scope inherited by unrelated collections.
-// These callers form a closed group: no function outside the runs match calls them.
-const dailyOnly=['featurePair','regularDailyQuestion','featuredQuestion','featuredDailyQuestion','dailyQuestion','answer','lifeline','runUpdate'];
-const dailyBodies=dailyOnly.map(name=>{
- const pattern=new RegExp('^  function '+name+'\\([^\\n]*\\) *\\{(?:[^\\n]*\\}\\n|[\\s\\S]*?\\n  \\}\\n)','m');
- const match=source.match(pattern);if(!match)throw Error('Missing daily-only function: '+name);
- source=source.replace(pattern,'');
- return match[0].trimEnd().split('\n').map(line=>'  '+line).join('\n');
-});
-const runScope='   match /runs/{day} {';
-if(!source.includes(runScope))throw Error('Missing daily run scope');
-source=source.replace(runScope,runScope+'\n'+dailyBodies.join('\n'));
+// Keep collection-only helpers out of scopes inherited by unrelated collections.
+// Each group is closed over its callers; shared helpers remain at the document root.
+const collectionHelpers={
+ "/hkm_players/{uid}":["attendanceStreak","checkInCredit","checkInProfile","extraRewards","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
+ "/attendance/{day}":["checkInReceipt"],
+ "/runs/{day}":["advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/hkm_results/{id}":["lifeLeft","resultValid"],
+ "/hkm_rankings/{uid}":["rankValid"],
+ "/hkm_seasons/{id}":["seasonValid"],
+ "/hkm_market_listings/{id}":["mkListingCreate","mkListingUpdate","mkPrice"],
+ "/hkm_market_trades/{id}":["mkTradeCreate"],
+ "/hkm_wallets/{uid}":["cpAnswerWallet","cpWallet","mkReceipt","mkReceiptLink","mkSale","mkWalletBuy","mkWalletCancel","mkWalletList","rsPath","rwActivePath","rwAvailable","rwBuy","rwChanged","rwCreate","rwDraw","rwDrawMix","rwDrawSlot","rwLegend","rwReceipt","rwReceiptPath","rwRetire","rwRetryPrice","rwRoomCredit","rwRoomDebit","rwSettle","rwShop","rwStart","rwSupportGift","rwUpdate","rwWeekendPrice"],
+ "/chopAnswerReceipts/{id}":["cpAnswerReceiptCreate"],
+ "/checkpointReceipts/{id}":["cpBun","cpEvent","cpEvidence","cpFish","cpReceiptCreate","cpScale","cpTram","cpWaveTwo"],
+ "/marketReceipts/{id}":["mkReceiptCreate"],
+ "/hkm_rooms/{id}":["rrAll","rrBeats","rrCreate","rrDebit","rrEmpty","rrJoin","rrNone","rrPayment","rrReport","rrUpdate","rrWinner"],
+};
+for(const [scope,names] of Object.entries(collectionHelpers)){
+ const bodies=names.map(name=>{
+  const pattern=new RegExp('^  function '+name+'\\([^\\n]*\\) *\\{(?:[^\\n]*\\}\\n|[\\s\\S]*?\\n  \\}\\n)','m');
+  const match=source.match(pattern);if(!match)throw Error('Missing collection-only function: '+name);
+  source=source.replace(pattern,'');return match[0].trimEnd();
+ });
+ const escaped=scope.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const matches=[...source.matchAll(new RegExp('^([ \\t]*)match '+escaped+' *\\{','gm'))];
+ if(matches.length!==1)throw Error('Expected one collection scope: '+scope);
+ const match=matches[0],at=match.index+match[0].length,indent=match[1]+' ';
+ const localized=bodies.map(body=>body.split('\n').map(line=>indent+line.slice(2)).join('\n')).join('\n');
+ source=source.slice(0,at)+'\n'+localized+'\n'+source.slice(at);
+}
 const file=new URL('../firestore.rules',import.meta.url);
 if(process.argv.includes('--check')){if(await readFile(file,'utf8')!==source)throw Error('Generated rules differ from the current bank');console.log(`Rules match ${QUESTIONS.length} regular and ${DAILY_FEATURE_QUESTIONS.length} featured questions for ${BANK_VERSION}.`);}
 else{await writeFile(file,source);console.log('Generated single-bank rules:',source.length,'characters');}
