@@ -1,6 +1,6 @@
 {
-  "version": "8826488a7c16c2c0",
-  "builtAt": 1796397276762,
+  "version": "6e0bfcf8e8f13eb7",
+  "builtAt": 1796399354880,
   "assets": {
     "beat-bad-luck/assets/icons/website-logo-180.png": "assets/website-logo-180-81135a437255.png",
     "beat-bad-luck/assets/icons/website-logo-192.png": "assets/website-logo-192-509952c410ca.png",
@@ -1754,7 +1754,7 @@
     "you-really-get-them/src/app.js": "built/app-23J2BRU4.js",
     "your-dream-career/src/app.js": "built/app-FTR4W5KN.js",
     "grid-rush/src/pwa.js": "built/pwa-53JDBOEY.js",
-    "hong-kong-millionaire/src/app.js": "built/app-6IA5DKKP.js",
+    "hong-kong-millionaire/src/app.js": "built/app-RZCP6COR.js",
     "grid-rush/src/landing.js": "built/landing-ELPNZG2H.js",
     "just-a-sec/src/app.js": "built/app-7Z7DOPUM.js",
     "line-up/src/app.js": "built/app-P6VI3CHR.js",
@@ -1786,7 +1786,7 @@
     "stone-skip/styles.css": "built/styles-TBA3T5NJ.css",
     "you-really-get-them/styles.css": "built/styles-RMFB67H2.css",
     "your-dream-career/styles.css": "built/styles-EPARVTUD.css",
-    "hong-kong-millionaire/mobile.css": "built/mobile-LUIU755R.css",
+    "hong-kong-millionaire/mobile.css": "built/mobile-XJ22UY4T.css",
     "hong-kong-millionaire/checkpoint-games.css": "built/checkpoint-games-D7R5MMVQ.css",
     "just-a-sec/styles.css": "built/styles-3Z46GVM2.css",
     "line-up/styles.css": "built/styles-FXI5OTQN.css",
