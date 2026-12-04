@@ -8,7 +8,7 @@ const answer = (run, at=now) => act(run,{type:'answer',choice:questionFor(run).a
 const next = (run, at=now) => act(run,{type:'next'},at);
 
 function reachCheckpoint(count) {
-  let run = newRun(hkDay(now),now);
+  let run = {...newRun(hkDay(now),now),checkpointEdition:1};
   for (let i = 1; i <= count; i++) {
     run = answer(run);
     if (i !== count) run = next(run);

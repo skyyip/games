@@ -1,5 +1,7 @@
-import {offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, STREET_MS, STREET_WIN} from './checkpoint-bonus.js';
+import {checkpointBonus, checkpointSeed, offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, LEMON_RULES, STREET_MS, STREET_WIN} from './checkpoint-bonus.js';
+import {createCheckpointClock} from './checkpoint-clock.js';
 import {installLemonAnimation} from './lemon-animation.js';
+import {checkpointEvaluation, checkpointDuration} from './checkpoint-games.js';
 
 export const cardSets = [
   {"prompt": "揀出 4 個屬中西區嘅街道；另外兩個名稱雖然存在，但唔屬於指定分類。", "cards": ["皇后大道中", "德輔道中", "干諾道中", "些利街", "軒尼詩道", "彌敦道"]},
@@ -52,149 +54,184 @@ export const cardSets = [
   {prompt:'揀出 4 個香港現有的港鐵站名。', cards:['坑口','寶琳','康城','調景嶺','康城北','寶景嶺']}
 ];
 
+export const CHECKPOINT_LABELS = {lemon:'極速篤檸檬',street:'真假街牌大搜查',bun:'長洲「極速搶包山」',tram:'電車「極速撥道岔」',fish:'街頭「極速篤魚蛋」',scale:'懷舊「磅重機停針」'};
 const games = {
-  lemon: {
-    title:'極速篤檸檬', duration:LEMON_MS,
-    intro:`${LEMON_MS / 1000} 秒內篤 ${LEMON_TARGET} 下贏 +5 秒，篤 ${LEMON_TOP_TARGET} 下贏 +10 秒。可在第 6 至 15 題選一題使用。`
-  },
-  street: {
-    title:'真假街牌大搜查', duration:STREET_MS,
-    intro:`${STREET_MS / 1000} 秒內揀齊 4 張真貨，贏取一次「刪一個錯項」。第 11 至 15 題可用，與 50:50 每題只可二揀一。`
-  }
+  lemon:{duration:LEMON_MS,intro:`${LEMON_MS/1000} 秒內篤 ${LEMON_TARGET} 下贏 +5 秒，篤 ${LEMON_TOP_TARGET} 下贏 +10 秒。第 6 至 15 題可用一次。`},
+  street:{duration:STREET_MS,intro:'10 秒內揀齊 4 張真貨，贏一次「刪一個錯項」。第 11 至 15 題可用，與 50:50 每題二揀一。'},
+  bun:{duration:10000,intro:'10 秒內按「爬高」或空白鍵；左右方向鍵、滑動或跑道掣閃避。每秒最多 10 步。障礙會預警，撞中跌 4 格及停 1 秒。每 10 格得 1／3／9 分，重複三組，最多 39 分。每分 $200；27 分解鎖「長洲平安包」頭像框。此為遊戲計分。'},
+  tram:{duration:10000,intro:'10 秒內轉轍三次，按終點掣或左右方向鍵選路。每班車出發前有 3 秒看清楚目的地。全中贏 $8,000，並補回一個已用經典錦囊（每局最多一次；沒有可補錦囊則只獲現金）。'},
+  fish:{duration:10000,intro:'10 秒內夾中 12 粒浮起魚蛋。按魚蛋，或用數字鍵 1 至 6 選格；辣椒和八角會停手 1 秒。成功贏 $8,000，並自動為緊接下一題加 8 秒。'},
+  scale:{duration:6000,intro:'6 秒內按「停針」、空白鍵或 Enter 一次。指針落在目標 ±12° 範圍便贏 $8,000，並補回一個已用經典錦囊（每局最多一次；沒有可補錦囊則只獲現金）。只有一次停針機會。'}
 };
-
-export function installCheckpointBonus({getRun, perform, announce}) {
+const newGame = kind => ['bun','tram','fish','scale'].includes(kind);
+const scoreKey = kind => kind === 'lemon' ? 'lemonTaps' : kind === 'street' ? 'streetSelection' : `${kind}Score`;
+export function installCheckpointBonus({getRun, perform, announce, advance = () => perform({type:'next'}), syncClock = async () => Date.now()}) {
   const $ = id => document.getElementById(id);
-  const dialog = $('bonus-dialog');
-  const start = $('bonus-start');
-  const skip = $('bonus-skip');
-  const play = $('bonus-play');
-  const cards = $('bonus-cards');
-  const tea = $('bonus-tea');
-  const lemonAnimation = installLemonAnimation(tea);
-  const submit = $('bonus-submit');
-  const progress = $('bonus-progress');
-  const meter = $('bonus-meter');
-  const result = $('bonus-result');
-  meter.max = LEMON_TOP_TARGET;
-  let attempt = null;
-
-  const sameQuestion = (a, run) => run?.phase === 'reveal' && run.day === a.day && run.uid === a.uid && run.index === a.index;
-  const inTime = () => attempt?.phase === 'playing' && performance.now() < attempt.deadline;
-
-  function showIntro() {
-    const run = getRun();
-    const kind = offerBonus(run);
-    if (!kind) return;
-    attempt = {kind, day:run.day, uid:run.uid, index:run.index, phase:'intro', taps:0, selected:new Set()};
-    $('bonus-title').textContent = games[kind].title;
-    $('bonus-intro').textContent = games[kind].intro;
-    play.hidden = result.hidden = true;
-    start.hidden = skip.hidden = false;
-    start.disabled = skip.disabled = false;
+  const dialog=$('bonus-dialog'),start=$('bonus-start'),skip=$('bonus-skip'),play=$('bonus-play'),cards=$('bonus-cards'),tea=$('bonus-tea'),submit=$('bonus-submit'),progress=$('bonus-progress'),meter=$('bonus-meter'),result=$('bonus-result');
+  const lemonAnimation=installLemonAnimation(tea);
+  const stage=document.createElement('div');stage.id='checkpoint-game';stage.hidden=true;stage.tabIndex=0;play.insertBefore(stage,progress);
+  meter.max=LEMON_TOP_TARGET;
+  let attempt=null,frame=0,lastDraw=0,suppressSwipeClick=null;
+  const sameQuestion=(a,run)=>run?.phase==='reveal'&&run.day===a.day&&run.uid===a.uid&&run.index===a.index;
+  const elapsed=()=>Math.max(0,(attempt.now?.()??attempt.startedAt)-attempt.startedAt);
+  const duration=()=>attempt.kind==='lemon'?attempt.lemonRules.duration:games[attempt.kind].duration;
+  const inTime=()=>attempt?.phase==='playing'&&elapsed()<duration();
+  const receiptKey=a=>`hkm-checkpoint:${a.uid}:${a.day}:${a.index}:${a.kind}:${a.startedAt}`;
+  function save(){try{localStorage.setItem(receiptKey(attempt),JSON.stringify({events:attempt.events,taps:attempt.taps,selected:[...attempt.selected]}));}catch{}}
+  function load(){try{const saved=JSON.parse(localStorage.getItem(receiptKey(attempt)));if(saved){attempt.events=Array.isArray(saved.events)?saved.events:[];attempt.taps=Number.isInteger(saved.taps)?Math.max(0,Math.min(attempt.lemonRules.top,saved.taps)):0;attempt.selected=new Set(Array.isArray(saved.selected)?saved.selected.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,4):[]);}}catch{}}
+  function showIntro(){
+    const run=getRun(),kind=offerBonus(run)??checkpointBonus(run);
+    if(!kind||run[scoreKey(kind)]!=null)return;
+    const lemonVersion=run.lemonTargetVersion??(run.lemonStartedAt!=null?1:LEMON_TARGET_VERSION);
+    attempt={kind,day:run.day,uid:run.uid,index:run.index,seed:checkpointSeed(run),phase:'intro',events:[],taps:0,selected:new Set(),lemonVersion,lemonRules:LEMON_RULES[lemonVersion]};
+    $('bonus-title').textContent=CHECKPOINT_LABELS[kind];
+    const target=kind==='scale'?` 目標：${checkpointEvaluation(kind,attempt.seed,[],0).targetAngle}°（容許 ±12°）。`:'';
+    $('bonus-intro').textContent=(kind==='lemon'?`${attempt.lemonRules.duration/1000} 秒內篤 ${attempt.lemonRules.target} 下贏 +5 秒，篤 ${attempt.lemonRules.top} 下贏 +10 秒。第 6 至 15 題可用一次。`:games[kind].intro)+target;
+    play.hidden=result.hidden=true;start.hidden=skip.hidden=false;start.disabled=skip.disabled=false;start.textContent='開始';skip.textContent='跳過，繼續答題';
     dialog.showModal();
-  }
-
-  function updateLemon() {
-    const {taps} = attempt;
-    progress.textContent = `${taps} 下 · 目標 ${LEMON_TARGET} ／ ${LEMON_TOP_TARGET}`;
-    meter.value = taps;
-    tea.dataset.reward = String(lemonExtraMs(taps, LEMON_TARGET_VERSION));
-  }
-
-  function renderCards() {
-    const set = cardSets[attempt.day % cardSets.length];
-    $('bonus-card-prompt').textContent = set.prompt;
-    const order = set.cards.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i],order[j]] = [order[j],order[i]];
+    if(kind==='scale'){
+      play.hidden=false;tea.hidden=meter.hidden=$('bonus-street').hidden=true;stage.hidden=false;buildStage();
+      stage.querySelector('button').disabled=true;$('bonus-clock').textContent='—';progress.textContent='綠色扇形為可接受範圍；按開始後才計時。';
     }
-    cards.replaceChildren(...order.map(i => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = set.cards[i];
-      button.setAttribute('aria-pressed','false');
-      button.onclick = () => {
-        if (!inTime()) return;
-        const {selected} = attempt;
-        if (selected.has(i)) selected.delete(i);
-        else if (selected.size < 4) selected.add(i);
-        button.setAttribute('aria-pressed',String(selected.has(i)));
-        progress.textContent = `已揀 ${selected.size} ／ 4`;
-        submit.disabled = selected.size !== 4;
-      };
-      return button;
-    }));
-    progress.textContent = '已揀 0 ／ 4';
-    submit.disabled = true;
+    if(run[`${kind}StartedAt`]!=null)void beginTimed(attempt,run);
   }
-
-  function finish() {
-    const a = attempt;
-    if (a?.phase !== 'playing') return;
-    a.phase = 'result';
-    lemonAnimation.stop();
-    const lemon = a.kind === 'lemon';
-    const score = lemon ? a.taps : [...a.selected].reduce((mask, i) => mask | (1 << i), 0);
-    const seconds = lemonExtraMs(a.taps, LEMON_TARGET_VERSION) / 1000;
-    const message = lemon
-      ? `篤咗 ${score} 下。${seconds ? `贏到 +${seconds} 秒！` : '今關未達標。'}`
-      : score === STREET_WIN ? '4 張真貨全部揀啱！贏到一次「刪一個錯項」。' : '今關未揀齊 4 張真貨。';
-    play.hidden = true;
-    result.textContent = message;
-    result.hidden = false;
-    result.focus();
-    announce(message);
-    void perform({type:'bonus-finish',kind:a.kind,score});
-    setTimeout(() => { if (attempt === a) dialog.close(); },2000);
+  function updateLemon(){meter.max=attempt.lemonRules.top;progress.textContent=`${attempt.taps} 下 · 目標 ${attempt.lemonRules.target} ／ ${attempt.lemonRules.top}`;meter.value=attempt.taps;tea.dataset.reward=String(lemonExtraMs(attempt.taps,attempt.lemonVersion));}
+  function renderCards(){
+    const set=cardSets[attempt.day%cardSets.length];$('bonus-card-prompt').textContent=set.prompt;
+    // Stable order on a resumed attempt, independent of the browser's RNG.
+    const order=set.cards.map((_,i)=>i).sort((a,b)=>((a*17+attempt.seed)%31)-((b*17+attempt.seed)%31));
+    cards.replaceChildren(...order.map(i=>{const button=document.createElement('button');button.type='button';button.textContent=set.cards[i];button.setAttribute('aria-pressed',String(attempt.selected.has(i)));button.onclick=()=>{if(!inTime())return;const selected=attempt.selected;if(selected.has(i))selected.delete(i);else if(selected.size<4)selected.add(i);button.setAttribute('aria-pressed',String(selected.has(i)));progress.textContent=`已揀 ${selected.size} ／ 4`;submit.disabled=selected.size!==4;save();};return button;}));
+    progress.textContent=`已揀 ${attempt.selected.size} ／ 4`;submit.disabled=attempt.selected.size!==4;
   }
-
-  function tick() {
-    if (!attempt || !dialog.open) return;
-    if (!sameQuestion(attempt,getRun())) { dialog.close(); return; }
-    const now = performance.now();
-    if (attempt.phase === 'playing') {
-      const seconds = Math.max(0,Math.ceil((attempt.deadline - now) / 1000));
-      if ($('bonus-clock').textContent !== String(seconds)) $('bonus-clock').textContent = seconds;
-      if (!seconds) finish();
+  function record(type,payload={}){
+    const a=attempt;if(a?.phase!=='playing')return;const t=Math.floor(elapsed());if(t>=duration())return;const previous=a.events.at(-1);
+    if(type==='climb'&&a.events.filter(e=>e.type==='climb').at(-1)?.t>t-100)return;
+    if((type==='lane'||type==='switch')&&previous?.type===type&&previous.lane===payload.lane)return;
+    const limit={bun:256,tram:32,fish:32,scale:1}[a.kind];if(a.events.length>=limit)return;
+    a.events.push({t,type,...payload});save();draw();
+    if(a.kind==='scale')void finish();
+  }
+  function bindActivation(node,activate){
+    let down=null;
+    node.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')down={id:e.pointerId,x:e.clientX,y:e.clientY};});
+    node.addEventListener('pointercancel',()=>{down=null;});
+    node.addEventListener('pointerup',e=>{if(down?.id!==e.pointerId)return;const tap=Math.hypot(e.clientX-down.x,e.clientY-down.y)<12;down=null;if(tap){activate();suppressSwipeClick=e.pointerId;}});
+    node.onclick=activate;
+  }
+  const button=(label,action,payload={})=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.checkpointAction=action;for(const[k,v]of Object.entries(payload))b.dataset[k]=v;bindActivation(b,()=>record(action,payload));return b;};
+  function buildStage(){
+    const kind=attempt.kind;stage.replaceChildren();stage.dataset.checkpointKind=kind;stage.setAttribute('aria-label',CHECKPOINT_LABELS[kind]);
+    if(kind==='bun'){
+      const tower=document.createElement('div');tower.className='checkpoint-tower';tower.setAttribute('aria-hidden','true');
+      tower.innerHTML=`<div class="checkpoint-bun-wall">${Array.from({length:54},()=>'<i>平安</i>').join('')}</div><div class="checkpoint-lane-labels"><span>左道</span><span>中道</span><span>右道</span></div><b class="checkpoint-climber"><svg viewBox="0 0 40 56"><path d="M11 26L2 15M29 26L38 15M16 40L10 54M24 40L30 54" fill="none" stroke="#343b36" stroke-width="6" stroke-linecap="round"/><path d="M12 22Q20 17 28 22L29 40H11Z" fill="#bb392b" stroke="#512d26" stroke-width="2"/><circle cx="20" cy="11" r="9" fill="#efbd80" stroke="#512d26" stroke-width="2"/><path d="M11 10Q15-3 28 6" fill="#273d34"/><path d="M16 13H18M23 13H25" stroke="#512d26" stroke-width="2"/></svg></b><i class="checkpoint-obstacle"><svg viewBox="0 0 70 30"><path d="M5 8L64 22M7 22L61 7" stroke="#375b32" stroke-width="8" stroke-linecap="round"/><path d="M20 10L17 20M46 9L49 22" stroke="#b8cb7a" stroke-width="3"/></svg><small>竹枝 ↓</small></i>`;stage.append(tower);
+      bindActivation(tower,()=>record('climb'));
+      const lanes=document.createElement('div');lanes.className='checkpoint-controls';for(let lane=0;lane<3;lane++)lanes.append(button(['← 左道','中道','右道 →'][lane],'lane',{lane}));stage.append(lanes,button('爬高 ↑（空白鍵）','climb'));
+    }else if(kind==='tram'){
+      const route=document.createElement('p');route.className='checkpoint-route';route.setAttribute('aria-live','polite');stage.append(route);
+      const tracks=document.createElement('div');tracks.className='checkpoint-tracks';tracks.setAttribute('aria-hidden','true');
+      tracks.innerHTML='<svg viewBox="0 0 320 150"><rect width="320" height="150" rx="12" fill="#dfd8bd"/><path d="M144 150V88L37 8M176 150V88L283 8M151 150V84L42 2M169 150V84L278 2" fill="none" stroke="#43534c" stroke-width="3"/><path d="M160 84L119 51M160 84L201 51" class="checkpoint-switch-rail" fill="none" stroke="#b73c2c" stroke-width="5"/><g class="checkpoint-tram-car"><path d="M-19-27H19L22 24H-22Z" fill="#397951" stroke="#273c31" stroke-width="2"/><path d="M-18-27H18V-35H-18Z" fill="#e8d9aa" stroke="#273c31" stroke-width="2"/><path d="M-13-20H-3V-6H-13ZM3-20H13V-6H3ZM-13 2H-3V15H-13ZM3 2H13V15H3Z" fill="#e9f0de" stroke="#273c31"/><path d="M-23-1H23" stroke="#eacb78" stroke-width="4"/><circle cx="-13" cy="25" r="4" fill="#24372c"/><circle cx="13" cy="25" r="4" fill="#24372c"/><text x="0" y="-27" text-anchor="middle" font-size="7" fill="#2b3f32">叮叮</text></g><text x="8" y="18" font-size="12" fill="#263e33">西環 ↖</text><text x="248" y="18" font-size="12" fill="#263e33">↗ 筲箕灣</text></svg>';stage.append(tracks);
+      const controls=document.createElement('div');controls.className='checkpoint-controls';controls.append(button('← 西環','switch',{lane:0}),button('筲箕灣 →','switch',{lane:1}));stage.append(controls);
+    }else if(kind==='fish'){
+      const rack=document.createElement('div');rack.className='checkpoint-skewer';rack.setAttribute('aria-hidden','true');stage.append(rack);
+      const grid=document.createElement('div');grid.className='checkpoint-fish-grid';for(let slot=0;slot<6;slot++){const b=document.createElement('button');b.type='button';b.dataset.checkpointAction='pick';b.dataset.slot=slot;b.innerHTML=`<kbd>${slot+1}</kbd><span class="checkpoint-ingredient" aria-hidden="true"></span><small></small>`;bindActivation(b,()=>{if(!b.disabled&&b.dataset.id!=='')record('pick',{id:Number(b.dataset.id)});});grid.append(b);}stage.append(grid);
+    }else{
+      const target=checkpointEvaluation(kind,attempt.seed,[],0).targetAngle;
+      const point=angle=>[100+76*Math.sin(angle*Math.PI/180),110-76*Math.cos(angle*Math.PI/180)];
+      const a=point(target-12),b=point(target+12);
+      const ticks=Array.from({length:19},(_,i)=>{const angle=(i*10-90)*Math.PI/180;return `<path d="M${100+69*Math.sin(angle)} ${110-69*Math.cos(angle)}L${100+76*Math.sin(angle)} ${110-76*Math.cos(angle)}" stroke="currentColor" stroke-width="${i%3===0?2:1}"/>`;}).join('');
+      stage.innerHTML=`<div class="checkpoint-scale-case"><strong>健康磅重 · 香港製造</strong><svg class="checkpoint-scale" viewBox="0 0 200 130" role="img" aria-label="目標 ${target} 度，容許正負 12 度"><path d="M24 110 A76 76 0 0 1 176 110" fill="none" stroke="currentColor" stroke-width="3"/><path class="checkpoint-sector" d="M100 110 L${a.join(' ')} A76 76 0 0 1 ${b.join(' ')} Z"/>${ticks}<text x="12" y="125">−90°</text><text x="85" y="25">0°</text><text x="157" y="125">90°</text><text x="83" y="91">公斤</text><path class="checkpoint-needle" d="M100 110 V34" transform="rotate(-90 100 110)"/><circle cx="100" cy="110" r="5"/></svg><span class="checkpoint-scale-slot">▰　 投幣後送好運卡　 ▰</span></div>`;
+      stage.append(button('停針（空白鍵／Enter）','stop'));
     }
   }
-
-  $('bonus-open').onclick = showIntro;
-  skip.onclick = () => { dialog.close(); void perform({type:'next'}); };
-  start.onclick = async () => {
-    const a = attempt;
-    start.disabled = skip.disabled = true;
-    a.phase = 'starting';
-    const next = await perform({type:'bonus-start',kind:a.kind});
-    if (attempt !== a || !dialog.open) return;
-    if (!sameQuestion(a,next) || next[`${a.kind}StartedAt`] == null) { dialog.close(); return; }
-    const lemon = a.kind === 'lemon';
-    start.hidden = skip.hidden = true;
-    play.hidden = false;
-    tea.hidden = meter.hidden = !lemon;
-    $('bonus-street').hidden = lemon;
-    if (lemon) { lemonAnimation.reset(); updateLemon(); }
-    else renderCards();
-    a.phase = 'playing';
-    a.deadline = performance.now() + games[a.kind].duration;
-    setTimeout(() => { if (attempt === a) tick(); },games[a.kind].duration);
-    tick();
-    (lemon ? tea : cards.firstElementChild).focus();
-  };
-  tea.onclick = () => {
-    if (!inTime()) return;
-    if (attempt.taps < LEMON_TOP_TARGET) { attempt.taps++; updateLemon(); }
-    lemonAnimation.tap(attempt.taps);
-  };
-  tea.onkeydown = event => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault(); };
-  submit.onclick = () => { if (inTime() && attempt.selected.size === 4) finish(); };
-  dialog.oncancel = event => { if (attempt?.phase !== 'intro') event.preventDefault(); };
-  dialog.onclose = () => {
-    lemonAnimation.stop();
-    attempt = null;
-    if ($('bonus-open').hidden && !$('next-question').hidden && !$('next-question').disabled) $('next-question').focus();
-  };
-  return {tick, close:() => { if (dialog.open) dialog.close(); }};
+  function draw(){
+    if(!attempt||!newGame(attempt.kind))return;
+    const s=checkpointEvaluation(attempt.kind,attempt.seed,attempt.events,elapsed());attempt.state=s;
+    if(attempt.kind==='bun'){
+      progress.textContent=`${s.score}／39 分 · 高度 ${s.height}／90${s.locked?' · 撞中！停手 1 秒':s.warning?' · 障礙將至，請轉跑道！':''}`;
+      stage.querySelector('.checkpoint-climber').style.setProperty('--lane',s.lane);stage.querySelector('.checkpoint-climber').style.setProperty('--height',s.height);
+      stage.querySelector('.checkpoint-tower').classList.toggle('is-hit',s.locked);
+      stage.querySelector('.checkpoint-bun-wall').style.transform=`translateY(${s.height*.45}px)`;
+      const warning=stage.querySelector('.checkpoint-obstacle');warning.hidden=!s.warning;if(s.warning){warning.style.setProperty('--lane',s.warning.lane);warning.style.top=`${18+(1-(s.warning.at-s.elapsed)/750)*85}px`;}
+      for(const b of stage.querySelectorAll('[data-lane]'))b.setAttribute('aria-pressed',String(Number(b.dataset.lane)===s.lane));
+    }else if(attempt.kind==='tram'){
+      const text=s.next?`第 ${s.departed+1} 班：${s.next.lane===0?'← 西環':'筲箕灣 →'} · ${Math.ceil((s.next.at-s.elapsed)/1000)} 秒後出發`:'三班車已出發';
+      const route=stage.querySelector('.checkpoint-route');if(route.textContent!==text)route.textContent=text;
+      const last=s.departures.filter(d=>d.at<=s.elapsed).at(-1),departing=last&&s.elapsed-last.at<550;
+      const fraction=departing?(s.elapsed-last.at)/550:Math.min(1,(s.elapsed-(last?.at??0))/2450);
+      const departedLane=last?attempt.events.filter(e=>e.t<last.at).at(-1)?.lane??0:s.lane;
+      const x=departing?160+(departedLane===0?-105:105)*fraction:160,y=departing?84-60*fraction:142-58*fraction;
+      stage.querySelector('.checkpoint-tram-car').setAttribute('transform',`translate(${x} ${y}) scale(.7)`);
+      stage.querySelector('.checkpoint-switch-rail').setAttribute('d',s.lane===0?'M160 84L119 51':'M160 84L201 51');
+      for(const b of stage.querySelectorAll('[data-lane]'))b.setAttribute('aria-pressed',String(Number(b.dataset.lane)===s.lane));progress.textContent=`已出發 ${s.departed}／3 · 正確 ${s.score}／3`;
+    }else if(attempt.kind==='fish'){
+      const rack=stage.querySelector('.checkpoint-skewer');if(rack.dataset.score!==String(s.score)){rack.dataset.score=s.score;rack.innerHTML=Array.from({length:Math.min(6,s.score)},()=>'<i></i>').join('');}
+      for(const b of stage.querySelectorAll('[data-slot]')){
+        const item=s.visible.find(f=>f.slot===Number(b.dataset.slot)),id=item?String(item.id):'';
+        b.disabled=!item||s.locked;b.setAttribute('aria-label',`${Number(b.dataset.slot)+1} 號格：${item?(item.hazard?(item.id%2?'八角，避開':'辣椒，避開'):'魚蛋，按此夾起'):'等魚蛋浮起'}`);
+        if(b.dataset.id!==id){
+          b.dataset.id=id;b.querySelector('small').textContent=item?(item.hazard?(item.id%2?'八角 ✕':'辣椒 ✕'):'魚蛋'):'等浮起';
+          b.querySelector('.checkpoint-ingredient').innerHTML=!item?'':item.hazard?(item.id%2?'<svg viewBox="0 0 60 60"><path d="M30 5L35 21L49 11L42 27L58 31L42 36L48 52L33 42L27 58L23 41L7 49L17 34L2 28L20 24L13 8L27 19Z" fill="#70402a" stroke="#472c21" stroke-width="2"/><circle cx="30" cy="30" r="7" fill="#b78b55"/></svg>':'<svg viewBox="0 0 60 60"><path d="M39 16Q55 40 10 52Q30 34 27 18Z" fill="#b73b27" stroke="#713321" stroke-width="2"/><path d="M28 19Q37 7 46 8L40 21" fill="#4c7736"/><path d="M35 24Q38 32 25 42" fill="none" stroke="#ed8a50" stroke-width="3"/></svg>'):'<svg viewBox="0 0 60 60"><circle cx="30" cy="32" r="23" fill="#f7d17e" stroke="#ad6f25" stroke-width="2"/><ellipse cx="23" cy="23" rx="9" ry="6" fill="#fff0b4"/><path d="M16 42Q30 51 45 37" fill="none" stroke="#d29740" stroke-width="3"/></svg>';
+        }
+        b.dataset.hazard=String(!!item?.hazard);
+      }
+      progress.textContent=`魚蛋 ${s.score}／12${s.locked?' · 夾中香料，停手 1 秒':''}`;
+    }else{stage.querySelector('.checkpoint-needle').setAttribute('transform',`rotate(${s.angle} 100 110)`);progress.textContent=`目標 ${s.targetAngle}° ±12° · 指針 ${Math.round(s.angle)}°`;}
+  }
+  function animate(now){frame=0;if(attempt?.phase!=='playing'||!newGame(attempt.kind))return;if(now-lastDraw>=50){lastDraw=now;tick();}if(attempt?.phase==='playing')frame=requestAnimationFrame(animate);}
+  function begin(){
+    const a=attempt;a.phase='playing';start.hidden=skip.hidden=true;play.hidden=false;result.hidden=true;
+    const lemon=a.kind==='lemon';tea.hidden=meter.hidden=!lemon;$('bonus-street').hidden=a.kind!=='street';stage.hidden=!newGame(a.kind);
+    if(lemon){lemonAnimation.reset();updateLemon();}else if(a.kind==='street')renderCards();else{buildStage();draw();frame=requestAnimationFrame(animate);}
+    tick();if(a.phase==='playing')(newGame(a.kind)?stage:lemon?tea:cards.firstElementChild).focus();
+    setTimeout(()=>{if(attempt===a)tick();},Math.max(0,duration()-elapsed())+1);
+  }
+  function summary(a,score){
+    if(a.kind==='lemon'){const seconds=lemonExtraMs(score,a.lemonVersion)/1000;return `篤咗 ${score} 下。${seconds?`獎勵 +${seconds} 秒。`:'今關未達標。'}`;}
+    if(a.kind==='street')return score===STREET_WIN?'4 張真貨全部揀啱。獎勵一次「刪一個錯項」。':'今關未揀齊 4 張真貨。';
+    const target={tram:3,fish:12,scale:1}[a.kind],cash=a.kind==='bun'?score*200:score===target?8000:0;
+    return (a.kind==='bun'?`得 ${score}／39 分。`:a.kind==='tram'?`正確 ${score}／3 班。`:a.kind==='fish'?`夾中 ${score}／12 粒。`:score?'停針命中目標。':'停針未命中目標。')+` 本關現金 $${cash.toLocaleString('en-US')}。`;
+  }
+  async function finish(){
+    const a=attempt;if(a?.phase!=='playing')return;a.phase='result';a.restoredBefore=getRun()?.checkpointRestoredLife;cancelAnimationFrame(frame);lemonAnimation.stop();
+    const score=newGame(a.kind)?checkpointEvaluation(a.kind,a.seed,a.events,elapsed()).score:a.kind==='lemon'?a.taps:[...a.selected].reduce((mask,i)=>mask|(1<<i),0);
+    const message=summary(a,score);play.hidden=true;result.textContent=message+' 正在同步獎勵，尚未入賬。';result.hidden=false;result.focus();announce(result.textContent);save();
+    const next=await perform({type:'bonus-finish',kind:a.kind,score,...(newGame(a.kind)?{events:a.events.map(e=>({...e}))}:{})});
+    if(attempt!==a)return;
+    const confirmed=sameQuestion(a,next)&&next[scoreKey(a.kind)]===score;
+    a.confirmed=confirmed;result.textContent=message+(confirmed?' 已核對及記錄。':' 等待同步；獎勵尚未確認，請使用主畫面的重新連接核對。');
+    if(confirmed&&a.kind==='bun'&&score>=27)result.textContent+=' 已解鎖「長洲平安包」頭像框。';
+    if(confirmed&&a.kind==='fish'&&score===12)result.textContent+=' 緊接下一題自動加 8 秒。';
+    if(confirmed&&['tram','scale'].includes(a.kind)&&score==={tram:3,scale:1}[a.kind])result.textContent+=next.checkpointRestoredLife&&!a.restoredBefore?` 已補回「${{halfFor:'50:50',phoneFor:'打畀地膽',audienceFor:'問下觀眾'}[next.checkpointRestoredLife]}」。`:' 沒有可補回的錦囊；本局最多補回一次。';
+    if(confirmed&&a.kind==='scale'&&score===1){const card=document.createElement('span');card.className='checkpoint-luck-card';card.textContent='港式好運卡 · 今日順風順水';result.append(card);}
+    announce(result.textContent);skip.hidden=false;skip.disabled=false;skip.textContent=confirmed?'完成，返回答題':'關閉，稍後核對';
+    if(confirmed)try{localStorage.removeItem(receiptKey(a));}catch{}
+  }
+  function tick(){
+    if(!attempt||!dialog.open)return;
+    if(!sameQuestion(attempt,getRun())){dialog.close();return;}
+    if(attempt.phase==='result'&&!attempt.confirmed&&getRun()?.[scoreKey(attempt.kind)]!=null){result.textContent=summary(attempt,getRun()[scoreKey(attempt.kind)])+' 已核對及記錄。';attempt.confirmed=true;skip.hidden=false;skip.disabled=false;skip.textContent='完成，返回答題';}
+    if(attempt.phase==='playing'){$('bonus-clock').textContent=String(Math.max(0,Math.ceil((duration()-elapsed())/1000)));draw();if(elapsed()>=duration())void finish();}
+  }
+  $('bonus-open').onclick=showIntro;
+  skip.onclick=()=>{const intro=attempt?.phase==='intro';dialog.close();if(intro)void advance();};
+  async function beginTimed(a,next){
+    a.phase='calibrating';start.disabled=skip.disabled=true;
+    try{const serverAt=await syncClock(next.day);if(attempt!==a||!dialog.open)return;a.now=createCheckpointClock(serverAt);a.startedAt=next[`${a.kind}StartedAt`];if(a.kind==='lemon'){a.lemonVersion=next.lemonTargetVersion??1;a.lemonRules=LEMON_RULES[a.lemonVersion];}load();save();begin();}
+    catch{if(attempt!==a)return;a.phase='clock-error';play.hidden=true;result.hidden=false;result.textContent='暫時未能核對計時，請重新連接後再試。';start.hidden=false;start.disabled=false;start.textContent='重新核對時間';skip.hidden=false;skip.disabled=false;skip.textContent='關閉，稍後再試';}
+  }
+  start.onclick=async()=>{const a=attempt;if(a?.phase==='clock-error'){void beginTimed(a,getRun());return;}if(a?.phase!=='intro')return;start.disabled=skip.disabled=true;a.phase='starting';try{const serverAt=await syncClock(a.day);if(attempt!==a||!dialog.open)return;if(newGame(a.kind)&&serverAt+games[a.kind].duration>(a.day+1)*86400000-28800000){a.phase='intro';start.hidden=true;skip.disabled=false;result.hidden=false;result.textContent='今日剩餘時間不足以完成此關，請跳過並繼續結算。';return;}}catch{if(attempt!==a)return;a.phase='intro';start.disabled=skip.disabled=false;result.hidden=false;result.textContent='暫時未能核對計時，請連線後再試。';return;}const next=await perform({type:'bonus-start',kind:a.kind});if(attempt!==a||!dialog.open)return;if(!sameQuestion(a,next)||next[`${a.kind}StartedAt`]==null){dialog.close();return;}void beginTimed(a,next);};
+  tea.onclick=()=>{if(!inTime())return;if(attempt.taps<attempt.lemonRules.top){attempt.taps++;updateLemon();save();}lemonAnimation.tap(attempt.taps);};
+  tea.onkeydown=e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault();};
+  submit.onclick=()=>{if(inTime()&&attempt.selected.size===4)void finish();};
+  stage.addEventListener('keydown',event=>{
+    if(!inTime())return;const kind=attempt.kind,key=event.key;if(event.repeat){if([' ','Enter','ArrowLeft','ArrowRight'].includes(key))event.preventDefault();return;}
+    if(kind==='bun'&&[' ','ArrowLeft','ArrowRight'].includes(key)){event.preventDefault();if(key===' ')record('climb');else record('lane',{lane:Math.max(0,Math.min(2,attempt.state.lane+(key==='ArrowLeft'?-1:1)))});}
+    else if(kind==='tram'&&[' ','ArrowLeft','ArrowRight'].includes(key)){event.preventDefault();record('switch',{lane:key===' '?1-attempt.state.lane:key==='ArrowLeft'?0:1});}
+    else if(kind==='fish'&&/^[1-6]$/.test(key)){event.preventDefault();stage.querySelector(`[data-slot="${Number(key)-1}"]`).click();}
+    else if(kind==='scale'&&[' ','Enter'].includes(key)){event.preventDefault();record('stop');}
+  });
+  let swipe=null;stage.addEventListener('pointerdown',e=>{suppressSwipeClick=null;if(attempt?.kind==='bun'){swipe={x:e.clientX,y:e.clientY,pointerId:e.pointerId};}});stage.addEventListener('pointerup',e=>{if(!swipe||attempt?.kind!=='bun')return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){record('lane',{lane:Math.max(0,Math.min(2,attempt.state.lane+(dx<0?-1:1)))});suppressSwipeClick=e.pointerId;e.preventDefault();}});stage.addEventListener('pointercancel',()=>{swipe=null;suppressSwipeClick=null;});stage.addEventListener('click',e=>{if(suppressSwipeClick!==null&&e.detail>0&&(e.pointerId===undefined||e.pointerId===suppressSwipeClick)){suppressSwipeClick=null;e.preventDefault();e.stopImmediatePropagation();}},true);
+  dialog.oncancel=event=>{if(attempt?.phase!=='intro'&&attempt?.phase!=='result')event.preventDefault();};
+  dialog.onclose=()=>{cancelAnimationFrame(frame);lemonAnimation.stop();attempt=null;if(!$('bonus-open').hidden)$('bonus-open').focus();else if(!$('next-question').hidden&&!$('next-question').disabled)$('next-question').focus();};
+  return {tick,close:()=>{if(dialog.open)dialog.close();}};
 }

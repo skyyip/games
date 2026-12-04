@@ -84,3 +84,6 @@ html[data-hkm-theme=theme-legend] body{background-color:#f2e8d1;background-image
 html[data-hkm-theme=theme-legend] body::after{background-image:radial-gradient(ellipse at 90% 0,#e2bd7070,transparent 65%);background-size:auto;opacity:.3}
 html[data-hkm-theme=theme-legend] :is(.question-panel,dialog){border-color:#97662a;box-shadow:5px 6px 0 #57413355}
 html[data-hkm-theme=theme-legend] :is(.title-pill,.prefix-label){background:#241c27;color:#ffe4a4;border-color:#b98a43}
+
+/* Earned Cheung Chau frame keeps the avatar or ranking number visible. */
+.profile-avatar.frame-bun::after{background-image:radial-gradient(circle at 50% 10%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle at 90% 50%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle at 50% 90%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle at 10% 50%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle,transparent 0 46%,#b98b58 47% 51%,#dfba83 52% 56%,transparent 57%)}

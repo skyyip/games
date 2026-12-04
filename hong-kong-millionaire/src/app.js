@@ -9,8 +9,8 @@ import {optionOrder} from './choice-order.js';
 import {installIcons,iconSVG} from './hk-icons.js';
 import {installCollection,prefixLabel,achievementLabel,renderPrefixedTitle} from './collection-ui.js';
 import {installArcade} from './arcade-ui.js';
-import {installCheckpointBonus} from './checkpoint-bonus-ui.js';
-import {offerBonus, canUseBonus, lemonExtraMs, STREET_WIN} from './checkpoint-bonus.js';
+import {installCheckpointBonus, CHECKPOINT_LABELS} from './checkpoint-bonus-ui.js';
+import {checkpointPending, checkpointBonus, offerBonus, canUseBonus, lemonExtraMs, STREET_WIN} from './checkpoint-bonus.js';
 import {installShowtime} from './showtime.js';
 import {resultBadges} from './showtime-model.js';
 import {playExit,downloadResultCard} from './reward-effects.js';
@@ -28,7 +28,7 @@ const ledger=new DailyLedger({storage});let run=null,owner=null,user=null,profil
 const boardCache=new Map(),prepared=new Map();
 let collectionUI=null,arcadeUI=null;
 const showtime=installShowtime();
-const checkpointUI=installCheckpointBonus({getRun:()=>screen==='game'?run:null,perform,announce});
+const checkpointUI=installCheckpointBonus({getRun:()=>screen==='game'?run:null,perform,announce,advance:()=>advanceDaily(),syncClock:day=>typeof cloud.checkpointClock==='function'?timeout(cloud.checkpointClock(day)):Promise.resolve(Date.now())});
 let lobbyDay=hkDay(),pendingAttempt=null,syncMessage='';
 const questionState=r=>({index:r.index,questionAt:r.questionAt,phase:r.phase});
 function syncProblem(error,stage='progress-read'){const names={'answer-write':'提交答案','progress-write':'保存進度','progress-read':'核對雲端進度',settlement:'結算成績'},code=String(error?.code??'unknown').replace(/[^a-z0-9_/-]/gi,'').slice(0,70)||'unknown';syncMessage=(names[error?.stage??stage]??'同步進度')+'未完成（'+code+'）。'+cloud.errorText(error);put('game-status',syncMessage);}
@@ -120,10 +120,13 @@ function renderOptions(){
 }
 function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q).question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(run.doubleMode===true&&run.index===14?2000000:PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));$('game-screen').classList.toggle('is-double',run.doubleMode===true);show('double-mode-note',run.doubleMode===true);for(const note of document.querySelectorAll('.ladder-note'))note.textContent=run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰：第11至15題總限時減半；答錯／超時歸零，割禾青保留當前獎金。':'◇ 第5、10題是保險線；答錯跌回保險線，割禾青或超時保留已累積獎金。';put('insurance-note',run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰已啟用 · 答錯／超時 $0 · 割禾青保留獎金':insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy;$('retry-sync').disabled=busy;show('walk',run.phase!=='finished'&&!terminal(run));$('walk').disabled=busy||pending||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新連接後會核對最新狀態。'):q.explanation);}tick();}
 function renderBonusControls(){
- const offer=!pending&&run.day===hkDay()?offerBonus(run):null;
+ const checkpoint=checkpointBonus(run);
+ const resultKey=checkpoint==='lemon'?'lemonTaps':checkpoint==='street'?'streetSelection':`${checkpoint}Score`;
+ const resume=checkpoint&&run[`${checkpoint}StartedAt`]!=null&&run[resultKey]==null?checkpoint:null;
+ const offer=!pending&&run.day===hkDay()?(offerBonus(run)??resume):null;
  show('bonus-open',!!offer);
  $('reveal').classList.toggle('has-bonus-offer',!!offer);
- if(offer)put('bonus-open',offer==='lemon'?'玩極速篤檸檬':'玩真假街牌大搜查');
+ if(offer)put('bonus-open',(resume?'繼續':'玩')+CHECKPOINT_LABELS[offer]);
  $('bonus-open').disabled=busy;
  put('next-question',offer?'跳過快閃，繼續答題 ↗':'繼續上百萬之路 ↗');
  $('next-question').classList.toggle('primary',!offer);
@@ -204,13 +207,13 @@ const accountClaimLock=task=>navigator.locks?navigator.locks.request('hk-million
 async function start(){
  if(!user){dialog('account-dialog');return;}
  if(busy||!authRestored||accountLoading)return;
- const day=hkDay();if(run?.day===day&&owner===user.uid){page(run.phase==='finished'?'result':'game');render();return;}
+ const day=hkDay();if((run?.day===day||checkpointPending(run))&&owner===user.uid){page(run.phase==='finished'?'result':'game');render();return;}
  accountRequested=true;
  const version=++actionVersion,uid=user.uid;let reservation=null;busy=true;renderLobby();put('lobby-status','正在連接帳戶挑戰…');
  const current=()=>version===actionVersion&&user?.uid===uid;
  try{
   const state=await timeout(cloud.resumeAccount());if(!current())return;profile=state.profile;
-  if(state.run?.day===day){run=state.run;owner=uid;if(canRecordAccount())ledger.markCloud(uid,run);}
+  if(state.run?.day===day||checkpointPending(state.run)){run=state.run;owner=uid;if(canRecordAccount())ledger.markCloud(uid,run);}
   else{
    await preload(questionFor(newRun(day)));if(!current())return;
    const next=await timeout(accountClaimLock(async()=>{
@@ -237,7 +240,7 @@ async function perform(action){
   if(action.type==='next'){await preload(questionFor({...previous,index:previous.index+1}));if(!current())return;}
   let next;
   if(previous.phase==='reveal'&&action.type==='walk')next=await timeout(cloud.settle(previous.day,'walk'));
-  else if(previous.phase==='reveal'&&previous.day!==hkDay())next=await timeout(cloud.settle(previous.day));
+  else if(previous.phase==='reveal'&&previous.day!==hkDay()&&action.type!=='bonus-finish')next=await timeout(cloud.settle(previous.day));
   else next=await timeout(cloud.move(previous.day,action,{expected:questionState(previous)}));
   if(!current())return;run=next;if(action.type==='answer'&&previous.phase==='playing'&&run.phase!=='playing')showtime.feedback(run);
   if(run.phase==='finished'){
@@ -245,6 +248,7 @@ async function perform(action){
    if(!current())return;page('result');announce('挑戰結束，'+titleFor(run.payout).name+'，'+money(run.payout)+'港幣。');
   }else if(run.phase==='reveal')announce(run.outcome==='correct'?'答啱！累積'+money(earned(run.correct)):'挑戰已結束。');
   if(action.type==='life'&&run.phase==='playing'){if(action.kind==='phone')openPhone();if(action.kind==='audience')openAudience();}
+  if(action.type==='bonus-finish'&&['bun','tram','fish','scale'].includes(action.kind))void collectionUI?.reload();
   return run;
  }catch(error){
   if(!current())return;
@@ -259,12 +263,13 @@ async function reconcile(){
   // Inspect the authoritative state before resending. Accepted answers are never sent twice.
   run=next;
   const attempt=pendingAttempt,same=attempt&&next.phase===attempt.expected.phase&&next.index===attempt.expected.index&&next.questionAt===attempt.expected.questionAt;
-  const bonusRecorded=attempt?.action.type==='double-choice'?next.doubleMode!=null:attempt?.action.type==='bonus-finish'&&next[attempt.action.kind==='lemon'?'lemonTaps':'streetSelection']!=null;
-  if(same&&!bonusRecorded)next=await timeout(cloud.move(day,attempt.action,{expected:attempt.expected}));
+  const bonusRecorded=attempt?.action.type==='double-choice'?next.doubleMode!=null:attempt?.action.type==='bonus-finish'&&next[attempt.action.kind==='lemon'?'lemonTaps':attempt.action.kind==='street'?'streetSelection':`${attempt.action.kind}Score`]!=null;
+  if((same||attempt?.action.type==='bonus-finish')&&!bonusRecorded)next=await timeout(cloud.move(day,attempt.action,{expected:attempt.expected}));
   else if(next.phase==='playing'&&remaining(next)<=0)next=await timeout(cloud.move(day,{type:'timeout'},{expected:questionState(next)}));
-  if(!current())return;run=next;
+  if(!current())return;if(attempt?.action.type==='bonus-finish'&&next[attempt.action.kind==='lemon'?'lemonTaps':attempt.action.kind==='street'?'streetSelection':`${attempt.action.kind}Score`]==null)throw Error('checkpoint-pending');run=next;
   if(terminal(next)){next=await timeout(cloud.settle(day));if(!current())return;run=next;}
   pending=false;pendingAttempt=null;syncMessage='';put('game-status','');
+  if(attempt?.action.type==='bonus-finish'&&['bun','tram','fish','scale'].includes(attempt.action.kind))void collectionUI?.reload();
   if(run.phase==='finished'){
    page('result');
    try{const nextProfile=await timeout(cloud.account());if(!current())return;profile=nextProfile;}catch{}
@@ -293,7 +298,7 @@ function renderTimerAlert(left){
  put('ten-second-alert','最後 '+seconds+' 秒，記得鎖定答案！');
  if($('ten-second-alert').hidden===warning)show('ten-second-alert',warning);
 }
-function tick(){checkpointUI.tick();const timeLeft=screen==='game'&&run?remaining(run):0;renderTimerAlert(timeLeft);const roomRun=arcadeUI?.visibleRun;showtime.update(roomRun??run,!!roomRun||screen==='game',roomRun?arcadeUI.visibleTimeLeft:timeLeft);if(screen==='lobby'&&!busy&&lobbyDay!==hkDay()){run=null;owner=null;pending=false;pendingAttempt=null;syncMessage='';renderLobby();renderAttendanceProgress();}if(run&&screen==='game'){const left=timeLeft,seconds=Math.ceil(left/1000);if(lastSecond!==seconds){put('timer',run.phase==='playing'?seconds:'—');lastSecond=seconds;}const urgent=seconds<=5&&run.phase==='playing';document.querySelector('.timer-box').classList.toggle('urgent',urgent);document.querySelector('.time-track').classList.toggle('urgent',urgent);$('timer-fill').style.transform='scaleX('+(run.phase==='playing'?Math.max(0,Math.min(1,left/questionLimit(run))):0)+')';if(seconds>0&&seconds<=5&&lastAnnounced!==seconds&&run.phase==='playing'){lastAnnounced=seconds;announce('剩餘'+seconds+'秒。');}if(run.phase==='playing'&&left<=0&&!busy&&!pending&&!deadlineCall){deadlineCall=true;closeRoundDialogs();perform({type:'timeout'});}else if(run.phase==='reveal'&&run.day!==hkDay()&&!busy&&!pending){perform({type:'timeout'});}}if(screen==='result'){const ms=Math.max(0,dayEnd(hkDay())-Date.now()),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;put('next-day-countdown',run?.day===hkDay()?`${h}小時 ${String(m).padStart(2,'0')}分 ${String(s).padStart(2,'0')}秒後，新一回開場。`:'今日新挑戰已開放，返回大堂即可開始。');}}
+function tick(){checkpointUI.tick();const timeLeft=screen==='game'&&run?remaining(run):0;renderTimerAlert(timeLeft);const roomRun=arcadeUI?.visibleRun;showtime.update(roomRun??run,!!roomRun||screen==='game',roomRun?arcadeUI.visibleTimeLeft:timeLeft);if(screen==='lobby'&&!busy&&lobbyDay!==hkDay()){run=null;owner=null;pending=false;pendingAttempt=null;syncMessage='';renderLobby();renderAttendanceProgress();}if(run&&screen==='game'){const left=timeLeft,seconds=Math.ceil(left/1000);if(lastSecond!==seconds){put('timer',run.phase==='playing'?seconds:'—');lastSecond=seconds;}const urgent=seconds<=5&&run.phase==='playing';document.querySelector('.timer-box').classList.toggle('urgent',urgent);document.querySelector('.time-track').classList.toggle('urgent',urgent);$('timer-fill').style.transform='scaleX('+(run.phase==='playing'?Math.max(0,Math.min(1,left/questionLimit(run))):0)+')';if(seconds>0&&seconds<=5&&lastAnnounced!==seconds&&run.phase==='playing'){lastAnnounced=seconds;announce('剩餘'+seconds+'秒。');}if(run.phase==='playing'&&left<=0&&!busy&&!pending&&!deadlineCall){deadlineCall=true;closeRoundDialogs();perform({type:'timeout'});}else if(run.phase==='reveal'&&run.day!==hkDay()&&!checkpointPending(run)&&!busy&&!pending){perform({type:'timeout'});}}if(screen==='result'){const ms=Math.max(0,dayEnd(hkDay())-Date.now()),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;put('next-day-countdown',run?.day===hkDay()?`${h}小時 ${String(m).padStart(2,'0')}分 ${String(s).padStart(2,'0')}秒後，新一回開場。`:'今日新挑戰已開放，返回大堂即可開始。');}}
 async function initAuth(){
  const version=++authVersion;identityVersion++;put('account-status','正在準備登入服務…');show('auth-retry',false);
  try{

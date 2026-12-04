@@ -1,3 +1,4 @@
+import {checkpointRules} from './checkpoint-rules.mjs';
 import {FESTIVALS,FESTIVAL_WINDOWS} from '../src/calendar-features.js';
 import {progressionRules} from './progression-rules.mjs';
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
@@ -92,7 +93,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    return taps>=${lemonField('top')}[version]?10000:taps>=${lemonField('target')}[version]?5000:0;
   }
   function dailyCap(r) {
-   return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0))/(r.get('doubleMode',false)&&r.index>=10?2:1));
+   return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0)+(r.get('fishTimeFor',-1)==r.index?8000:0))/(r.get('doubleMode',false)&&r.index>=10?2:1));
   }
   function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(dailyCap(r)+2000,'ms'); }
   function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap()?cap():ms; }
@@ -114,11 +115,11 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition'])
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition','checkpointEdition'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,${EGG_EDITION}]))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
-    && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
+    && r.get('checkpointEdition',1) in [1,2] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -136,10 +137,11 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
      && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=dailyQuestion(o)[1])
    );
   }
-  function checkpointResult(r,o,index,startKey,resultKey,maxScore,minMs) {
+${checkpointRules()}
+  function checkpointResult(r,o,startKey,resultKey,maxScore,minMs) {
    let changed=r.diff(o).affectedKeys();
    let start=o.get(startKey,null);
-   return o.index==index && (
+   return cpPick(o)==(startKey=='lemonStartedAt'?'lemon':'street') && (
     (start==null && changed.hasAny([startKey]) && r[startKey]==request.time && (changed.hasOnly([startKey,'updatedAt'])
       || (startKey=='lemonStartedAt' && changed.hasOnly([startKey,'lemonTargetVersion','updatedAt']) && r.lemonTargetVersion is int && r.lemonTargetVersion in ${lemonVersions})))
     || (changed.hasOnly([resultKey,'updatedAt']) && start is timestamp && request.time>=start+duration.value(minMs,'ms') && o.get(resultKey,null)==null && r[resultKey] is int && r[resultKey]>=0 && r[resultKey]<=maxScore)
@@ -163,8 +165,8 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && r.diff(o).affectedKeys().hasOnly(['doubleMode','updatedAt']);
   }
   function checkpoint(r,o) {
-   let version=o.get('lemonTargetVersion',1);
-   return o.outcome=='correct' && o.day==today() && (checkpointResult(r,o,4,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,9,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o));
+   let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);
+   return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : o.get('checkpointEdition',1)==2 && kind in ['bun','tram','fish','scale'] ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
   }
   function answer(r,o) {
    let expected=dailyQuestion(o);
@@ -177,7 +179,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
       || (r.choice==-1 && r.correct==o.correct && ((r.outcome=='walk' && timely(o)) || (r.outcome=='timeout' && (today()!=o.day || request.time>=o.questionAt+duration.value(dailyCap(o),'ms'))))));
   }
   function advance(r,o) {
-   return o.outcome=='correct' && o.correct<15 && o.day==today() && r.diff(o).affectedKeys().hasOnly(['phase','index','timeMs','questionAt','answerAt','outcome','choice','updatedAt'])
+   return !cpPending(o) && o.outcome=='correct' && o.correct<15 && o.day==today() && r.diff(o).affectedKeys().hasOnly(['phase','index','timeMs','questionAt','answerAt','outcome','choice','updatedAt'])
     && r.index is int && r.index==o.index+1 && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.questionAt==request.time && r.answerAt==null && r.outcome=='' && r.choice==-1;
   }
   function finishReason(r,o) {
@@ -185,7 +187,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     || (o.outcome=='correct' && ((o.correct==15 && r.reason=='complete') || (o.correct<15 && (r.reason=='walk' || (r.reason=='timeout' && o.day!=today())))));
   }
   function finished(r,o,uid) {
-   return r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt','attendanceReward','checkInHandled']) && finishReason(r,o)
+   return !cpPending(o) && r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt','attendanceReward','checkInHandled']) && finishReason(r,o)
     && (!o.get('dailyRewardsEnabled',false) || r.get('attendanceReward',-1)>=0)
     && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.payout is int && r.payout==(o.get('doubleMode',false)?(r.reason=='complete'?2000000:r.reason in ['wrong','timeout']?0:prize(o.correct)):r.reason=='wrong'?floorPrize(o.correct):prize(o.correct)) && r.endedAt==request.time
     && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day;

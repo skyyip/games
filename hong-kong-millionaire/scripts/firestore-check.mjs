@@ -13,10 +13,10 @@ if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Run with firebase emulators
 const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',firestore:{rules:await readFile(new URL('../firestore.rules',import.meta.url),'utf8')}});
 const other=env.authenticatedContext('other').firestore(),anon=env.unauthenticatedContext().firestore();
 let checks=0;
-async function begin(uid,rewardAware=false,featured=false){
+async function begin(uid,rewardAware=false,featured=false,checkpointEdition=2){
  const db=env.authenticatedContext(uid).firestore(),day=hkDay(),pRef=doc(db,C.players,uid),rRef=doc(db,C.players,uid,'runs',String(day)),stamp=serverTimestamp();
  await assertSucceeds(setDoc(pRef,{uid,displayName:'規則測試街坊',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:null,lastSettledDay:null,createdAt:stamp,updatedAt:stamp}));checks++;
- const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,...(rewardAware?{dailyRewardsEnabled:true,eggEdition:EGG_EDITION}:{}),...(featured?{dailyFeatures:true}:{}),...(typeof featured==='number'?{dailyFeatureEdition:featured}:{}),startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
+ const run=newRun(day,Date.now(),uid),batch=writeBatch(db);batch.set(rRef,{...run,checkpointEdition,...(rewardAware?{dailyRewardsEnabled:true,eggEdition:EGG_EDITION}:{}),...(featured?{dailyFeatures:true}:{}),...(typeof featured==='number'?{dailyFeatureEdition:featured}:{}),startedAt:stamp,questionAt:stamp,updatedAt:stamp});batch.update(pRef,{activeDay:day,updatedAt:stamp});await assertSucceeds(batch.commit());checks++;
  return {uid,db,day,pRef,rRef};
 }
 async function raw(a){return (await getDoc(a.rRef)).data();}
@@ -65,7 +65,7 @@ try{
  const late=await begin('rules-late-answer');
  await env.withSecurityRulesDisabled(async context=>{const stamp=Timestamp.fromMillis(Date.now()-28000);await updateDoc(doc(context.firestore(),C.players,late.uid,'runs',String(late.day)),{questionAt:stamp,startedAt:stamp});});
  const lateRun=normalizeRun(await raw(late));const accepted=await move(late,{type:'answer',choice:questionFor(lateRun).answer});assert.equal(accepted.outcome,'correct');checks++;
- const bonus=await begin('rules-bonus');
+ const bonus=await begin('rules-bonus',false,false,1);
  const bonusWrite=fields=>updateDoc(bonus.rRef,{...fields,updatedAt:serverTimestamp()});
  await assertFails(bonusWrite({lemonStartedAt:serverTimestamp()}));checks++;
  let checkpoint=normalizeRun(await raw(bonus));
@@ -101,7 +101,7 @@ try{
  }
  assert.equal((await move(bonus,{type:'bonus-use',kind:'remove'})).bonusRemoveFor,11);checks++;
  await assertFails(bonusWrite({halfFor:11}));checks++;
- const removeFirst=await begin('rules-remove-first');
+ const removeFirst=await begin('rules-remove-first',false,false,1);
  let second=normalizeRun(await raw(removeFirst));
  for(let i=0;i<10;i++){
   second=await move(removeFirst,{type:'answer',choice:questionFor(second).answer});

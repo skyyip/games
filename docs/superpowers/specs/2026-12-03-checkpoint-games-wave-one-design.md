@@ -1,6 +1,6 @@
 # Checkpoint mini-games: first wave
 
-Status: proposed, awaiting user approval. No product implementation authorized by this document yet.
+Status: approved by user on2026-12-03 (yes). Proceed with implementation locally.
 
 ## Intent and scope
 
@@ -42,3 +42,7 @@ All numeric thresholds, exact reward accounting, existing-game retention and dai
 ## Builder check
 
 Independent read-only builder check completed: nothing important left. Numeric thresholds and accounting choices remain proposals pending user approval.
+
+## Final implementation notes
+
+The implementation stores canonical score-equivalent event receipts after evaluating raw input, allowing deterministic achievable-score validation inside Firestore's expression budget; these receipts do not preserve original physical inputs. The server anchors checkpoint clocks; the UI advances monotonically. Receipt keys use original attempt positions across retries. Started unresolved checkpoints block advancement; timely results may reconcile after midnight before main settlement. New games reserve their full10seconds (scale6seconds) before the Hong Kong day boundary; otherwise instructions offer skip without starting. Existing-round compatibility and once-per-round lifeline exclusions remain.

@@ -22,7 +22,7 @@ export function rewardRules(){
   __PREFIX_CHECK__:prefixCheck,
   __LEGEND__:json(LEGEND_CARDS.map(c=>c.id)),__LEGEND_COMPLETE__:LEGEND_CARDS.map(c=>'w.cards.get('+json(c.id)+',0)>0').join('&&'),
   __STANDARD_ZERO__:json(Object.fromEntries(STANDARD_CARDS.map(c=>[c.id,0]))),__LEGEND_COLLECTION_STEP__:String(LEGEND_COLLECTION_STEP),__LEGEND_GAMES_STEP__:String(LEGEND_GAMES_STEP),
-  __FRAMES__:json(GEAR.filter(g=>g.kind==='frame').map(g=>g.id)),
+  __FRAMES__:json([...GEAR.filter(g=>g.kind==='frame').map(g=>g.id),'frame-bun']),
   __THEMES__:json(GEAR.filter(g=>g.kind==='theme').map(g=>g.id)),
   __EXITS__:json(GEAR.filter(g=>g.kind==='exit').map(g=>g.id)),
   __SPORT_IDS__:json(ROOM_POOLS.sport.ids),__PLACE_IDS__:json(ROOM_POOLS.places.ids),
@@ -132,12 +132,13 @@ export function rewardRules(){
   }
   function rwUpdate(w,o,uid){
    return w.updatedAt==request.time&&w.revision is int&&w.revision==o.revision+1&&w.spent is int&&w.spent>=0&&w.spent<=1000000000000&&w.bonus is int&&w.bonus>=0&&w.bonus<=1000000000000
-    &&(w.op=='support-gift'?rwSupportGift(w,o):w.op in ['draw','gold','legend','buy','equip','pass','retry-ticket']?rwShop(w,o,uid):w.op=='market-list'?mkWalletList(w,o,uid):w.op=='market-cancel'?mkWalletCancel(w,o,uid):w.op=='market-buy'?mkWalletBuy(w,o,uid):w.op=='start-session'?rwStart(w,o,uid):w.op=='settle-session'?rwSettle(w,o,uid):w.op=='retire-extra'?rwRetire(w,o,uid):w.op in ['create-room','join-room']?rwRoomDebit(w,o,uid):w.op in ['room-prize','room-refund','room-rebate']?rwRoomCredit(w,o,uid):false);
+    &&(w.op=='checkpoint'?cpWallet(w,o,uid):w.op=='support-gift'?rwSupportGift(w,o):w.op in ['draw','gold','legend','buy','equip','pass','retry-ticket']?rwShop(w,o,uid):w.op=='market-list'?mkWalletList(w,o,uid):w.op=='market-cancel'?mkWalletCancel(w,o,uid):w.op=='market-buy'?mkWalletBuy(w,o,uid):w.op=='start-session'?rwStart(w,o,uid):w.op=='settle-session'?rwSettle(w,o,uid):w.op=='retire-extra'?rwRetire(w,o,uid):w.op in ['create-room','join-room']?rwRoomDebit(w,o,uid):w.op in ['room-prize','room-refund','room-rebate']?rwRoomCredit(w,o,uid):false);
   }
   match /hkm_wallets/{uid}{
    allow get:if owner(uid);allow list,delete:if false;
    allow create:if owner(uid)&&rwCreate(request.resource.data,uid);
    allow update:if (owner(uid)&&rwUpdate(request.resource.data,resource.data,uid))||(signedPlayer()&&mkSale(request.resource.data,resource.data,uid));
+   match /checkpointReceipts/{id}{allow get:if owner(uid);allow create:if owner(uid)&&cpReceiptCreate(request.resource.data,uid,id);allow list,update,delete:if false;}
    match /marketReceipts/{id}{allow get:if owner(uid);allow create:if owner(uid)&&mkReceiptCreate(request.resource.data,uid,id);allow list,update,delete:if false;}
    match /receipts/{id}{
     allow get:if owner(uid);allow list,update,delete:if false;

@@ -1,0 +1,78 @@
+import {canonicalBunEvents,canonicalFishEvents} from '../src/checkpoint-receipt.js';
+// Reward authorization is intentionally separate from client animation replay.
+// Rules enforce deterministic offers, bounded score evidence, restoration and atomic
+// immutable receipts. Client-only input is neither human attestation nor bot proof.
+export function checkpointRules(){
+ const fishExpected=Array.from({length:12},(_,i)=>`(score>${i}?${JSON.stringify(canonicalFishEvents(i+1).slice(-1))}:[])`).join('.concat(')+')'.repeat(11);
+ const thresholds=[1,4,13,14,17,26,27,30,39];
+ const bunExpected=thresholds.map((score,i)=>{
+  const previous=i?canonicalBunEvents(0,thresholds[i-1]).length:0;
+  const chunk=canonicalBunEvents(0,score).slice(previous).map(e=>e.type==='lane'?`{'t':${e.t},'type':'lane','lane':(seed+${[2499,4999,7499].indexOf(e.t)+1})%3}`:JSON.stringify(e));
+  return `(score>=${score}?[${chunk.join(',')}]:[])`;
+ }).join('.concat(')+')'.repeat(8);
+ return String.raw`
+  function cpSeed(r){return (int(r.startedAt.toMillis() / 1000)+r.day)%1000003;}
+  function cpPick(r){
+   let seed=cpSeed(r);let first=seed%6;let second=(first+1+int(seed / 6)%5)%6;
+   return r.index in [4,9]?(r.get('checkpointEdition',1)>=2?['lemon','street','bun','tram','fish','scale'][r.index==4?first:second]:r.index==4?'lemon':'street'):'';
+  }
+  function cpUnresolved(o,kind){return kind!=''&&o.get(kind+'StartedAt',null) is timestamp&&o.get(kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score',null)==null;}
+  function cpPending(o){return o.index in [4,9]&&o.get('checkpointEdition',1)==2&&cpPick(o) in ['bun','tram','fish','scale']&&cpUnresolved(o,cpPick(o));}
+  function cpClock(r,o,kind){return r.diff(o).affectedKeys().hasOnly(['checkpointClockAt','updatedAt'])&&r.checkpointClockAt==request.time&&kind in ['lemon','street','bun','tram','fish','scale']&&o.get(kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score',null)==null;}
+  function cpReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/checkpointReceipts/$(id);}
+  function cpCash(kind,score){return kind=='bun'?score*200:((kind=='tram'&&score==3)||(kind=='fish'&&score==12)||(kind=='scale'&&score==1))?8000:0;}
+  function cpRestore(o,kind,score){
+   let eligible=(o.halfFor>=0&&o.halfFor<=o.index?['halfFor']:[]).concat(o.phoneFor>=0&&o.phoneFor<=o.index?['phoneFor']:[]).concat(o.audienceFor>=0&&o.audienceFor<=o.index?['audienceFor']:[]);
+   return o.get('checkpointRestoredLife','')==''&&((kind=='tram'&&score==3)||(kind=='scale'&&score==1))&&eligible.size()>0?eligible[(int(cpSeed(o) / 30)+(kind=='tram'?1:2))%eligible.size()]:'';
+  }
+  function cpEvent(e,kind){
+   return e is map&&e.t is int&&e.t>=0&&e.t<(kind=='scale'?6000:10000)
+    &&(kind=='bun'?(e.type=='climb'?e.keys().hasOnly(['t','type']):e.type=='lane'&&e.keys().hasOnly(['t','type','lane'])&&e.lane in [0,1,2]):kind=='tram'?e.type=='switch'&&e.keys().hasOnly(['t','type','lane'])&&e.lane in [0,1]:kind=='fish'?e.type=='pick'&&e.keys().hasOnly(['t','type','id'])&&e.id is int&&e.id>=0&&e.id<20:e.type=='stop'&&e.keys().hasOnly(['t','type']));
+  }
+  function cpFish(events,score){return score>=0&&score<=12&&events==__FISH_EXPECTED__;}
+  function cpBun(events,score,seed){return score in [0,1,4,13,14,17,26,27,30,39]&&events==__BUN_EXPECTED__;}
+  function cpTram(events,score,seed){
+   return events.size()==3&&events[0].t==2999&&events[1].t==5999&&events[2].t==8999
+    &&cpEvent(events[0],'tram')&&cpEvent(events[1],'tram')&&cpEvent(events[2],'tram')
+    &&score==(events[0].lane==(seed*31)%2?1:0)+(events[1].lane==(seed*31+25)%2?1:0)+(events[2].lane==(seed*31+62)%2?1:0);
+  }
+  function cpScale(events,score,seed){
+   let n=events.size();let stop=n==1?events[0].t:0;let angle=stop<=3000?-90+stop*0.06:270-stop*0.06;let target=-45+(seed*31)%91;
+   return n<=1&&(n==0||cpEvent(events[0],'scale'))&&score in [0,1]&&(score==0?(n==0||angle-target>12||target-angle>12):n==1&&angle-target<=12&&target-angle<=12);
+  }
+  function cpEvidence(events,kind,score,seed){return events is list&&(kind=='bun'?cpBun(events,score,seed):kind=='tram'?cpTram(events,score,seed):kind=='fish'?cpFish(events,score):cpScale(events,score,seed));}
+  function cpNewResult(r,o,kind){
+   let key=kind+'Score';let events=kind+'Events';let started=o.get(kind+'StartedAt',null);let changed=r.diff(o).affectedKeys();
+   let score=r.get(key,0);let restore=cpRestore(o,kind,score);
+   let paid=getAfter(cpReceipt(o.uid,o.day,o.index)).data;
+   return changed.hasOnly([key,events,'fishTimeFor','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key,events])
+    &&o.day<=today()&&started is timestamp&&started.toMillis()+(kind=='scale'?(r[events].size()==1?r[events][0].t:6000):10000)<=(o.day+1)*86400000-28800000&&o.get(key,null)==null&&r[key] is int&&r[key]>=0&&request.time>=started+duration.value(kind=='scale'?0:10000,'ms')
+    &&(r[events].size()==0||request.time>=started+duration.value(r[events][r[events].size()-1].t,'ms'))
+    &&r.get('fishTimeFor',-1)==(kind=='fish'&&score==12?o.index+1:o.get('fishTimeFor',-1))
+    &&r.get('checkpointRestoredLife','')==(restore!=''?restore:o.get('checkpointRestoredLife',''))
+    &&r.halfFor==(restore=='halfFor'?-1:o.halfFor)&&r.phoneFor==(restore=='phoneFor'?-1:o.phoneFor)&&r.audienceFor==(restore=='audienceFor'?-1:o.audienceFor)
+    &&!exists(cpReceipt(o.uid,o.day,o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score)&&paid.createdAt==request.time;
+  }
+  function cpNew(r,o,kind){
+   let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();
+   return o.get('checkpointEdition',1)==2&&kind in ['bun','tram','fish','scale']
+    &&(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start])&&o.day==today()&&request.time.toMillis()+(kind=='scale'?6000:10000)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time||cpNewResult(r,o,kind));
+  }
+  function cpWallet(w,o,uid){
+   let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[1]);
+   let before=get(run(uid,day)).data;let after=getAfter(run(uid,day)).data;
+   let receipt=getAfter(cpReceipt(uid,day,index)).data;let kind=receipt.kind;
+   let frame=kind=='bun'&&after.bunScore>=27&&!('frame-bun' in o.owned);
+   return w.item.matches('^[0-9]+_(4|9)$')&&day<=today()&&before.index==index&&before.get(kind+'Score',null)==null
+    &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,day,index))
+    &&rwChanged(w,o,['bonus','owned'])&&w.bonus==o.bonus+cpCash(kind,after[kind+'Score'])&&w.owned==(frame?o.owned.concat(['frame-bun']):o.owned)
+    &&receipt.amount==w.bonus-o.bonus&&receipt.frame==frame&&receipt.revision==w.revision;
+  }
+  function cpReceiptCreate(v,uid,id){
+   let before=get(run(uid,v.day)).data;let after=getAfter(run(uid,v.day)).data;let w=getAfter(rwPath(uid)).data;
+   return v.keys().hasOnly(['uid','day','index','kind','amount','frame','revision','createdAt'])&&v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==string(v.day)+'_'+string(v.index)
+    &&v.kind in ['bun','tram','fish','scale']&&cpEvidence(after[v.kind+'Events'],v.kind,after[v.kind+'Score'],cpSeed(before))&&before.index==v.index&&before.get(v.kind+'Score',null)==null&&after.updatedAt==request.time
+    &&v.amount==cpCash(v.kind,after[v.kind+'Score'])&&v.amount is int&&v.amount>=0&&v.amount<=8000&&v.frame is bool&&v.createdAt==request.time
+    &&w.op=='checkpoint'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;
+  }
+`.replace('__FISH_EXPECTED__',fishExpected).replace('__BUN_EXPECTED__',bunExpected);}
