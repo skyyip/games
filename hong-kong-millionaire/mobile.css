@@ -238,3 +238,10 @@ body.show-gentle .is-double #ten-second-alert:not([hidden]){animation:none}
 }
 @media(prefers-reduced-motion:reduce){#double-dialog[open]{animation:none}}
 body.show-gentle #double-dialog[open]{animation:none}
+
+/* Requested ticket status, collection acknowledgement and confirmation button sizes. */
+#arcade-dialog .ticket-closed-label,
+#culture-card-dialog .card-done,
+#shop-confirm-buy,#shop-confirm-dialog>.outline,
+#market-confirm-submit,#market-confirm-cancel,
+#arcade-ticket-confirm>.outline{font-size:16.1px}
