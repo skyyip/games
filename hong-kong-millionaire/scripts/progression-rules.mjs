@@ -1,12 +1,21 @@
+import {QUESTION_PROGRESSION} from '../src/game.js';
 import {QUESTIONS} from '../src/questions.js';
 const answers=new Map(QUESTIONS.map(question=>[question.id,question.answer]));
+const sharedGroups=QUESTION_PROGRESSION.groups;
+export function progressionBankRules(){
+ const banks=sharedGroups.map(group=>group.ids.map(id=>id+':'+answers.get(id)).join(',')).join('|');
+ return `
+  function progressionRows(group){return ${JSON.stringify(banks)}.split('[|]')[group].split(',');}
+`;
+}
 export function progressionRules(name,plan){
+ const shared=plan.groups.length===sharedGroups.length&&plan.groups.every((group,i)=>group.ids.length===sharedGroups[i].ids.length&&group.ids.every((id,j)=>id===sharedGroups[i].ids[j]));
  const field=key=>JSON.stringify(plan.groups.map(group=>group[key]));
  const banks=JSON.stringify(plan.groups.map(group=>group.ids.map(id=>id+':'+answers.get(id)).join(',')));
  return `
   function ${name}(day,index,retrySeed){
    let group=${JSON.stringify(plan.positions)}[index];
-   let rows=${banks}[group].split(',');
+   let rows=${shared?'progressionRows(group)':banks+"[group].split(',')"};
    let count=${field('count')}[group];
    let repeats=int((rows.size()-count) / count);
    let offset=retrySeed<0?0:count+(retrySeed%(repeats>0?repeats:1))*count;

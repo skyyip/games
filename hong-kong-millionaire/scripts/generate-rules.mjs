@@ -1,6 +1,6 @@
 import {checkpointRules} from './checkpoint-rules.mjs';
 import {FESTIVALS,FESTIVAL_WINDOWS} from '../src/calendar-features.js';
-import {progressionRules} from './progression-rules.mjs';
+import {progressionRules,progressionBankRules} from './progression-rules.mjs';
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS,DAILY_EGG_QUESTIONS,EXPANDED_DAILY_EGG_QUESTIONS,HARD_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {CHECK_IN_PRIZE} from '../src/attendance.js';
@@ -18,17 +18,22 @@ const lemonVersions=json(Object.keys(LEMON_RULES).map(Number));
 const lemonField=key=>json([0,...Object.values(LEMON_RULES).map(rule=>rule[key])]);
 const ids=choose(pools.map(p=>json(p.ids.join(',')))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
-const featureBank=rows=>rows.map(q=>q.id+':'+q.answer).join(',');
+const featurePairRows=[],featurePairSlots=new Map(),featureBankRows=[],featureBankSlots=new Map();
+const intern=(rows,slots,value)=>{if(!slots.has(value)){slots.set(value,rows.length);rows.push(value);}return slots.get(value);};
+const featureBank=rows=>rows.map(q=>intern(featurePairRows,featurePairSlots,q.id+':'+q.answer)).join(',');
 const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
 const festivalMatch=FESTIVALS.map((_,i)=>`string(day).matches('^(${Object.entries(FESTIVAL_WINDOWS).filter(([,id])=>id===i).map(([day])=>day).join('|')})$')?${i}`).join(':')+':-1';
 const featurePlan=(edition)=>{
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
- return [photos.map(q=>q.index).join(','),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}).join(','),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
+ return [photos.map(q=>q.index).join(','),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}).join(','),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]];
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
-const featureSelection=featureEditions.slice(1).reverse()
- .map(edition=>`edition==${edition} ? [${featurePlan(edition)}]`)
- .concat(`[${featurePlan(1)}]`).join('\n      : ');
+// Packed tables retain each historical ordering while sharing repeated rows.
+if(featureEditions.some((edition,index)=>edition!==index+1))throw Error('Featured editions must remain contiguous');
+const featurePlans=featureEditions.map(edition=>{
+ const [indexes,photos,colloquial,seasons,micro,extras]=featurePlan(edition);
+ return [indexes,photos,colloquial,...seasons,micro,...extras].map(value=>intern(featureBankRows,featureBankSlots,value)).join(',');
+}).join(';');
 let source=`rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
@@ -49,12 +54,14 @@ service cloud.firestore {
    let answers=(${keys}).split(',');
    return [ids[slot],int(answers[slot])];
   }
+${progressionBankRules()}
 ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function regularDailyQuestion(r) {
    return r.get('questionOrderEdition',1)>=2?orderedQuestion(r.day,r.index,-1):question(r.day,r.index);
   }
   function featurePair(bank,slot) {
-   let pair=bank.split(',')[slot].split(':');
+   let row=int(bank.split(',')[slot]);
+   let pair=${json(featurePairRows.join(','))}.split(',')[row].split(':');
    return [pair[0],int(pair[1])];
   }
   function festivalIndex(day){return ${festivalMatch};}
@@ -80,8 +87,9 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function featuredDailyQuestion(r) {
    // Select historical data before resolving the question to avoid expanding the resolver once per edition.
    let edition=r.get('dailyFeatureEdition',1);
-   let bank=(${featureSelection});
-   return featuredQuestion(r,bank[0],bank[1],bank[2],bank[3],bank[4],bank[5]);
+   let plan=${json(featurePlans)}.split(';')[edition in ${json(featureEditions)}?int(edition)-1:0].split(',');
+   let banks=${json(featureBankRows.join('|'))}.split('[|]');
+   return featuredQuestion(r,banks[int(plan[0])],banks[int(plan[1])],banks[int(plan[2])],[banks[int(plan[3])],banks[int(plan[4])],banks[int(plan[5])],banks[int(plan[6])]],banks[int(plan[7])],[banks[int(plan[8])],banks[int(plan[9])]]);
   }
   function dailyQuestion(r) {
    return r.get('dailyFeatures',false)?featuredDailyQuestion(r):regularDailyQuestion(r);
@@ -332,6 +340,16 @@ for(const [scope,names] of Object.entries(collectionHelpers)){
  const localized=bodies.map(body=>body.split('\n').map(line=>indent+line.slice(2)).join('\n')).join('\n');
  source=source.slice(0,at)+'\n'+localized+'\n'+source.slice(at);
 }
+// Compact long static string lists (including schema field lists) without changing their values.
+// Ignore array-like text inside existing strings or comments; values with escapes/commas are ineligible.
+const protectedSpans=[...source.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g)].map(match=>[match.index,match.index+match[0].length]);
+const stringItem='(?:"[A-Za-z0-9_.-]+"|\'[A-Za-z0-9_.-]+\')';
+const stringLists=new RegExp('\\[\\s*'+stringItem+'(?:\\s*,\\s*'+stringItem+'){7,}\\s*\\]','g');
+source=source.replace(stringLists,(list,offset)=>{
+ if(protectedSpans.some(([start,end])=>offset>=start&&offset<end))return list;
+ const values=[...list.matchAll(/["']([A-Za-z0-9_.-]+)["']/g)].map(match=>match[1]);
+ return json(values.join(','))+".split(',')";
+});
 const file=new URL('../firestore.rules',import.meta.url);
 if(process.argv.includes('--check')){if(await readFile(file,'utf8')!==source)throw Error('Generated rules differ from the current bank');console.log(`Rules match ${QUESTIONS.length} regular and ${DAILY_FEATURE_QUESTIONS.length} featured questions for ${BANK_VERSION}.`);}
 else{await writeFile(file,source);console.log('Generated single-bank rules:',source.length,'characters');}
