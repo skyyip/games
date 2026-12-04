@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {act,newRun,hkDay,dayEnd,finish} from '../src/game.js';
 import * as bonus from '../src/checkpoint-bonus.js';
-import {checkpointEvaluation} from '../src/checkpoint-games.js';
+import {checkpointDuration,checkpointEvaluation} from '../src/checkpoint-games.js';
 import {normalizeRun} from '../src/cloud-transition.js';
 const now=Date.UTC(2026,11,3,3),day=hkDay(now);
 function offered(kind,index=4){for(let n=0;n<100;n++){const r={...newRun(day,now+n*1000),phase:'reveal',index,correct:index+1,outcome:'correct'};if(bonus.checkpointBonus(r)===kind)return r;}throw Error('offer');}
@@ -16,7 +16,7 @@ test('timely new checkpoint results reconcile after midnight without expiring or
  const expired=offered('bun');assert.throws(()=>act(expired,{type:'bonus-finish',kind:'bun',score:0,events:[]},dayEnd(day)+1000),/bonus-unavailable/);
 });
 test('new starts reserve a full attempt before midnight and allow the exact boundary',()=>{
- for(const kind of bonus.NEW_CHECKPOINT_KINDS){const r=offered(kind),duration=kind==='scale'?6000:10000;assert.equal(act(r,{type:'bonus-start',kind},dayEnd(day)-duration)[kind+'StartedAt'],dayEnd(day)-duration);assert.throws(()=>act(r,{type:'bonus-start',kind},dayEnd(day)-duration+1),/bonus-unavailable/);}
+ for(const kind of bonus.NEW_CHECKPOINT_KINDS){const r=offered(kind),duration=checkpointDuration(kind);assert.equal(act(r,{type:'bonus-start',kind},dayEnd(day)-duration)[kind+'StartedAt'],dayEnd(day)-duration);assert.throws(()=>act(r,{type:'bonus-start',kind},dayEnd(day)-duration+1),/bonus-unavailable/);}
 });
 test('scale midnight eligibility follows its stop event, including failure, rather than six seconds',()=>{
  const r={...offered('scale'),scaleStartedAt:dayEnd(day)-1000};

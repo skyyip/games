@@ -1,6 +1,7 @@
 import {withDialogScroll,openModal} from './dialog-scroll.js';
 import {installMarket} from './market-ui.js';
 import {ART} from './art.js';
+import {CHECKPOINT_CARD} from './checkpoint-bonus.js';
 import {CULTURE_CARDS,STANDARD_CARDS,SERIES,GEAR,DISPLAY_GEAR,cardById,gearById,unlockedPrefixes,walletBalance,DRAW_PRICE,GOLD_PRICE,legendTickets,legendComplete} from './economy.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from './legend-cards.js';
 import {titleFor} from './game.js';
@@ -48,6 +49,13 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    const follow=event=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches){reset();return;}const r=box.getBoundingClientRect(),x=Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(event.clientY-r.top)/r.height));box.style.setProperty('--holo-x',x*100+'%');box.style.setProperty('--holo-y',y*100+'%');box.style.setProperty('--holo-strength','.55');};
    box.onpointermove=box.onpointerdown=follow;box.onpointerleave=box.onpointercancel=reset;box.onpointerup=event=>{if(event.pointerType!=='mouse')reset();};
   }return box;}
+ function checkpointCardFace(owned){const face=el('figure','','checkpoint-collectible-face'+(owned?'':' locked')),image=new Image();image.src=ART['checkpoint-fire-dragon.webp'];image.alt='大坑舞火龍草紮龍頭與線香原創插畫';image.loading='lazy';face.append(image);return face;}
+ function showCheckpointCard(){
+  reveal.classList.remove('legend-first-reveal');
+  reveal.querySelector('.card-done').textContent='收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(checkpointCardFace(true));reveal.querySelector('#culture-card-title').textContent=CHECKPOINT_CARD.name;
+  reveal.querySelector('#culture-card-story').textContent='大坑舞火龍係香港中秋民俗活動，草紮龍身插滿燃着嘅線香，靠街坊協作舞動。呢張限定圖鑑卡由火龍插線香成功解鎖，永久收藏，不能買賣，亦不計入扭蛋集卡進度。';
+  const link=reveal.querySelector('#culture-card-source');link.href='https://www.icho.hk/tc/web/icho/home.html';link.hidden=false;openModal(reveal);
+ }
  function showCard(c,owned=true,marketPreview=false,firstReveal=false){
   if(!c)return;reveal.classList.toggle('legend-first-reveal',!!(c.hidden&&owned&&firstReveal));reveal.querySelector('.card-done').textContent=marketPreview?'返回市集':'收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(cardFace(c,owned));reveal.querySelector('#culture-card-title').textContent=c.hidden&&!owned?'未揭曉的典藏':c.name;
   reveal.querySelector('#culture-card-story').textContent=owned?c.story:c.hidden?c.clue:'仲差呢張！抽中之後，就可以睇埋背後嘅香港小故事。';
@@ -84,6 +92,10 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    const milestones=el('div','','legend-milestones');for(const [name,value,step]of [['收藏',tickets.collected,LEGEND_COLLECTION_STEP],['每日挑戰',tickets.games,LEGEND_GAMES_STEP]]){const item=el('div'),meter=el('progress'),complete=name==='收藏'&&value===STANDARD_CARDS.length;meter.max=step;meter.value=complete?step:value%step;meter.setAttribute('aria-label',complete?'文化卡及閃卡收藏里程碑已完成':name+'下一張典藏券進度');item.append(el('span',complete?'文化卡／閃卡已集齊':name+' '+(value%step)+'／'+step),meter);milestones.append(item);}secret.append(milestones,el('p','每收藏 '+LEGEND_COLLECTION_STEP+' 款文化卡／閃卡或完成 '+LEGEND_GAMES_STEP+' 次每日挑戰，得 1 券。首輪 20 款不重複。','quiet'));list.append(secret);
   }else if(tab==='cards'){
    list.append(el('p','集齊每類全部卡片，解鎖相應收集稱號','quiet'),filters('cards',SERIES,cardFilter));list.querySelector('.card-filters').scrollLeft=filterScroll;
+   if(cardFilter==='all'){
+    const owned=w.owned.includes(CHECKPOINT_CARD.id),section=el('section','','card-series checkpoint-collectibles');section.dataset.checkpointCard=CHECKPOINT_CARD.id;section.append(el('h3','快閃限定圖鑑'));
+    const card=button('',showCheckpointCard,!owned);card.className='culture-tile checkpoint-collectible'+(owned?' owned':' locked');card.append(checkpointCardFace(owned),el('b',CHECKPOINT_CARD.name),el('small',owned?'已收藏 · 永久保留 · 不可交易':'成功完成火龍插線香解鎖'));section.append(card);list.append(section);
+   }
    for(const series of SERIES.filter(s=>cardFilter==='all'||s.id===cardFilter)){const cards=CULTURE_CARDS.filter(c=>c.series===series.id),owned=cards.filter(c=>(w.cards[c.id]??0)>0),section=el('section','','card-series');section.dataset.series=series.id;section.append(el('h3',series.name+' · '+owned.length+'／'+cards.length));
     const grid=el('div','','culture-grid');for(const c of cards){const n=w.cards[c.id]??0,b=el('button','','culture-tile'+(n?' owned':' locked'));b.type='button';b.append(cardFace(c,n>0),el('b',c.hidden&&!n?c.clue:c.name),el('small',n?'已收藏 ×'+n:c.hidden?'未揭曉':'未抽到'));b.onclick=()=>showCard(c,n>0);grid.append(b);}section.append(grid);
     const complete=unlockedPrefixes(w).some(s=>s.id===series.id);const active=w.prefix===series.id,equip=button('',()=>request({type:'equip',slot:'prefix',id:active?'':series.id},'更新稱號前綴？'),!complete&&!active);equip.setAttribute('aria-label',active?'已使用前綴，按此還原':'使用【'+series.prefix+'】前綴');equip.append(prefixLabel(series.id),document.createTextNode(active?' 使用中 · 還原':' 使用前綴'));section.append(equip);list.append(section);}

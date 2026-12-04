@@ -7,7 +7,7 @@ import {readServer} from './cloud-read.js';
 export const sessionNow=()=>sessionClock.now(),sessionSafeNow=()=>sessionClock.lowerBound();
 import {COLLECTIONS} from './schema.js';
 import {NEW_CHECKPOINT_KINDS,checkpointPending} from './checkpoint-bonus.js';
-import {finishCheckpoint,checkpointClock as readCheckpointClock} from './checkpoint-cloud.js';
+import {answerWithCheckpoint,finishCheckpoint,checkpointClock as readCheckpointClock} from './checkpoint-cloud.js';
 import {normalizeRun,transitionPatch} from './cloud-transition.js';
 export {normalizeRun} from './cloud-transition.js';
 import {FIREBASE_CONFIG} from './firebase-settings.js';
@@ -35,7 +35,7 @@ function syncFailure(error,stage,run=null){
 }
 export async function move(day,action,{expected=null}={}){
  const c=await database(),uid=uidOf(c),ref=runRef(c,uid,day);
- try{const now=action.type==='bonus-start'?await readCheckpointClock(c,uid,day):Date.now();if(action.type==='bonus-finish'&&NEW_CHECKPOINT_KINDS.includes(action.kind)){await finishCheckpoint(c,uid,day,action,expected);}else await c.runTransaction(c.db,async t=>{
+ try{const now=action.type==='bonus-start'?await readCheckpointClock(c,uid,day):Date.now();if(action.type==='bonus-finish'&&NEW_CHECKPOINT_KINDS.includes(action.kind)){await finishCheckpoint(c,uid,day,action,expected);}else if(action.type==='answer')await answerWithCheckpoint(c,uid,day,action,now,expected);else await c.runTransaction(c.db,async t=>{
   const snap=await t.get(ref);if(!snap.exists())throw Error('run-missing');
   const patch=transitionPatch(snap.data(),action,now,c.serverTimestamp,expected);if(patch)t.update(ref,patch);
  });}catch(error){throw syncFailure(error,action.type==='answer'?'answer-write':'progress-write');}

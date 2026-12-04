@@ -16,7 +16,7 @@ const client=uid=>({...sdk,db:env.authenticatedContext(uid).firestore()});
 const runRef=(c,uid,day)=>sdk.doc(c.db,'hkm_players',uid,'runs',String(day)),walletRef=(c,uid)=>sdk.doc(c.db,'hkm_wallets',uid);
 async function fixture(uid,kind,{used=false,index=4,dayOffset=0,startedAt=null}={}){
  const now=Date.now(),day=hkDay(now)+dayOffset;let run;
- for(let n=0;n<100;n++){const candidate={...newRun(day,now-120000-n*1000,uid),phase:'reveal',index,correct:index+1,outcome:'correct',answerAt:now-30000,questionAt:now-31000,[kind+'StartedAt']:startedAt??(dayOffset?dayEnd(day)-11000:now-20000),...(used?{halfFor:0,phoneFor:1}:{} )};if(checkpointBonus(candidate)===kind){run=candidate;break;}}
+ for(let n=0;n<100;n++){const candidate={...newRun(day,now-120000-n*1000,uid),checkpointEdition:2,phase:'reveal',index,correct:index+1,outcome:'correct',answerAt:now-30000,questionAt:now-31000,[kind+'StartedAt']:startedAt??(dayOffset?dayEnd(day)-11000:now-20000),...(used?{halfFor:0,phoneFor:1}:{} )};if(checkpointBonus(candidate)===kind){run=candidate;break;}}
  if(!run)throw Error('offer fixture');
  const c=client(uid),stamp=sdk.Timestamp.fromMillis(now-200000),w={...emptyWallet(uid,stamp),supportGift:50000};
  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore(),r={...run};for(const k of ['startedAt','updatedAt','questionAt','answerAt',kind+'StartedAt'])r[k]=sdk.Timestamp.fromMillis(r[k]);await sdk.setDoc(sdk.doc(db,'hkm_players',uid),{uid,displayName:'Checkpoint',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:day,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});await sdk.setDoc(sdk.doc(db,'hkm_players',uid,'runs',String(day)),r);await sdk.setDoc(sdk.doc(db,'hkm_wallets',uid),w);});return {c,run,w};
@@ -38,7 +38,7 @@ try{
   await no(batch(f,action,({reward})=>{reward.wallet.bonus++;}));
   await no(batch(f,action,({reward})=>{reward.receipt.amount++;}));
   await no(batch(f,action,({patch})=>{patch[kind+'Score']=kind==='bun'?40:99;}));
-  await yes(batch(f,action));
+  await yes(batch(f,action,({reward})=>{if(kind==='scale')delete reward.receipt.card;}));
   const saved=(await sdk.getDoc(walletRef(f.c,f.run.uid))).data();assert.equal(saved.bonus,f.w.bonus+(kind==='bun'?score*200:8000));checks++;
   if(['scale','tram'].includes(kind)){const r=(await sdk.getDoc(runRef(f.c,f.run.uid,f.run.day))).data();assert.ok(r.checkpointRestoredLife);assert.equal(r[r.checkpointRestoredLife],-1);checks+=2;}
   await yes(finishCheckpoint(f.c,f.run.uid,f.run.day,action));assert.deepEqual((await sdk.getDoc(walletRef(f.c,f.run.uid))).data(),saved);checks++;

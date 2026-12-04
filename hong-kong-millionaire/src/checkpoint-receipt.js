@@ -1,3 +1,4 @@
+import {waveTwoReceiptEvents} from './checkpoint-wave-two.js';
 import {checkpointEvaluation,checkpointDuration} from './checkpoint-games.js';
 const BUN_SCORES=[0,1,4,13,14,17,26,27,30,39];
 // A canonical replay is evidence of an achievable score, not physical input.
@@ -13,6 +14,7 @@ export function canonicalFishEvents(score){return Array.from({length:20},(_,id)=
 export function checkpointReceiptEvents(kind,seed,events){
  if(kind==='tram')return [3000,6000,9000].map(at=>({t:at-1,type:'switch',lane:events.filter(e=>e.t<at).at(-1)?.lane??0}));
  const score=checkpointEvaluation(kind,seed,events,checkpointDuration(kind)).score;
+ if(['dimsum','chop','beat','dragon'].includes(kind))return waveTwoReceiptEvents(kind,seed,score);
  if(kind==='fish')return canonicalFishEvents(score);
  if(kind==='bun')return canonicalBunEvents(seed,score);
  return events.map(e=>({...e}));

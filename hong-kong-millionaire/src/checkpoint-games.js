@@ -1,8 +1,10 @@
+import {waveTwoDuration, waveTwoEventsValid, waveTwoEvaluation} from './checkpoint-wave-two.js';
 // Deterministic replay of bounded input receipts. Times are integer milliseconds
 // from the persisted attempt start; rendering never advances the simulation clock.
 const LIMITS = {bun:256,tram:32,fish:32,scale:1};
-export function checkpointDuration(kind) { return kind === 'scale' ? 6000 : kind in LIMITS ? 10000 : 0; }
+export function checkpointDuration(kind) { return waveTwoDuration(kind) || (kind === 'scale' ? 6000 : kind in LIMITS ? 10000 : 0); }
 export function checkpointEventsValid(kind, events) {
+  if (waveTwoDuration(kind)) return waveTwoEventsValid(kind,events);
   if (!Array.isArray(events) || !(kind in LIMITS) || events.length > LIMITS[kind]) return false;
   let previous = -1;
   return events.every(e => {
@@ -18,6 +20,7 @@ export function checkpointEventsValid(kind, events) {
 function number(seed, index, range) { return ((Math.abs(Math.trunc(seed)) * 31 + index * 19 + index * index * 6) % range); }
 function needle(t) { const phase = t % 6000; return phase <= 3000 ? -90 + phase * .06 : 270 - phase * .06; }
 export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0) {
+  if (waveTwoDuration(kind)) return waveTwoEvaluation(kind,seed,events,elapsedMs);
   const duration = checkpointDuration(kind);
   const elapsed = Math.max(0,Math.min(duration,Number.isFinite(elapsedMs) ? elapsedMs : 0));
   const valid = checkpointEventsValid(kind,events);

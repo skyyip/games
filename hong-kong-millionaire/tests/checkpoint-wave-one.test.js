@@ -5,7 +5,7 @@ import {checkpointSeed,checkpointBonus,checkpointCash,checkpointFrame} from '../
 const now=Date.UTC(2026,11,3,3),day=hkDay(now);
 const offered=(kind,index=4)=>{for(let offset=0;offset<100;offset++){const r={...newRun(day,now+offset*1000),phase:'reveal',index,correct:index+1,outcome:'correct'};if(checkpointBonus(r)===kind)return r;}throw Error('missing-offer');};
 test('new daily rotation is stable, distinct, and excludes extra modes',()=>{
- for(let n=0;n<100;n++){const r=newRun(day,now+n*1000);assert.equal(r.checkpointEdition,2);assert.equal(checkpointSeed(r),checkpointSeed(structuredClone(r)));const a=checkpointBonus({...r,phase:'reveal',index:4,outcome:'correct'}),b=checkpointBonus({...r,phase:'reveal',index:9,outcome:'correct'});assert.notEqual(a,b);assert.equal(checkpointBonus({...r,kind:'retry',phase:'reveal',index:4,outcome:'correct'}),null);}
+ for(let n=0;n<100;n++){const r={...newRun(day,now+n*1000),checkpointEdition:2};assert.equal(r.checkpointEdition,2);assert.equal(checkpointSeed(r),checkpointSeed(structuredClone(r)));const a=checkpointBonus({...r,phase:'reveal',index:4,outcome:'correct'}),b=checkpointBonus({...r,phase:'reveal',index:9,outcome:'correct'});assert.notEqual(a,b);assert.equal(checkpointBonus({...r,kind:'retry',phase:'reveal',index:4,outcome:'correct'}),null);}
  const old={...newRun(day,now),checkpointEdition:1,phase:'reveal',outcome:'correct'};assert.equal(checkpointBonus({...old,index:4}),'lemon');assert.equal(checkpointBonus({...old,index:9}),'street');
 });
 test('cash and frame are independent from main prize and failures including Double',()=>{

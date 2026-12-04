@@ -1,4 +1,5 @@
 export const ART=Object.freeze({
+ 'checkpoint-fire-dragon.webp':new URL('../assets/checkpoint-fire-dragon.webp',import.meta.url).href,
  'clue-dragon':new URL('../assets/clue-dragon.webp',import.meta.url).href,
  'clue-buntower':new URL('../assets/clue-buntower.webp',import.meta.url).href,
  'clue-villain':new URL('../assets/clue-villain.webp',import.meta.url).href,

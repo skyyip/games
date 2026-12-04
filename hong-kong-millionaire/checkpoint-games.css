@@ -72,3 +72,53 @@
  .checkpoint-climber { bottom:18px; }
  .checkpoint-tram-car { transform:translate(160px,100px) scale(.7); }
 }
+/* Second-wave scenes share the existing bounded modal and keyboard focus. */
+.checkpoint-dimsum-scene,.checkpoint-chop-scene,.checkpoint-dragon-scene { position:relative; overflow:hidden; border:2px solid #745b37; border-radius:12px; background:#ecddbc; }
+.checkpoint-dimsum-scene svg,.checkpoint-chop-scene svg,.checkpoint-dragon-scene > svg { display:block; width:100%; height:auto; }
+.checkpoint-dimsum-scene { touch-action:none; cursor:ew-resize; }
+.checkpoint-tray-label { display:flex; gap:8px; align-items:center; margin:9px 0; font-size:13px; font-weight:700; }
+.checkpoint-tray-label input { flex:1; min-width:0; min-height:30px; accent-color:#456344; }
+.checkpoint-basket-stack.is-collapsed { transform:translate(72px,10px) rotate(24deg); transform-origin:center bottom; opacity:.6; }
+#checkpoint-game[data-checkpoint-kind='chop'] > button { width:100%; margin-top:9px; }
+.checkpoint-chop-tolerance { pointer-events:none; }
+.checkpoint-cleaver { filter:drop-shadow(2px 3px 1px #604a3755); }
+.checkpoint-beat-scene { border:3px solid #796141; border-radius:12px; padding:10px 15px; background:repeating-linear-gradient(90deg,#d8c6a3 0 50px,#c9b38c 51px 53px); }
+.checkpoint-beat-counts { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; margin-bottom:8px; }
+.checkpoint-beat-counts i { font:700 11px/1.7 serif; font-style:normal; text-align:center; color:#634b35; background:#f3dfad; border:1px solid #99805c; border-radius:3px; }
+.checkpoint-beat-counts .is-hit { color:#fff5d5; background:#3e6645; }
+.checkpoint-beat-counts .is-past { opacity:.4; }
+#checkpoint-game .checkpoint-paper { display:flex; flex-direction:column; align-items:center; width:100%; border:3px solid #843c2b; background:#f1d38b; color:#6f3023; padding:3px 10px 8px; min-height:220px; box-shadow:3px 3px 0 #72513144; }
+#checkpoint-game .checkpoint-paper:disabled { opacity:1; cursor:default; }
+.checkpoint-paper svg { display:block; width:150px; height:145px; }
+.checkpoint-paper-name { font:700 21px/1.3 serif; }
+.checkpoint-paper-cue { font-size:13px; min-height:20px; }
+#checkpoint-game .checkpoint-paper[data-patron='true'] { border-style:double; border-width:5px; border-color:#375e47; background:#e0e1ab; color:#2f523c; }
+#checkpoint-game .checkpoint-paper.is-on-beat { outline:4px solid #fff2bf; outline-offset:-9px; }
+.checkpoint-beat-track { position:relative; height:25px; margin:10px 8px 0; border-top:5px solid #80613e; }
+.checkpoint-beat-track::before { content:''; position:absolute; left:26%; right:20%; top:-7px; height:9px; background:#557447; border-radius:4px; }
+.checkpoint-beat-track i { position:absolute; top:-10px; width:15px; height:15px; transform:translateX(-50%); border-radius:50%; background:#a4432b; border:2px solid #fff2b7; }
+.checkpoint-beat-track b { position:absolute; left:49%; top:5px; font-size:11px; }
+.checkpoint-incense-targets { position:absolute; inset:0; }
+#checkpoint-game .checkpoint-incense-targets button { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; width:44px; height:44px; min-height:44px; padding:0; border:2px dashed #fff0b0; border-radius:50%; background:#293f37d9; color:#fff1bc; font-size:15px; box-shadow:0 0 0 2px #784d2b; }
+#checkpoint-game .checkpoint-incense-targets button.is-placed { opacity:1; border:0; background:#273d3440; box-shadow:none; cursor:default; }
+.checkpoint-incense-targets button svg { display:block; width:37px; height:43px; filter:drop-shadow(0 0 3px #f18c3c); }
+.checkpoint-incense-holder { display:flex; align-items:center; justify-content:center; gap:6px; height:45px; margin-top:5px; color:#684d32; font-size:12px; touch-action:none; cursor:grab; }
+.checkpoint-incense-holder svg { width:70px; height:40px; }
+.checkpoint-incense-holder.is-dragging { background:#e9d28c; cursor:grabbing; border-radius:7px; }
+@media (max-width:360px) {
+ .checkpoint-beat-scene { padding:8px; }
+ .checkpoint-beat-counts { gap:1px; }
+ .checkpoint-beat-counts i { font-size:10px; }
+ #checkpoint-game .checkpoint-paper { min-height:205px; }
+ .checkpoint-paper svg { width:135px; height:132px; }
+ .checkpoint-paper-name { font-size:18px; }
+ .checkpoint-tray-label { font-size:12px; }
+ .checkpoint-incense-holder { gap:1px; font-size:10px; }
+}
+@media (prefers-reduced-motion:reduce) {
+ .checkpoint-basket-stack.is-collapsed { transform:none; }
+ .checkpoint-incense-targets button svg { filter:none; }
+}
+
+/* Instructions remain visible before play; short screens need the active controls. */
+#bonus-dialog:has(#bonus-start[hidden]):has(#checkpoint-game:is([data-checkpoint-kind="dimsum"],[data-checkpoint-kind="chop"],[data-checkpoint-kind="beat"],[data-checkpoint-kind="dragon"]):not([hidden])) #bonus-intro{display:none}

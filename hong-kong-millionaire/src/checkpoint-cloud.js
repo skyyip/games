@@ -1,11 +1,11 @@
 import {transitionPatch,normalizeRun} from './cloud-transition.js';
 import {readServer} from './cloud-read.js';
-import {NEW_CHECKPOINT_KINDS,checkpointPending,checkpointCash,checkpointFrame,BUN_FRAME} from './checkpoint-bonus.js';
+import {NEW_CHECKPOINT_KINDS,checkpointPending,checkpointCash,checkpointFrame,checkpointCard,BUN_FRAME,CHECKPOINT_CARD} from './checkpoint-bonus.js';
 // The deterministic day/checkpoint key makes retries and two-device claims idempotent.
 export const checkpointReceiptId=(day,index)=>`${day}_${index}`;
 export function checkpointReward(old,next,wallet,uid,stamp){
- const amount=checkpointCash(next)-checkpointCash(old),frame=checkpointFrame(next)&&!wallet.owned.includes(BUN_FRAME.id);
- return {wallet:{bonus:wallet.bonus+amount,owned:frame?[...wallet.owned,BUN_FRAME.id]:wallet.owned,revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(old.day,old.index),updatedAt:stamp},receipt:{uid,day:old.day,index:old.index,kind:NEW_CHECKPOINT_KINDS.find(kind=>next[kind+'Score']!==old[kind+'Score']),amount,frame,revision:wallet.revision+1,createdAt:stamp}};
+ const amount=checkpointCash(next)-checkpointCash(old),frame=checkpointFrame(next)&&!wallet.owned.includes(BUN_FRAME.id),card=checkpointCard(next)&&!wallet.owned.includes(CHECKPOINT_CARD.id);
+ return {wallet:{bonus:wallet.bonus+amount,owned:[...wallet.owned,...(frame?[BUN_FRAME.id]:[]),...(card?[CHECKPOINT_CARD.id]:[])],revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(old.day,old.index),updatedAt:stamp},receipt:{uid,day:old.day,index:old.index,kind:NEW_CHECKPOINT_KINDS.find(kind=>next[kind+'Score']!==old[kind+'Score']),amount,frame,card,revision:wallet.revision+1,createdAt:stamp}};
 }
 export async function checkpointClock(c,uid,day){
  const ref=c.doc(c.db,'hkm_players',uid,'runs',String(day));
@@ -34,4 +34,32 @@ export async function finishCheckpoint(c,uid,day,action,expected){
   const reward=checkpointReward(old,{...old,...patch},w.data(),uid,c.serverTimestamp());
   t.update(rRef,patch);t.update(wRef,reward.wallet);t.set(receiptRef,reward.receipt);
  });
+}
+
+export const chopAnswerReceiptId=(day,index)=>`${day}_${index}`;
+// Capture the original question before any retry. Its immutable receipt survives
+// advancement and a lost response, so a retry cannot reward the next question.
+export async function answerWithCheckpoint(c,uid,day,action,now,expected=null){
+ const rRef=c.doc(c.db,'hkm_players',uid,'runs',String(day));let index=expected?.index;
+ const receiptRef=()=>c.doc(c.db,'hkm_wallets',uid,'chopAnswerReceipts',chopAnswerReceiptId(day,index));
+ try{await c.runTransaction(c.db,async t=>{
+  const r=await t.get(rRef);if(!r.exists())throw Error('run-missing');
+  const old=normalizeRun(r.data());index??=old.index;
+  if(old.index!==index||old.phase!=='playing')return;
+  const patch=transitionPatch(r.data(),action,now,c.serverTimestamp,expected);if(!patch)return;
+  const amount=(patch.chopCash??old.chopCash??0)-(old.chopCash??0);
+  if(amount){
+   const wRef=c.doc(c.db,'hkm_wallets',uid),ref=receiptRef();
+   const [w,receipt]=await Promise.all([t.get(wRef),t.get(ref)]);if(receipt.exists())return;
+   if(!w.exists())throw Error('wallet-missing');
+   const wallet=w.data(),stamp=c.serverTimestamp();
+   t.update(wRef,{bonus:wallet.bonus+amount,revision:wallet.revision+1,op:'chop-answer',item:chopAnswerReceiptId(day,index),updatedAt:stamp});
+   t.set(ref,{uid,day,index,amount,qid:patch['answers.'+index].qid,revision:wallet.revision+1,createdAt:stamp});
+  }
+  t.update(rRef,patch);
+ });}catch(error){
+  // Only the original immutable receipt can reconcile a competing or lost credit.
+  if(index!=null)try{if((await readServer(c,receiptRef())).exists())return;}catch{}
+  throw error;
+ }
 }

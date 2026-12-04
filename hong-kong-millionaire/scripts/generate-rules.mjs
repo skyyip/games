@@ -23,7 +23,7 @@ const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
 const festivalMatch=FESTIVALS.map((_,i)=>`string(day).matches('^(${Object.entries(FESTIVAL_WINDOWS).filter(([,id])=>id===i).map(([day])=>day).join('|')})$')?${i}`).join(':')+':-1';
 const featurePlan=(edition)=>{
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
- return [photos.map(q=>q.index),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}).join(','),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
+ return [photos.map(q=>q.index).join(','),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}).join(','),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]].map(json).join(',');
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
 const featureSelection=featureEditions.slice(1).reverse()
@@ -58,8 +58,8 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    return [pair[0],int(pair[1])];
   }
   function festivalIndex(day){return ${festivalMatch};}
-  function featuredQuestion(r,indexes,photos,colloquial,seasons,micro,extras) {
-   let companions=extras[0].split(',');let reasoning=extras[1];
+  function featuredQuestion(r,indexBank,photos,colloquial,seasons,micro,extras) {
+   let indexes=indexBank.split(',');let companions=extras[0].split(',');
    let edition=r.get('dailyFeatureEdition',1);
    let rotationDay=edition>=14?r.day-int(r.day / 5):r.day;
    let seed=(rotationDay*48271+1013904223)%2147483647;
@@ -68,9 +68,9 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    let photoSlot=edition>=14&&r.day%5==0?indexes.size()-rareCount+int(r.day / 5)%rareCount:edition>=9?seed%(edition>=15?indexes.size()-rareCount:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
    let date=r.startedAt+duration.value(8,'h');
    let seasonal=seasons[int((date.month()%12) / 3)];
-   return (dailyPhoto || r.day%3==2) && r.index==indexes[photoSlot] ? featurePair(photos,photoSlot)
-    : edition>=9 && (edition>=12 || seed%2==1) && r.index==indexes[int(companions[photoSlot])] ? featurePair(photos,int(companions[photoSlot]))
-    : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(reasoning,int(r.day / 2)%reasoning.split(',').size())
+   return (dailyPhoto || r.day%3==2) && r.index==int(indexes[photoSlot]) ? featurePair(photos,photoSlot)
+    : edition>=9 && (edition>=12 || seed%2==1) && r.index==int(indexes[int(companions[photoSlot])]) ? featurePair(photos,int(companions[photoSlot]))
+    : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(extras[1],int(r.day / 2)%extras[1].split(',').size())
     : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
     : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? ${json(FESTIVALS.map(f=>[f.question.id,f.question.answer]))}[festivalIndex(r.day)]
     : r.index==7 && (edition>=14?r.day%4<2:r.day%4==0) ? (date.month()==12 && date.day()>=(edition>=14?17:20) && date.day()<=23 ? ${solsticePair} : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
@@ -119,7 +119,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,${EGG_EDITION}]))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
-    && r.get('checkpointEdition',1) in [1,2] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
+    && r.get('checkpointEdition',1) in [1,2,3] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -133,7 +133,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     || (changed.hasOnly(['phoneFor','updatedAt']) && o.phoneFor==-1 && r.phoneFor is int && r.phoneFor==o.index)
     || (changed.hasOnly(['audienceFor','audienceHadHalf','updatedAt']) && o.audienceFor==-1 && r.audienceFor is int && r.audienceFor==o.index && r.audienceHadHalf==(o.halfFor==o.index))
     || (changed.hasOnly(['bonusTimeFor','updatedAt']) && o.index>=5 && lemonBonus(o)>0 && o.get('bonusTimeFor',-1)==-1 && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
-    || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && o.get('streetSelection',0)==${STREET_WIN} && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
+    || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && (o.get('streetSelection',0)==${STREET_WIN}||o.get('dimsumScore',0)>=6) && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
      && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=dailyQuestion(o)[1])
    );
   }
@@ -166,13 +166,13 @@ ${checkpointRules()}
   }
   function checkpoint(r,o) {
    let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);
-   return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : o.get('checkpointEdition',1)==2 && kind in ['bun','tram','fish','scale'] ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
+   return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : o.get('checkpointEdition',1)>=2 && kind in ['bun','tram','fish','scale','dimsum','chop','beat','dragon'] ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
   }
   function answer(r,o) {
    let expected=dailyQuestion(o);
    let item=r.answers[string(o.index)];
-   return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly(['phase','correct','answerAt','updatedAt','outcome','choice','answers','seen'])
-    && r.choice is int && r.correct is int && r.answerAt==request.time && r.seen==o.seen.concat([expected[0]])
+   return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly(['phase','correct','answerAt','updatedAt','outcome','choice','answers','seen','chopCash'])
+    && cpAnswerCash(r,o) && r.choice is int && r.correct is int && r.answerAt==request.time && r.seen==o.seen.concat([expected[0]])
     && r.answers.size()==o.answers.size()+1 && r.answers.diff(o.answers).affectedKeys().hasOnly([string(o.index)])
     && item.keys().hasOnly(['qid','choice','outcome','startedAt','answeredAt']) && item.qid==expected[0] && item.choice==r.choice && item.outcome==r.outcome && item.startedAt==o.questionAt && item.answeredAt==request.time
     && ((r.choice>=0 && r.choice<=3 && timely(o) && (o.get('bonusRemoveFor',-1)!=o.index || r.choice!=o.bonusRemovedChoice) && r.outcome==(r.choice==expected[1]?'correct':'wrong') && r.correct==o.correct+(r.outcome=='correct'?1:0))
