@@ -119,10 +119,7 @@
 
 /* Daily answer controls and typography shared across viewport sizes. */
 .answer-choices{min-width:0}
-.answer-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .answer-actions:not(:has(>button:not([hidden]))){display:none}
-.answer-actions>#walk{grid-column:2}
-#game-screen .answer-actions>button{width:100%;min-width:0;margin:0;font-size:15.4px}
 #options .option[aria-pressed="true"]{background:#2f6048;color:#fff7dd;border-color:#224a36;box-shadow:inset 0 0 0 2px #e9c86a}
 #options .option[aria-pressed="true"] .option-letter{color:inherit}
 #options.photo-options .option[aria-pressed="true"] .option-letter{color:#17342a;background:#fff;border-color:#17342a}
@@ -139,8 +136,6 @@
 }
 @media(max-height:500px) and (min-width:701px){
  .is-playing .answer-choices{grid-column:2;grid-row:4}
- .answer-actions{margin-top:4px}
- #game-screen .answer-actions>button{min-height:34px;padding:4px;font-size:13.2px}
  #reveal{--reveal-action-size:11px;--egg-prompt-size:11px}
 }
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){
@@ -210,4 +205,36 @@ body.show-gentle .is-double #ten-second-alert:not([hidden]){animation:none}
 .arcade-playing .arcade-actions>button.arcade-confirm-answer{font-size:15.4px}
 @media(max-width:620px){#board-tabs>button{font-size:12.6px}}
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing .arcade-actions>button.arcade-confirm-answer{font-size:17.6px}}
-@media(max-width:360px){#game-screen .answer-actions>button{padding-inline:8px}}
+
+/* Daily and arcade answer actions share the retry controls. */
+.quiz-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.quiz-actions>button{flex:1;min-width:145px;margin:0}
+.quiz-actions>.arcade-confirm-answer{font-size:15.4px}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){
+ .quiz-actions{gap:10px;margin:4px 0}
+ .quiz-actions>button{min-width:0;min-height:48px;padding:10px;font-size:16px}
+ .quiz-actions>.arcade-confirm-answer{font-size:17.6px}
+}
+.arcade-live-prize{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:8px 0 12px;padding:10px 12px;border:2px solid #759778;border-radius:8px;background:#e4eddb;color:#304b38}
+.arcade-live-prize>strong{font-size:22px}
+.arcade-live-prize>small{font-size:12px}
+
+/* Requested check-in, Double offer and refresh reading sizes. */
+#attendance-extra{font-size:14.4px}
+#double-title{font-size:23.8px}
+#double-copy{font-size:15.4px}
+.double-actions>button{font-size:16.1px}
+#retry-sync{font-size:16.1px}
+#arcade-retry{font-size:13.8px}
+@media(max-width:700px){#double-title{font-size:21.25px}}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing #arcade-retry{font-size:16.1px}}
+
+#double-dialog[open]{animation:double-offer-surprise .75s cubic-bezier(.2,.8,.3,1);transform-origin:50% 60%}
+@keyframes double-offer-surprise{
+ 0%{opacity:0;transform:translateY(24px) scale(.86) rotate(-1.5deg);box-shadow:0 0 0 #edbd5900}
+ 45%{opacity:1;transform:translateY(-5px) scale(1.035) rotate(1deg);box-shadow:0 0 45px 12px #edbd5970}
+ 70%{transform:translateY(2px) scale(.99) rotate(-.4deg)}
+ 100%{opacity:1;transform:none;box-shadow:7px 8px 0 #1c2b2dcc}
+}
+@media(prefers-reduced-motion:reduce){#double-dialog[open]{animation:none}}
+body.show-gentle #double-dialog[open]{animation:none}
