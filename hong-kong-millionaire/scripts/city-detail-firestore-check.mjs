@@ -13,13 +13,13 @@ if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8097')throw Error('Local dem
 const productionRules=await readFile(new URL('../firestore.rules',import.meta.url),'utf8');
 // Test-only authorization probe evaluates the unchanged production lookup function
 // for historical fixtures, including the canonical answer (not only a timeout ID).
-const marker='  match /hkm_players/{uid}';
+const marker='   match /runs/{day} {';
 assert(productionRules.includes(marker));
-const rules=productionRules.replace(marker,`  match /qa_feature/{id} {
+const rules=productionRules.replace(marker,`${marker}
+    match /qa_feature/{id} {
    allow create: if request.auth.uid=='pair-probe'
     && dailyQuestion(request.resource.data)==[request.resource.data.expectedId,request.resource.data.expectedAnswer];
-  }
-${marker}`);
+    }`);
 const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',firestore:{rules}});
 try{
  await env.clearFirestore();const probe=env.authenticatedContext('pair-probe').firestore();
@@ -31,7 +31,7 @@ try{
   assert(slot,q.id+' must be scheduled');
   const uid='variation-'+q.id,db=env.authenticatedContext(uid).firestore(),ref=sdk.doc(db,'hkm_players',uid,'runs',String(slot.day)),now=slot.day*86400000+4*3600000,stamp=sdk.Timestamp.fromMillis(now);
   const run={...newRun(slot.day,now,uid),dailyFeatures:true,dailyFeatureEdition:DAILY_FEATURE_EDITION,index:slot.index,correct:slot.index,startedAt:stamp,questionAt:stamp,updatedAt:stamp};
-  const pair=sdk.doc(probe,'qa_feature',q.id),candidate={...run,expectedId:q.id,expectedAnswer:q.answer};
+  const pair=sdk.doc(probe,'hkm_players','pair-probe','runs','scope-probe','qa_feature',q.id),candidate={...run,expectedId:q.id,expectedAnswer:q.answer};
   await assertFails(sdk.setDoc(pair,{...candidate,expectedAnswer:(q.answer+1)%4}));checks++;
   await assertFails(sdk.setDoc(pair,{...candidate,expectedId:'not-the-question'}));checks++;
   await assertSucceeds(sdk.setDoc(pair,candidate));checks++;
