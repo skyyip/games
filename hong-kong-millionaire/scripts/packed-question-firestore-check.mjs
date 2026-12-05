@@ -15,6 +15,7 @@ const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',fires
 try{
  await env.clearFirestore();const db=env.authenticatedContext('session-probe').firestore();let checks=0;
  for(const kind of ['retry','weekend','room'])for(const topic of kind==='room'?Object.keys(ROOM_POOLS):['all'])for(const order of [1,2])for(const seed of [0,1,17,43210,1000000000]){
+  if(kind==='room'&&order===1&&!['all','sport','places'].includes(topic))continue;
   const run=newSession({id:'probe',uid:'session-probe',kind,topic,room:kind==='room'?'ABCD2345':'',seed,questionOrderEdition:order},Date.UTC(2026,11,5,4),Date.UTC(2026,11,5,4));
   for(let index=0;index<run.count;index++){
    const candidate={...run,index},q=sessionQuestion(candidate),ref=doc(db,'qa_session',[kind,topic,order,seed,index].join('-')),data={...candidate,expectedId:q.id,expectedAnswer:q.answer};

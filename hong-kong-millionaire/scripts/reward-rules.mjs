@@ -4,9 +4,8 @@ import {STARTER_FUNDS,SUPPORT_GIFT,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARD
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
 import {additionalRoomRules,roomQuestionReferences} from './room-topic-rules.mjs';
 import {TOPICS,ROOM_POOLS,ROOM_PROGRESSION,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
-import {QUESTIONS} from '../src/questions.js';
 import {QUESTION_PLANS,BANK_VERSION} from '../src/game.js';
-const json=JSON.stringify,keys=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
+const json=JSON.stringify;
 // Card order is significant; CSV retains it without a literal expression per card.
 const packedIds=ids=>{if(ids.some(id=>id.includes(',')))throw Error('Packed card IDs cannot contain commas');return json(ids.join(','))+".split(',')";};
 export function rewardRules(){
@@ -18,8 +17,6 @@ export function rewardRules(){
   __SUPPORT_GIFT__:String(SUPPORT_GIFT),
   __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_LATE_RATE__:String(WEEKEND_LATE_REWARD),
   __RETRY_DAYSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.dayStep)),__RETRY_SLOTSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.slotStep)),__DRAW_PRICE__:String(DRAW_PRICE),__GOLD_PRICE__:String(GOLD_PRICE),__DRAW_SLOTS__:String(DRAW_SLOTS),__GOLD_STRIDE__:String(GOLD_STRIDE),__NORMAL_SLOTS__:String(NORMAL_CARDS.length*NORMAL_WEIGHT),__NORMAL_WEIGHT__:String(NORMAL_WEIGHT),__FOIL_WEIGHT__:String(FOIL_WEIGHT),__DRAW_COLUMNS__:String(DRAW_COLUMNS),__DRAW_ROWS__:String(DRAW_ROWS),__FOIL_COUNT__:String(FOIL_CARDS.length),__PASS_PRICE__:String(WEEKEND_PASS_PRICE),__PASS_LIMIT__:String(WEEKEND_LIMIT),__RETRY_UNIT__:String(RETRY_PRICE/10),
-  __RETRY_POOL_IDS__: [1,2,3].map((_,i)=>JSON.stringify(QUESTION_PLANS[BANK_VERSION][i].ids.join(','))).reduceRight((tail,ids,i)=>i===2?ids:'tier=='+i+'?'+ids+':'+tail,''),
-  __RETRY_POOL_KEYS__:[1,2,3].map((_,i)=>JSON.stringify(QUESTION_PLANS[BANK_VERSION][i].ids.map(id=>keys.get(id)).join(','))).reduceRight((tail,ids,i)=>i===2?ids:'tier=='+i+'?'+ids+':'+tail,''),
   __GEAR_PRICE__:json(Object.fromEntries(GEAR.map(g=>[g.id,g.price]))),
   __COMMON__:packedIds(NORMAL_CARDS),__FOIL__:packedIds(FOIL_CARDS),
   __PREFIX_CHECK__:prefixCheck,
@@ -163,9 +160,9 @@ export function rewardRules(){
    return additionalRoomPair(int(refs[(seed*17+index*stride)%refs.size()]));
   }
   function rsRetryQuestion(r){
-   let tier=int(r.index / 5);let ids=(__RETRY_POOL_IDS__).split(',');let answers=(__RETRY_POOL_KEYS__).split(',');
-   let offset=5+(r.seed%int((ids.size()-5) / 5))*5;
-   let slot=(r.day*__RETRY_DAYSTEP__[tier]+(offset+r.index%5)*__RETRY_SLOTSTEP__[tier]+tier*11)%ids.size();return [ids[slot],int(answers[slot])];
+   let tier=int(r.index / 5);let refs=legacyPool(tier);
+   let offset=5+(r.seed%int((refs.size()-5) / 5))*5;
+   let slot=(r.day*__RETRY_DAYSTEP__[tier]+(offset+r.index%5)*__RETRY_SLOTSTEP__[tier]+tier*11)%refs.size();return bankQuestion(int(refs[slot]));
   }
   function rsQuestion(r){
    return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.topic=='all'?orderedRoom_all(r.seed,r.index,-1):additionalRoomQuestion(r)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):

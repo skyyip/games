@@ -1,6 +1,6 @@
 import {checkpointRules} from './checkpoint-rules.mjs';
 import {FESTIVALS,FESTIVAL_WINDOWS} from '../src/calendar-features.js';
-import {progressionRules,progressionBankRules} from './progression-rules.mjs';
+import {progressionRules,progressionBankRules,regularReferences} from './progression-rules.mjs';
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS,DAILY_EGG_QUESTIONS,EXPANDED_DAILY_EGG_QUESTIONS,HARD_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {CHECK_IN_PRIZE} from '../src/attendance.js';
@@ -10,13 +10,13 @@ import {QUESTIONS} from '../src/questions.js';
 import {PRIZES,BANK_VERSION,QUESTION_PLANS,QUESTION_PROGRESSION,QUESTION_MS} from '../src/game.js';
 import {LEMON_RULES,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {COLLECTIONS as C} from '../src/schema.js';
-const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify,answers=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
+const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify;
 const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
 const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
 const eggBank=questions=>json(questions.map(egg=>egg.index+':'+egg.answer).join(','));
 const lemonVersions=json(Object.keys(LEMON_RULES).map(Number));
 const lemonField=key=>json([0,...Object.values(LEMON_RULES).map(rule=>rule[key])]);
-const ids=choose(pools.map(p=>json(p.ids.join(',')))),keys=choose(pools.map(p=>json(p.ids.map(id=>answers.get(id)).join(','))));
+const legacyRefs=choose(pools.map(p=>json(regularReferences(p.ids))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
 const featurePairRows=[],featurePairSlots=new Map(),featureBankRows=[],featureBankSlots=new Map();
 const intern=(rows,slots,value)=>{if(!slots.has(value)){slots.set(value,rows.length);rows.push(value);}return slots.get(value);};
@@ -59,12 +59,11 @@ service cloud.firestore {
   function rank(uid) { return /databases/$(database)/documents/${C.rankings}/$(uid); }
   function season(uid,s) { let id=uid+'_'+s; return /databases/$(database)/documents/${C.seasons}/$(id); }
   // Packed strings keep large pools below the expression budget when resolving daily questions.
+  function legacyPool(tier){return (${legacyRefs}).split(',');}
   function question(day,index) {
    let tier=int(index / 5);
    let slot=${slots};
-   let ids=(${ids}).split(',');
-   let answers=(${keys}).split(',');
-   return [ids[slot],int(answers[slot])];
+   return bankQuestion(int(legacyPool(tier)[slot]));
   }
 ${progressionBankRules()}
 ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
@@ -373,11 +372,11 @@ for(const [scope,names] of Object.entries(collectionHelpers)){
  const localized=bodies.map(body=>body.split('\n').map(line=>indent+line.slice(2)).join('\n')).join('\n');
  source=source.slice(0,at)+'\n'+localized+'\n'+source.slice(at);
 }
-// Compact long static string lists (including schema field lists) without changing their values.
+// Compact static string lists (including schema field lists) without changing their values.
 // Ignore array-like text inside existing strings or comments; values with escapes/commas are ineligible.
 const protectedSpans=[...source.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g)].map(match=>[match.index,match.index+match[0].length]);
 const stringItem='(?:"[A-Za-z0-9_.-]+"|\'[A-Za-z0-9_.-]+\')';
-const stringLists=new RegExp('\\[\\s*'+stringItem+'(?:\\s*,\\s*'+stringItem+'){7,}\\s*\\]','g');
+const stringLists=new RegExp('\\[\\s*'+stringItem+'(?:\\s*,\\s*'+stringItem+'){1,}\\s*\\]','g');
 source=source.replace(stringLists,(list,offset)=>{
  if(protectedSpans.some(([start,end])=>offset>=start&&offset<end))return list;
  const values=[...list.matchAll(/["']([A-Za-z0-9_.-]+)["']/g)].map(match=>match[1]);
