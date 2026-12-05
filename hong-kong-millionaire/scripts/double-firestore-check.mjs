@@ -51,11 +51,13 @@ try{
  const p=(await getDoc(a.pRef)).data();assert.equal(p.total,2000000);assert(p.titles.includes('double-champion'));assert.equal(p.dailyRewardTotal,5000);
  for(const ref of [doc(a.db,C.results,a.uid+'_'+a.day),doc(a.db,C.rankings,a.uid),doc(a.db,C.seasons,a.uid+'_'+won.season)]){const data=(await getDoc(ref)).data();assert.equal(data.prize??data.total,2000000);checks++;}
  await rejectPatch(a,{payout:4000000});await assertFails(updateDoc(a.pRef,{total:4000000,updatedAt:serverTimestamp()}));checks++;
- for(const reason of ['wrong','timeout','walk']){
+ for(const reason of ['wrong','timeout']){
   const b=await begin('double-'+reason,true,DAILY_FEATURE_EDITION);await reach(b,10);await move(b,{type:'double-choice',accept:true});await move(b,{type:'next'});
-  if(reason==='timeout'){await expire(b);const before=await raw(b),r=normalizeRun(before),patch=transitionPatch(before,{type:'answer',choice:questionFor(r).answer},r.questionAt+1000,serverTimestamp);await assertFails(updateDoc(b.rRef,patch));checks++;await move(b,{type:'timeout'});}else{const r=normalizeRun(await raw(b));await move(b,reason==='wrong'?{type:'answer',choice:(questionFor(r).answer+1)%4}:{type:'walk'});}
-  await settle(b,{payout:reason==='walk'?120000:60000,allowed:false});const done=await settle(b);assert.equal(done.payout,reason==='walk'?60000:0);assert.equal((await getDoc(b.pRef)).data().dailyRewardTotal,5000);
+  if(reason==='timeout'){await expire(b);const before=await raw(b),r=normalizeRun(before),patch=transitionPatch(before,{type:'answer',choice:questionFor(r).answer},r.questionAt+1000,serverTimestamp);await assertFails(updateDoc(b.rRef,patch));checks++;await move(b,{type:'timeout'});}else{const r=normalizeRun(await raw(b));await move(b,{type:'answer',choice:(questionFor(r).answer+1)%4});}
+  await settle(b,{payout:60000,allowed:false});const done=await settle(b);assert.equal(done.payout,0);assert.equal((await getDoc(b.pRef)).data().dailyRewardTotal,5000);
  }
+ const w=await begin('double-no-walk',true,DAILY_FEATURE_EDITION);await reach(w,10);await move(w,{type:'double-choice',accept:true});await move(w,{type:'next'});
+ await assertFails(updateDoc(w.rRef,{phase:'reveal',outcome:'walk',choice:-1,answerAt:serverTimestamp(),updatedAt:serverTimestamp()}));checks++;
  const c=await begin('double-decline');await reach(c,10);await move(c,{type:'double-choice',accept:false});await rejectPatch(c,{doubleMode:true});await move(c,{type:'next'});await rejectPatch(c,{doubleMode:true});
  for(let i=10;i<15;i++){const r=normalizeRun(await raw(c));await move(c,{type:'answer',choice:questionFor(r).answer});if(i<14)await move(c,{type:'next'});}
  await settle(c,{payout:2000000,allowed:false});assert.equal((await settle(c)).payout,1000000);

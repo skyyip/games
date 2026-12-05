@@ -1,5 +1,13 @@
-/* First-wave games fit the existing modal without moving the document. */
-#bonus-dialog:has(#checkpoint-game:not([hidden])) { width:min(480px,calc(100vw - 24px)); }
+/* Checkpoint mini-games run in a locked full-screen view so rapid taps never bounce or jitter. */
+.bonus-screen { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; width:100vw; height:100dvh; padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom)); box-sizing:border-box; overflow:hidden; overscroll-behavior:none; touch-action:manipulation; background:#fff9e9; color:var(--ink); }
+.bonus-screen[hidden] { display:none!important; }
+.bonus-screen-inner { width:min(520px,100%); max-height:100%; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+.bonus-screen-inner > h2 { color:#9e392c; font-size:clamp(22px,4.5vw,28px); margin:0; padding:0; flex:none; }
+.bonus-screen-inner > #bonus-intro { margin:0; flex:none; }
+.bonus-screen-inner > .primary, .bonus-screen-inner > .outline { flex:none; margin:0; }
+.bonus-screen-inner > #bonus-play { flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; justify-content:center; }
+.bonus-screen-inner > #bonus-play[hidden] { display:none; }
+body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
 #checkpoint-game { color:#28382f; margin:8px 0; outline-offset:3px; user-select:none; }
 #checkpoint-game[hidden] { display:none; }
 #checkpoint-game button { min-height:48px; padding:9px 10px; border:2px solid #334a3b; border-radius:7px; background:#fff7dc; color:#263e33; font:inherit; font-weight:700; touch-action:manipulation; cursor:pointer; }

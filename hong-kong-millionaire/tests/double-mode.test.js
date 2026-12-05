@@ -20,14 +20,16 @@ test('All five Double questions halve total time, including lemon bonuses; reloa
  for(let index=0;index<10;index++)assert.equal(questionLimit({...r,index}),30000);
  assert.equal(questionLimit(act(checkpoint(),{type:'double-choice',accept:false},now+1300)),30000);
 });
-for(let correct=10;correct<=14;correct++)for(const reason of ['wrong','timeout','walk'])test(`Double ${reason} after ${correct} correct answers uses the confirmed payout`,()=>{
+for(let correct=10;correct<=14;correct++)for(const reason of ['wrong','timeout'])test(`Double ${reason} after ${correct} correct answers pays zero`,()=>{
  let r=enabled();r=act(r,{type:'next'},now+1400);for(let i=10;i<correct;i++){r=act(r,{type:'answer',choice:questionFor(r).answer},now+1500);r=act(r,{type:'next'},now+1600);}
  const at=r.questionAt+(reason==='timeout'?15000:1000);r=act(r,reason==='wrong'?{type:'answer',choice:(questionFor(r).answer+1)%4}:{type:reason},at);
- assert.equal(r.phase,'finished');assert.equal(r.reason,reason);assert.equal(r.payout,reason==='walk'?[60000,80000,150000,250000,500000][correct-10]:0);
- if(reason!=='walk'){assert(!exitQuote(r).includes('仲有六萬'));assert(!shareText(r,'https://example.test').includes('退回保險線'));if(correct===14)assert(!resultBadges(r).some(b=>b.line.includes('回到保險線')));}
+ assert.equal(r.phase,'finished');assert.equal(r.reason,reason);assert.equal(r.payout,0);
+ assert(!exitQuote(r).includes('仲有六萬'));assert(!shareText(r,'https://example.test').includes('退回保險線'));if(correct===14)assert(!resultBadges(r).some(b=>b.line.includes('回到保險線')));
 });
-test('Walking directly after activation keeps 60000, timeout across Hong Kong midnight pays zero',()=>{
- assert.equal(act(enabled(),{type:'walk'},now+2000).payout,60000);
+test('Double disables walk, and timeout across Hong Kong midnight pays zero',()=>{
+ assert.throws(()=>act(enabled(),{type:'walk'},now+2000),/walk-unavailable/);
+ const nextQ=act(enabled(),{type:'next'},now+1400);
+ assert.throws(()=>act(nextQ,{type:'walk'},now+2000),/walk-unavailable/);
  const r=act(enabled(),{type:'timeout'},dayEnd(day)+1);assert.equal(r.reason,'timeout');assert.equal(r.payout,0);
 });
 test('A full Double win pays two million, unlocks the permanent gold title, settles once and survives midnight',()=>{

@@ -62,8 +62,7 @@ try{
   await dismiss(page);check(await page.locator('#daily-quota').count(),0);
   await page.locator('#start').click();await page.locator('#game-screen').waitFor({state:'visible'});
   const day=hkDay(),first=await call(page,'currentRun',day);check(first.index,0);
-  for(let index=0;index<10;index++){await answer(page,String(day));await next(page,index);}
-  check((await call(page,'currentRun',day)).doubleMode,true);
+  for(let index=0;index<10;index++){await answer(page,String(day));if(index<9)await next(page,index);}
   await page.locator('#walk').click();await page.locator('#confirm-walk').click();await settled(page,true);
   check(await page.locator('#next-daily-round').isVisible(),true);check(await page.locator('#result-prize').textContent(),'$60,000');
   await page.evaluate(()=>{globalThis.qaRealNow=Date.now;Date.now=()=>globalThis.qaRealNow()+86400000;});

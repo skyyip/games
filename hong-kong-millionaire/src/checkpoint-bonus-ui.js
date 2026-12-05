@@ -85,6 +85,10 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
   const receiptKey=a=>`hkm-checkpoint:${a.uid}:${a.runId??a.day}:${a.index}:${a.kind}:${a.startedAt}`;
   function save(){try{localStorage.setItem(receiptKey(attempt),JSON.stringify({events:attempt.events,taps:attempt.taps,selected:[...attempt.selected]}));}catch{}}
   function load(){try{const saved=JSON.parse(localStorage.getItem(receiptKey(attempt)));if(saved){attempt.events=Array.isArray(saved.events)?saved.events:[];attempt.taps=Number.isInteger(saved.taps)?Math.max(0,Math.min(attempt.lemonRules.top,saved.taps)):0;attempt.selected=new Set(Array.isArray(saved.selected)?saved.selected.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,4):[]);}}catch{}}
+  const isOpen=()=>!dialog.hidden;
+  function openScreen(){dialog.hidden=false;document.body.classList.add('is-bonus-open');}
+  function closeScreen(){if(dialog.hidden)return;dialog.hidden=true;document.body.classList.remove('is-bonus-open');cancelAnimationFrame(frame);lemonAnimation.stop();attempt=null;if(!$('bonus-open').hidden)$('bonus-open').focus();else if(!$('next-question').hidden&&!$('next-question').disabled)$('next-question').focus();}
+  dialog.close=closeScreen;
   function showIntro(){
     const run=getRun(),kind=offerBonus(run)??checkpointBonus(run);
     if(!kind||run[scoreKey(kind)]!=null)return;
@@ -94,12 +98,13 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     const target=kind==='scale'?` 目標：${checkpointEvaluation(kind,attempt.seed,[],0).targetAngle}°（容許 ±12°）。`:'';
     $('bonus-intro').textContent=(kind==='lemon'?`${attempt.lemonRules.duration/1000} 秒內篤 ${attempt.lemonRules.target} 下贏 +5 秒，篤 ${attempt.lemonRules.top} 下贏 +10 秒。第 6 至 15 題可用一次。`:games[kind].intro)+target;
     play.hidden=result.hidden=true;start.hidden=skip.hidden=false;start.disabled=skip.disabled=false;start.textContent='開始';skip.textContent='跳過，繼續答題';
-    dialog.showModal();
+    openScreen();
     if(kind==='scale'||waveTwoDuration(kind)){
       play.hidden=false;tea.hidden=meter.hidden=$('bonus-street').hidden=true;stage.hidden=false;buildStage();
       for(const control of stage.querySelectorAll('button,input'))control.disabled=true;draw();$('bonus-clock').textContent='—';progress.textContent=kind==='scale'?'綠色扇形為可接受範圍；按開始後才計時。':'按開始後才計時；先看清楚場景及操作。';
     }
     if(run[`${kind}StartedAt`]!=null)void beginTimed(attempt,run);
+    else start.focus();
   }
   function updateLemon(){meter.max=attempt.lemonRules.top;progress.textContent=`${attempt.taps} 下 · 目標 ${attempt.lemonRules.target} ／ ${attempt.lemonRules.top}`;meter.value=attempt.taps;tea.dataset.reward=String(lemonExtraMs(attempt.taps,attempt.lemonVersion));}
   function renderCards(){
@@ -270,19 +275,19 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     if(confirmed)try{localStorage.removeItem(receiptKey(a));}catch{}
   }
   function tick(){
-    if(!attempt||!dialog.open)return;
-    if(!sameQuestion(attempt,getRun())){dialog.close();return;}
+    if(!attempt||!isOpen())return;
+    if(!sameQuestion(attempt,getRun())){closeScreen();return;}
     if(attempt.phase==='result'&&!attempt.confirmed&&getRun()?.[scoreKey(attempt.kind)]!=null){result.textContent=summary(attempt,getRun()[scoreKey(attempt.kind)])+' 已核對及記錄。';attempt.confirmed=true;skip.hidden=false;skip.disabled=false;skip.textContent='完成，返回答題';}
     if(attempt.phase==='playing'){$('bonus-clock').textContent=String(Math.max(0,Math.ceil((duration()-elapsed())/1000)));draw();if(elapsed()>=duration())void finish();}
   }
   $('bonus-open').onclick=showIntro;
-  skip.onclick=()=>{const intro=attempt?.phase==='intro';dialog.close();if(intro)void advance();};
+  skip.onclick=()=>{const intro=attempt?.phase==='intro';closeScreen();if(intro)void advance();};
   async function beginTimed(a,next){
     a.phase='calibrating';start.disabled=skip.disabled=true;
-    try{const serverAt=await syncClock(next.day);if(attempt!==a||!dialog.open)return;a.now=createCheckpointClock(serverAt);a.startedAt=next[`${a.kind}StartedAt`];if(a.kind==='lemon'){a.lemonVersion=next.lemonTargetVersion??1;a.lemonRules=LEMON_RULES[a.lemonVersion];}load();save();begin();}
+    try{const serverAt=await syncClock(next.day);if(attempt!==a||!isOpen())return;a.now=createCheckpointClock(serverAt);a.startedAt=next[`${a.kind}StartedAt`];if(a.kind==='lemon'){a.lemonVersion=next.lemonTargetVersion??1;a.lemonRules=LEMON_RULES[a.lemonVersion];}load();save();begin();}
     catch{if(attempt!==a)return;a.phase='clock-error';play.hidden=true;result.hidden=false;result.textContent='暫時未能核對計時，請重新連接後再試。';start.hidden=false;start.disabled=false;start.textContent='重新核對時間';skip.hidden=false;skip.disabled=false;skip.textContent='關閉，稍後再試';}
   }
-  start.onclick=async()=>{const a=attempt;if(a?.phase==='clock-error'){void beginTimed(a,getRun());return;}if(a?.phase!=='intro')return;start.disabled=skip.disabled=true;a.phase='starting';try{const serverAt=await syncClock(a.day);if(attempt!==a||!dialog.open)return;if(newGame(a.kind)&&serverAt+checkpointDuration(a.kind)>(a.day+1)*86400000-28800000){a.phase='intro';start.hidden=true;skip.disabled=false;result.hidden=false;result.textContent='今日剩餘時間不足以完成此關，請跳過並繼續結算。';return;}}catch{if(attempt!==a)return;a.phase='intro';start.disabled=skip.disabled=false;result.hidden=false;result.textContent='暫時未能核對計時，請連線後再試。';return;}const next=await perform({type:'bonus-start',kind:a.kind});if(attempt!==a||!dialog.open)return;if(!sameQuestion(a,next)||next[`${a.kind}StartedAt`]==null){dialog.close();return;}void beginTimed(a,next);};
+  start.onclick=async()=>{const a=attempt;if(a?.phase==='clock-error'){void beginTimed(a,getRun());return;}if(a?.phase!=='intro')return;start.disabled=skip.disabled=true;a.phase='starting';try{const serverAt=await syncClock(a.day);if(attempt!==a||!isOpen())return;if(newGame(a.kind)&&serverAt+checkpointDuration(a.kind)>(a.day+1)*86400000-28800000){a.phase='intro';start.hidden=true;skip.disabled=false;result.hidden=false;result.textContent='今日剩餘時間不足以完成此關，請跳過並繼續結算。';return;}}catch{if(attempt!==a)return;a.phase='intro';start.disabled=skip.disabled=false;result.hidden=false;result.textContent='暫時未能核對計時，請連線後再試。';return;}const next=await perform({type:'bonus-start',kind:a.kind});if(attempt!==a||!isOpen())return;if(!sameQuestion(a,next)||next[`${a.kind}StartedAt`]==null){closeScreen();return;}void beginTimed(a,next);};
   tea.onclick=()=>{if(!inTime())return;if(attempt.taps<attempt.lemonRules.top){attempt.taps++;updateLemon();save();}lemonAnimation.tap(attempt.taps);};
   tea.onkeydown=e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault();};
   submit.onclick=()=>{if(inTime()&&attempt.selected.size===4)void finish();};
@@ -298,7 +303,6 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     else if(kind==='scale'&&[' ','Enter'].includes(key)){event.preventDefault();record('stop');}
   });
   let swipe=null;stage.addEventListener('pointerdown',e=>{suppressSwipeClick=null;if(attempt?.kind==='bun'){swipe={x:e.clientX,y:e.clientY,pointerId:e.pointerId};}});stage.addEventListener('pointerup',e=>{if(!swipe||attempt?.kind!=='bun')return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){record('lane',{lane:Math.max(0,Math.min(2,attempt.state.lane+(dx<0?-1:1)))});suppressSwipeClick=e.pointerId;e.preventDefault();}});stage.addEventListener('pointercancel',()=>{swipe=null;suppressSwipeClick=null;});stage.addEventListener('click',e=>{if(suppressSwipeClick!==null&&e.detail>0&&(e.pointerId===undefined||e.pointerId===suppressSwipeClick)){suppressSwipeClick=null;e.preventDefault();e.stopImmediatePropagation();}},true);
-  dialog.oncancel=event=>{if(attempt?.phase!=='intro'&&attempt?.phase!=='result')event.preventDefault();};
-  dialog.onclose=()=>{cancelAnimationFrame(frame);lemonAnimation.stop();attempt=null;if(!$('bonus-open').hidden)$('bonus-open').focus();else if(!$('next-question').hidden&&!$('next-question').disabled)$('next-question').focus();};
-  return {tick,close:()=>{if(dialog.open)dialog.close();}};
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&isOpen()){if(attempt?.phase==='intro'||attempt?.phase==='result')closeScreen();else event.preventDefault();}});
+  return {tick,close:closeScreen};
 }

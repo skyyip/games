@@ -219,7 +219,7 @@ ${checkpointRules()}
     && r.answers.size()==o.answers.size()+1 && r.answers.diff(o.answers).affectedKeys().hasOnly([string(o.index)])
     && item.keys().hasOnly(['qid','choice','outcome','startedAt','answeredAt']) && item.qid==expected[0] && item.choice==r.choice && item.outcome==r.outcome && item.startedAt==o.questionAt && item.answeredAt==request.time
     && ((r.choice>=0 && r.choice<=3 && timely(o) && (o.get('bonusRemoveFor',-1)!=o.index || r.choice!=o.bonusRemovedChoice) && r.outcome==(r.choice==expected[1]?'correct':'wrong') && r.correct==o.correct+(r.outcome=='correct'?1:0))
-      || (r.choice==-1 && r.correct==o.correct && ((r.outcome=='walk' && timely(o)) || (r.outcome=='timeout' && (today()!=o.day || request.time>=o.questionAt+duration.value(dailyCap(o),'ms'))))));
+      || (r.choice==-1 && r.correct==o.correct && ((r.outcome=='walk' && !o.get('doubleMode',false) && timely(o)) || (r.outcome=='timeout' && (today()!=o.day || request.time>=o.questionAt+duration.value(dailyCap(o),'ms'))))));
   }
   function advance(r,o) {
    return !cpPending(o) && o.outcome=='correct' && o.correct<15 && o.day==today() && r.diff(o).affectedKeys().hasOnly(['phase','index','timeMs','questionAt','answerAt','outcome','choice','updatedAt'])
@@ -227,7 +227,7 @@ ${checkpointRules()}
   }
   function finishReason(r,o) {
    return (o.outcome=='wrong' && r.reason=='wrong') || (o.outcome=='walk' && r.reason=='walk') || (o.outcome=='timeout' && r.reason=='timeout')
-    || (o.outcome=='correct' && ((o.correct==15 && r.reason=='complete') || (o.correct<15 && (r.reason=='walk' || (r.reason=='timeout' && o.day!=today())))));
+    || (o.outcome=='correct' && ((o.correct==15 && r.reason=='complete') || (o.correct<15 && ((!o.get('doubleMode',false) && r.reason=='walk') || (r.reason=='timeout' && o.day!=today())))));
   }
   function finished(r,o,uid) {
    return !cpPending(o) && r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt','attendanceReward','checkInHandled']) && finishReason(r,o)
