@@ -32,9 +32,9 @@ test('Walking directly after activation keeps 60000, timeout across Hong Kong mi
 });
 test('A full Double win pays two million, unlocks the permanent gold title, settles once and survives midnight',()=>{
  let r=enabled();for(let i=10;i<15;i++){r=act(r,{type:'next'},now+1400);r=act(r,{type:'answer',choice:questionFor(r).answer},now+2000,{autoFinish:false});}
- const done=finish(r,now+3000);assert.equal(done.payout,2000000);assert.equal(done.reason,'complete');assert.equal(titleFor(done.payout).name,'「孖寶（Double or Nothing）」挑戰至尊');assert.throws(()=>act(done,{type:'finish'},now+4000),/already-finished/);
+ const done=finish(r,now+3000);assert.equal(done.payout,2000000);assert.equal(done.reason,'complete');assert.equal(titleFor(done.payout).name,'孖寶(Double or Nothing)挑戰至尊');assert.throws(()=>act(done,{type:'finish'},now+4000),/already-finished/);
  assert.equal(act(r,{type:'timeout'},dayEnd(day)+1).payout,2000000);
- const p=nextProfile({total:3000,games:1,bestPrize:60000,titles:[],unlocked:[],wrong:[]},done);assert.equal(p.total,2003000);assert.equal(p.bestPrize,2000000);assert(p.titles.includes('double-champion'));assert.equal(titleFor(nextProfile(p,{...done,payout:0}).bestPrize).name,'「孖寶（Double or Nothing）」挑戰至尊');
+ const p=nextProfile({total:3000,games:1,bestPrize:60000,titles:[],unlocked:[],wrong:[]},done);assert.equal(p.total,2003000);assert.equal(p.bestPrize,2000000);assert(p.titles.includes('double-champion'));assert.equal(titleFor(nextProfile(p,{...done,payout:0}).bestPrize).name,'孖寶(Double or Nothing)挑戰至尊');
 });
 test('Declining keeps the standard million and insurance; extra modes reject Double',()=>{
  let r=act(checkpoint(),{type:'double-choice',accept:false},now+1300);r=act(r,{type:'next'},now+1400);assert.equal(act(r,{type:'answer',choice:(questionFor(r).answer+1)%4},now+2000).payout,60000);assert.equal(act(r,{type:'timeout'},now+31400).payout,60000);

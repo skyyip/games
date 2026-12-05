@@ -52,8 +52,10 @@ dialog{background:#fff9e9;color:var(--ink);border:3px solid var(--ink);border-ra
 /* Keep question text accessible while limiting copying during an active challenge. */
 .is-playing :is(.question-copy,#options,#visual-frame,#phone-hint,#audience-chart){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .is-playing #question-image{-webkit-user-drag:none}
-.bonus-rewards{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 10px}
-.bonus-rewards .outline{min-height:44px;text-align:left}
+.bonus-rewards{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:-5px 0 10px}
+.bonus-rewards .outline{min-height:44px;margin-top:0;background:#f4ead0;border:2px solid #8f886c;border-radius:9px;color:#59452c;box-shadow:2px 3px 0 #d0bd8b;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 10px;text-align:center}
+.bonus-rewards .outline:hover:not(:disabled){background:#efe0bc;border-color:#786f54}
+.bonus-rewards .outline:disabled{opacity:.48}
 #bonus-dialog h2{margin:0 0 8px;padding:0}
 #bonus-dialog .bonus-countdown{margin:0;color:#9e392c;font-weight:700}
 #bonus-clock{font-size:1.4em;font-variant-numeric:tabular-nums}

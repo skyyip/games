@@ -127,7 +127,8 @@
 #reveal .reveal-actions{display:grid;gap:12px}
 #reveal .reveal-actions>button{margin:0}
 #next-question{font-size:calc(var(--reveal-action-size) * 1.265)}
-#reveal.has-bonus-offer :is(#bonus-open,#next-question),#egg-options button{font-size:calc(var(--reveal-action-size) * 1.1)}
+#reveal.has-bonus-offer #next-question,#egg-options button{font-size:calc(var(--reveal-action-size) * 1.1)}
+#reveal.has-bonus-offer #bonus-open{font-size:calc(var(--reveal-action-size) * 1.21)}
 #egg-prompt{font-size:calc(var(--egg-prompt-size) * 1.1);font-weight:700}
 
 @media(width > 700px) and (pointer:fine),(width > 1024px){
@@ -250,6 +251,12 @@ body.show-gentle #double-dialog[open]{animation:none}
 #game-screen .quiz-actions{margin-top:21px}
 #next-question{font-size:calc(var(--reveal-action-size) * 1.3915)}
 #reveal.has-bonus-offer #next-question{font-size:calc(var(--reveal-action-size) * 1.331)}
+@media(width > 700px) and (pointer:fine),(width > 1024px){
+ #next-question{font-size:calc(var(--reveal-action-size) * 1.3219)}
+ #reveal.has-bonus-offer #next-question{font-size:calc(var(--reveal-action-size) * 1.2645)}
+}
+.round-bottom>div>span,.round-bottom small{font-size:11px}
+@media(max-width:700px){.is-playing .round-bottom small{font-size:9.9px}}
 .arcade-playing .arcade-reveal>button.arcade-next-question,
 #arcade-dialog .arcade-boost-control{font-size:15.4px}
 #result-reason.double-failure{font-size:15.4px}

@@ -17,7 +17,7 @@ if(location.protocol.startsWith('http')&&self.origin!=='null'&&'serviceWorker'in
   return true;
  }
  const dialog=document.createElement('dialog');dialog.id='site-update-dialog';dialog.setAttribute('aria-labelledby','site-update-title');dialog.style.cssText='max-width:min(420px,calc(100vw - 28px));padding:24px;border:2px solid #e8c97e;border-radius:20px;background:#24483f;color:#fff0cc;box-shadow:0 15px 70px #0008';
- const h=document.createElement('h2'),p=document.createElement('p'),update=document.createElement('button'),later=document.createElement('button');h.id='site-update-title';update.id='site-update-apply';later.id='site-update-later';
+ const h=document.createElement('h2'),p=document.createElement('p'),update=document.createElement('button'),later=document.createElement('button');h.id='site-update-title';h.style.cssText='color:#fff7df;margin-top:0';update.id='site-update-apply';later.id='site-update-later';
  for(const b of [update,later]){b.type='button';b.style.cssText='min-height:44px;padding:10px 16px;margin:6px;border-radius:10px;border:1px solid #eac877;background:#efd086;color:#243e33;font:inherit;cursor:pointer';}
  p.style.lineHeight='1.7';dialog.append(h,p,update,later);document.body.append(dialog);
  const progress=document.createElement('p');progress.id='site-update-status';progress.setAttribute('role','status');progress.setAttribute('translate','no');progress.hidden=true;progress.style.cssText='position:fixed;inset:auto 12px 16px;z-index:10000;width:fit-content;max-width:calc(100vw - 24px);margin:auto;padding:12px 18px;border:1px solid #e8c97e;border-radius:14px;background:#24483f;color:#fff0cc;font:14px/1.7 system-ui;box-shadow:0 4px 24px #0006;pointer-events:none';document.body.append(progress);
