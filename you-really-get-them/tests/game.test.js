@@ -39,10 +39,10 @@ test('all faction metadata is present', () => {
   }
 });
 
-test('reading-the-room mode has five complete scenarios per faction', () => {
+test('reading-the-room mode has the expanded faction scenarios', () => {
   assert.deepEqual(Object.keys(AIR_BANK), ['women', 'men', 'dog', 'cat', 'duo']);
   for (const [id, questions] of Object.entries(AIR_BANK)) {
-    assert.equal(questions.length, 5, id);
+    assert.equal(questions.length, id === 'duo' ? 5 : 24, id);
     for (const q of questions) {
       assert.equal(q.opts.length, 4);
       assert.equal(q.profiles.length, 4);
@@ -55,10 +55,10 @@ test('reading-the-room mode has five complete scenarios per faction', () => {
   }
 });
 
-test('mixed survival mode has four complete hybrid scenarios per faction', () => {
+test('mixed survival mode has the expanded faction scenarios', () => {
   assert.deepEqual(Object.keys(MIXED_BANK), ['women', 'men', 'dog', 'cat', 'duo']);
   for (const [id, questions] of Object.entries(MIXED_BANK)) {
-    assert.equal(questions.length, 4, id);
+    assert.equal(questions.length, id === 'duo' ? 4 : 23, id);
     for (const q of questions) {
       assert.equal(q.opts.length, 4);
       assert.equal(q.profiles.length, 4);
@@ -75,8 +75,8 @@ test('every faction run uses the 5 + 4 + 3 twelve-question mix', () => {
   for (const id of Object.keys(BANK)) {
     assert.ok(BANK[id].length >= 5, id);
     assert.equal(5 + 4 + 3, 12, id);
-    assert.equal(AIR_BANK[id].length, 5, id);
-    assert.equal(MIXED_BANK[id].length, 4, id);
+    assert.equal(AIR_BANK[id].length, id === 'duo' ? 5 : 24, id);
+    assert.equal(MIXED_BANK[id].length, id === 'duo' ? 4 : 23, id);
   }
 });
 
@@ -91,7 +91,8 @@ test('mobile question, result, poster and cloud counts stay aligned', async () =
   const css = readFileSync(resolve(root, 'styles.css'), 'utf8');
   assert.match(app, /questionCount=12/);
   assert.match(app, /Number\(r\.questionCount\)\|\|12/);
-  assert.match(app, /pick\(BANK\[faction\],5,/);
+  assert.match(app, /pick\(BANK\[faction\],3,/);
+  assert.match(app, /pick\(PICTURE_BANK\[faction\],2,/);
   assert.match(app, /pick\(AIR_BANK\[faction\],4,/);
   assert.match(app, /pick\(MIXED_BANK\[faction\],3,/);
   assert.match(app, /correct\}\/12 題答對/);
@@ -99,12 +100,9 @@ test('mobile question, result, poster and cloud counts stay aligned', async () =
   assert.match(html, /id="resultCorrect">0 \/ 12/);
   assert.match(poster, /questionCount\|\|12/);
   assert.match(cloud, /questionCount\|\|12/);
-  assert.match(app, /const cost=50/);
-  assert.match(app, /state\.coins\+=25/);
   assert.match(app, /signUpEmail\(email\(\),password\(\)\)/);
   assert.match(app, /signInGoogle/);
   assert.match(cloud, /createUserWithEmailAndPassword/);
-  assert.match(cloud, /signInWithRedirect/);
   assert.match(cloud, /linkWithCredential/);
   assert.match(css, /@media \(max-width: 600px\)/);
   assert.match(css, /\.answer-btn \{ min-height: 72px/);
@@ -141,7 +139,7 @@ test('Spark cloud profiles never accept client-managed currency or cards', async
   assert.match(profileRules, /allow create:[\s\S]*?keys\(\)\.hasOnly\(\['displayName', 'playerName', 'playerNameUpdatedAt', 'favoriteCards', 'photoURL', 'updatedAt']\)/);
   assert.match(profileRules, /allow update:[\s\S]*?affectedKeys\(\)[\s\S]*?hasOnly\(\['displayName', 'playerName', 'playerNameUpdatedAt', 'favoriteCards', 'photoURL', 'updatedAt']\)/);
   assert.doesNotMatch(cloud, /coins:data\.coins|cards:data\.cards|coins:local\.coins|cards:local\.cards/);
-  assert.match(cloud, /Cloud profile stores identity metadata only/);
+  assert.match(cloud, /Identity metadata is separate from the transactional SC wallet/);
 });
 
 
@@ -169,14 +167,10 @@ test('duo mode uses five setup questions and a separate pass-the-phone test flow
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(app, /duoSetupQuestions=shuffle\(BANK\.duo\)\.slice\(0,5\)/);
+  assert.match(app, /duoSetupQuestions=shuffle\(\[\.\.\.shuffle\(BANK\.duo\)\.slice\(0,4\),\.\.\.shuffle\(PICTURE_BANK\.duo\)\.slice\(0,1\)\]\)/);
   assert.match(app, /function startDuoSetup\(\)[\s\S]*?\$\('modal'\)\.showModal\(\);renderDuoSetup\(0\)/);
   assert.match(app, /function beginDuoTest\(\)/);
   assert.match(app, /function answerDuoTest\(choice\)/);
-  assert.match(app, /function stopHoldAnimation\(\)/);
-  assert.match(app, /function setupHold\(\)[\s\S]*?holdFrame=frame=requestAnimationFrame\(loop\)/);
-  assert.match(app, /function answer\(choice\)[\s\S]*?stopHoldAnimation\(\)/);
-  assert.match(app, /function feedback\(msg\)[\s\S]*?stopHoldAnimation\(\)/);
   assert.match(app, /function finishDuoTest\(\)/);
   assert.match(app, /duoExpected\.push\(Number\(e\.target\.closest\('\[data-duo-expected\]'\)\.dataset\.duoExpected\)\)/);
   assert.match(app, /duoExpected\[i\]===duoTestAnswers\[i\]/);
@@ -185,22 +179,13 @@ test('duo mode uses five setup questions and a separate pass-the-phone test flow
 });
 
 
-test('Google authentication restores redirect state before enabling the UI', async () => {
+test('authentication messages and offline cache include the current login flow', async () => {
   const { readFileSync } = await import('node:fs');
-  const cloud = readFileSync(new URL('../src/firebase/cloud.js', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-
-  assert.match(cloud, /const authStateReady=new Promise\(resolve=>[\s\S]*?authSdk\.onAuthStateChanged/);
-  assert.ok(cloud.indexOf('authSdk.onAuthStateChanged') < cloud.indexOf('authSdk.getRedirectResult'));
-  assert.match(cloud, /const result=await authSdk\.getRedirectResult\(auth\)/);
-  assert.match(cloud, /const resolvedUser=auth\.currentUser\|\|redirectUser\|\|currentUser/);
-  assert.match(cloud, /return \{ready:true,user:currentUser,redirectError\}/);
-  assert.match(cloud, /const user=auth\.currentUser\|\|currentUser/);
-  assert.match(cloud, /auth\/popup-blocked[\s\S]*?return redirect\(\)/);
   assert.match(app, /auth\/unauthorized-domain/);
   assert.match(app, /auth\/popup-closed-by-user/);
-  assert.match(sw, /you-really-get-them-v41/);
+  assert.match(sw, /you-really-get-them-v65/);
   assert.match(sw, /\.\/src\/firebase\/cloud\.js/);
   assert.match(sw, /requestUrl\.origin!==self\.location\.origin/);
 });
@@ -210,7 +195,7 @@ test('duo mode clearly separates setup, phone handoff, answering and result revi
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(app, /STEP 1 · 出題者設定/);
-  assert.match(app, /選擇你自己的答案/);
+  assert.match(app, /先選自己的答案/);
   assert.match(app, /我已接過手機，開始作答/);
   assert.match(app, /測試者作答 · 不設時限/);
   assert.match(app, /出題者本人/);
@@ -257,12 +242,12 @@ test('favorite cards are stored per signed-in player and validated in Firestore'
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.match(storage, /setSaveScope\(uid\)/);
-  assert.match(storage, /\$\{KEY\}:\$\{scope\}/);
+  assert.match(storage, /yrgt-save-v2/);assert.match(storage, /yrgt-save-v1/);
   assert.match(cloud, /saveCloudFavoriteCards\(cards=\[\]\)/);
   assert.match(cloud, /favoriteCards,updatedAt:fs\.serverTimestamp\(\)/);
-  assert.match(app, /setSaveScope\(user&&!user\.isAnonymous\?user\.uid:'guest'\)/);
-  assert.match(app, /persistFavoriteCards\(state\.cards\)/);
-  assert.match(rules, /data\.favoriteCards is list && data\.favoriteCards\.size\(\) <= 100/);
+  assert.match(app, /setSaveScope\(nextScope\)/);
+  assert.match(app, /persistFavoriteCards\(outcome\.save\.cards\)/);
+  assert.match(rules, /data\.favoriteCards is list && data\.favoriteCards\.size\(\) <= 200/);
   assert.match(rules, /hasOnly\(\['displayName', 'playerName', 'playerNameUpdatedAt', 'favoriteCards', 'photoURL', 'updatedAt'\]\)/);
 });
 
@@ -281,19 +266,18 @@ test('mobile responsive guardrails keep the home headline readable and header co
   assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.hero-copy h1 \{[\s\S]*?font-size: clamp\(18px, 5\.4vw, 24px\)/);
   assert.match(css, /@media \(max-width: 420px\)[\s\S]*?\.brand > span:last-child[\s\S]*?text-overflow: ellipsis/);
   assert.match(css, /@media \(max-width: 360px\)[\s\S]*?\.brand > span:last-child \{ display: none; \}/);
-  assert.match(sw, /you-really-get-them-v41/);
+  assert.match(sw, /you-really-get-them-v65/);
 });
 
 
-test('game performance uses linear Fisher-Yates shuffle and avoids repeated scratch-canvas layout reads', async () => {
+test('game performance uses linear Fisher-Yates shuffle after the removed interaction', async () => {
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(app, /function shuffle\(a\)\{const out=\[\.\.\.a\];for\(let i=out\.length-1;i>0;i--\)/);
   assert.doesNotMatch(app, /function shuffle\(a\)\{return \[\.\.\.a\]\.sort\(\(\)=>Math\.random\(\)-\.5\)/);
-  assert.match(app, /getContext\('2d',\{willReadFrequently:true\}\)/);
-  assert.match(app, /pointerdown',e=>\{down=true;rect=c\.getBoundingClientRect\(\)/);
-  assert.match(sw, /you-really-get-them-v41/);
+  assert.doesNotMatch(app, /setupScratch|scratch-pad|scratchMeter|刮開怒氣黑霧/);
+  assert.match(sw, /you-really-get-them-v65/);
 });
 
 
@@ -307,19 +291,20 @@ test('all shipped image assets are included in the versioned offline cache', asy
   const imageAssets = [
     'cards.png', 'cat.png', 'dog.png', 'duo.png', 'heart.png',
     'lightning.png', 'man.png', 'paw-cup.png', 'pig.png', 'press.png',
-    'sneaker.png', 'sound.png', 'spark.png', 'sponge.png', 'treat.png',
+    'sneaker.png', 'sound.png', 'spark.png', 'treat.png',
     'woman.png'
   ];
   for (const asset of imageAssets) {
     assert.ok(sw.includes(`'./assets/icons/${asset}'`), asset);
   }
-  for (const asset of ['woman.webp', 'man.webp', 'dog.webp', 'cat.webp', 'duo.webp', 'scratch.webp']) {
+  for (const asset of ['woman.webp', 'man.webp', 'dog.webp', 'cat.webp', 'duo.webp', 'question-polaroids.webp', 'picture-stories.webp', 'collection-polaroids.webp']) {
     assert.ok(sw.includes(`'./assets/illustrations/${asset}'`), asset);
   }
-  assert.ok(sw.includes("'./assets/collection-cards.svg'"));
-  assert.match(css, /collection-cards\.svg/);
-  assert.equal((app.match(/art:\d+,rarity:/g) || []).length, 12);
-  assert.match(sw, /you-really-get-them-v41/);
+  assert.ok(sw.includes("'./src/picture-questions.js'"));
+  assert.match(css, /collection-polaroids\.webp/);
+  assert.ok(sw.includes("'./src/gacha.js'"));
+  assert.ok(sw.includes("'./assets/illustrations/gacha-polaroids.webp'"));
+  assert.match(sw, /you-really-get-them-v65/);
   assert.match(html, /\.\/assets\/(?:icons|illustrations)\//);
 });
 

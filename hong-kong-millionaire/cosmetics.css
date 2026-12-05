@@ -23,3 +23,67 @@ html[data-hkm-theme=theme-porcelain] body{background-color:#e7eee4;background-im
 .theme-preview.theme-atlas>img{position:absolute;width:200%;height:300%;max-width:none;object-fit:fill}
 html[data-hkm-theme^="theme-"] body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.12;background-image:url('./assets/theme-panels.webp');background-size:200% 300%;background-repeat:no-repeat}
 html[data-hkm-theme=theme-cafe] body::after{background-position:0 0}html[data-hkm-theme=theme-ink] body::after{background-position:100% 0}html[data-hkm-theme=theme-harbour] body::after{background-position:0 50%}html[data-hkm-theme=theme-tram] body::after{background-position:100% 50%}html[data-hkm-theme=theme-lantern] body::after{background-position:0 100%}html[data-hkm-theme=theme-porcelain] body::after{background-position:100% 100%}
+
+html[data-hkm-theme=theme-village] body{background-color:#dce1ce;background-image:linear-gradient(#fff9e5d9,#fff9e5d9),url('./assets/theme-village.webp');background-size:auto,500px 500px}html[data-hkm-theme=theme-village] :is(.question-panel,dialog){border-color:#486550;box-shadow:5px 6px 0 #dce1ce}html[data-hkm-theme=theme-village] body::after{background-image:url('./assets/theme-village.webp');background-size:500px 500px;background-repeat:repeat;opacity:.08}
+
+html[data-hkm-theme=theme-island] body{background-color:#d4e3df;background-image:linear-gradient(#fff9e5d9,#fff9e5d9),url('./assets/theme-island.webp');background-size:auto,500px 500px}html[data-hkm-theme=theme-island] :is(.question-panel,dialog){border-color:#34697a;box-shadow:5px 6px 0 #d4e3df}html[data-hkm-theme=theme-island] body::after{background-image:url('./assets/theme-island.webp');background-size:500px 500px;background-repeat:repeat;opacity:.08}
+
+html[data-hkm-theme=theme-workshop] body{background-color:#eadbc0;background-image:linear-gradient(#fff9e5d9,#fff9e5d9),url('./assets/theme-workshop.webp');background-size:auto,500px 500px}html[data-hkm-theme=theme-workshop] :is(.question-panel,dialog){border-color:#806145;box-shadow:5px 6px 0 #eadbc0}html[data-hkm-theme=theme-workshop] body::after{background-image:url('./assets/theme-workshop.webp');background-size:500px 500px;background-repeat:repeat;opacity:.08}
+.profile-avatar.frame-ferry::after{background-image:url('./assets/frame-ferry.svg')}
+.profile-avatar.frame-waffle::after{background-image:url('./assets/frame-waffle.svg')}
+.profile-avatar.frame-bamboo::after{background-image:url('./assets/frame-bamboo.svg')}
+.profile-avatar.frame-tile::after{background-image:url('./assets/frame-tile.svg')}
+
+.profile-avatar.frame-minibus::after{background-image:url('./assets/frame-minibus.svg')}
+.profile-avatar.frame-dimsum::after{background-image:url('./assets/frame-dimsum.svg')}
+.profile-avatar.frame-bauhinia::after{background-image:url('./assets/frame-bauhinia.svg')}
+.profile-avatar.frame-lion::after{background-image:url('./assets/frame-lion.svg')}
+
+.theme-preview.theme-single{aspect-ratio:1}.theme-preview.theme-single>img{width:100%;height:100%;object-fit:cover}
+
+/* Larger shop illustrations remain bounded by the available viewport. */
+.collection-dialog{width:min(1020px,calc(100% - 24px))}
+.culture-card-dialog{width:min(516px,calc(100% - 28px))}
+.culture-card-dialog .culture-face{max-width:396px}
+.gacha-machine{width:min(252px,100%)}
+.gear-preview.profile-avatar{width:110.4px;height:110.4px;font-size:46.8px}
+.theme-preview>img{height:204px}
+.theme-preview[class*="exit-"]>img{height:216px;object-fit:contain;padding:6px}
+@media(max-width:560px){.gear-grid .gear-preview.profile-avatar{width:clamp(74.4px,23.5vw,96px);height:clamp(74.4px,23.5vw,96px);font-size:clamp(36px,10.8vw,43.2px)}.theme-preview>img{height:216px}}
+.profile-avatar.frame-rooster-bowl::after{background-image:url('./assets/frame-rooster-bowl.webp')}
+.profile-avatar.frame-mahjong::after{background-image:url('./assets/frame-mahjong.webp')}
+.profile-avatar.frame-bus-stop::after{background-image:url('./assets/frame-bus-stop.webp')}
+.profile-avatar.frame-flower-window::after{background-image:url('./assets/frame-flower-window.webp')}
+html[data-hkm-theme=theme-neon-rain] body{background-color:#cfdbdb;background-image:linear-gradient(#edf1e9de,#edf1e9de),url('./assets/theme-neon-rain.webp');background-size:auto,500px 500px}
+html[data-hkm-theme=theme-neon-rain] :is(.question-panel,dialog){border-color:#3d646b;box-shadow:5px 6px 0 #99b6b7}
+html[data-hkm-theme=theme-neon-rain] body::after{background-image:url('./assets/theme-neon-rain.webp');background-size:500px 500px;background-repeat:repeat;opacity:.08}
+html[data-hkm-theme=theme-estate] body{background-color:#e3e6cc;background-image:linear-gradient(#fff9e5de,#fff9e5de),url('./assets/theme-estate.webp');background-size:auto,500px 500px}
+html[data-hkm-theme=theme-estate] :is(.question-panel,dialog){border-color:#617653;box-shadow:5px 6px 0 #c4cda7}
+html[data-hkm-theme=theme-estate] body::after{background-image:url('./assets/theme-estate.webp');background-size:500px 500px;background-repeat:repeat;opacity:.08}
+html[data-hkm-theme=theme-teahouse] body{background-color:#ead8ba;background-image:linear-gradient(#fff5e0de,#fff5e0de),url('./assets/theme-teahouse.webp');background-size:auto,500px 500px}
+html[data-hkm-theme=theme-teahouse] :is(.question-panel,dialog){border-color:#8d6241;box-shadow:5px 6px 0 #cfac7f}
+html[data-hkm-theme=theme-teahouse] body::after{background-image:url('./assets/theme-teahouse.webp');background-size:500px 500px;background-repeat:repeat;opacity:.08}
+.exit-tram .redvan-road{height:18px;background:repeating-linear-gradient(#6b756a 0 4px,#b7b8a3 5px 7px,#6b756a 8px 12px)}
+.exit-tram .redvan-car{left:50%;animation:tram-depart 3.2s ease-in-out both}
+@keyframes tram-depart{0%{transform:translateX(-170%)}42%,64%{transform:translateX(-50%)}100%{transform:translateX(170%)}}
+.redvan-exit.exit-ferry{background:#e8f3ed}
+.exit-ferry .redvan-road{height:32px;background:repeating-linear-gradient(170deg,#477b85 0 8px,#c0d9d0 9px 12px,#6b9fa6 13px 22px);border-color:#496e76}
+.exit-ferry .redvan-car{left:50%;bottom:9px;animation:ferry-depart 3.2s ease-in-out both}
+@keyframes ferry-depart{0%{transform:translate(-170%,0) rotate(-1deg)}35%,62%{transform:translate(-50%,0) rotate(-1deg)}48%{transform:translate(-50%,-4px) rotate(1deg)}100%{transform:translate(170%,-3px) rotate(1deg)}}
+.redvan-exit.exit-gondola{background:#e5edd6}
+.exit-gondola .redvan-road{top:85px;bottom:auto;left:-20%;right:auto;width:140%;height:2px;border:0;background:#4c6255;transform:rotate(-14deg);transform-origin:center}
+.exit-gondola .redvan-car{top:-7px;bottom:auto;left:calc(50% - 50px);width:100px;transform:rotate(14deg);transform-origin:50px 7px;animation:gondola-depart 3.2s ease-in-out both}
+.exit-gondola .redvan-car img{width:100px;height:100px}
+@keyframes gondola-depart{0%{left:-30%}42%,64%{left:calc(50% - 50px)}100%{left:120%}}
+@media(prefers-reduced-motion:reduce){.exit-tram .redvan-car,.exit-ferry .redvan-car{animation:none;left:50%;transform:translateX(-50%)}.exit-gondola .redvan-car{animation:none;left:calc(50% - 50px)}}
+
+/* Full hidden-set reward, verified on equip by Firestore Rules. */
+.theme-preview.theme-legend{aspect-ratio:1;display:grid;place-items:center;background:radial-gradient(circle at 72% 25%,#ffe2a7 0 8%,transparent 8.5%),linear-gradient(152deg,transparent 48%,#ab7342 48.5% 53%,transparent 53.5%),linear-gradient(28deg,#29202d 30%,#774d3a 30.5% 44%,#d2a460 44.5% 45%,#201b28 45.5%);border:3px solid #b37d32;box-shadow:inset 0 0 0 5px #241c27,inset 0 0 0 6px #dfbd79}
+.theme-preview.theme-legend::after{content:'香江傳奇';color:#ffe9b0;font-size:1.25rem;border:1px solid #e3b970;padding:.5em;background:#211a27dd}
+html[data-hkm-theme=theme-legend] body{background-color:#f2e8d1;background-image:repeating-linear-gradient(125deg,#c39c4820 0 1px,transparent 1px 40px)}
+html[data-hkm-theme=theme-legend] body::after{background-image:radial-gradient(ellipse at 90% 0,#e2bd7070,transparent 65%);background-size:auto;opacity:.3}
+html[data-hkm-theme=theme-legend] :is(.question-panel,dialog){border-color:#97662a;box-shadow:5px 6px 0 #57413355}
+html[data-hkm-theme=theme-legend] :is(.title-pill,.prefix-label){background:#241c27;color:#ffe4a4;border-color:#b98a43}
+
+/* Earned Cheung Chau frame keeps the avatar or ranking number visible. */
+.profile-avatar.frame-bun::after{background-image:radial-gradient(circle at 50% 10%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle at 90% 50%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle at 50% 90%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle at 10% 50%,#bd4935 0 2%,#fff7e7 2.5% 10%,#b98b58 10.5% 12%,transparent 12.5%),radial-gradient(circle,transparent 0 46%,#b98b58 47% 51%,#dfba83 52% 56%,transparent 57%)}

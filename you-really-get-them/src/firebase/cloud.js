@@ -1,3 +1,5 @@
+import {walletTransaction} from './wallet-transaction.js';
+import {emptyWallet,normalizeCards,rewardWallet,drawWallet,leaderboardUpdate} from '../wallet-model.js';
 import { firebaseConfig, firebaseReady } from './config.js';
 
 const SDK='https://www.gstatic.com/firebasejs/9.23.0';
@@ -9,55 +11,40 @@ export async function initCloud(onChange=()=>{}){
   authSdk=await import(`${SDK}/firebase-auth.js`);
   fs=await import(`${SDK}/firebase-firestore.js`);
   const app=appSdk.getApps().length?appSdk.getApp():appSdk.initializeApp(firebaseConfig);
-  auth=authSdk.getAuth(app);
-  db=fs.getFirestore(app);
+  // Restore first-party storage without eagerly loading the cross-domain
+  // redirect helper, which can be blocked on iOS browsers.
   try {
-    await authSdk.setPersistence(auth,authSdk.browserLocalPersistence);
-  } catch (error) {
-    console.warn('Firebase local persistence unavailable; using session persistence',error);
-    try {
-      await authSdk.setPersistence(auth,authSdk.browserSessionPersistence);
-    } catch (persistenceError) {
-      console.error('Firebase auth persistence setup failed',persistenceError);
-    }
+    auth=authSdk.initializeAuth(app,{
+      persistence:[authSdk.browserLocalPersistence,authSdk.browserSessionPersistence]
+    });
+  } catch(error) {
+    if(error.code!=='auth/already-initialized')throw error;
+    auth=authSdk.getAuth(app);
   }
-  // Subscribe before processing the redirect so iOS browsers cannot miss
-  // the initial persisted/redirected auth state.
-  let initialized=false;
-  const authStateReady=new Promise(resolve=>{
-    authSdk.onAuthStateChanged(auth,async user=>{
+  db=fs.getFirestore(app);
+  let revision=0;
+  const authStateReady=new Promise((resolve,reject)=>{
+    authSdk.onAuthStateChanged(auth,user=>{
+      const version=++revision;
       currentUser=user;
       currentPlayerName='';
-      let profile=null;
-      if(user){
-        try{profile=await syncProfileFromCloud()}catch(error){console.error('Firebase profile sync failed',error)}
-      }
-      currentPlayerName=profile?.playerName||'';
-      onChange(user,profile);
-      if(!initialized){initialized=true;resolve(user)}
-    },error=>{
-      console.error('Firebase auth state listener failed',error);
-      if(!initialized){initialized=true;resolve(null)}
-    });
+      // Identity must be usable even while a Firestore read/write is pending.
+      onChange(user,null,{profileLoaded:false});
+      resolve(user);
+      if(!user)return;
+      syncProfileFromCloud(user).then(profile=>{
+        if(version!==revision)return;
+        currentPlayerName=profile?.playerName||'';
+        onChange(user,profile,{profileLoaded:true});
+      }).catch(error=>{
+        if(version!==revision)return;
+        console.error('Firebase profile sync failed',error);
+        onChange(user,null,{profileLoaded:false,profileError:error});
+      });
+    },reject);
   });
-  let redirectError=null,redirectUser=null;
-  try {
-    const result=await authSdk.getRedirectResult(auth);
-    redirectUser=result?.user||null;
-  } catch (error) {
-    redirectError=error;
-    console.error('Google sign-in redirect failed',error);
-  }
   await authStateReady;
-  // Some mobile browsers resolve the redirect result after the first auth
-  // observer callback. Prefer Firebase's current user, then the redirect user.
-  const resolvedUser=auth.currentUser||redirectUser||currentUser;
-  if(resolvedUser?.uid!==currentUser?.uid){
-    currentUser=resolvedUser;
-    onChange(currentUser);
-    if(currentUser)syncProfileFromCloud().catch(error=>console.error('Firebase profile sync failed',error));
-  }
-  return {ready:true,user:currentUser,redirectError};
+  return {ready:true,user:currentUser};
 }
 export const getCloudUser=()=>currentUser;
 export const getCloudPlayerName=()=>currentPlayerName;
@@ -76,27 +63,21 @@ export async function signInGoogle(){
   const provider=new authSdk.GoogleAuthProvider();
   provider.setCustomParameters({prompt:'select_account'});
   const user=auth.currentUser||currentUser;
-  const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/i.test(navigator.platform);
-  const redirect=()=>user?.isAnonymous
-    ?authSdk.linkWithRedirect(user,provider)
-    :authSdk.signInWithRedirect(auth,provider);
-  if(mobile)return redirect();
-  try {
-    return user?.isAnonymous
-      ?await authSdk.linkWithPopup(user,provider)
-      :await authSdk.signInWithPopup(auth,provider);
-  } catch(error) {
-    if(error.code==='auth/popup-blocked')return redirect();
-    throw error;
-  }
+  // Keep the user gesture and the app page alive on mobile as well as desktop.
+  // A blocked popup is reported to the user; redirecting would reintroduce
+  // the third-party storage dependency.
+  return user?.isAnonymous
+    ?authSdk.linkWithPopup(user,provider,authSdk.browserPopupRedirectResolver)
+    :authSdk.signInWithPopup(auth,provider,authSdk.browserPopupRedirectResolver);
 }
 export async function signOutGoogle(){return authSdk.signOut(auth);}
-export async function syncProfileFromCloud(){
-  if(!currentUser)return null;
-  const ref=fs.doc(db,'users',currentUser.uid),snap=await fs.getDoc(ref);
+export async function syncProfileFromCloud(user=currentUser){
+  if(!user)return null;
+  const ref=fs.doc(db,'users',user.uid),snap=await fs.getDoc(ref);
+  if(currentUser?.uid!==user.uid)return null;
   if(snap.exists())return snap.data();
-  const profile={displayName:(currentUser.displayName||'玩家').slice(0,50),playerName:'',photoURL:currentUser.photoURL||'',updatedAt:fs.serverTimestamp()};
-  await fs.setDoc(ref,profile);return profile;
+  const profile={displayName:(user.displayName||'玩家').slice(0,50),playerName:'',photoURL:user.photoURL||'',updatedAt:fs.serverTimestamp()};
+  await fs.setDoc(ref,profile,{merge:true});return profile;
 }
 export async function saveCloudProfile({playerName}={}){
   if(!currentUser)return;
@@ -110,7 +91,7 @@ export async function saveCloudProfile({playerName}={}){
     const nextDate=new Date(changedAt+90*24*60*60*1000).toLocaleDateString('zh-HK');
     throw new Error(`玩家名稱每 90 日只可更改一次，下次可於 ${nextDate} 更改。`);
   }
-  // Cloud profile stores identity metadata only. Coins and cards stay local.
+  // Identity metadata is separate from the transactional SC wallet.
   await fs.setDoc(ref,{
     displayName:(currentUser.displayName||'玩家').slice(0,50),
     playerName:name,
@@ -122,18 +103,20 @@ export async function saveCloudProfile({playerName}={}){
   return name;
 }
 export async function saveCloudFavoriteCards(cards=[]){
-  if(!currentUser||currentUser.isAnonymous)return;
-  const favoriteCards=[...new Set(cards.filter(card=>typeof card==='string').slice(0,100))];
-  await fs.setDoc(fs.doc(db,'users',currentUser.uid),{
-    favoriteCards,updatedAt:fs.serverTimestamp()
-  },{merge:true});
-  return favoriteCards;
+ const user=currentUser;if(!user||user.isAnonymous)return;
+ const incoming=normalizeCards(cards),ref=fs.doc(db,'users',user.uid);
+ return fs.runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);if(currentUser?.uid!==user.uid)return;
+  const favoriteCards=normalizeCards([...(snap.exists()?snap.data().favoriteCards||[]:[]),...incoming]);
+  tx.set(ref,{...(snap.exists()?{}:profileMetadata(user)),favoriteCards,updatedAt:fs.serverTimestamp()},{merge:true});return favoriteCards;
+ });
 }
-export async function recordCloudRun(result){
+export async function recordCloudRun(result,{leaderboard=true}={}){
   if(!currentUser)return;
   await fs.addDoc(fs.collection(db,'users',currentUser.uid,'runs'),{
     faction:result.faction,mode:result.mode||'classic',questionCount:result.questionCount||12,dimensions:result.dimensions||null,survived:result.survived,hp:result.hp,coins:result.coins,correct:result.correct,createdAt:fs.serverTimestamp()
   });
+  if(!leaderboard)return;
   const faction=result.faction;
   const ref=fs.doc(db,'leaderboard',`${currentUser.uid}_${faction}`);
   await fs.runTransaction(db,async tx=>{
@@ -194,4 +177,63 @@ export async function getChallenge(id){
   if(!currentUser||!id)return null;
   const snap=await fs.getDoc(fs.doc(db,'challenges',id));
   return snap.exists()?{id:snap.id,...snap.data()}:null;
+}
+
+function profileMetadata(user){return {displayName:(user.displayName||'玩家').slice(0,50),playerName:'',photoURL:user.photoURL||'',updatedAt:fs.serverTimestamp()}}
+function walletUser(expectedUid){
+ const user=currentUser;
+ if(!user||user.isAnonymous||(expectedUid&&user.uid!==expectedUid))throw Object.assign(Error('請先登入原帳戶，再同步SC。'),{code:'wallet/account-changed'});
+ return user;
+}
+function operationRef(uid,id){
+ if(!/^(run|draw)_[A-Za-z0-9_-]{8,70}$/.test(id||''))throw Error('流水編號無效，沒有改動SC。');
+ return fs.doc(db,'users',uid,'walletOps',id);
+}
+export async function initializeCloudWallet(expectedUid,localCards=[]){
+ const user=walletUser(expectedUid),walletRef=fs.doc(db,'users',user.uid,'wallet','main'),profileRef=fs.doc(db,'users',user.uid);
+ try{return await fs.runTransaction(db,async tx=>{
+  const [walletSnap,profileSnap]=await Promise.all([tx.get(walletRef),tx.get(profileRef)]);walletUser(user.uid);
+  const profile=profileSnap.exists()?profileSnap.data():profileMetadata(user);
+  const cards=normalizeCards([...(profile.favoriteCards||[]),...normalizeCards(localCards),'w_1','m_1']);
+  if(!profileSnap.exists()||JSON.stringify(cards)!==JSON.stringify(profile.favoriteCards||[]))tx.set(profileRef,{...profile,favoriteCards:cards,updatedAt:fs.serverTimestamp()},{merge:true});
+  const wallet=walletSnap.exists()?walletSnap.data():emptyWallet();
+  if(!walletSnap.exists())tx.set(walletRef,{...wallet,updatedAt:fs.serverTimestamp()});
+  return {wallet,cards};
+ });}catch(error){walletUser(user.uid);if(error.code!=='permission-denied')throw error;const [wallet,profile]=await Promise.all([fs.getDocFromServer(walletRef),fs.getDocFromServer(profileRef)]);walletUser(user.uid);if(!wallet.exists())throw error;return {wallet:wallet.data(),cards:normalizeCards(profile.exists()?profile.data().favoriteCards||[]:[])}}
+}
+export function watchCloudWallet(onWallet,onError,expectedUid){
+ const user=walletUser(expectedUid),ref=fs.doc(db,'users',user.uid,'wallet','main');
+ return fs.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+  if(currentUser?.uid!==user.uid)return;
+  if(snap.exists())onWallet(snap.data(),{fromCache:snap.metadata.fromCache});
+ },error=>{if(currentUser?.uid===user.uid)onError(error)});
+}
+export async function readCloudCards(expectedUid){
+ const user=walletUser(expectedUid),snap=await fs.getDocFromServer(fs.doc(db,'users',user.uid));walletUser(user.uid);
+ return normalizeCards(snap.exists()?snap.data().favoriteCards||[]:[]);
+}
+export async function settleCloudWallet(receipt,expectedUid){
+ const user=walletUser(expectedUid);operationRef(user.uid,receipt.id);
+ if(!receipt.id.startsWith('run_'))throw Error('結算流水編號無效。');
+ return walletTransaction({fs,db,uid:user.uid,id:receipt.id,kind:'run',assertOwner:()=>walletUser(user.uid)},async(tx,{walletRef,opRef,wallet,profile})=>{
+  const cards=normalizeCards(profile.favoriteCards||[]),next=rewardWallet(wallet,receipt,cards),result=receipt.result;
+  let boardRef,board;
+  if(next.operation.ranked){boardRef=fs.doc(db,'leaderboard',`${user.uid}_${result.faction}`);const snap=await tx.get(boardRef);board=leaderboardUpdate(snap.exists()?snap.data():null,result,{...user,playerName:profile.playerName||currentPlayerName})}
+  walletUser(user.uid);const updatedWallet={...next.wallet,lastOperation:receipt.id,updatedAt:fs.serverTimestamp()};
+  tx.set(walletRef,updatedWallet);tx.set(opRef,{...next.operation,createdAt:fs.serverTimestamp()});
+  tx.set(fs.doc(db,'users',user.uid,'runs',receipt.id),{faction:result.faction,mode:'mixed',questionCount:12,dimensions:result.dimensions||null,survived:result.hp>0,hp:result.hp,coins:next.operation.delta,correct:result.correct,createdAt:fs.serverTimestamp()});
+  if(board)tx.set(boardRef,{...board,updatedAt:fs.serverTimestamp()});
+  return {wallet:updatedWallet,cards,operation:next.operation,applied:true};
+ });
+}
+export async function drawCloudWallet(pending,expectedUid){
+ const user=walletUser(expectedUid);operationRef(user.uid,pending.id);
+ if(!pending.id.startsWith('draw_'))throw Error('抽卡流水編號無效。');
+ return walletTransaction({fs,db,uid:user.uid,id:pending.id,kind:'draw',assertOwner:()=>walletUser(user.uid)},async(tx,{walletRef,opRef,profileRef,wallet,profile})=>{
+  const cards=normalizeCards(profile.favoriteCards||[]),next=drawWallet(wallet,cards,pending.cardId),updatedWallet={...next.wallet,lastOperation:pending.id,updatedAt:fs.serverTimestamp()};walletUser(user.uid);
+  tx.set(walletRef,updatedWallet);tx.set(opRef,{...next.operation,createdAt:fs.serverTimestamp()});
+  const previousCards=profile.favoriteCards||[];
+  tx.set(profileRef,{favoriteCards:next.duplicate?previousCards:[...previousCards,next.card.id],updatedAt:fs.serverTimestamp()},{merge:true});
+  return {...next,wallet:updatedWallet,applied:true};
+ });
 }

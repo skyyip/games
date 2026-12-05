@@ -17,8 +17,8 @@ const records=[
   "explanation": "圖中的金屬凸粒打斷原本連續的平滑石邊，屬防滑板磨滑裝置的常見形式。不是觸覺引路磚，亦不能把所有石邊金屬件都當成這種用途。",
   "hint": "留意凸粒有冇打斷一條可以滑行嘅直邊。",
   "source": {
-   "label": "屋宇署・暢通無阻的通道設計手冊",
-   "url": "https://www.bd.gov.hk/doc/tc/resources/codes-and-references/code-and-design-manuals/BFA2008_c.pdf"
+   "label": "屋宇署・設計手冊及舊版本索引（暢通無阻的通道）",
+   "url": "https://www.bd.gov.hk/tc/resources/codes-and-references/codes-and-design-manuals/index.html"
   },
   "art": "street-01",
   "modes": [
@@ -59,8 +59,8 @@ const records=[
   "explanation": "廁格門底空隙可方便地面清潔及空氣流通，也可能讓人察覺異常。各場地須兼顧私隱與無障礙設計，沒有一個適用所有公廁的統一高度，亦不應自行鑽門施救。",
   "hint": "睇清楚空位喺門頂、門邊定門底。",
   "source": {
-   "label": "屋宇署・暢通無阻的通道設計手冊",
-   "url": "https://www.bd.gov.hk/doc/tc/resources/codes-and-references/code-and-design-manuals/BFA2008_c.pdf"
+   "label": "屋宇署・設計手冊及舊版本索引（暢通無阻的通道）",
+   "url": "https://www.bd.gov.hk/tc/resources/codes-and-references/codes-and-design-manuals/index.html"
   },
   "art": "street-02",
   "modes": [
@@ -150,8 +150,8 @@ const records=[
   "explanation": "圓管頂部沒有寬闊的平面，物件較難穩妥擺放；但這不是所有欄杆的唯一設計動機。不要坐上欄杆或在高處擺放雜物。",
   "hint": "比較圓弧頂同平板頂可以放幾穩。",
   "source": {
-   "label": "屋宇署・暢通無阻的通道設計手冊",
-   "url": "https://www.bd.gov.hk/doc/tc/resources/codes-and-references/code-and-design-manuals/BFA2008_c.pdf"
+   "label": "屋宇署・設計手冊及舊版本索引（暢通無阻的通道）",
+   "url": "https://www.bd.gov.hk/tc/resources/codes-and-references/codes-and-design-manuals/index.html"
   },
   "art": "street-04",
   "modes": [
@@ -642,7 +642,7 @@ const records=[
  {
   "id": "s16",
   "sourceNumber": 16,
-  "tier": 3,
+  "tier": 2,
   "category": "街道・標牌解碼",
   "question": "讀圖中H下方的數字，所示距離是多少米？",
   "options": [
@@ -1596,7 +1596,7 @@ const records=[
  {
   "id": "s40",
   "sourceNumber": 40,
-  "tier": 3,
+  "tier": 2,
   "category": "交通・尺寸考眼力",
   "question": "讀圖中三個尺寸，長闊高總和是多少？",
   "options": [
@@ -1863,7 +1863,7 @@ const records=[
  {
   "id": "s46",
   "sourceNumber": 46,
-  "tier": 3,
+  "tier": 2,
   "category": "道路・隱藏科技",
   "question": "這組封閉切線形狀，最可能藏着哪種設施？",
   "options": [
@@ -1947,7 +1947,7 @@ const records=[
  {
   "id": "s48",
   "sourceNumber": 48,
-  "tier": 3,
+  "tier": 2,
   "category": "道路・明暗適應",
   "question": "圖中洞口前這個結構，主要緩和甚麼變化？",
   "options": [
@@ -2425,7 +2425,7 @@ const records=[
  {
   "id": "s60",
   "sourceNumber": 60,
-  "tier": 3,
+  "tier": 2,
   "category": "生活・置業讀圖",
   "question": "看圖中戶門界線，哪個空間不應攤入單位實用面積？",
   "options": [

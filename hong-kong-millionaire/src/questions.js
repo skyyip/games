@@ -1,3 +1,19 @@
+import {CITY_DETAIL_QUESTIONS} from './city-detail-questions.js';
+import {DAILY_LOGIC_QUESTIONS} from './daily-logic-questions.js';
+import {STREET_REASONING_QUESTIONS} from './street-reasoning-questions.js';
+import {REASONING_EXPANSION_QUESTIONS} from './reasoning-expansion-questions.js';
+import {VARIATION_QUESTIONS} from './variation-questions.js';
+import {WINTER_NEIGHBOURHOOD_QUESTIONS} from './winter-neighbourhood-questions.js';
+import {NEIGHBOURHOOD_CHAPTER_QUESTIONS} from './neighbourhood-chapter-questions.js';
+import {CITY_LIFE_EXTRA_QUESTIONS} from './city-life-extra-questions.js';
+import {CULTURE_LIFE_EXTRA_QUESTIONS} from './culture-life-extra-questions.js';
+import {DISTRICT_NATURE_EXTRA_QUESTIONS} from './district-nature-extra-questions.js';
+import {CITY_CULTURE_QUESTIONS} from './city-culture-questions.js';
+import {LOCAL_DISCOVERY_QUESTIONS} from './local-discovery-questions.js';
+import {FAMILIAR_QUESTIONS} from './familiar-questions.js';
+import {DISTRICT_QUESTIONS} from './district-questions.js';
+import {NEIGHBOURHOOD_QUESTIONS} from './neighbourhood-questions.js';
+import {LOCAL_QUESTIONS} from './local-questions.js';
 import {STREET_OBSERVATION_QUESTIONS} from './street-observation-questions.js';
 import {URBAN_QUESTIONS} from './urban-questions.js';
 import {COMIC_QUESTIONS} from './comic-questions.js';
@@ -961,7 +977,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "已婚警察宿舍",
@@ -985,7 +1001,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "機場",
@@ -1033,7 +1049,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "南區",
@@ -1081,7 +1097,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "玉皇大帝與媽祖",
@@ -1459,7 +1475,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h01",
-    "tier": 3,
+    "tier": 2,
     "category": "郊遊",
     "question": "麥理浩徑官方分為多少段？",
     "explanation": "麥理浩徑全長約100公里，官方分為10段；每段長度及難度並不相同。",
@@ -1483,7 +1499,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h02",
-    "tier": 3,
+    "tier": 2,
     "category": "郊遊",
     "question": "港島徑官方分為多少段？",
     "explanation": "港島徑全長約50公里，官方分為8段，其中第8段包含龍脊一帶。",
@@ -1507,7 +1523,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h03",
-    "tier": 3,
+    "tier": 2,
     "category": "郊遊",
     "question": "鳳凰徑官方分為多少段？",
     "explanation": "鳳凰徑全長約70公里，官方分為12段，路線主要在大嶼山。",
@@ -1531,7 +1547,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h04",
-    "tier": 3,
+    "tier": 2,
     "category": "郊遊",
     "question": "衛奕信徑官方分為多少段？",
     "explanation": "衛奕信徑全長約78公里，官方分為10段，橫跨香港島與新界。",
@@ -1567,10 +1583,10 @@ export const CORE_QUESTIONS=Object.freeze([
     },
     "options": [
       "土地灣至大浪灣",
-      "赤柱峽道至黃泥涌水塘",
-      "北潭涌至浪茄",
-      "伯公坳至昂坪"
-    ],
+      "大潭道至土地灣",
+      "柏架山道至大潭道",
+      "黃泥涌峽至柏架山道"
+],
     "answer": 0,
     "focus": {
       "x": 55,
@@ -1592,9 +1608,9 @@ export const CORE_QUESTIONS=Object.freeze([
     "options": [
       "浪茄至北潭凹",
       "北潭涌至浪茄",
-      "伯公坳至昂坪",
-      "土地灣至大浪灣"
-    ],
+      "北潭凹至企嶺下",
+      "企嶺下至大老山"
+],
     "answer": 1,
     "focus": {
       "x": 55,
@@ -1615,10 +1631,10 @@ export const CORE_QUESTIONS=Object.freeze([
     },
     "options": [
       "北潭涌至浪茄",
-      "石梨貝水塘至城門水塘",
+      "北潭凹至企嶺下",
       "浪茄至北潭凹",
-      "土地灣至大浪灣"
-    ],
+      "企嶺下至大老山"
+],
     "answer": 2,
     "focus": {
       "x": 55,
@@ -1638,11 +1654,11 @@ export const CORE_QUESTIONS=Object.freeze([
       "url": "https://www.afcd.gov.hk/tc_chi/"
     },
     "options": [
-      "北潭涌至浪茄",
-      "伯公坳至昂坪",
-      "大埔頭至九龍坑山",
+      "陽明山莊至鰂魚涌",
+      "藍田至井欄樹",
+      "井欄樹至沙田坳",
       "赤柱峽道至黃泥涌水塘"
-    ],
+],
     "answer": 3,
     "focus": {
       "x": 55,
@@ -1663,10 +1679,10 @@ export const CORE_QUESTIONS=Object.freeze([
     },
     "options": [
       "伯公坳至昂坪",
-      "土地灣至大浪灣",
-      "赤柱峽道至黃泥涌水塘",
-      "北潭涌至浪茄"
-    ],
+      "南山至伯公坳",
+      "昂坪至深屈道",
+      "梅窩至南山"
+],
     "answer": 0,
     "focus": {
       "x": 50,
@@ -1675,7 +1691,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h10",
-    "tier": 3,
+    "tier": 2,
     "category": "郊遊",
     "question": "伯公坳主要位於哪兩座大嶼山山峰之間？",
     "explanation": "伯公坳是大嶼山鳳凰山與大東山之間的重要山坳。",
@@ -1710,11 +1726,11 @@ export const CORE_QUESTIONS=Object.freeze([
       "url": "https://www.afcd.gov.hk/tc_chi/"
     },
     "options": [
-      "港島冰川與九龍沙漠",
-      "長洲石灰洞與坪洲活火山",
+      "西貢沉積岩與新界東北火山岩",
+      "西貢花崗岩與新界東北石灰岩",
       "西貢火山岩與新界東北沉積岩",
-      "大澳鹽湖與旺角花崗岩林"
-    ],
+      "西貢火山岩與新界西北沉積岩"
+],
     "answer": 2,
     "focus": {
       "x": 55,
@@ -1723,7 +1739,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h12",
-    "tier": 3,
+    "tier": 2,
     "category": "歷史",
     "question": "尖沙咀鐘樓原本屬於哪一個鐵路設施？",
     "explanation": "鐘樓是前九廣鐵路尖沙咀總站的遺存，見證九龍鐵路及海旁的變遷。",
@@ -1731,7 +1747,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "clock",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "港鐵黃埔站",
@@ -1747,7 +1763,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h13",
-    "tier": 3,
+    "tier": 2,
     "category": "文化",
     "question": "香港茶具文物館設於哪一個公園內？",
     "explanation": "茶具文物館設於香港公園內的旗桿屋，展示茶具及中國飲茶文化。",
@@ -1779,14 +1795,14 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
-      "舊天星碼頭",
+      "舊細菌學研究所附屬宿舍",
       "舊病理學院",
-      "舊中央郵政局",
-      "舊皇后戲院"
-    ],
+      "舊精神病院",
+      "舊維多利亞醫院產科大樓"
+],
     "answer": 1,
     "focus": {
       "x": 50,
@@ -1795,7 +1811,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h15",
-    "tier": 3,
+    "tier": 2,
     "category": "歷史",
     "question": "聚星樓位於香港哪一條著名文物徑沿線？",
     "explanation": "聚星樓位於元朗屏山，是屏山文物徑沿線的重要古蹟。",
@@ -1803,7 +1819,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "龍躍頭文物徑",
@@ -1827,14 +1843,14 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
-      "流浮山",
+      "錦田",
       "八鄉",
-      "洪水橋",
+      "屏山",
       "新田"
-    ],
+],
     "answer": 3,
     "focus": {
       "x": 50,
@@ -1843,7 +1859,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h17",
-    "tier": 3,
+    "tier": 2,
     "category": "歷史",
     "question": "「曾大屋」位於香港哪一區？",
     "explanation": "曾大屋位於沙田，是香港具代表性的客家圍村建築之一。",
@@ -1851,7 +1867,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "沙田",
@@ -1867,7 +1883,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h18",
-    "tier": 3,
+    "tier": 2,
     "category": "歷史",
     "question": "「龍躍頭文物徑」主要位於哪個新界地區？",
     "explanation": "龍躍頭文物徑位於粉嶺一帶，串連鄧氏聚居地區的多處歷史建築。",
@@ -1875,7 +1891,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "屯門",
@@ -1899,7 +1915,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "temple",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "options": [
       "唐代",
@@ -1923,7 +1939,7 @@ export const CORE_QUESTIONS=Object.freeze([
     "art": "calligraphy",
     "source": {
       "label": "古物古蹟辦事處",
-      "url": "https://www.amo.gov.hk/tc/"
+      "url": "https://www.amo.gov.hk/tc/home/"
     },
     "textOnly": true,
     "options": [
@@ -1953,10 +1969,10 @@ export const CORE_QUESTIONS=Object.freeze([
     "textOnly": true,
     "options": [
       "曾灶財",
-      "黃霑",
-      "羅貫中",
-      "金庸"
-    ],
+      "曾國藩",
+      "曾灶榮",
+      "曾財灶"
+],
     "answer": 0,
     "focus": {
       "x": 50,
@@ -1976,11 +1992,11 @@ export const CORE_QUESTIONS=Object.freeze([
       "url": "https://www.afcd.gov.hk/tc_chi/"
     },
     "options": [
-      "世界沙漠名錄",
+      "《世界遺產公約》世界遺產名錄",
       "拉姆薩爾公約國際重要濕地名錄",
-      "國際滑雪場名錄",
-      "世界珊瑚礁都市名錄"
-    ],
+      "聯合國教科文組織世界地質公園網絡",
+      "聯合國教科文組織生物圈保護區網絡"
+],
     "answer": 1,
     "focus": {
       "x": 50,
@@ -1989,7 +2005,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h23",
-    "tier": 3,
+    "tier": 2,
     "category": "自然",
     "question": "海下灣海岸公園最著名的海洋生態特色之一是甚麼？",
     "explanation": "西貢海下灣海岸公園具有豐富海洋生態，珊瑚群落是其中的重要特色。",
@@ -2013,7 +2029,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h24",
-    "tier": 3,
+    "tier": 2,
     "category": "自然",
     "question": "鶴咀海岸保護區位於香港哪個大區域？",
     "explanation": "鶴咀海岸保護區位於香港島東南部，是本地重要海岸及海洋保育地點。",
@@ -2037,7 +2053,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h25",
-    "tier": 3,
+    "tier": 2,
     "category": "郊遊",
     "question": "香港的「大東山」常見英文名稱是甚麼？",
     "explanation": "大東山的英文名稱是 Sunset Peak，位於大嶼山。",
@@ -2072,11 +2088,11 @@ export const CORE_QUESTIONS=Object.freeze([
       "url": "https://www.hkolympic.org/"
     },
     "options": [
-      "女子100米及200米蝶泳",
+      "女子100米及200米背泳",
       "女子100米及200米自由泳",
-      "女子50米及100米背泳",
-      "女子200米及400米蛙泳"
-    ],
+      "女子50米及100米自由泳",
+      "女子200米及400米自由泳"
+],
     "answer": 1,
     "focus": {
       "x": 53,
@@ -2123,9 +2139,9 @@ export const CORE_QUESTIONS=Object.freeze([
     "options": [
       "象形",
       "指事",
-      "假借",
+      "會意",
       "形聲"
-    ],
+],
     "answer": 3,
     "focus": {
       "x": 50,
@@ -2134,7 +2150,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h29",
-    "tier": 3,
+    "tier": 2,
     "category": "書法",
     "question": "「休」由人與木組合，用來表示人在樹旁休息的意象，通常屬於哪類構字？",
     "explanation": "「休」通常被用作會意字例子，由兩個構件組合表達新的意思。",
@@ -2159,7 +2175,7 @@ export const CORE_QUESTIONS=Object.freeze([
   },
   {
     "id": "h30",
-    "tier": 3,
+    "tier": 2,
     "category": "書法",
     "question": "傳統書法中，「篆、隸、楷、行、草」主要是在分類甚麼？",
     "explanation": "篆書、隸書、楷書、行書及草書是常見的漢字書體分類，不同書體有各自的筆畫及結構特徵。",
@@ -2184,4 +2200,4 @@ export const CORE_QUESTIONS=Object.freeze([
   }
 ].map(q=>Object.freeze({...q,options:Object.freeze(q.options),source:Object.freeze(q.source),focus:Object.freeze(q.focus)})));
 
-export const QUESTIONS=Object.freeze([...CORE_QUESTIONS,...URBAN_QUESTIONS,...COMIC_QUESTIONS,...DAILY_DESIGN_QUESTIONS,...STREET_OBSERVATION_QUESTIONS]);
+export const QUESTIONS=Object.freeze([...CORE_QUESTIONS,...URBAN_QUESTIONS,...COMIC_QUESTIONS,...DAILY_DESIGN_QUESTIONS,...STREET_OBSERVATION_QUESTIONS,...LOCAL_QUESTIONS,...NEIGHBOURHOOD_QUESTIONS,...DISTRICT_QUESTIONS,...FAMILIAR_QUESTIONS,...CITY_CULTURE_QUESTIONS,...LOCAL_DISCOVERY_QUESTIONS,...CITY_LIFE_EXTRA_QUESTIONS,...CULTURE_LIFE_EXTRA_QUESTIONS,...DISTRICT_NATURE_EXTRA_QUESTIONS,...NEIGHBOURHOOD_CHAPTER_QUESTIONS,...WINTER_NEIGHBOURHOOD_QUESTIONS,...VARIATION_QUESTIONS,...REASONING_EXPANSION_QUESTIONS,...STREET_REASONING_QUESTIONS,...DAILY_LOGIC_QUESTIONS,...CITY_DETAIL_QUESTIONS]);
