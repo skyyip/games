@@ -4,6 +4,7 @@ import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {dailyRunId} from '../src/daily-rounds.js';
 import {hkDay,dayEnd,questionFor,newRun,act,BANK_VERSION,QUESTION_MS} from '../src/game.js';
 const {build}=await import(process.env.BBL_ESBUILD_MODULE||'esbuild');
 const dir=await mkdtemp(join(tmpdir(),'hkm-cloud-')),NOW=Date.UTC(2026,10,14,4),nativeNow=Date.now;
@@ -59,9 +60,9 @@ try{
   r=await cloud.move(r.day,{type:'answer',choice:questionFor(r).answer},{expected:firstExpected});assert.equal(r.correct,1);checks++;
  }else r=await cloud.move(r.day,{type:'answer',choice:questionFor(r).answer});assert.equal(r.correct,i+1);assert.equal(r.seen.length,i+1);if(i<14){qa.now+=20000;r=await cloud.move(r.day,{type:'next'});if(i===0){const before=JSON.stringify(r);r=await cloud.move(r.day,{type:'answer',choice:0},{expected:firstExpected});assert.equal(JSON.stringify(r),before);checks++;}}}
  assert.equal(r.payout,1000000);assert.equal(r.reason,'complete');assert.equal(r.timeMs,15300);profile=await cloud.account();assert.equal(profile.games,1);assert.equal(profile.total,1000000);assert.equal(profile.unlocked.length,15);assert.deepEqual(profile.titles,['ordinary','neighbour','expert','peak','millionaire']);checks++;
- await Promise.all([cloud.settle(r.day),cloud.settle(r.day)]);assert.equal((await cloud.account()).total,1000000);assert.equal((await cloud.account()).games,1);assert.equal((await cloud.claimDaily()).phase,'finished');checks++;
+ await Promise.all([cloud.settle(r.day),cloud.settle(r.day)]);assert.equal((await cloud.account()).total,1000000);assert.equal((await cloud.account()).games,1);const second=await cloud.claimDaily();assert.equal(second.dailyRound,2);assert.equal(second.phase,'playing');await cloud.move(dailyRunId(second),{type:'walk'});assert.equal((await cloud.account()).games,2);checks++;
  for(const type of ['daily','season','all']){const rows=await cloud.leaderboard(type);assert.equal(rows.length,1);assert.equal(rows[0].displayName,'測試香港通');assert(!('email'in rows[0]));assert(!('answers'in rows[0]));}checks++;
- await cloud.favourite(r.seen[0]);assert.deepEqual((await cloud.account()).favourites,[r.seen[0]]);await assert.rejects(()=>cloud.favourite('unknown'),/not-unlocked/);assert.equal((await cloud.history()).length,1);checks++;
+ await cloud.favourite(r.seen[0]);assert.deepEqual((await cloud.account()).favourites,[r.seen[0]]);await assert.rejects(()=>cloud.favourite('unknown'),/not-unlocked/);assert.equal((await cloud.history()).length,2);checks++;
  // Next day: an ordinary wrong result adds only the applicable insurance to lifetime/month totals.
  qa.now=dayEnd(r.day)+1000;r=await cloud.claimDaily();for(let i=0;i<10;i++){qa.now+=1000;r=await cloud.move(r.day,{type:'answer',choice:questionFor(r).answer});qa.now+=200;r=await cloud.move(r.day,{type:'next'});}qa.now+=1000;r=await cloud.move(r.day,{type:'answer',choice:(questionFor(r).answer+1)%4});assert.equal(r.payout,60000);assert.equal((await cloud.account()).total,1060000);assert.equal((await cloud.leaderboard('season'))[0].total,1060000);checks++;
  // Leave an incorrect terminal reveal before midnight, then reconnect the following day.

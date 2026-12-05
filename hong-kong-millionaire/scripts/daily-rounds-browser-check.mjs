@@ -30,7 +30,15 @@ async function open(width){
  await load();return {context,page,load};
 }
 async function dismiss(page){await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));}
-async function settled(page){await page.locator('#result-screen').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#start').disabled);await dismiss(page);}
+async function settled(page,attendance=false){await page.locator('#result-screen').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#start').disabled);if(attendance){await page.locator('#attendance-dialog').waitFor({state:'visible'});await page.locator('#attendance-dialog button').click();}await dismiss(page);}
+async function seedDailyBoard(day){
+ const writes=[];
+ for(let player=0;player<60;player++)for(const round of [1,2]){
+  const uid='board-player-'+player,id=uid+'_'+day+(round===2?'_2':'');
+  writes.push({update:{name:'projects/demo-hk-millionaire/databases/(default)/documents/hkm_results/'+id,fields:{uid:{stringValue:uid},displayName:{stringValue:uid},day:{integerValue:String(day)},prize:{integerValue:'8000'},timeMs:{integerValue:String(player*2+round)},lifelinesLeft:{integerValue:'3'},correct:{integerValue:'5'},reason:{stringValue:'walk'},completedAt:{timestampValue:new Date().toISOString()}}}});
+ }
+ const response=await fetch('http://127.0.0.1:8097/v1/projects/demo-hk-millionaire/databases/(default)/documents:commit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer owner'},body:JSON.stringify({writes})});assert(response.ok,await response.text());
+}
 async function answer(page,id){
  const run=await call(page,'currentRun',id),q=questionFor(run);
  await page.locator('#options [data-choice="'+q.answer+'"]').click();await page.locator('#confirm-answer').click();
@@ -56,8 +64,12 @@ try{
   const day=hkDay(),first=await call(page,'currentRun',day);check(first.index,0);
   for(let index=0;index<10;index++){await answer(page,String(day));await next(page,index);}
   check((await call(page,'currentRun',day)).doubleMode,true);
-  await page.locator('#walk').click();await page.locator('#confirm-walk').click();await settled(page);
+  await page.locator('#walk').click();await page.locator('#confirm-walk').click();await settled(page,true);
   check(await page.locator('#next-daily-round').isVisible(),true);check(await page.locator('#result-prize').textContent(),'$60,000');
+  await page.evaluate(()=>{globalThis.qaRealNow=Date.now;Date.now=()=>globalThis.qaRealNow()+86400000;});
+  await page.waitForFunction(()=>document.querySelector('#next-daily-round').hidden);
+  check(await page.locator('#tomorrow-title').textContent(),'今日新挑戰已開放。');
+  await page.evaluate(()=>{Date.now=globalThis.qaRealNow;});await page.locator('#next-daily-round').waitFor({state:'visible'});
   await page.locator('#next-daily-round').click();await page.locator('#game-screen').waitFor({state:'visible'});
   const second=await call(page,'currentRun',day+'_2');check([second.dailyRound,second.index,second.eggAllowed],[2,0,false]);
   await load();await dismiss(page);await page.waitForFunction(()=>!document.querySelector('#start').disabled);
@@ -74,7 +86,24 @@ try{
   await page.locator('#result-home').click();check(await page.locator('#daily-quota').textContent(),'今日剩餘 0／2 局');
   await page.locator('#start').click();await settled(page);check((await call(page,'account')).games,2);
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  if(width===1280){await seedDailyBoard(day);const crowded=await call(page,'leaderboard','daily');check(crowded.length,50);check(new Set(crowded.map(row=>row.uid)).size,50);check(crowded.some(row=>row.uid===profile.uid),true);}
   await context.close();
  }
+ // Smoke the actual hashed production entry, including all module resolution.
+ const rawContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ await rawContext.grantPermissions(['local-network-access'],{origin:new URL(base).origin});
+ await rawContext.addInitScript(()=>{globalThis.HK_MILLIONAIRE_FIREBASE_CONFIG={apiKey:'demo-key',authDomain:'demo-hk-millionaire.firebaseapp.com',projectId:'demo-hk-millionaire',appId:'demo-hk-millionaire'};globalThis.HK_MILLIONAIRE_EMULATORS=true;});
+ const rawPage=await rawContext.newPage();rawPage.on('pageerror',error=>errors.push(error.message));
+ await rawPage.goto(base,{waitUntil:'domcontentloaded'});await rawPage.waitForFunction(()=>!document.querySelector('#google-login').disabled);await dismiss(rawPage);
+ await rawPage.locator('#account-open').click();await rawPage.locator('#email').fill('daily-built-'+Date.now()+'@example.test');await rawPage.locator('#password').fill('Test-only-365!');await rawPage.locator('#register-account').check();await rawPage.locator('#email-login').click();
+ await rawPage.waitForFunction(()=>!document.querySelector('#signed-in').hidden&&!document.querySelector('#start').disabled);await dismiss(rawPage);
+ await rawPage.locator('#start').click();await rawPage.locator('#game-screen').waitFor({state:'visible'});
+ for(let round=1;round<=2;round++){
+  await rawPage.locator('#walk').click();await rawPage.locator('#confirm-walk').click();await settled(rawPage,round===1);
+  check(await rawPage.locator('#next-daily-round').isVisible(),round===1);
+  if(round===1){await rawPage.locator('#next-daily-round').click();await rawPage.locator('#game-screen').waitFor({state:'visible'});}
+ }
+ await rawPage.locator('#result-home').click();check(await rawPage.locator('#daily-quota').textContent(),'今日剩餘 0／2 局');
+ await rawContext.close();
  check(errors,[]);console.log(`Daily two-round browser checks passed: ${checks}`);
 }finally{await browser.close();}
