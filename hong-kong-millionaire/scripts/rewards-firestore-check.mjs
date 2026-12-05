@@ -126,17 +126,17 @@ try{
  }
  const yesterday=hkDay()-1;
  await env.withSecurityRulesDisabled(async ctx=>sdk.updateDoc(sdk.doc(ctx.firestore(),'hkm_wallets','practice'),{practiceDay:yesterday,practiceEarned:195000}));
- assert.equal((await settleWeekend(yesterday)).credit,5000);
+ assert.equal((await settleWeekend(yesterday)).credit,100000);
  const oldDay=await feature.wallet(practice,'practice');
- assert.equal(oldDay.wallet.practiceEarned,200000);
+ assert.equal(oldDay.wallet.practiceEarned,295000);
  assert.equal(oldDay.wallet.practiceDay,yesterday);checks+=3;
- for(const expected of [50000,50000,50000,50000,0]){
+ for(const expected of [100000,100000,100000,100000,100000]){
   assert.equal((await settleWeekend(hkDay())).credit,expected);checks++;
  }
  const newDay=await feature.wallet(practice,'practice');
- assert.equal(newDay.wallet.practiceEarned,200000);
+ assert.equal(newDay.wallet.practiceEarned,500000);
  assert.equal(newDay.wallet.practiceDay,hkDay());
- assert.equal(newDay.wallet.bonus,oldDay.wallet.bonus+200000);checks+=3;
+ assert.equal(newDay.wallet.bonus,oldDay.wallet.bonus+500000);checks+=3;
  await no(sdk.updateDoc(ref(practice,'hkm_wallets','practice'),{practiceEarned:0,passUses:0,updatedAt:sdk.serverTimestamp()}));
  await no(sdk.updateDoc(ref(practice,'hkm_wallets','practice'),{passUses:0,revision:5,op:'pass',updatedAt:sdk.serverTimestamp()}));
  // A retry ticket is paid once per Hong Kong day and cannot be replayed across devices.

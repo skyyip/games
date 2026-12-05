@@ -1,15 +1,17 @@
 import {questionProgression,progressionId} from './question-progression.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
+import {DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION} from './daily-feature-questions.js';
 import {QUESTIONS} from './questions.js';
 import {questionId,questionById,QUESTION_PLANS,QUESTION_PROGRESSION,BANK_VERSION,hkDay,dayEnd,hash,PRIZES,QUESTION_MS} from './game.js';
 export const ROOM_ASYNC_WINDOW=24*60*60*1000;
 export const asyncRoom=run=>run?.roomMode==='async';
 export const ROOM_QUESTIONS=10,ROOM_REVEAL_MS=2500,ROOM_INTERVAL=QUESTION_MS+ROOM_REVEAL_MS;
-export const TOPICS=Object.freeze([{id:'all',name:'香港綜合'},{id:'sport',name:'體育專場'},{id:'places',name:'地理與景點'}]);
-const topicMatch={all:()=>true,sport:q=>/體育|奧運|賽馬|劍擊|運動/.test(q.category),places:q=>/景點|郊遊|地質|水塘|地名|圍村|文物徑|地理|山|海岸|古蹟/.test(q.category)};
+export const TOPICS=Object.freeze([{id:'all',name:'香港綜合'},{id:'sport',name:'體育專場'},{id:'places',name:'地理與景點'},{id:'transport',name:'交通與城市規矩'},{id:'food',name:'飲食與茶記'},{id:'cantonese',name:'粵語與雙線索推理'},{id:'culture',name:'文化歷史與傳統'},{id:'nature',name:'自然郊野與天氣'},{id:'photos',name:'看圖找碴與細節辨識'}]);
+const topicMatch={all:()=>true,sport:q=>/體育|奧運|賽馬|劍擊|運動/.test(q.category),places:q=>/景點|郊遊|地質|水塘|地名|圍村|文物徑|地理|山|海岸|古蹟/.test(q.category),transport:q=>/交通|港鐵|電車|鐵路|的士|小巴|巴士|渡輪|道路/.test(q.category),food:q=>/飲食|茶餐廳|茶樓|茶記|飲茶|食|餅|小吃|小食/.test(q.category),cantonese:q=>/粵語|俗語|歇後語|行話|暗號|口語|推理|廣東話|語感|一字多義|雙線索/.test(q.category),culture:q=>/歷史|文化|節慶|節日|傳統|非遺|工藝|書法|象形/.test(q.category),nature:q=>/郊|行山|自然|生態|天氣|植物|地質|山徑/.test(q.category)};
+const topicQuestions=topic=>topic==='photos'?DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos:QUESTIONS.filter(topicMatch[topic]);
 const gcd=(a,b)=>b?gcd(b,a%b):a;
-export const ROOM_POOLS=Object.freeze(Object.fromEntries(TOPICS.map(t=>{const ids=QUESTIONS.filter(topicMatch[t.id]).map(q=>q.id);let stride=7;while(gcd(stride,ids.length)!==1)stride++;return [t.id,Object.freeze({ids:Object.freeze(ids),stride})];})));
-export const ROOM_PROGRESSION=Object.fromEntries(TOPICS.map(topic=>[topic.id,questionProgression(QUESTIONS.filter(topicMatch[topic.id]),[3,4,3])]));
+export const ROOM_POOLS=Object.freeze(Object.fromEntries(TOPICS.map(t=>{const ids=topicQuestions(t.id).map(q=>q.id);let stride=7;while(gcd(stride,ids.length)!==1)stride++;return [t.id,Object.freeze({ids:Object.freeze(ids),stride})];})));
+export const ROOM_PROGRESSION=Object.fromEntries(TOPICS.map(topic=>[topic.id,questionProgression(topicQuestions(topic.id),[3,4,3])]));
 export function sessionQid(run,index=run.index){
  if(run.questionOrderEdition>=2){
   const plan=run.kind==='room'?ROOM_PROGRESSION[run.topic]:QUESTION_PROGRESSION;

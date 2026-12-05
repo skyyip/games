@@ -245,3 +245,61 @@ body.show-gentle #double-dialog[open]{animation:none}
 #shop-confirm-buy,#shop-confirm-dialog>.outline,
 #market-confirm-submit,#market-confirm-cancel,
 #arcade-ticket-confirm>.outline{font-size:16.1px}
+
+/* Answer spacing and requested arcade reading sizes. */
+#game-screen .quiz-actions{margin-top:21px}
+#next-question{font-size:calc(var(--reveal-action-size) * 1.3915)}
+#reveal.has-bonus-offer #next-question{font-size:calc(var(--reveal-action-size) * 1.331)}
+.arcade-playing .arcade-reveal>button.arcade-next-question,
+#arcade-dialog .arcade-boost-control{font-size:15.4px}
+#result-reason.double-failure{font-size:15.4px}
+#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) :is(.primary,.outline){font-size:15.4px}
+#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) .room-code-panel button,
+#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) #arcade-lobby{font-size:13.2px}
+#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) #arcade-retry{font-size:15.18px}
+#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) .close-button{font-size:28.6px}
+
+/* A finished arcade round keeps its hierarchy while enlarging every text style. */
+#arcade-dialog.arcade-finished{font-size:110%}
+.arcade-finished .arcade-header h2{font-size:27.5px}
+.arcade-finished .arcade-header .eyebrow{font-size:12.1px}
+.arcade-finished h3{font-size:20.9px}
+.arcade-finished .arcade-score{font-size:15.4px}
+.arcade-finished .arcade-result p{font-size:16.5px}
+.arcade-finished .arcade-result .result-prize{font-size:39.6px}
+.arcade-finished :is(.primary,.outline){font-size:15.4px}
+.arcade-finished :is(.quiet,.learning-sample,small){font-size:13.2px}
+.arcade-finished .status{font-size:14.3px}
+.arcade-finished .arcade-footer button{font-size:13.2px}
+.arcade-finished .close-button{font-size:28.6px}
+.arcade-finished #arcade-retry{font-size:15.18px}
+
+/* Distinct, high-contrast lifelines; disabled controls retain their used state. */
+.lifelines>button:not(:disabled),.arcade-lives>button:not(:disabled){
+ border:2px solid #9a6327;background:linear-gradient(150deg,#fff9da,#f6d481);
+ color:#322515;box-shadow:0 3px 0 #9a6327,inset 0 1px 0 #fffdf2;
+}
+.lifelines>button:focus-visible,.arcade-lives>button:focus-visible{outline:3px solid #2b6696;outline-offset:3px}
+.lifelines b{font-size:16.905px}
+.lifelines span{font-size:14.49px}
+.lifelines small{font-size:12.075px}
+.arcade-lives>button{font-size:15.6975px}
+
+/* Existing image questions can also be played in a room topic. */
+.arcade-options.photo-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.arcade-options.photo-options button{position:relative;display:block;padding:5px;min-width:0}
+.arcade-options.photo-options img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:5px}
+.arcade-options.photo-options .answer-letter{position:absolute;top:8px;left:8px;padding:2px 7px;background:#fff9e9;color:#23352c;border:2px solid #23352c;border-radius:5px}
+.arcade-options.photo-options button[aria-pressed=true] .answer-letter{background:#173f34;color:#fff;border-color:#fff;box-shadow:0 0 0 2px #173f34}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){
+ #game-screen .quiz-actions{margin-top:9px}
+ .is-playing .lifelines b{font-size:14.49px}
+ .is-playing .lifelines span{font-size:13.65px}
+ .arcade-playing .arcade-lives>button{font-size:13.65px}
+ .arcade-options.photo-options img{max-height:19dvh}
+}
+@media(max-width:700px){.arcade-finished .arcade-header h2{font-size:24.2px}}
+@media(max-width:620px){#result-reason.double-failure{font-size:14.3px}}
+@media(max-width:360px){.is-playing .lifelines b{font-size:12.075px}.arcade-finished .arcade-header h2{font-size:22px}}
+@media(max-height:500px) and (min-width:701px){.is-playing .lifelines b{font-size:12.075px}}
+@media(max-height:500px) and (min-width:701px) and (pointer:fine){.is-playing .lifelines span{font-size:12.075px}}

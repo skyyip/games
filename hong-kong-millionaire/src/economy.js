@@ -246,7 +246,7 @@ export function legendTickets(profile,wallet){const collected=STANDARD_CARDS.fil
 export function drawnLegend(wallet){const n=wallet.legendDraws??0,seed=Math.floor(wallet.createdAt?.toMillis?.()??wallet.createdAt??0);return LEGEND_CARDS[(seed%20+(n%20)*7+Math.floor(n/20)*3)%20].id;}
 export function weekendKey(day=hkDay()){const weekday=(day+4)%7;return weekday===0?day-1:day+(6-weekday+7)%7;}
 export const isWeekend=(day=hkDay())=>[0,6].includes((day+4)%7);
-export function emptyWallet(uid,stamp){return {uid,spent:0,bonus:STARTER_FUNDS,draws:0,normalDraws:0,legendDraws:0,cards:{},owned:[],frame:'none',theme:'default',exit:'default',prefix:'',pass:-1,passUses:0,retryBoughtDay:-1,retryUsedDay:-1,practiceDay:-1,practiceEarned:0,activeSession:'',activeKind:'',activeRoom:'',revision:0,op:'create',item:'',receipt:'',createdAt:stamp,updatedAt:stamp};}
+export function emptyWallet(uid,stamp){return {uid,spent:0,bonus:STARTER_FUNDS,draws:0,normalDraws:0,legendDraws:0,cards:{},owned:[],frame:'none',theme:'default',exit:'default',prefix:'',pass:-1,passUses:0,retryBoughtDay:-1,retryUsedDay:-1,retryTicketPurchases:0,weekendPassPurchases:0,practiceDay:-1,practiceEarned:0,activeSession:'',activeKind:'',activeRoom:'',revision:0,op:'create',item:'',receipt:'',createdAt:stamp,updatedAt:stamp};}
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const stride=n=>{let step=5;while(gcd(step,n)!==1)step++;return step;};
 // Equal weights within each rarity, with an exact 23:2 (92%:8%) ratio.
@@ -276,14 +276,12 @@ export function walletAction(profile,wallet,action,day=hkDay()){
   if(action.slot==='prefix'){if(action.id!==''&&!unlockedPrefixes(wallet).some(s=>s.id===action.id))throw Error('not-owned');next.prefix=action.id;}
   else{if(!['frame','theme','exit'].includes(action.slot))throw Error('invalid-item');const reset=action.slot==='frame'?'none':'default',legendTheme=action.slot==='theme'&&action.id===LEGEND_THEME.id&&legendComplete(wallet);if(action.id!==reset&&!legendTheme&&(!wallet.owned.includes(action.id)||gearById(action.id)?.kind!==action.slot))throw Error('not-owned');next[action.slot]=action.id;}
   next.item=action.slot;
- }else if(action.type==='pass'){if(action.day!==undefined&&(!Number.isInteger(action.day)||weekendKey(action.day)!==weekendKey(day)))throw Error('quote-expired');if(wallet.pass===weekendKey(day))throw Error('already-owned');if(action.day!==undefined&&action.day!==day)throw Error('quote-expired');cost=weekendPassPrice(day);if(action.price!==undefined&&action.price!==cost)throw Error('quote-expired');next.pass=weekendKey(day);next.passUses=0;}
- else if(action.type==='retry-ticket'){if(wallet.retryBoughtDay===day)throw Error('retry-bought');if(action.day!==undefined&&action.day!==day)throw Error('quote-expired');cost=retryPrice(day);if(action.price!==undefined&&action.price!==cost)throw Error('quote-expired');next.retryBoughtDay=day;}
+ }else if(action.type==='pass'){if(action.day!==undefined&&(!Number.isInteger(action.day)||weekendKey(action.day)!==weekendKey(day)))throw Error('quote-expired');if(wallet.pass===weekendKey(day))throw Error('already-owned');if(action.day!==undefined&&action.day!==day)throw Error('quote-expired');cost=weekendPassPrice(day);if(action.price!==undefined&&action.price!==cost)throw Error('quote-expired');next.pass=weekendKey(day);next.passUses=0;next.weekendPassPurchases=(wallet.weekendPassPurchases??0)+1;}
+ else if(action.type==='retry-ticket'){if(wallet.retryBoughtDay===day)throw Error('retry-bought');if(action.day!==undefined&&action.day!==day)throw Error('quote-expired');cost=retryPrice(day);if(action.price!==undefined&&action.price!==cost)throw Error('quote-expired');next.retryBoughtDay=day;next.retryTicketPurchases=(wallet.retryTicketPurchases??0)+1;}
  else throw Error('invalid-item');
  if(walletBalance(profile,wallet)<cost)throw Error('insufficient-balance');next.spent+=cost;return next;
 }
 export function prefixedTitle(wallet,title){const prefix=unlockedPrefixes(wallet).find(s=>s.id===wallet?.prefix)?.prefix;return (prefix?'【'+prefix+'】':'')+title;}
-export const WEEKEND_REWARD_PER_ANSWER=5000,WEEKEND_ROUND_CAP=50000,WEEKEND_DAILY_CAP=200000;
-export const practiceReward=(correct,earnedToday=0)=>Math.min(
- WEEKEND_ROUND_CAP,Math.max(0,correct)*WEEKEND_REWARD_PER_ANSWER,Math.max(0,WEEKEND_DAILY_CAP-earnedToday)
-);
+export const WEEKEND_REWARD_PER_ANSWER=5000,WEEKEND_LATE_REWARD=10000;
+export const practiceReward=correct=>Math.min(10,Math.max(0,correct))*WEEKEND_REWARD_PER_ANSWER+Math.max(0,correct-10)*WEEKEND_LATE_REWARD;
 export function randomSeed(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%1000000000;}

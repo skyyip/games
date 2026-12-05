@@ -145,14 +145,14 @@ test('starter funds buy one normal draw without increasing leaderboard totals',(
  assert.throws(()=>walletAction(profile,paid,{type:'draw'},DAY),/insufficient-balance/);
 });
 
-test('weekend rewards are capped per run and per Hong Kong day',()=>{
+test('weekend rewards pay the late-question rate without round or day caps',()=>{
  assert.equal(practiceReward(0),0);
  assert.equal(practiceReward(1),5000);
  assert.equal(practiceReward(9),45000);
  assert.equal(practiceReward(10),50000);
- assert.equal(practiceReward(15),50000);
- assert.equal(practiceReward(15,190000),10000);
- assert.equal(practiceReward(15,200000),0);
+ assert.equal(practiceReward(15),100000);
+ assert.equal(practiceReward(15,190000),100000);
+ assert.equal(practiceReward(15,200000),100000);
 });
 test('the countdown banner appears at ten seconds and stops at expiry',()=>{
  assert.deepEqual([10001,10000,1,0,-1].map(isLastTenSeconds),[false,true,true,false,false]);

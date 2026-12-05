@@ -123,13 +123,13 @@ export async function settleSession(c,uid,descriptor){
  await c.runTransaction(c.db,async t=>{const attendanceDay=hkDay(),attendanceRef=c.doc(c.db,'hkm_players',uid,'attendance',String(attendanceDay)),[r,w,rs,p,a]=await Promise.all([t.get(ref),t.get(walletRef(c,uid)),descriptor.kind==='room'?t.get(roomRef(c,descriptor.room)):Promise.resolve(null),t.get(player(c,uid)),t.get(attendanceRef)]);
   if(!r.exists())throw Error('run-missing');const old=normalizeRun(r.data());if(old.phase==='finished')return;const oldWallet=w.data(),done=sessionFinish(old,sessionClock.now()),stamp=c.serverTimestamp(),checkIn=attendanceUpdate(p.data(),a.exists(),uid,{...descriptor,day:old.day},attendanceDay,stamp);
   if(checkIn.receipt){t.update(player(c,uid),checkIn.profilePatch);t.set(attendanceRef,checkIn.receipt);}
-  const already=oldWallet.practiceDay===old.day?oldWallet.practiceEarned:0,credit=old.kind==='weekend'?practiceReward(done.correct,already):old.kind==='retry'?done.payout:0;
+  const already=oldWallet.practiceDay===old.day?oldWallet.practiceEarned:0,credit=old.kind==='weekend'?practiceReward(done.correct):old.kind==='retry'?done.payout:0;
   t.update(ref,{phase:'finished',timeMs:done.timeMs,payout:done.payout,reason:done.reason,endedAt:stamp,updatedAt:stamp,credit,credited:true});
   t.update(walletRef(c,uid),{bonus:oldWallet.bonus+credit,activeSession:'',activeKind:'',activeRoom:'',...(old.kind==='weekend'?{practiceDay:old.day,practiceEarned:already+credit}:{}),revision:oldWallet.revision+1,op:'settle-session',item:old.id,updatedAt:stamp});
   if(old.kind==='room'&&rs.data().status==='playing'&&(!asyncRoom(old)||sessionClock.lowerBound()<old.deadlineAt))t.update(roomRef(c,descriptor.room),{['scores.'+uid]:{correct:done.correct,timeMs:done.timeMs,finished:true,finishedAt:stamp},updatedAt:stamp});
  });const completed=await getSession(c,uid,descriptor);try{await claimAttendance(c,uid,{...descriptor,day:completed.day});}catch{}return completed;
 }
-export async function createRoom(c,uid,{topic='all',entryFee=1000,code=roomCode()}){
+export async function createRoom(c,uid,{topic='all',entryFee,code=roomCode()}){
  roomEntry(entryFee);if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code))throw Error('invalid-code');await wallet(c,uid);const ref=roomRef(c,code);
  await c.runTransaction(c.db,async t=>{const [p,w,existing]=await Promise.all([t.get(player(c,uid)),t.get(walletRef(c,uid)),t.get(ref)]);if(existing.exists()){if(existing.data().hostUid===uid)return;throw Error('room-code-used');}
   const old=w.data(),cost=entryFee+ROOM_FEE_RESERVE;if(walletBalance(p.data(),old)<cost)throw Error('insufficient-balance');const stamp=c.serverTimestamp();

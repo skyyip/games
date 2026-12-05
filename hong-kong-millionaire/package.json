@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "test:arcade-update-rules": "node scripts/arcade-update-firestore-check.mjs",
     "test:daily-rounds-rules": "node scripts/daily-rounds-firestore-check.mjs",
     "test:daily-rounds-browser": "node scripts/daily-rounds-browser-check.mjs",
     "firebase:check": "node scripts/firebase-deploy.mjs --dry-run",

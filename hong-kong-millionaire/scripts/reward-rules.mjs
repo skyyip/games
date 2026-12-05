@@ -1,8 +1,9 @@
 import {progressionRules} from './progression-rules.mjs';
 import {marketRules} from './market-rules.mjs';
-import {STARTER_FUNDS,SUPPORT_GIFT,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_ROUND_CAP,WEEKEND_DAILY_CAP,RETRY_PRICE} from '../src/economy.js';
+import {STARTER_FUNDS,SUPPORT_GIFT,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_LATE_REWARD,RETRY_PRICE} from '../src/economy.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
-import {ROOM_POOLS,ROOM_PROGRESSION,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
+import {additionalRoomRules,roomQuestionReferences} from './room-topic-rules.mjs';
+import {TOPICS,ROOM_POOLS,ROOM_PROGRESSION,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
 import {QUESTIONS} from '../src/questions.js';
 import {QUESTION_PLANS,BANK_VERSION} from '../src/game.js';
 const json=JSON.stringify,keys=new Map(QUESTIONS.map(q=>[q.id,q.answer]));
@@ -12,10 +13,10 @@ export function rewardRules(){
  const prefixes=CULTURE_CARDS.reduce((out,c)=>{(out[c.series]??=[]).push(c.id);return out;},{});
  const prefixCheck=Object.entries(prefixes).map(([id,ids])=>'(w.prefix=='+json(id)+'&&'+ids.map(key=>'w.cards.get('+json(key)+',0)>0').join('&&')+')').join('||');
  const placeholders={
-  __ROOM_FEE__:String(ROOM_FEE),__ROOM_RESERVE__:String(ROOM_FEE_RESERVE),
+  __ROOM_TOPICS__:json(TOPICS.map(topic=>topic.id)),__ROOM_FEE__:String(ROOM_FEE),__ROOM_RESERVE__:String(ROOM_FEE_RESERVE),
   __STARTER_FUNDS__:String(STARTER_FUNDS),
   __SUPPORT_GIFT__:String(SUPPORT_GIFT),
-  __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_ROUND_CAP__:String(WEEKEND_ROUND_CAP),__WEEKEND_DAILY_CAP__:String(WEEKEND_DAILY_CAP),
+  __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_LATE_RATE__:String(WEEKEND_LATE_REWARD),
   __RETRY_DAYSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.dayStep)),__RETRY_SLOTSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.slotStep)),__DRAW_PRICE__:String(DRAW_PRICE),__GOLD_PRICE__:String(GOLD_PRICE),__DRAW_SLOTS__:String(DRAW_SLOTS),__GOLD_STRIDE__:String(GOLD_STRIDE),__NORMAL_SLOTS__:String(NORMAL_CARDS.length*NORMAL_WEIGHT),__NORMAL_WEIGHT__:String(NORMAL_WEIGHT),__FOIL_WEIGHT__:String(FOIL_WEIGHT),__DRAW_COLUMNS__:String(DRAW_COLUMNS),__DRAW_ROWS__:String(DRAW_ROWS),__FOIL_COUNT__:String(FOIL_CARDS.length),__PASS_PRICE__:String(WEEKEND_PASS_PRICE),__PASS_LIMIT__:String(WEEKEND_LIMIT),__RETRY_UNIT__:String(RETRY_PRICE/10),
   __RETRY_POOL_IDS__: [1,2,3].map((_,i)=>JSON.stringify(QUESTION_PLANS[BANK_VERSION][i].ids.join(','))).reduceRight((tail,ids,i)=>i===2?ids:'tier=='+i+'?'+ids+':'+tail,''),
   __RETRY_POOL_KEYS__:[1,2,3].map((_,i)=>JSON.stringify(QUESTION_PLANS[BANK_VERSION][i].ids.map(id=>keys.get(id)).join(','))).reduceRight((tail,ids,i)=>i===2?ids:'tier=='+i+'?'+ids+':'+tail,''),
@@ -27,12 +28,11 @@ export function rewardRules(){
   __FRAMES__:json([...GEAR.filter(g=>g.kind==='frame').map(g=>g.id),'frame-bun']),
   __THEMES__:json(GEAR.filter(g=>g.kind==='theme').map(g=>g.id)),
   __EXITS__:json(GEAR.filter(g=>g.kind==='exit').map(g=>g.id)),
-  __SPORT_IDS__:json(ROOM_POOLS.sport.ids.join(',')),__PLACE_IDS__:json(ROOM_POOLS.places.ids.join(',')),
-  __SPORT_KEYS__:json(ROOM_POOLS.sport.ids.map(id=>keys.get(id)).join(',')),__PLACE_KEYS__:json(ROOM_POOLS.places.ids.map(id=>keys.get(id)).join(',')),
+  __SPORT_REFS__:json(roomQuestionReferences(ROOM_POOLS.sport.ids)),__PLACE_REFS__:json(roomQuestionReferences(ROOM_POOLS.places.ids)),
   __SPORT_STRIDE__:String(ROOM_POOLS.sport.stride),__PLACE_STRIDE__:String(ROOM_POOLS.places.stride),
   __ASYNC_SECONDS__:String(ROOM_ASYNC_WINDOW/1000),__BANK__:BANK_VERSION,__ROOM_INTERVAL__:String(ROOM_INTERVAL),__ROOM_DURATION__:String(ROOM_DURATION/1000),__ROOM_DEADLINE__:String((ROOM_DURATION+ROOM_GRACE)/1000)
  };
- let body=marketRules()+Object.entries(ROOM_PROGRESSION).map(([topic,plan])=>progressionRules('orderedRoom_'+topic,plan)).join('\n')+String.raw`
+ let body=marketRules()+Object.entries(ROOM_PROGRESSION).filter(([topic])=>topic==='all').map(([topic,plan])=>progressionRules('orderedRoom_'+topic,plan)).join('\n')+additionalRoomRules()+String.raw`
   // Spendable funds are independent of the immutable pure-daily prize totals.
   function rwPath(uid){return /databases/$(database)/documents/hkm_wallets/$(uid);}
   function rrPath(id){return /databases/$(database)/documents/hkm_rooms/$(id);}
@@ -48,10 +48,11 @@ export function rewardRules(){
   function rwLegendComplete(w){return __LEGEND_COMPLETE__;}
   function rwOwned(w){return (w.frame=='none'||(w.frame in __FRAMES__&&w.frame in w.owned))&&(w.theme=='default'||(w.theme=='theme-legend'&&rwLegendComplete(w))||(w.theme in __THEMES__&&w.theme in w.owned))&&(w.exit=='default'||(w.exit in __EXITS__&&w.exit in w.owned))&&(w.prefix==''||__PREFIX_CHECK__);}
   function rwCreate(w,uid){
-   return w.keys().hasOnly(['uid','spent','bonus','draws','normalDraws','legendDraws','cards','owned','frame','theme','exit','prefix','pass','passUses','retryBoughtDay','retryUsedDay','practiceDay','practiceEarned','activeSession','activeKind','activeRoom','revision','op','item','receipt','createdAt','updatedAt'])
+   return w.keys().hasOnly(['uid','spent','bonus','draws','normalDraws','legendDraws','cards','owned','frame','theme','exit','prefix','pass','passUses','retryBoughtDay','retryUsedDay','retryTicketPurchases','weekendPassPurchases','practiceDay','practiceEarned','activeSession','activeKind','activeRoom','revision','op','item','receipt','createdAt','updatedAt'])
     &&w.uid==uid&&w.spent is int&&w.spent==0&&w.bonus is int&&w.bonus==__STARTER_FUNDS__&&w.draws is int&&w.draws==0&&w.get('normalDraws',0) is int&&w.get('normalDraws',0)==0&&w.get('legendDraws',0) is int&&w.get('legendDraws',0)==0&&w.cards=={}&&w.owned==[]
     &&w.frame=='none'&&w.theme=='default'&&w.exit=='default'&&w.prefix==''&&w.pass is int&&w.pass==-1&&w.passUses is int&&w.passUses==0
     &&w.retryBoughtDay is int&&w.retryBoughtDay==-1&&w.retryUsedDay is int&&w.retryUsedDay==-1
+    &&w.get('retryTicketPurchases',0) is int&&w.get('retryTicketPurchases',0)==0&&w.get('weekendPassPurchases',0) is int&&w.get('weekendPassPurchases',0)==0
     &&w.practiceDay is int&&w.practiceDay==-1&&w.practiceEarned is int&&w.practiceEarned==0&&w.activeSession==''&&w.activeKind==''&&w.activeRoom==''
     &&w.revision is int&&w.revision==0&&w.op=='create'&&w.item==''&&w.receipt==''&&w.createdAt==request.time&&w.updatedAt==request.time&&exists(player(uid));
   }
@@ -93,8 +94,8 @@ export function rewardRules(){
    return rwReceipt(w,o,uid)&&rwAvailable(uid,o)>=w.spent-o.spent&&(
     w.op=='draw'?rwDraw(w,o,false):w.op=='gold'?rwDraw(w,o,true):w.op=='legend'?rwLegend(w,o,uid):w.op=='buy'?rwBuy(w,o):
     w.op=='equip'?(rwChanged(w,o,['frame','theme','exit','prefix','receipt'])&&w.spent==o.spent&&w.item in ['frame','theme','exit','prefix']&&rwOwned(w)):
-    (w.op=='pass'&&rwChanged(w,o,['pass','passUses','spent','receipt'])&&o.pass!=rwWeekend()&&w.pass is int&&w.pass==rwWeekend()&&w.passUses==0&&w.spent==o.spent+rwWeekendPrice(today()))
-    ||(w.op=='retry-ticket'&&rwChanged(w,o,['retryBoughtDay','spent','receipt'])&&o.get('retryBoughtDay',-1)!=today()&&w.retryBoughtDay is int&&w.retryBoughtDay==today()&&w.spent==o.spent+rwRetryPrice(today())));
+    (w.op=='pass'&&rwChanged(w,o,['pass','passUses','spent','receipt','weekendPassPurchases'])&&w.weekendPassPurchases is int&&w.weekendPassPurchases==o.get('weekendPassPurchases',0)+1&&o.pass!=rwWeekend()&&w.pass is int&&w.pass==rwWeekend()&&w.passUses==0&&w.spent==o.spent+rwWeekendPrice(today()))
+    ||(w.op=='retry-ticket'&&rwChanged(w,o,['retryBoughtDay','spent','receipt','retryTicketPurchases'])&&w.retryTicketPurchases is int&&w.retryTicketPurchases==o.get('retryTicketPurchases',0)+1&&o.get('retryBoughtDay',-1)!=today()&&w.retryBoughtDay is int&&w.retryBoughtDay==today()&&w.spent==o.spent+rwRetryPrice(today())));
   }
   function rwStart(w,o,uid){
    let r=getAfter(rwActivePath(uid,w)).data;
@@ -106,14 +107,11 @@ export function rewardRules(){
   function rwSettle(w,o,uid){
    let r=getAfter(rwActivePath(uid,o)).data;
    let oldEarned=o.practiceDay==r.day?o.practiceEarned:0;
-   let reward=r.correct*__WEEKEND_RATE__>__WEEKEND_ROUND_CAP__?__WEEKEND_ROUND_CAP__:r.correct*__WEEKEND_RATE__;
-   let remaining=__WEEKEND_DAILY_CAP__-oldEarned;
-   let capped=remaining<reward?remaining:reward;
-   let credit=r.kind=='weekend'?capped:r.kind=='retry'?r.payout:0;
+   let credit=r.kind=='weekend'?(r.correct<=10?r.correct*__WEEKEND_RATE__:10*__WEEKEND_RATE__+(r.correct-10)*__WEEKEND_LATE_RATE__):r.kind=='retry'?r.payout:0;
    return rwChanged(w,o,['bonus','activeSession','activeKind','activeRoom','practiceDay','practiceEarned'])
     &&o.activeSession!=''&&w.item==o.activeSession&&get(rwActivePath(uid,o)).data.phase!='finished'&&r.phase=='finished'&&r.credited==true&&r.endedAt==request.time&&r.credit==credit
     &&w.bonus==o.bonus+credit&&w.activeSession==''&&w.activeKind==''&&w.activeRoom==''
-    &&(r.kind=='weekend'?(r.day>=o.practiceDay&&w.practiceDay==r.day&&w.practiceEarned==oldEarned+credit&&w.practiceEarned<=__WEEKEND_DAILY_CAP__):(w.practiceDay==o.practiceDay&&w.practiceEarned==o.practiceEarned));
+    &&(r.kind=='weekend'?(r.day>=o.practiceDay&&w.practiceDay==r.day&&w.practiceEarned==oldEarned+credit):(w.practiceDay==o.practiceDay&&w.practiceEarned==o.practiceEarned));
   }
   function rwRoomDebit(w,o,uid){
    let r=getAfter(rrPath(w.item)).data;let cost=r.entryFee+rrReserve(r);
@@ -161,8 +159,8 @@ export function rewardRules(){
   }
 
   function rsRoomQuestion(seed,index,topic){
-   let ids=(topic=='sport'?__SPORT_IDS__:__PLACE_IDS__).split(',');let answers=(topic=='sport'?__SPORT_KEYS__:__PLACE_KEYS__).split(',');let stride=topic=='sport'?__SPORT_STRIDE__:__PLACE_STRIDE__;
-   let slot=(seed*17+index*stride)%ids.size();return [ids[slot],int(answers[slot])];
+   let refs=(topic=='sport'?__SPORT_REFS__:__PLACE_REFS__).split(',');let stride=topic=='sport'?__SPORT_STRIDE__:__PLACE_STRIDE__;
+   return additionalRoomPair(int(refs[(seed*17+index*stride)%refs.size()]));
   }
   function rsRetryQuestion(r){
    let tier=int(r.index / 5);let ids=(__RETRY_POOL_IDS__).split(',');let answers=(__RETRY_POOL_KEYS__).split(',');
@@ -170,7 +168,7 @@ export function rewardRules(){
    let slot=(r.day*__RETRY_DAYSTEP__[tier]+(offset+r.index%5)*__RETRY_SLOTSTEP__[tier]+tier*11)%ids.size();return [ids[slot],int(answers[slot])];
   }
   function rsQuestion(r){
-   return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.topic=='sport'?orderedRoom_sport(r.seed,r.index,-1):r.topic=='places'?orderedRoom_places(r.seed,r.index,-1):orderedRoom_all(r.seed,r.index,-1)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):
+   return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.topic=='all'?orderedRoom_all(r.seed,r.index,-1):additionalRoomQuestion(r)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):
     r.kind=='room'?(r.topic=='all'?question(r.seed,r.index<3?r.index:r.index<7?r.index+2:r.index+3):rsRoomQuestion(r.seed,r.index,r.topic))
     :r.kind=='retry'?rsRetryQuestion(r):question(r.seed,r.index);
   }
@@ -236,7 +234,7 @@ export function rewardRules(){
     &&id.matches('^[A-HJ-NP-Z2-9]{8}$')&&v.id==id&&v.hostUid==uid&&v.hostName==get(player(uid)).data.displayName&&v.players==[uid]&&v.names.size()==1&&v.names.keys().hasOnly([uid])&&v.names[uid]==v.hostName&&v.scores.size()==1&&v.scores.keys().hasOnly([uid])&&v.scores[uid]==rrEmpty()
     &&v.rebates.size()==1&&v.rebates.keys().hasOnly([uid])&&v.rebates[uid]==false&&v.refunds.size()==1&&v.refunds.keys().hasOnly([uid])&&v.refunds[uid]==false
     &&v.entryFee is int&&v.entryFee>=1000&&v.entryFee<=500000&&v.pool==v.entryFee&&v.feeShare==0
-    &&v.get('questionOrderEdition',1) in [1,2]&&v.feeVersion==2&&v.mode=='async'&&v.topic in ['all','sport','places']&&v.seed is int&&v.seed>=0&&v.seed<=1000000000
+    &&v.get('questionOrderEdition',1) in [1,2]&&v.feeVersion==2&&v.mode=='async'&&v.topic in __ROOM_TOPICS__&&(v.topic in ['all','sport','places']||v.get('questionOrderEdition',1)==2)&&v.seed is int&&v.seed>=0&&v.seed<=1000000000
     &&v.status=='lobby'&&v.winner==''&&v.winnerOrder==-1&&v.paidTo==''&&v.createdAt==request.time&&v.startedAt==null&&v.updatedAt==request.time
     &&rrDebit(uid,id,v.entryFee+rrReserve(v),'create-room');
   }
