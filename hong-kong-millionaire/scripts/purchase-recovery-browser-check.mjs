@@ -31,19 +31,19 @@ try{
   await t.page.locator(entry==='arcade'?'#lobby-arcade':'#lobby-collection').click();await t.page.waitForFunction(uid=>!localStorage.getItem('sky.hkm.shop.pending.'+uid),uid);
   assert.equal(shopCalls(uid),before);assert.equal(person.w.spent,spent);assert.equal(person.w.passUses,2);checks+=3;
   if(entry==='arcade'){await t.page.waitForFunction(()=>!document.querySelector('#arcade-retry').disabled);assert(await t.page.getByRole('button',{name:'開始週末挑戰',exact:true}).isEnabled());assert((await t.page.locator('.weekend-compact').last().textContent()).includes('3／5'));checks+=2;}
-  else{await t.page.getByRole('button',{name:'抽一張文化卡',exact:true}).click();await t.page.locator('#shop-confirm-dialog').waitFor();assert.equal(shopCalls(uid),before);assert.equal(person.w.spent,spent);checks+=2;}
+  else{await t.page.getByRole('button',{name:'抽一顆文化扭蛋',exact:true}).click();await t.page.locator('#shop-confirm-dialog').waitFor();assert.equal(shopCalls(uid),before);assert.equal(person.w.spent,spent);checks+=2;}
   await t.c.close();
  }
  // A committed checkout with a lost response is confirmed without replaying the shop transaction.
  {
   const uid='existing-draw',t=await open(uid);await t.page.locator('#lobby-collection').click();await t.page.waitForFunction(()=>document.querySelector('#wallet-balance').textContent!=='—');
   const action={type:'draw',requestId:crypto.randomUUID()};await qa.rpc(uid,'shop',[action]);await seedPending(t.page,uid,action);const before=shopCalls(uid),spent=qa.person(uid).w.spent;
-  await t.page.getByRole('button',{name:'抽一張文化卡',exact:true}).click();await t.page.locator('#shop-confirm-dialog').waitFor();
+  await t.page.getByRole('button',{name:'抽一顆文化扭蛋',exact:true}).click();await t.page.locator('#shop-confirm-dialog').waitFor();
   assert.equal(await t.page.locator('#culture-card-dialog[open]').count(),0);assert.equal(shopCalls(uid),before);assert.equal(qa.person(uid).w.spent,spent);assert.equal(qa.person(uid).w.draws,1);checks+=4;await t.c.close();
  }
  for(const entry of ['arcade','collection']){
   const uid='lost-'+entry,t=await open(uid);await t.page.locator(entry==='arcade'?'#lobby-arcade':'#lobby-collection').click();
-  await t.page.getByRole('button',{name:entry==='arcade'?'購買本週末通行':'抽一張文化卡',exact:true}).click();qa.failShop=true;
+  await t.page.getByRole('button',{name:entry==='arcade'?'購買本週末通行':'抽一顆文化扭蛋',exact:true}).click();qa.failShop=true;
   await t.page.locator(entry==='arcade'?'#arcade-ticket-buy':'#shop-confirm-buy').click();await t.page.waitForFunction(uid=>!localStorage.getItem('sky.hkm.shop.pending.'+uid),uid);
   assert.equal(shopCalls(uid),1);assert.equal(qa.person(uid).w.spent,entry==='arcade'?80000:10000);checks+=2;
   if(entry==='collection'){await t.page.locator('#culture-card-dialog').waitFor();assert.equal(qa.person(uid).w.draws,1);checks++;}
