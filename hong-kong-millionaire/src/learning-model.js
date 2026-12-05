@@ -1,3 +1,4 @@
+import {dailyRunId} from './daily-rounds.js';
 import {questionById} from './game.js';
 export function learningTopic(q){
  if(q.learningTopic)return q.learningTopic;
@@ -13,7 +14,7 @@ export function learningTopic(q){
  if(/節|傳統|非遺|文化|工藝|習俗|戲曲|歷史/.test(c))return '香港文化與歷史';
  return '香港生活常識';
 }
-export const learningRunKey=r=>(r.kind??'daily')+':'+(r.id??r.day)+':'+(r.room??'');
+export const learningRunKey=r=>(r.kind??'daily')+':'+(r.id??dailyRunId(r))+':'+(r.room??'');
 export function weaknessSummary(runs,uid){
  const seen=new Set(),topics=new Map();let attempts=0,games=0;
  for(const r of runs){

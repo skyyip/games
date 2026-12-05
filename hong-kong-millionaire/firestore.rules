@@ -6,6 +6,9 @@ service cloud.firestore {
   function today() { return int((request.time.toMillis()+28800000) / 86400000); }
   function player(uid) { return /databases/$(database)/documents/hkm_players/$(uid); }
   function run(uid,day) { let id=string(day); return /databases/$(database)/documents/hkm_players/$(uid)/runs/$(id); }
+  function dailyId(r){return string(r.day)+(r.get('dailyRound',1)==2?'_2':'');}
+  function activeDailyId(p){return p.get('activeRunId',null)==null?string(p.activeDay):p.activeRunId;}
+  function settledDailyId(p){return p.get('lastSettledRunId',null)==null?string(p.lastSettledDay):p.lastSettledRunId;}
   // Packed strings keep large pools below the expression budget when resolving daily questions.
   function question(day,index) {
    let tier=int(index / 5);
@@ -51,12 +54,12 @@ service cloud.firestore {
   }
   function eggDay(r) { let interval=r.get('eggEdition',1)>=3?1:2; return r.day>=20786 && (r.day-20786)%interval==0; }
   function checkInPath(uid){let id=string(today());return /databases/$(database)/documents/hkm_players/$(uid)/attendance/$(id);}
-  function checkInSource(uid,a){return a.kind=='daily'?run(uid,a.runDay):a.kind=='room'?/databases/$(database)/documents/hkm_rooms/$(a.room)/sessions/$(uid):/databases/$(database)/documents/hkm_players/$(uid)/sessions/$(a.runId);}
+  function checkInSource(uid,a){return a.kind=='daily'?run(uid,a.runId):a.kind=='room'?/databases/$(database)/documents/hkm_rooms/$(a.room)/sessions/$(uid):/databases/$(database)/documents/hkm_players/$(uid)/sessions/$(a.runId);}
   function checkInLink(a,uid){
    let r=getAfter(checkInSource(uid,a)).data;
    return a.keys().hasOnly("uid,day,kind,runId,runDay,room,amount,attendanceReward,createdAt".split(','))&&a.uid==uid&&a.day==today()&&a.kind in ['daily','retry','weekend','room']&&a.runDay is int&&a.runId is string&&a.room is string
     &&a.amount==5000&&a.createdAt==request.time&&!exists(checkInPath(uid))&&r.uid==uid&&r.phase=='finished'&&r.reason in ['wrong','timeout','walk','complete']&&r.endedAt is timestamp&&int((r.endedAt.toMillis()+28800000) / 86400000)==today()
-    &&r.day==a.runDay&&(a.kind=='daily'?a.runId==string(a.runDay)&&a.room=='':r.kind==a.kind&&r.id==a.runId&&r.room==a.room);
+    &&r.day==a.runDay&&(a.kind=='daily'?a.runId==dailyId(r)&&a.room=='':r.kind==a.kind&&r.id==a.runId&&r.room==a.room);
   }
   match /hkm_players/{uid} {
    function attendanceStreak(p,day) {
@@ -74,7 +77,7 @@ service cloud.firestore {
    function extraRewards(p,o,r) {
     let streak=attendanceStreak(o,r.day);
     let attendance=o.get('attendanceDay',-1)<r.day&&streak==5?50000:0;
-    let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?5000:0;
+    let egg=r.get('dailyRewardsEnabled',false)&&r.get('eggAllowed',true)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?5000:0;
     return r.get('checkInHandled',false)
      ? (exists(checkInPath(r.uid))?r.attendanceReward==0&&p.get('attendanceDay',-1)==o.get('attendanceDay',-1)&&p.get('attendanceStreak',0)==o.get('attendanceStreak',0)&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+egg:checkInCredit(p,o,getAfter(checkInPath(r.uid)).data,egg)&&r.attendanceReward==getAfter(checkInPath(r.uid)).data.attendanceReward)
      : r.get('attendanceReward',-1)==-1
@@ -98,20 +101,20 @@ service cloud.firestore {
      && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
    }
    function profileFinish(p,o,uid) {
-    let r=getAfter(run(uid,o.activeDay)).data;
+    let r=getAfter(run(uid,activeDailyId(o))).data;
     let failed=r.outcome=='correct'?[]:[r.seen[r.seen.size()-1]];
-    return o.activeDay is int && p.diff(o).affectedKeys().hasOnly("total,bestPrize,games,titles,unlocked,wrong,activeDay,lastSettledDay,updatedAt,attendanceDay,attendanceStreak,dailyRewardTotal".split(','))
-     && extraRewards(p,o,r) && get(run(uid,o.activeDay)).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay
+    return o.activeDay is int && p.diff(o).affectedKeys().hasOnly("total,bestPrize,games,titles,unlocked,wrong,activeDay,activeRunId,lastSettledDay,lastSettledRunId,updatedAt,attendanceDay,attendanceStreak,dailyRewardTotal".split(','))
+     && extraRewards(p,o,r) && get(run(uid,activeDailyId(o))).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay && p.get('activeRunId',null)==null && settledDailyId(p)==activeDailyId(o)
      && p.total is int && p.total==o.total+r.payout && p.bestPrize==(o.bestPrize>r.payout?o.bestPrize:r.payout) && p.games==o.games+1 && p.titles==titles(p.bestPrize)
      && p.unlocked is list && p.unlocked.size()<=1553 && p.unlocked.toSet().size()==p.unlocked.size() && p.unlocked.toSet()==o.unlocked.toSet().union(r.seen.toSet())
      && p.wrong is list && p.wrong.toSet().size()==p.wrong.size() && p.wrong.toSet()==o.wrong.toSet().union(failed.toSet())
-     && getAfter(result(uid,r.day)).data.completedAt==request.time && getAfter(rank(uid)).data.updatedAt==request.time && getAfter(season(uid,r.season)).data.updatedAt==request.time;
+     && getAfter(result(uid,dailyId(r))).data.completedAt==request.time && getAfter(rank(uid)).data.updatedAt==request.time && getAfter(season(uid,r.season)).data.updatedAt==request.time;
    }
    function profileUpdate(p,o,uid) {
     let changed=p.diff(o).affectedKeys();
     return p.updatedAt==request.time && (
      changed.hasOnly(['displayName','nameChangedAt','favourites','updatedAt'])?(nameChange(p,o) && p.favourites is list && p.favourites.toSet().size()==p.favourites.size() && p.favourites.hasOnly(o.unlocked))
-     :changed.hasOnly(['activeDay','activeKind','updatedAt'])?(o.activeDay==null && o.lastSettledDay!=today() && p.get('activeKind','daily')=='daily' && p.activeDay is int && p.activeDay==today() && getAfter(run(uid,today())).data.phase=='playing')
+     :changed.hasOnly(['activeDay','activeRunId','activeKind','updatedAt'])?(o.activeDay==null && p.get('activeKind','daily')=='daily' && p.activeDay is int && p.activeDay==today() && !exists(run(uid,activeDailyId(p))) && getAfter(run(uid,activeDailyId(p))).data.phase=='playing' && getAfter(run(uid,activeDailyId(p))).data.startedAt==request.time)
      :changed.hasOnly(['attendanceDay','attendanceStreak','dailyRewardTotal','updatedAt'])?checkInProfile(p,o,uid)
      :(retireExtraProfile(p,o,uid)||profileFinish(p,o,uid)));
    }
@@ -130,13 +133,38 @@ service cloud.firestore {
    match /attendance/{day}{
     function checkInReceipt(a,uid){
      let before=get(player(uid)).data;let after=getAfter(player(uid)).data;let source=get(checkInSource(uid,a)).data;let completed=getAfter(checkInSource(uid,a)).data;
-     let egg=a.kind=='daily'&&source.phase!='finished'&&completed.get('dailyRewardsEnabled',false)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?5000:0;
+     let egg=a.kind=='daily'&&source.phase!='finished'&&completed.get('dailyRewardsEnabled',false)&&completed.get('eggAllowed',true)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?5000:0;
      return checkInLink(a,uid)&&after.updatedAt==request.time&&after.dailyRewardTotal==before.get('dailyRewardTotal',0)+5000+a.attendanceReward+egg;
     }
 allow get:if owner(uid);allow list,update,delete:if false;
     allow create:if owner(uid)&&day==string(today())&&checkInReceipt(request.resource.data,uid);
    }
    match /runs/{day} {
+    function dailyStartQuota(r,uid){
+     return r.get('dailyRound',1)==1
+      ? r.get('dailyRound',1)==1 && !('firstSeen' in r) && !('eggAllowed' in r) && get(player(uid)).data.lastSettledDay!=r.day
+      : r.dailyRound==2 && r.dailyFeatures==true && r.dailyFeatureEdition==19 && r.questionOrderEdition==2 && r.dailyRewardsEnabled==true && r.eggEdition==6
+        && get(run(uid,r.day)).data.phase=='finished' && r.firstSeen==get(run(uid,r.day)).data.seen && r.eggAllowed==(get(run(uid,r.day)).data.get('eggChoice',null)==null);
+    }
+    function secondBlockClear(rows,base,step,count,seed,seen){
+     return !(rows[(base+(seed+1)*count*step)%rows.size()].split(':')[0] in seen)
+      && !(rows[(base+((seed+1)*count+1)*step)%rows.size()].split(':')[0] in seen)
+      && (count==2 || !(rows[(base+((seed+1)*count+2)*step)%rows.size()].split(':')[0] in seen));
+    }
+    function secondOrderedQuestion(r){
+     let group=[0,0,0,1,1,2,2,2,3,3,4,4,4,5,5][r.index];let rows=progressionRows(group);
+     let count=[3,2,3,2,3,2][group];let step=[7,8,7,8,7,7][group];let start=[0,3,5,8,10,13][group];
+     let base=(r.day*[17,17,17,17,17,17][group]+group*11)%rows.size();
+     let seed=secondBlockClear(rows,base,step,count,0,r.firstSeen)?0:secondBlockClear(rows,base,step,count,1,r.firstSeen)?1:secondBlockClear(rows,base,step,count,2,r.firstSeen)?2:secondBlockClear(rows,base,step,count,3,r.firstSeen)?3:secondBlockClear(rows,base,step,count,4,r.firstSeen)?4:5;
+     let pair=rows[(base+(r.index-start+(seed+1)*count)*step)%rows.size()].split(':');
+     return [pair[0],int(pair[1])];
+    }
+    function featureRow(row){let pair="ph01:0,ph02:0,ph03:0,sp01:1,sp02:2,sp03:0,sp04:2,sp05:3,sp06:0,sp07:2,sp08:1,ss02:0,ss09:0,ss03:3,ss04:0,ss05:1,ss06:2,ss07:3,ss08:0,mc01:2,mc02:1,mc03:3,ph04:0,ph05:0,sp09:1,sp10:2,sp11:0,sp12:3,sp13:1,sp14:2,ss10:0,ss11:2,ss12:1,ss13:2,ss14:0,ss15:3,ss16:1,ss17:2,mc04:0,mc05:2,mc06:3,mc07:1,ph06:0,ph07:0,sp15:0,sp16:1,sp17:3,sp18:2,sp19:0,sp20:2,sp21:3,sp22:1,ss18:2,ss19:0,ss20:3,ss21:1,ss22:2,ss23:0,ss24:3,ss25:1,mc08:0,mc09:3,mc10:1,mc11:2,mc12:0,mc13:3,ph08:0,ph09:0,sp23:2,sp24:0,sp25:3,sp26:1,sp27:0,sp28:2,sp29:3,sp30:1,ss26:1,ss27:3,ss28:0,ss29:2,ss30:1,ss31:3,ss32:0,ss33:2,mc14:3,mc15:0,mc16:2,mc17:1,mc18:3,mc19:0,ph10:0,ph11:0,ph12:0,ph13:0,ph14:0,ph15:0,ph16:0,ph17:0,ph18:0,ph19:0,ph20:0,ph21:0,ph22:0,ph23:0,ph24:0,ph25:0,ph26:0,ph27:0,ph28:0,ph29:0,ph30:0,ph31:0,ph32:0,ph33:0,ph34:0,ph35:0,sp31:1,sp32:3,sp33:0,sp34:1,sp35:2,sp36:3,sp37:0,sp38:2,sp39:1,sp40:3,sp41:0,sp42:2,ph36:0,ph37:0,ph38:0,ph39:0,ph40:0,ph41:0,ph42:0,ph43:0,ph44:0,ph45:0,ph46:0,ph47:0,ph48:0,ph49:0,ph50:0,ph51:0,ph52:0,ph53:0,ph54:0,ph55:0,ph56:0,ph57:0,ph58:0,ph59:0,ph60:0,ph61:0,ph62:0,ph63:0,ph64:0,ph65:0,ph66:0,ph67:0,ph68:0,ph69:0,ph70:0,spnew01:0,spnew02:1,spnew03:2,spnew04:3,spnew05:0,spnew06:1,spnew07:2,spnew08:3,spnew09:0,spnew10:1,spnew11:2,spnew12:3,ph71:0,ph72:0,ph73:0,ph74:0,ph75:0,ph76:0,ph77:0,ph78:0,ph79:0,ph80:0,ph81:0,ph82:0,ph83:0,ph84:0,ph85:0,ph86:0,ph87:0,ph88:0,ph89:0,ph90:0,spnew13:0,spnew14:1,spnew15:2,spnew16:3,spnew17:0,spnew18:1,spnew19:2,spnew20:3,spnew21:0,spnew22:1,spnew23:2,spnew24:3,ph91:0,ph92:0,ph93:0,ph94:0,ph95:0,ph96:0,ph97:0,ph98:0,ph99:0,ph100:0,ph101:0,ph102:0,ph103:0,ph104:0,ph105:0,ph106:0,ph107:0,ph108:0,ph109:0,ph110:0,sphard01:0,sphard02:1,sphard03:2,sphard04:3,sphard05:0,sphard06:1,sphard07:2,sphard08:3,sphard09:0,sphard10:1,sphard11:2,sphard12:3,ph111:0,ph112:0,ph113:0,cal_season0_0:0,cal_season0_1:1,cal_season1_0:2,cal_season1_1:3,cal_season2_0:0,cal_season2_1:1,cal_season3_0:2,cal_season3_1:3,ph114:3,ph115:2,ph116:1,ph117:3,ph118:1,ph119:2,ph120:3,ph121:3,ph122:1,ph123:2,ph124:3,ph125:2,ph126:0,ph127:3,ph128:1,ph129:2,ph130:3,ph131:2,ph132:1,ph133:2,ph134:3,ph135:3,ph136:2,ph137:1,ph138:3,ph139:1,ph140:2,ph141:2,ph142:0,ph143:3,ph144:2,ph145:3,ph146:1,ph147:2,ph148:3,ph149:2,ph150:1,ph151:2,ph152:3,ph153:1,ph154:2,ph166:1,ph167:3,ph168:0,ph169:2,ph170:3,ph171:1,ph172:2,ph173:0,ph174:3,ph175:2,ph155:0,ph156:2,ph157:0,ph158:1,ph159:2,ph160:2,ph161:1,ph162:2,ph163:3,ph164:0,ph165:2,ph176:0,ph177:2,ph178:3,ph179:1,ph180:2,ph181:0,ph182:3,ph183:1,ph184:2,ph185:0,ph197:3,ph198:0,ph199:2,ph200:1,ph201:3,ph202:0,ph203:1,ph204:0,ph205:2,ph206:1,ph186:2,ph187:0,ph188:3,ph189:1,ph190:2,ph191:3,ph192:1,ph193:3,ph194:0,ph195:2,ph196:1".split(',')[row].split(':');return [pair[0],int(pair[1])];}
+    function secondFeaturePair(r,row){
+     let next="42,23,22,4,5,6,7,8,9,10,24,12,30,14,32,16,34,18,36,20,21,38,43,67,25,26,27,28,29,44,31,52,33,54,35,56,37,58,39,40,41,60,66,90,45,46,47,48,49,50,51,68,53,76,55,78,57,80,59,82,61,62,63,64,65,84,92,91,69,70,71,72,73,74,75,116,77,242,79,244,81,246,83,248,85,86,87,88,89,19,95,94,93,96,97,98,101,99,100,103,102,106,105,104,108,107,111,109,110,113,112,114,115,129,128,131,117,118,119,120,121,122,123,124,125,126,127,163,132,130,133,134,136,137,135,139,138,141,140,142,149,143,144,145,148,146,147,150,153,157,151,152,154,155,160,156,161,158,159,175,162,177,183,164,165,166,167,168,169,170,171,172,173,174,195,176,180,178,179,181,186,182,184,185,191,187,188,189,0,190,194,192,193,253,207,196,197,198,199,200,201,202,203,204,205,206,3,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,255,228,229,230,231,232,233,234,235,236,237,238,227,240,241,250,243,11,245,13,247,15,249,17,251,252,261,254,256,259,257,258,267,260,269,262,275,264,265,266,277,268,271,270,274,272,273,281,282,276,302,278,279,280,301,283,289,284,285,286,287,288,291,290,293,292,296,294,295,297,298,300,299,239,312,304,303,306,305,307,1,308,309,310,311,332,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,263,333,334,335,336,337,338,339,340,341,342,2".split('[|]')[r.dailyFeatureEdition-19].split(',');let first=int(next[row]);
+     return featureRow(featureRow(first)[0] in r.firstSeen?int(next[first]):first);
+    }
+    function fallbackFeature(r,bank){let rows=bank.split(',');let first=int(rows[0]);return featureRow(featureRow(first)[0] in r.firstSeen?int(rows[1]):first);}
     function advance(r,o) {
      return !cpPending(o) && o.outcome=='correct' && o.correct<15 && o.day==today() && r.diff(o).affectedKeys().hasOnly("phase,index,timeMs,questionAt,answerAt,outcome,choice,updatedAt".split(','))
       && r.index is int && r.index==o.index+1 && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.questionAt==request.time && r.answerAt==null && r.outcome=='' && r.choice==-1;
@@ -166,8 +194,8 @@ allow get:if owner(uid);allow list,update,delete:if false;
     }
     function cpAnswerCash(r,o){
      let boosted=cpAnswerEligible(o)&&r.outcome=='correct';
-     let receipt=boosted?getAfter(cpAnswerReceipt(o.uid,o.day,o.index)).data:{};
-     return r.get('chopCash',0)==o.get('chopCash',0)+(boosted?4000:0)&&(!boosted||!exists(cpAnswerReceipt(o.uid,o.day,o.index))&&receipt.amount==4000&&receipt.createdAt==request.time);
+     let receipt=boosted?getAfter(cpAnswerReceipt(o.uid,dailyId(o),o.index)).data:{};
+     return r.get('chopCash',0)==o.get('chopCash',0)+(boosted?4000:0)&&(!boosted||!exists(cpAnswerReceipt(o.uid,dailyId(o),o.index))&&receipt.amount==4000&&receipt.createdAt==request.time);
     }
     function cpClock(r,o,kind){return r.diff(o).affectedKeys().hasOnly(['checkpointClockAt','updatedAt'])&&r.checkpointClockAt==request.time&&kind in "lemon,street,bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')&&o.get(kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score',null)==null;}
     function cpDuration(kind){return kind=='scale'?6000:kind=='dragon'?8000:10000;}
@@ -179,7 +207,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
     function cpNewResult(r,o,kind){
      let key=kind+'Score';let events=kind+'Events';let started=o.get(kind+'StartedAt',null);let changed=r.diff(o).affectedKeys();
      let score=r.get(key,0);let restore=cpRestore(o,kind,score);
-     let paid=getAfter(cpReceipt(o.uid,o.day,o.index)).data;
+     let paid=getAfter(cpReceipt(o.uid,dailyId(o),o.index)).data;
      return changed.hasOnly([key,events,'fishTimeFor','chopCash','chopBonusFrom','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key,events])
       &&o.day<=today()&&started is timestamp&&started.toMillis()+(kind=='scale'?(r[events].size()==1?r[events][0].t:6000):cpDuration(kind))<=(o.day+1)*86400000-28800000&&o.get(key,null)==null&&r[key] is int&&r[key]>=0&&request.time>=started+duration.value(kind=='scale'?0:cpDuration(kind),'ms')
       &&(r[events].size()==0||request.time>=started+duration.value(r[events][r[events].size()-1].t,'ms'))
@@ -188,7 +216,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
       &&r.get('fishTimeFor',-1)==(kind=='fish'&&score==12?o.index+1:o.get('fishTimeFor',-1))
       &&r.get('checkpointRestoredLife','')==(restore!=''?restore:o.get('checkpointRestoredLife',''))
       &&r.halfFor==(restore=='halfFor'?-1:o.halfFor)&&r.phoneFor==(restore=='phoneFor'?-1:o.phoneFor)&&r.audienceFor==(restore=='audienceFor'?-1:o.audienceFor)
-      &&!exists(cpReceipt(o.uid,o.day,o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score)&&paid.createdAt==request.time;
+      &&!exists(cpReceipt(o.uid,dailyId(o),o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score)&&paid.createdAt==request.time;
     }
     function cpPending(o){return o.index in [4,9]&&o.get('checkpointEdition',1)>=2&&cpPick(o) in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')&&cpUnresolved(o,cpPick(o));}
     function cpPick(r){
@@ -212,15 +240,11 @@ allow get:if owner(uid);allow list,update,delete:if false;
       && r.diff(o).affectedKeys().hasOnly(['doubleMode','updatedAt']);
     }
     function eggAnswer(r,o) {
-     return o.get('dailyRewardsEnabled',false) && eggDay(o) && o.index==scheduledEgg(o)[0]
+     return o.get('dailyRewardsEnabled',false) && o.get('eggAllowed',true) && eggDay(o) && o.index==scheduledEgg(o)[0]
       && o.get('eggChoice',-1)==-1 && r.eggChoice is int && r.eggChoice>=0 && r.eggChoice<=3
       && r.diff(o).affectedKeys().hasOnly(['eggChoice','updatedAt']);
     }
-    function featurePair(bank,slot) {
-     let row=int(bank.split(',')[slot]);
-     let pair="ph01:0,ph02:0,ph03:0,sp01:1,sp02:2,sp03:0,sp04:2,sp05:3,sp06:0,sp07:2,sp08:1,ss02:0,ss09:0,ss03:3,ss04:0,ss05:1,ss06:2,ss07:3,ss08:0,mc01:2,mc02:1,mc03:3,ph04:0,ph05:0,sp09:1,sp10:2,sp11:0,sp12:3,sp13:1,sp14:2,ss10:0,ss11:2,ss12:1,ss13:2,ss14:0,ss15:3,ss16:1,ss17:2,mc04:0,mc05:2,mc06:3,mc07:1,ph06:0,ph07:0,sp15:0,sp16:1,sp17:3,sp18:2,sp19:0,sp20:2,sp21:3,sp22:1,ss18:2,ss19:0,ss20:3,ss21:1,ss22:2,ss23:0,ss24:3,ss25:1,mc08:0,mc09:3,mc10:1,mc11:2,mc12:0,mc13:3,ph08:0,ph09:0,sp23:2,sp24:0,sp25:3,sp26:1,sp27:0,sp28:2,sp29:3,sp30:1,ss26:1,ss27:3,ss28:0,ss29:2,ss30:1,ss31:3,ss32:0,ss33:2,mc14:3,mc15:0,mc16:2,mc17:1,mc18:3,mc19:0,ph10:0,ph11:0,ph12:0,ph13:0,ph14:0,ph15:0,ph16:0,ph17:0,ph18:0,ph19:0,ph20:0,ph21:0,ph22:0,ph23:0,ph24:0,ph25:0,ph26:0,ph27:0,ph28:0,ph29:0,ph30:0,ph31:0,ph32:0,ph33:0,ph34:0,ph35:0,sp31:1,sp32:3,sp33:0,sp34:1,sp35:2,sp36:3,sp37:0,sp38:2,sp39:1,sp40:3,sp41:0,sp42:2,ph36:0,ph37:0,ph38:0,ph39:0,ph40:0,ph41:0,ph42:0,ph43:0,ph44:0,ph45:0,ph46:0,ph47:0,ph48:0,ph49:0,ph50:0,ph51:0,ph52:0,ph53:0,ph54:0,ph55:0,ph56:0,ph57:0,ph58:0,ph59:0,ph60:0,ph61:0,ph62:0,ph63:0,ph64:0,ph65:0,ph66:0,ph67:0,ph68:0,ph69:0,ph70:0,spnew01:0,spnew02:1,spnew03:2,spnew04:3,spnew05:0,spnew06:1,spnew07:2,spnew08:3,spnew09:0,spnew10:1,spnew11:2,spnew12:3,ph71:0,ph72:0,ph73:0,ph74:0,ph75:0,ph76:0,ph77:0,ph78:0,ph79:0,ph80:0,ph81:0,ph82:0,ph83:0,ph84:0,ph85:0,ph86:0,ph87:0,ph88:0,ph89:0,ph90:0,spnew13:0,spnew14:1,spnew15:2,spnew16:3,spnew17:0,spnew18:1,spnew19:2,spnew20:3,spnew21:0,spnew22:1,spnew23:2,spnew24:3,ph91:0,ph92:0,ph93:0,ph94:0,ph95:0,ph96:0,ph97:0,ph98:0,ph99:0,ph100:0,ph101:0,ph102:0,ph103:0,ph104:0,ph105:0,ph106:0,ph107:0,ph108:0,ph109:0,ph110:0,sphard01:0,sphard02:1,sphard03:2,sphard04:3,sphard05:0,sphard06:1,sphard07:2,sphard08:3,sphard09:0,sphard10:1,sphard11:2,sphard12:3,ph111:0,ph112:0,ph113:0,cal_season0_0:0,cal_season0_1:1,cal_season1_0:2,cal_season1_1:3,cal_season2_0:0,cal_season2_1:1,cal_season3_0:2,cal_season3_1:3,ph114:3,ph115:2,ph116:1,ph117:3,ph118:1,ph119:2,ph120:3,ph121:3,ph122:1,ph123:2,ph124:3,ph125:2,ph126:0,ph127:3,ph128:1,ph129:2,ph130:3,ph131:2,ph132:1,ph133:2,ph134:3,ph135:3,ph136:2,ph137:1,ph138:3,ph139:1,ph140:2,ph141:2,ph142:0,ph143:3,ph144:2,ph145:3,ph146:1,ph147:2,ph148:3,ph149:2,ph150:1,ph151:2,ph152:3,ph153:1,ph154:2,ph166:1,ph167:3,ph168:0,ph169:2,ph170:3,ph171:1,ph172:2,ph173:0,ph174:3,ph175:2,ph155:0,ph156:2,ph157:0,ph158:1,ph159:2,ph160:2,ph161:1,ph162:2,ph163:3,ph164:0,ph165:2,ph176:0,ph177:2,ph178:3,ph179:1,ph180:2,ph181:0,ph182:3,ph183:1,ph184:2,ph185:0,ph197:3,ph198:0,ph199:2,ph200:1,ph201:3,ph202:0,ph203:1,ph204:0,ph205:2,ph206:1,ph186:2,ph187:0,ph188:3,ph189:1,ph190:2,ph191:3,ph192:1,ph193:3,ph194:0,ph195:2,ph196:1".split(',')[row].split(':');
-     return [pair[0],int(pair[1])];
-    }
+    function featurePair(r,bank,slot){let row=int(bank.split(',')[slot]);return r.get('dailyRound',1)==2?secondFeaturePair(r,row):featureRow(row);}
     function featuredDailyQuestion(r) {
      // Select historical data before resolving the question to avoid expanding the resolver once per edition.
      let edition=r.get('dailyFeatureEdition',1);
@@ -238,13 +262,13 @@ allow get:if owner(uid);allow list,update,delete:if false;
      let photoSlot=edition>=14&&r.day%5==0?indexes.size()-rareCount+int(r.day / 5)%rareCount:edition>=9?seed%(edition>=15?indexes.size()-rareCount:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
      let date=r.startedAt+duration.value(8,'h');
      let seasonal=seasons[int((date.month()%12) / 3)];
-     return (dailyPhoto || r.day%3==2) && r.index==int(indexes[photoSlot]) ? featurePair(photos,photoSlot)
-      : edition>=9 && (edition>=12 || seed%2==1) && r.index==int(indexes[int(companions[photoSlot])]) ? featurePair(photos,int(companions[photoSlot]))
-      : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(extras[1],int(r.day / 2)%extras[1].split(',').size())
-      : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
-      : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? [["fest00",0],["fest01",2],["fest02",0],["fest03",2],["fest04",0],["fest05",2],["fest06",0],["fest07",2]][festivalIndex(r.day)]
-      : r.index==7 && (edition>=14?r.day%4<2:r.day%4==0) ? (date.month()==12 && date.day()>=(edition>=14?17:20) && date.day()<=23 ? ["ss01",2] : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
-      : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
+     return (dailyPhoto || r.day%3==2) && r.index==int(indexes[photoSlot]) ? featurePair(r,photos,photoSlot)
+      : edition>=9 && (edition>=12 || seed%2==1) && r.index==int(indexes[int(companions[photoSlot])]) ? featurePair(r,photos,int(companions[photoSlot]))
+      : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(r,extras[1],int(r.day / 2)%extras[1].split(',').size())
+      : r.index==3 && r.day%2==0 ? featurePair(r,colloquial,int(r.day / 2)%colloquial.split(',').size())
+      : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? (r.get('dailyRound',1)==2?fallbackFeature(r,seasonal):[["fest00",0],["fest01",2],["fest02",0],["fest03",2],["fest04",0],["fest05",2],["fest06",0],["fest07",2]][festivalIndex(r.day)])
+      : r.index==7 && (edition>=14?r.day%4<2:r.day%4==0) ? (date.month()==12 && date.day()>=(edition>=14?17:20) && date.day()<=23 ? (r.get('dailyRound',1)==2?fallbackFeature(r,seasonal):["ss01",2]) : featurePair(r,seasonal,int(r.day / 4)%seasonal.split(',').size()))
+      : r.index==12 && r.day%3==1 ? featurePair(r,micro,int(r.day / 3)%micro.split(',').size())
       : regularDailyQuestion(r);
     }
     function finishReason(r,o) {
@@ -255,7 +279,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
      return !cpPending(o) && r.phase=='finished' && r.diff(o).affectedKeys().hasOnly("phase,timeMs,payout,reason,endedAt,updatedAt,attendanceReward,checkInHandled".split(',')) && finishReason(r,o)
       && (!o.get('dailyRewardsEnabled',false) || r.get('attendanceReward',-1)>=0)
       && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.payout is int && r.payout==(o.get('doubleMode',false)?(r.reason=='complete'?2000000:r.reason in ['wrong','timeout']?0:prize(o.correct)):r.reason=='wrong'?floorPrize(o.correct):prize(o.correct)) && r.endedAt==request.time
-      && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day;
+      && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day && settledDailyId(getAfter(player(uid)).data)==dailyId(o);
     }
     function lemonBonus(r) {
      let taps=r.get('lemonTaps',0);
@@ -274,7 +298,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
      );
     }
     function regularDailyQuestion(r) {
-     return r.get('questionOrderEdition',1)>=2?orderedQuestion(r.day,r.index,-1):question(r.day,r.index);
+     return r.get('dailyRound',1)==2?secondOrderedQuestion(r):r.get('questionOrderEdition',1)>=2?orderedQuestion(r.day,r.index,-1):question(r.day,r.index);
     }
     function runUpdate(r,o,uid) {
      return r.updatedAt==request.time && (o.phase=='playing'?(r.phase=='playing'?lifeline(r,o):answer(r,o))
@@ -282,15 +306,15 @@ allow get:if owner(uid);allow list,update,delete:if false;
     }
     function seasonNow() { let t=request.time+duration.value(8,'h'); return string(t.year())+'-'+(t.month()<10?'0':'')+string(t.month()); }
     function start(r,uid,day) {
-     return r.keys().hasOnly("version,bankVersion,uid,day,season,phase,index,correct,timeMs,startedAt,questionAt,answerAt,endedAt,updatedAt,outcome,choice,halfFor,phoneFor,audienceFor,audienceHadHalf,answers,seen,payout,reason,dailyRewardsEnabled,eggEdition,dailyFeatures,dailyFeatureEdition,questionOrderEdition,checkpointEdition".split(','))
+     return r.keys().hasOnly("version,bankVersion,uid,day,season,phase,index,correct,timeMs,startedAt,questionAt,answerAt,endedAt,updatedAt,outcome,choice,halfFor,phoneFor,audienceFor,audienceHadHalf,answers,seen,payout,reason,dailyRewardsEnabled,eggEdition,dailyFeatures,dailyFeatureEdition,questionOrderEdition,checkpointEdition,dailyRound,firstSeen,eggAllowed".split(','))
       && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
       && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,6]))
       && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]))
-      && r.get('checkpointEdition',1) in [1,2,3] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='hk-2026-11' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
+      && r.get('checkpointEdition',1) in [1,2,3] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='hk-2026-11' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
       && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
       && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
       && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
-      && r.answers=={} && r.seen==[] && r.payout is int && r.payout==0 && r.reason=='' && get(player(uid)).data.activeDay==null && get(player(uid)).data.get('activeKind','daily')=='daily' && get(player(uid)).data.lastSettledDay!=r.day && getAfter(player(uid)).data.activeDay==r.day;
+      && r.answers=={} && r.seen==[] && r.payout is int && r.payout==0 && r.reason=='' && get(player(uid)).data.activeDay==null && get(player(uid)).data.get('activeKind','daily')=='daily' && dailyStartQuota(r,uid) && getAfter(player(uid)).data.activeDay==r.day && activeDailyId(getAfter(player(uid)).data)==dailyId(r);
     }
     function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(dailyCap(r)+2000,'ms'); }
 
@@ -304,15 +328,15 @@ allow get:if owner(uid);allow list,update,delete:if false;
    function lifeLeft(r) { return (r.halfFor==-1?1:0)+(r.phoneFor==-1?1:0)+(r.audienceFor==-1?1:0); }
    function resultValid(v,id) {
     let p=getAfter(player(v.uid)).data;
-    let r=getAfter(run(v.uid,p.lastSettledDay)).data;
+    let r=getAfter(run(v.uid,settledDailyId(p))).data;
     return publicFinish(v.uid,p,r) && v.keys().hasOnly("uid,day,displayName,prize,timeMs,lifelinesLeft,correct,reason,completedAt".split(','))
-     && id==v.uid+'_'+string(r.day) && v.day==r.day && v.displayName==p.displayName && v.prize==r.payout && v.timeMs==r.timeMs && v.lifelinesLeft==lifeLeft(r) && v.correct==r.correct && v.reason==r.reason && v.completedAt==request.time;
+     && id==v.uid+'_'+dailyId(r) && v.day==r.day && v.displayName==p.displayName && v.prize==r.payout && v.timeMs==r.timeMs && v.lifelinesLeft==lifeLeft(r) && v.correct==r.correct && v.reason==r.reason && v.completedAt==request.time;
    }
  allow get: if true; allow list: if request.query.limit<=50; allow create: if resultValid(request.resource.data,id); allow update,delete: if false; }
   match /hkm_rankings/{uid} {
    function rankValid(v,uid) {
     let p=getAfter(player(uid)).data;
-    let r=getAfter(run(uid,p.lastSettledDay)).data;
+    let r=getAfter(run(uid,settledDailyId(p))).data;
     return publicFinish(uid,p,r) && v.keys().hasOnly(['uid','displayName','total','bestPrize','games','updatedAt']) && v.uid==uid && v.displayName==p.displayName
      && v.total==p.total && v.bestPrize==p.bestPrize && v.games==p.games && v.updatedAt==request.time;
    }
@@ -320,7 +344,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
   match /hkm_seasons/{id} {
    function seasonValid(v,id,old) {
     let p=getAfter(player(v.uid)).data;
-    let r=getAfter(run(v.uid,p.lastSettledDay)).data;
+    let r=getAfter(run(v.uid,settledDailyId(p))).data;
     return publicFinish(v.uid,p,r) && v.keys().hasOnly(['uid','season','displayName','total','bestPrize','games','updatedAt'])
      && id==v.uid+'_'+r.season && v.season==r.season && v.displayName==p.displayName && v.updatedAt==request.time
      && v.total==old.total+r.payout && v.games==old.games+1 && v.bestPrize==(old.bestPrize>r.payout?old.bestPrize:r.payout);
@@ -412,19 +436,19 @@ allow get:if owner(uid);allow list,update,delete:if false;
   function rwOwned(w){return (w.frame=='none'||(w.frame in "frame-rwb,frame-neon,frame-gold,frame-jade,frame-harbour,frame-lantern,frame-ferry,frame-waffle,frame-bamboo,frame-tile,frame-minibus,frame-dimsum,frame-bauhinia,frame-lion,frame-rooster-bowl,frame-mahjong,frame-bus-stop,frame-flower-window,frame-bun".split(',')&&w.frame in w.owned))&&(w.theme=='default'||(w.theme=='theme-legend'&&rwLegendComplete(w))||(w.theme in "theme-cafe,theme-ink,theme-harbour,theme-tram,theme-lantern,theme-porcelain,theme-village,theme-island,theme-workshop,theme-neon-rain,theme-estate,theme-teahouse".split(',')&&w.theme in w.owned))&&(w.exit=='default'||(w.exit in ["exit-redvan","exit-tram","exit-ferry","exit-gondola"]&&w.exit in w.owned))&&(w.prefix==''||(w.prefix=="transport"&&w.cards.get("hotdog",0)>0&&w.cards.get("old-ferry",0)>0&&w.cards.get("new-ferry",0)>0&&w.cards.get("first-metro",0)>0&&w.cards.get("whiteplate-foil",0)>0&&w.cards.get("tram-foil",0)>0&&w.cards.get("light-rail-car",0)>0&&w.cards.get("peak-tram-foil",0)>0&&w.cards.get("cross-harbour-bus",0)>0&&w.cards.get("kai-tak-ferry-foil",0)>0&&w.cards.get("green-minibus-corner",0)>0&&w.cards.get("airport-express-foil",0)>0&&w.cards.get("red-taxi-corner",0)>0&&w.cards.get("ngong-ping-cabin-foil",0)>0&&w.cards.get("hong-kong-rickshaw",0)>0&&w.cards.get("whitty-tram-depot-foil",0)>0&&w.cards.get("cross-harbour-tunnel-portal",0)>0&&w.cards.get("airport-baggage-tractor",0)>0&&w.cards.get("mid-levels-escalator-foil",0)>0&&w.cards.get("hung-hom-platform-foil",0)>0)||(w.prefix=="heritage"&&w.cards.get("bun-tower",0)>0&&w.cards.get("fire-dragon",0)>0&&w.cards.get("mahjong-carving",0)>0&&w.cards.get("bamboo-theatre",0)>0&&w.cards.get("flower-foil",0)>0&&w.cards.get("floating-colour-foil",0)>0&&w.cards.get("flower-cannon",0)>0&&w.cards.get("paper-windmill-foil",0)>0&&w.cards.get("hungry-ghost-theatre",0)>0&&w.cards.get("hakka-unicorn-foil",0)>0&&w.cards.get("rabbit-lantern",0)>0&&w.cards.get("tai-o-dragonboat-foil",0)>0&&w.cards.get("poon-choi-courtyard",0)>0&&w.cards.get("tin-hau-procession-foil",0)>0&&w.cards.get("hakka-mountain-song",0)>0&&w.cards.get("cantonese-opera-dan-foil",0)>0&&w.cards.get("pulling-milk-tea",0)>0&&w.cards.get("naam-yam-recital",0)>0&&w.cards.get("pixiu-dance-foil",0)>0&&w.cards.get("chiu-chow-gongs-foil",0)>0)||(w.prefix=="snacks"&&w.cards.get("rice-roll",0)>0&&w.cards.get("egg-waffle",0)>0&&w.cards.get("dog-noodle",0)>0&&w.cards.get("bowl-pudding",0)>0&&w.cards.get("milk-tea-foil",0)>0&&w.cards.get("lemon-tea-foil",0)>0&&w.cards.get("siu-mai-skewer",0)>0&&w.cards.get("red-bean-ice-foil",0)>0&&w.cards.get("sugar-onion-wrap",0)>0&&w.cards.get("pineapple-bun-foil",0)>0&&w.cards.get("cart-noodle-stall",0)>0&&w.cards.get("egg-tart-counter-foil",0)>0&&w.cards.get("tofu-pudding-stall",0)>0&&w.cards.get("wife-cake-foil",0)>0&&w.cards.get("imitation-fin-soup",0)>0&&w.cards.get("grid-waffle-foil",0)>0&&w.cards.get("curry-fishballs",0)>0&&w.cards.get("roasted-sweet-potato",0)>0&&w.cards.get("stuffed-three-treasures-foil",0)>0&&w.cards.get("sugared-egg-puff-foil",0)>0&&w.cards.get("fried-squid-skewer",0)>0&&w.cards.get("beef-offal-pot",0)>0&&w.cards.get("roasted-chestnut-cart",0)>0&&w.cards.get("peanut-sesame-candy",0)>0&&w.cards.get("white-sugar-sponge-cake",0)>0&&w.cards.get("dragon-beard-candy-foil",0)>0&&w.cards.get("mango-pomelo-sago-foil",0)>0&&w.cards.get("hong-kong-egg-sandwich-foil",0)>0&&w.cards.get("deep-fried-stinky-tofu-foil",0)>0&&w.cards.get("fried-sesame-ball-foil",0)>0)||(w.prefix=="streets"&&w.cards.get("postbox",0)>0&&w.cards.get("stationery",0)>0&&w.cards.get("folding-gate",0)>0&&w.cards.get("birdcage",0)>0&&w.cards.get("pawn-neon-foil",0)>0&&w.cards.get("enamel-mug-foil",0)>0&&w.cards.get("shoe-repair-stall",0)>0&&w.cards.get("letter-writer-foil",0)>0&&w.cards.get("fruit-market-crates",0)>0&&w.cards.get("night-dai-pai-dong-foil",0)>0&&w.cards.get("newspaper-kiosk",0)>0&&w.cards.get("rainy-arcade-foil",0)>0&&w.cards.get("tenement-mailboxes",0)>0&&w.cards.get("gas-lamp-steps-foil",0)>0&&w.cards.get("estate-laundry",0)>0&&w.cards.get("staircase-locksmith-foil",0)>0&&w.cards.get("estate-chess-corner",0)>0&&w.cards.get("barber-pole-shop",0)>0&&w.cards.get("shanghai-street-kitchenware-foil",0)>0&&w.cards.get("sham-shui-po-fabric-foil",0)>0)||(w.prefix=="harbour"&&w.cards.get("island-pier",0)>0&&w.cards.get("harbour-tram",0)>0&&w.cards.get("sampan",0)>0&&w.cards.get("junk-sunset",0)>0&&w.cards.get("lighthouse-foil",0)>0&&w.cards.get("harbour-night-foil",0)>0&&w.cards.get("typhoon-shelter",0)>0&&w.cards.get("lei-yue-mun-foil",0)>0&&w.cards.get("seafood-market",0)>0&&w.cards.get("star-ferry-rope-foil",0)>0&&w.cards.get("container-port",0)>0&&w.cards.get("stonecutters-bridge-foil",0)>0&&w.cards.get("noon-day-gun",0)>0&&w.cards.get("tsing-ma-bridge-foil",0)>0&&w.cards.get("shau-kei-wan-slipway",0)>0&&w.cards.get("blake-pier-foil",0)>0&&w.cards.get("central-public-pier",0)>0&&w.cards.get("western-cargo-pier",0)>0&&w.cards.get("kap-shui-mun-bridge-foil",0)>0&&w.cards.get("maritime-museum-model-foil",0)>0)||(w.prefix=="villages"&&w.cards.get("peng-chau-lane",0)>0&&w.cards.get("tai-o-bridge",0)>0&&w.cards.get("lamma-bay",0)>0&&w.cards.get("tsang-house",0)>0&&w.cards.get("lai-chi-wo-foil",0)>0&&w.cards.get("cheung-chau-pier-foil",0)>0&&w.cards.get("kat-hing-courtyard",0)>0&&w.cards.get("mui-wo-silvermine-foil",0)>0&&w.cards.get("sha-tau-kok-lanterns",0)>0&&w.cards.get("po-toi-shore-foil",0)>0&&w.cards.get("yim-tin-tsai-chapel",0)>0&&w.cards.get("tung-ping-chau-foil",0)>0&&w.cards.get("lam-tsuen-wishes",0)>0&&w.cards.get("tung-chung-fort-foil",0)>0&&w.cards.get("sam-tung-uk-courtyard",0)>0&&w.cards.get("fong-yuen-study-hall-foil",0)>0&&w.cards.get("tsui-sing-lau",0)>0&&w.cards.get("sheung-cheung-wai-gate",0)>0&&w.cards.get("yi-tai-study-hall-foil",0)>0&&w.cards.get("tap-mun-temple-foil",0)>0)||(w.prefix=="crafts"&&w.cards.get("bamboo-steamer",0)>0&&w.cards.get("salt-crystals",0)>0&&w.cards.get("eggroll-workshop",0)>0&&w.cards.get("neon-workshop",0)>0&&w.cards.get("paper-lion-foil",0)>0&&w.cards.get("painted-porcelain-foil",0)>0&&w.cards.get("scissor-repair",0)>0&&w.cards.get("dough-figurine-foil",0)>0&&w.cards.get("minibus-signwriting",0)>0&&w.cards.get("wedding-embroidery-foil",0)>0&&w.cards.get("bamboo-birdcage-maker",0)>0&&w.cards.get("man-wa-seal-foil",0)>0&&w.cards.get("scales-workshop",0)>0&&w.cards.get("floral-button-foil",0)>0&&w.cards.get("gilded-woodcarving",0)>0&&w.cards.get("opera-headdress-foil",0)>0&&w.cards.get("shoemaking-last",0)>0&&w.cards.get("hand-painted-shop-sign",0)>0&&w.cards.get("copperware-hammering-foil",0)>0&&w.cards.get("letterpress-typesetting-foil",0)>0)||(w.prefix=="adventure"&&w.cards.get("lion-rock",0)>0&&w.cards.get("tai-mo-shan",0)>0&&w.cards.get("kowloon-peak",0)>0&&w.cards.get("high-junk-peak",0)>0&&w.cards.get("castle-peak",0)>0&&w.cards.get("lantau-peak",0)>0&&w.cards.get("sunset-peak-foil",0)>0&&w.cards.get("ma-on-shan-foil",0)>0&&w.cards.get("pat-sin-leng-foil",0)>0&&w.cards.get("dragons-back-foil",0)>0&&w.cards.get("repulse-bay",0)>0&&w.cards.get("stanley-main-beach",0)>0&&w.cards.get("big-wave-bay-hk-island",0)>0&&w.cards.get("cheung-sha-beach",0)>0&&w.cards.get("silverstrand-beach",0)>0&&w.cards.get("shek-o-beach",0)>0&&w.cards.get("ham-tin-wan-foil",0)>0&&w.cards.get("clear-water-bay-second-foil",0)>0&&w.cards.get("hap-mun-bay-foil",0)>0&&w.cards.get("chung-hom-kok-foil",0)>0&&w.cards.get("sharp-peak",0)>0&&w.cards.get("mount-parker",0)>0&&w.cards.get("tates-cairn",0)>0&&w.cards.get("kau-nga-ling-foil",0)>0&&w.cards.get("tai-to-yan-foil",0)>0&&w.cards.get("silvermine-bay",0)>0&&w.cards.get("golden-beach",0)>0&&w.cards.get("deep-water-bay-foil",0)>0&&w.cards.get("butterfly-beach-foil",0)>0&&w.cards.get("turtle-cove-foil",0)>0)||(w.prefix=="legend"&&w.cards.get("legend-lion-rock",0)>0&&w.cards.get("legend-victoria-harbour",0)>0&&w.cards.get("legend-peak",0)>0&&w.cards.get("legend-star-ferry",0)>0&&w.cards.get("legend-tram",0)>0&&w.cards.get("legend-neon",0)>0&&w.cards.get("legend-diner",0)>0&&w.cards.get("legend-taxi",0)>0&&w.cards.get("legend-kai-tak",0)>0&&w.cards.get("legend-walled-city",0)>0&&w.cards.get("legend-cinema",0)>0&&w.cards.get("legend-wong-tai-sin",0)>0&&w.cards.get("legend-bun-festival",0)>0&&w.cards.get("legend-fire-dragon",0)>0&&w.cards.get("legend-wishing-tree",0)>0&&w.cards.get("legend-tai-o",0)>0&&w.cards.get("legend-big-buddha",0)>0&&w.cards.get("legend-high-island",0)>0&&w.cards.get("legend-shek-o",0)>0&&w.cards.get("legend-flower-market",0)>0));}
   match /hkm_wallets/{uid}{
    function cpAnswerWallet(w,o,uid){
-    let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[1]);
-    let before=get(run(uid,day)).data;let after=getAfter(run(uid,day)).data;let receipt=getAfter(cpAnswerReceipt(uid,day,index)).data;
-    return w.item.matches('^[0-9]+_([0-9]|1[0-4])$')&&day==today()&&before.index==index&&cpAnswerLinked(before,after)&&!exists(cpAnswerReceipt(uid,day,index))
+    let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
+    let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;let receipt=getAfter(cpAnswerReceipt(uid,runId,index)).data;
+    return w.item.matches('^[0-9]+(_2)?_([0-9]|1[0-4])$')&&day==today()&&before.index==index&&cpAnswerLinked(before,after)&&!exists(cpAnswerReceipt(uid,runId,index))
      &&rwChanged(w,o,['bonus'])&&w.bonus==o.bonus+4000&&receipt.amount==4000&&receipt.revision==w.revision&&receipt.createdAt==request.time;
    }
    function cpWallet(w,o,uid){
-    let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[1]);
-    let before=get(run(uid,day)).data;let after=getAfter(run(uid,day)).data;
-    let receipt=getAfter(cpReceipt(uid,day,index)).data;let kind=receipt.kind;
+    let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
+    let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;
+    let receipt=getAfter(cpReceipt(uid,runId,index)).data;let kind=receipt.kind;
     let frame=kind=='bun'&&after.bunScore>=27&&!('frame-bun' in o.owned);
     let card=kind=='dragon'&&after.dragonScore==12&&!('card-fire-dragon' in o.owned);
-    return w.item.matches('^[0-9]+_(4|9)$')&&day<=today()&&before.index==index&&before.get(kind+'Score',null)==null
-     &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,day,index))
+    return w.item.matches('^[0-9]+(_2)?_(4|9)$')&&day<=today()&&before.index==index&&before.get(kind+'Score',null)==null
+     &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,runId,index))
      &&rwChanged(w,o,['bonus','owned'])&&w.bonus==o.bonus+cpCash(kind,after[kind+'Score'])&&w.owned==o.owned.concat(frame?['frame-bun']:[]).concat(card?['card-fire-dragon']:[])
      &&receipt.amount==w.bonus-o.bonus&&receipt.frame==frame&&receipt.get('card',false)==card&&receipt.revision==w.revision;
    }
@@ -557,8 +581,8 @@ allow get:if owner(uid);allow list,update,delete:if false;
    allow update:if (owner(uid)&&rwUpdate(request.resource.data,resource.data,uid))||(signedPlayer()&&mkSale(request.resource.data,resource.data,uid));
    match /chopAnswerReceipts/{id}{
     function cpAnswerReceiptCreate(v,uid,id){
-     let before=get(run(uid,v.day)).data;let after=getAfter(run(uid,v.day)).data;let w=getAfter(rwPath(uid)).data;
-     return v.keys().hasOnly(['uid','day','index','amount','qid','revision','createdAt'])&&v.uid==uid&&v.day==today()&&v.index is int&&v.index>=0&&v.index<15&&id==string(v.day)+'_'+string(v.index)
+     let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;
+     return v.keys().hasOnly("uid,day,runId,index,amount,qid,revision,createdAt".split(','))&&v.uid==uid&&v.day==today()&&v.index is int&&v.index>=0&&v.index<15&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
       &&before.index==v.index&&cpAnswerLinked(before,after)&&v.qid==after.answers[string(v.index)].qid&&v.amount==4000&&v.createdAt==request.time
       &&w.op=='chop-answer'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;
     }
@@ -572,8 +596,8 @@ allow get:if owner(uid);allow create:if owner(uid)&&cpAnswerReceiptCreate(reques
     function cpEvidence(events,kind,score,seed){return events is list&&(kind=='bun'?cpBun(events,score,seed):kind=='tram'?cpTram(events,score,seed):kind=='fish'?cpFish(events,score):kind=='scale'?cpScale(events,score,seed):cpWaveTwo(events,kind,score,seed));}
     function cpFish(events,score){return score>=0&&score<=12&&events==(score>0?[{"t":0,"type":"pick","id":0}]:[]).concat((score>1?[{"t":0,"type":"pick","id":1}]:[]).concat((score>2?[{"t":900,"type":"pick","id":2}]:[]).concat((score>3?[{"t":900,"type":"pick","id":3}]:[]).concat((score>4?[{"t":1800,"type":"pick","id":5}]:[]).concat((score>5?[{"t":2700,"type":"pick","id":6}]:[]).concat((score>6?[{"t":2700,"type":"pick","id":7}]:[]).concat((score>7?[{"t":3600,"type":"pick","id":8}]:[]).concat((score>8?[{"t":4500,"type":"pick","id":10}]:[]).concat((score>9?[{"t":4500,"type":"pick","id":11}]:[]).concat((score>10?[{"t":5400,"type":"pick","id":12}]:[]).concat((score>11?[{"t":5400,"type":"pick","id":13}]:[]))))))))))));}
     function cpReceiptCreate(v,uid,id){
-     let before=get(run(uid,v.day)).data;let after=getAfter(run(uid,v.day)).data;let w=getAfter(rwPath(uid)).data;
-     return v.keys().hasOnly("uid,day,index,kind,amount,frame,card,revision,createdAt".split(','))&&v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==string(v.day)+'_'+string(v.index)
+     let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;
+     return v.keys().hasOnly("uid,day,runId,index,kind,amount,frame,card,revision,createdAt".split(','))&&v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
       &&v.kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')&&cpEvidence(after[v.kind+'Events'],v.kind,after[v.kind+'Score'],cpSeed(before))&&before.index==v.index&&before.get(v.kind+'Score',null)==null&&after.updatedAt==request.time
       &&v.amount==cpCash(v.kind,after[v.kind+'Score'])&&v.amount is int&&v.amount>=0&&v.amount<=8000&&v.frame is bool&&v.get('card',false) is bool&&v.createdAt==request.time
       &&w.op=='checkpoint'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;

@@ -73,14 +73,14 @@ export function eggQuestion(day, edition=1) {
 }
 
 export function offeredEgg(run) {
-  if (run?.phase !== 'reveal' || run.outcome !== 'correct' || !run.dailyRewardsEnabled || run.eggChoice != null) return null;
+  if (run?.phase !== 'reveal' || run.outcome !== 'correct' || !run.dailyRewardsEnabled || run.eggAllowed === false || run.eggChoice != null) return null;
   const egg = eggQuestion(run.day,run.eggEdition);
   return egg?.index === run.index ? egg : null;
 }
 
 export function eggPrize(run) {
   const egg = eggQuestion(run.day,run.eggEdition);
-  return run.dailyRewardsEnabled && egg && run.eggChoice === egg.answer ? EGG_PRIZE : 0;
+  return run.dailyRewardsEnabled && run.eggAllowed !== false && egg && run.eggChoice === egg.answer ? EGG_PRIZE : 0;
 }
 
 export function dailyRewards(profile, run) {

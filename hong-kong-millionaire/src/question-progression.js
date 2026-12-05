@@ -36,3 +36,13 @@ export function progressionId(plan, day, index, retrySeed = -1) {
  const slot = (day*group.dayStep + (index-group.start+offset)*group.slotStep + groupIndex*11) % size;
  return group.ids[slot];
 }
+
+// Choose one whole disjoint block per difficulty group. Six blocks also cover
+// the five questions a legacy run could have drawn from the same group.
+export function secondProgressionId(plan,day,index,seen=[]){
+ const group=plan.groups[plan.positions[index]];
+ for(let seed=0;seed<6;seed++){
+  if(Array.from({length:group.count},(_,i)=>progressionId(plan,day,group.start+i,seed)).every(id=>!seen.includes(id)))return progressionId(plan,day,index,seed);
+ }
+ throw Error('daily-question-pool');
+}

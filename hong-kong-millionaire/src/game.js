@@ -1,6 +1,6 @@
 import {checkpointReceiptEvents} from './checkpoint-receipt.js';
-import {questionProgression,progressionId} from './question-progression.js';
-import {DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion} from './daily-feature-questions.js';
+import {questionProgression,progressionId,secondProgressionId} from './question-progression.js';
+import {DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion,secondFeatureQuestion} from './daily-feature-questions.js';
 import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
@@ -29,6 +29,7 @@ export function hash(text){let h=2166136261;for(const c of String(text))h=Math.i
 export function questionId(day,index,version=BANK_VERSION,orderEdition=2){if(orderEdition>=2){if(version!==BANK_VERSION)throw Error('bank-version');return progressionId(QUESTION_PROGRESSION,day,index);}const tier=Math.floor(index/5),pool=QUESTION_PLANS[version]?.[tier];if(!pool)throw Error('bank-version');const slot=(day*pool.dayStep+(index%5)*pool.slotStep+tier*11)%pool.ids.length;return pool.ids[slot];}
 export const questionById=id=>byId.get(id);
 export function questionFor(run){
+ if(run.dailyRound===2)return (run.dailyFeatures&&secondFeatureQuestion(run.day,run.index,run.firstSeen,run.dailyFeatureEdition))||byId.get(secondProgressionId(QUESTION_PROGRESSION,run.day,run.index,run.firstSeen));
  return (run.dailyFeatures&&dailyFeatureQuestion(run.day,run.index,run.dailyFeatureEdition))||byId.get(questionId(run.day,run.index,run.bankVersion,run.questionOrderEdition??1));
 }
 export function presentation(day,index,version=BANK_VERSION){const q=byId.get(questionId(day,index,version)),mode=chooseVisualMode(q,day,index);return visualSpec(q,mode);}

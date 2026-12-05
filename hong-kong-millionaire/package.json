@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "test:daily-rounds-rules": "node scripts/daily-rounds-firestore-check.mjs",
+    "test:daily-rounds-browser": "node scripts/daily-rounds-browser-check.mjs",
     "firebase:check": "node scripts/firebase-deploy.mjs --dry-run",
     "firebase:deploy": "node scripts/firebase-deploy.mjs",
     "rules:generate": "node scripts/generate-rules.mjs",

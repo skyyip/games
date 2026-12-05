@@ -1,3 +1,4 @@
+import {dailyRunId} from './daily-rounds.js';
 import {ART} from './art.js';
 import {prefixedTitle} from './economy.js';
 import {titleFor} from './game.js';
@@ -12,7 +13,7 @@ export function playExit(run,id,sound=false){
  if(!Object.hasOwn(exits,id)||run.reason!=='walk')return;
  const effect=exits[id];
  // Keep the existing per-run key so changing styles cannot replay a completed exit.
- const key='sky.hkm.redvan.'+(run.id??run.uid+':'+run.day);if(seen.has(key))return;try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{}seen.add(key);
+ const key='sky.hkm.redvan.'+(run.id??run.uid+':'+dailyRunId(run));if(seen.has(key))return;try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{}seen.add(key);
  const vehicle='<div class="redvan-car" aria-hidden="true"><img src="'+ART[id+'.webp']+'" alt="" width="230" height="150"></div>',scene=id==='exit-gondola'?'<div class="redvan-road">'+vehicle+'</div>':'<div class="redvan-road"></div>'+vehicle;
  const layer=document.createElement('div');layer.className='redvan-exit '+id;layer.setAttribute('role','status');layer.innerHTML=scene+'<strong>'+effect.title+'</strong><span>'+effect.copy+'</span>';document.body.append(layer);
  if(sound&&'speechSynthesis'in window){const voice=new SpeechSynthesisUtterance(effect.title);voice.lang='zh-HK';voice.rate=.95;speechSynthesis.speak(voice);}setTimeout(()=>layer.remove(),matchMedia('(prefers-reduced-motion: reduce)').matches?2200:3400);
@@ -35,5 +36,5 @@ export async function downloadResultCard({run,name,wallet,badge=''}){
  if(badge){c.fillStyle='#983a2d';c.font='bold 26px sans-serif';c.fillText('今場徽章：【'+badge+'】',540,943,850);}
  c.fillStyle='#435b50';c.font='23px sans-serif';c.fillText('sky-playground.com/games/hong-kong-millionaire/',540,978);
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('image');
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='香港百萬富翁-'+run.day+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='香港百萬富翁-'+dailyRunId(run)+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
 }

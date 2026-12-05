@@ -1,4 +1,5 @@
 import {openModal} from './dialog-scroll.js';
+import {dailyRunId} from './daily-rounds.js';
 export function installAttendance({cloud,getUser,onChange}){
  const dialog=document.createElement('dialog');dialog.id='attendance-dialog';dialog.setAttribute('aria-labelledby','attendance-title');
  dialog.innerHTML='<h2 id="attendance-title">今日有報到</h2><p>今日有報到，獎勵$5000，繼續加油！</p><p id="attendance-extra" class="quiet"></p><button class="primary" type="button">繼續加油</button>';
@@ -8,7 +9,7 @@ export function installAttendance({cloud,getUser,onChange}){
  function setIdentity(uid){if(uid===identity)return;identity=uid;retry=null;notice.hidden=true;dialog.close();}
  async function finish(run){
   const uid=getUser()?.uid;setIdentity(uid);if(!uid||run?.uid!==uid||run?.phase!=='finished'||typeof cloud.claimAttendance!=='function')return;
-  const source={kind:run.kind??'daily',id:run.id??'',day:run.day,room:run.room??''},key=uid+':'+source.kind+':'+(source.id||source.day);
+  const source={kind:run.kind??'daily',id:run.id??dailyRunId(run),day:run.day,room:run.room??''},key=uid+':'+source.kind+':'+(source.id||source.day);
   if(completed.has(key)||pending.has(key))return;pending.add(key);
   try{
    const result=await cloud.claimAttendance(source);if(getUser()?.uid!==uid)return;

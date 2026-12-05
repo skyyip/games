@@ -1,7 +1,7 @@
 import {checkpointRules} from './checkpoint-rules.mjs';
 import {FESTIVALS,FESTIVAL_WINDOWS} from '../src/calendar-features.js';
 import {progressionRules,progressionBankRules} from './progression-rules.mjs';
-import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
+import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS,DAILY_EGG_QUESTIONS,EXPANDED_DAILY_EGG_QUESTIONS,HARD_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {CHECK_IN_PRIZE} from '../src/attendance.js';
 import {rewardRules} from './reward-rules.mjs';
@@ -34,6 +34,15 @@ const featurePlans=featureEditions.map(edition=>{
  const [indexes,photos,colloquial,seasons,micro,extras]=featurePlan(edition);
  return [indexes,photos,colloquial,...seasons,micro,...extras].map(value=>intern(featureBankRows,featureBankSlots,value)).join(',');
 }).join(';');
+// Round two advances within the same subject bank and photo difficulty slot.
+const nextFeaturePlans=featureEditions.filter(edition=>edition>=19).map(edition=>{
+ const nextFeature=new Map(),bank=DAILY_FEATURE_BANKS[edition];
+ for(const rows of [bank.photos,bank.colloquial,...bank.seasons,bank.micro,bank.reasoning]){
+  for(const q of rows){const peers=q.choiceImages?rows.filter(row=>row.index===q.index):rows;const next=peers[(peers.indexOf(q)+1)%peers.length];nextFeature.set(q.id+':'+q.answer,next.id+':'+next.answer);}
+ }
+ return featurePairRows.map(pair=>featurePairSlots.get(nextFeature.get(pair)??pair)).join(',');
+}).join('|');
+const progressionCounts=QUESTION_PROGRESSION.groups.map(group=>group.count);
 let source=`rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
@@ -43,6 +52,9 @@ service cloud.firestore {
   function seasonNow() { let t=request.time+duration.value(8,'h'); return string(t.year())+'-'+(t.month()<10?'0':'')+string(t.month()); }
   function player(uid) { return /databases/$(database)/documents/${C.players}/$(uid); }
   function run(uid,day) { let id=string(day); return /databases/$(database)/documents/${C.players}/$(uid)/runs/$(id); }
+  function dailyId(r){return string(r.day)+(r.get('dailyRound',1)==2?'_2':'');}
+  function activeDailyId(p){return p.get('activeRunId',null)==null?string(p.activeDay):p.activeRunId;}
+  function settledDailyId(p){return p.get('lastSettledRunId',null)==null?string(p.lastSettledDay):p.lastSettledRunId;}
   function result(uid,day) { let id=uid+'_'+string(day); return /databases/$(database)/documents/${C.results}/$(id); }
   function rank(uid) { return /databases/$(database)/documents/${C.rankings}/$(uid); }
   function season(uid,s) { let id=uid+'_'+s; return /databases/$(database)/documents/${C.seasons}/$(id); }
@@ -57,13 +69,28 @@ service cloud.firestore {
 ${progressionBankRules()}
 ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function regularDailyQuestion(r) {
-   return r.get('questionOrderEdition',1)>=2?orderedQuestion(r.day,r.index,-1):question(r.day,r.index);
+   return r.get('dailyRound',1)==2?secondOrderedQuestion(r):r.get('questionOrderEdition',1)>=2?orderedQuestion(r.day,r.index,-1):question(r.day,r.index);
   }
-  function featurePair(bank,slot) {
-   let row=int(bank.split(',')[slot]);
-   let pair=${json(featurePairRows.join(','))}.split(',')[row].split(':');
+  function secondBlockClear(rows,base,step,count,seed,seen){
+   return !(rows[(base+(seed+1)*count*step)%rows.size()].split(':')[0] in seen)
+    && !(rows[(base+((seed+1)*count+1)*step)%rows.size()].split(':')[0] in seen)
+    && (count==2 || !(rows[(base+((seed+1)*count+2)*step)%rows.size()].split(':')[0] in seen));
+  }
+  function secondOrderedQuestion(r){
+   let group=${json(QUESTION_PROGRESSION.positions)}[r.index];let rows=progressionRows(group);
+   let count=${json(progressionCounts)}[group];let step=${json(QUESTION_PROGRESSION.groups.map(g=>g.slotStep))}[group];let start=${json(QUESTION_PROGRESSION.groups.map(g=>g.start))}[group];
+   let base=(r.day*${json(QUESTION_PROGRESSION.groups.map(g=>g.dayStep))}[group]+group*11)%rows.size();
+   let seed=secondBlockClear(rows,base,step,count,0,r.firstSeen)?0:secondBlockClear(rows,base,step,count,1,r.firstSeen)?1:secondBlockClear(rows,base,step,count,2,r.firstSeen)?2:secondBlockClear(rows,base,step,count,3,r.firstSeen)?3:secondBlockClear(rows,base,step,count,4,r.firstSeen)?4:5;
+   let pair=rows[(base+(r.index-start+(seed+1)*count)*step)%rows.size()].split(':');
    return [pair[0],int(pair[1])];
   }
+  function featureRow(row){let pair=${json(featurePairRows.join(','))}.split(',')[row].split(':');return [pair[0],int(pair[1])];}
+  function secondFeaturePair(r,row){
+   let next=${json(nextFeaturePlans)}.split('[|]')[r.dailyFeatureEdition-19].split(',');let first=int(next[row]);
+   return featureRow(featureRow(first)[0] in r.firstSeen?int(next[first]):first);
+  }
+  function featurePair(r,bank,slot){let row=int(bank.split(',')[slot]);return r.get('dailyRound',1)==2?secondFeaturePair(r,row):featureRow(row);}
+  function fallbackFeature(r,bank){let rows=bank.split(',');let first=int(rows[0]);return featureRow(featureRow(first)[0] in r.firstSeen?int(rows[1]):first);}
   function festivalIndex(day){return ${festivalMatch};}
   function featuredQuestion(r,indexBank,photos,colloquial,seasons,micro,extras) {
    let indexes=indexBank.split(',');let companions=extras[0].split(',');
@@ -75,13 +102,13 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    let photoSlot=edition>=14&&r.day%5==0?indexes.size()-rareCount+int(r.day / 5)%rareCount:edition>=9?seed%(edition>=15?indexes.size()-rareCount:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
    let date=r.startedAt+duration.value(8,'h');
    let seasonal=seasons[int((date.month()%12) / 3)];
-   return (dailyPhoto || r.day%3==2) && r.index==int(indexes[photoSlot]) ? featurePair(photos,photoSlot)
-    : edition>=9 && (edition>=12 || seed%2==1) && r.index==int(indexes[int(companions[photoSlot])]) ? featurePair(photos,int(companions[photoSlot]))
-    : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(extras[1],int(r.day / 2)%extras[1].split(',').size())
-    : r.index==3 && r.day%2==0 ? featurePair(colloquial,int(r.day / 2)%colloquial.split(',').size())
-    : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? ${json(FESTIVALS.map(f=>[f.question.id,f.question.answer]))}[festivalIndex(r.day)]
-    : r.index==7 && (edition>=14?r.day%4<2:r.day%4==0) ? (date.month()==12 && date.day()>=(edition>=14?17:20) && date.day()<=23 ? ${solsticePair} : featurePair(seasonal,int(r.day / 4)%seasonal.split(',').size()))
-    : r.index==12 && r.day%3==1 ? featurePair(micro,int(r.day / 3)%micro.split(',').size())
+   return (dailyPhoto || r.day%3==2) && r.index==int(indexes[photoSlot]) ? featurePair(r,photos,photoSlot)
+    : edition>=9 && (edition>=12 || seed%2==1) && r.index==int(indexes[int(companions[photoSlot])]) ? featurePair(r,photos,int(companions[photoSlot]))
+    : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(r,extras[1],int(r.day / 2)%extras[1].split(',').size())
+    : r.index==3 && r.day%2==0 ? featurePair(r,colloquial,int(r.day / 2)%colloquial.split(',').size())
+    : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? (r.get('dailyRound',1)==2?fallbackFeature(r,seasonal):${json(FESTIVALS.map(f=>[f.question.id,f.question.answer]))}[festivalIndex(r.day)])
+    : r.index==7 && (edition>=14?r.day%4<2:r.day%4==0) ? (date.month()==12 && date.day()>=(edition>=14?17:20) && date.day()<=23 ? (r.get('dailyRound',1)==2?fallbackFeature(r,seasonal):${solsticePair}) : featurePair(r,seasonal,int(r.day / 4)%seasonal.split(',').size()))
+    : r.index==12 && r.day%3==1 ? featurePair(r,micro,int(r.day / 3)%micro.split(',').size())
     : regularDailyQuestion(r);
   }
   function featuredDailyQuestion(r) {
@@ -126,15 +153,21 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && p.titles==[] && p.unlocked==[] && p.wrong==[] && p.favourites==[] && p.activeDay==null && p.lastSettledDay==null && p.createdAt==request.time && p.updatedAt==request.time;
   }
   function start(r,uid,day) {
-   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition','checkpointEdition'])
+   return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition','checkpointEdition','dailyRound','firstSeen','eggAllowed'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,${EGG_EDITION}]))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
-    && r.get('checkpointEdition',1) in [1,2,3] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==string(today()) && r.day==today() && r.season==seasonNow()
+    && r.get('checkpointEdition',1) in [1,2,3] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
-    && r.answers=={} && r.seen==[] && r.payout is int && r.payout==0 && r.reason=='' && get(player(uid)).data.activeDay==null && get(player(uid)).data.get('activeKind','daily')=='daily' && get(player(uid)).data.lastSettledDay!=r.day && getAfter(player(uid)).data.activeDay==r.day;
+    && r.answers=={} && r.seen==[] && r.payout is int && r.payout==0 && r.reason=='' && get(player(uid)).data.activeDay==null && get(player(uid)).data.get('activeKind','daily')=='daily' && dailyStartQuota(r,uid) && getAfter(player(uid)).data.activeDay==r.day && activeDailyId(getAfter(player(uid)).data)==dailyId(r);
+  }
+  function dailyStartQuota(r,uid){
+   return r.get('dailyRound',1)==1
+    ? r.get('dailyRound',1)==1 && !('firstSeen' in r) && !('eggAllowed' in r) && get(player(uid)).data.lastSettledDay!=r.day
+    : r.dailyRound==2 && r.dailyFeatures==true && r.dailyFeatureEdition==${DAILY_FEATURE_EDITION} && r.questionOrderEdition==2 && r.dailyRewardsEnabled==true && r.eggEdition==${EGG_EDITION}
+      && get(run(uid,r.day)).data.phase=='finished' && r.firstSeen==get(run(uid,r.day)).data.seen && r.eggAllowed==(get(run(uid,r.day)).data.get('eggChoice',null)==null);
   }
   // Strict diff allowlists preserve immutable fields and valid untouched state; do not revalidate the whole run on every update.
   function lifeline(r,o) {
@@ -167,7 +200,7 @@ ${checkpointRules()}
   }
   function eggDay(r) { let interval=r.get('eggEdition',1)>=3?${EGG_INTERVAL}:2; return r.day>=${EGG_START_DAY} && (r.day-${EGG_START_DAY})%interval==0; }
   function eggAnswer(r,o) {
-   return o.get('dailyRewardsEnabled',false) && eggDay(o) && o.index==scheduledEgg(o)[0]
+   return o.get('dailyRewardsEnabled',false) && o.get('eggAllowed',true) && eggDay(o) && o.index==scheduledEgg(o)[0]
     && o.get('eggChoice',-1)==-1 && r.eggChoice is int && r.eggChoice>=0 && r.eggChoice<=3
     && r.diff(o).affectedKeys().hasOnly(['eggChoice','updatedAt']);
   }
@@ -201,7 +234,7 @@ ${checkpointRules()}
    return !cpPending(o) && r.phase=='finished' && r.diff(o).affectedKeys().hasOnly(['phase','timeMs','payout','reason','endedAt','updatedAt','attendanceReward','checkInHandled']) && finishReason(r,o)
     && (!o.get('dailyRewardsEnabled',false) || r.get('attendanceReward',-1)>=0)
     && r.timeMs is int && r.timeMs==o.timeMs+dailyElapsed(o) && r.payout is int && r.payout==(o.get('doubleMode',false)?(r.reason=='complete'?2000000:r.reason in ['wrong','timeout']?0:prize(o.correct)):r.reason=='wrong'?floorPrize(o.correct):prize(o.correct)) && r.endedAt==request.time
-    && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day;
+    && getAfter(player(uid)).data.activeDay==null && getAfter(player(uid)).data.lastSettledDay==o.day && settledDailyId(getAfter(player(uid)).data)==dailyId(o);
   }
   function runUpdate(r,o,uid) {
    return r.updatedAt==request.time && (o.phase=='playing'?(r.phase=='playing'?lifeline(r,o):answer(r,o))
@@ -213,7 +246,7 @@ ${checkpointRules()}
   function extraRewards(p,o,r) {
    let streak=attendanceStreak(o,r.day);
    let attendance=o.get('attendanceDay',-1)<r.day&&streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
-   let egg=r.get('dailyRewardsEnabled',false)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?${EGG_PRIZE}:0;
+   let egg=r.get('dailyRewardsEnabled',false)&&r.get('eggAllowed',true)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?${EGG_PRIZE}:0;
    return r.get('checkInHandled',false)
     ? (exists(checkInPath(r.uid))?r.attendanceReward==0&&p.get('attendanceDay',-1)==o.get('attendanceDay',-1)&&p.get('attendanceStreak',0)==o.get('attendanceStreak',0)&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+egg:checkInCredit(p,o,getAfter(checkInPath(r.uid)).data,egg)&&r.attendanceReward==getAfter(checkInPath(r.uid)).data.attendanceReward)
     : r.get('attendanceReward',-1)==-1
@@ -222,26 +255,26 @@ ${checkpointRules()}
       && p.attendanceStreak is int && p.attendanceStreak==streak && p.dailyRewardTotal is int && p.dailyRewardTotal==o.get('dailyRewardTotal',0)+attendance+egg;
   }
   function profileFinish(p,o,uid) {
-   let r=getAfter(run(uid,o.activeDay)).data;
+   let r=getAfter(run(uid,activeDailyId(o))).data;
    let failed=r.outcome=='correct'?[]:[r.seen[r.seen.size()-1]];
-   return o.activeDay is int && p.diff(o).affectedKeys().hasOnly(['total','bestPrize','games','titles','unlocked','wrong','activeDay','lastSettledDay','updatedAt','attendanceDay','attendanceStreak','dailyRewardTotal'])
-    && extraRewards(p,o,r) && get(run(uid,o.activeDay)).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay
+   return o.activeDay is int && p.diff(o).affectedKeys().hasOnly(['total','bestPrize','games','titles','unlocked','wrong','activeDay','activeRunId','lastSettledDay','lastSettledRunId','updatedAt','attendanceDay','attendanceStreak','dailyRewardTotal'])
+    && extraRewards(p,o,r) && get(run(uid,activeDailyId(o))).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay && p.get('activeRunId',null)==null && settledDailyId(p)==activeDailyId(o)
     && p.total is int && p.total==o.total+r.payout && p.bestPrize==(o.bestPrize>r.payout?o.bestPrize:r.payout) && p.games==o.games+1 && p.titles==titles(p.bestPrize)
     && p.unlocked is list && p.unlocked.size()<=${QUESTIONS.length+DAILY_FEATURE_QUESTIONS.length} && p.unlocked.toSet().size()==p.unlocked.size() && p.unlocked.toSet()==o.unlocked.toSet().union(r.seen.toSet())
     && p.wrong is list && p.wrong.toSet().size()==p.wrong.size() && p.wrong.toSet()==o.wrong.toSet().union(failed.toSet())
-    && getAfter(result(uid,r.day)).data.completedAt==request.time && getAfter(rank(uid)).data.updatedAt==request.time && getAfter(season(uid,r.season)).data.updatedAt==request.time;
+    && getAfter(result(uid,dailyId(r))).data.completedAt==request.time && getAfter(rank(uid)).data.updatedAt==request.time && getAfter(season(uid,r.season)).data.updatedAt==request.time;
   }
   function retireExtraProfile(p,o,uid){
    return o.activeDay is int&&o.get('activeKind','daily')!='daily'&&!exists(run(uid,o.activeDay))&&p.diff(o).affectedKeys().hasOnly(['activeDay','activeKind','lastSettledDay','updatedAt'])
     &&p.activeDay==null&&p.get('activeKind','daily')=='daily'&&p.lastSettledDay==o.activeDay;
   }
   function checkInPath(uid){let id=string(today());return /databases/$(database)/documents/hkm_players/$(uid)/attendance/$(id);}
-  function checkInSource(uid,a){return a.kind=='daily'?run(uid,a.runDay):a.kind=='room'?/databases/$(database)/documents/hkm_rooms/$(a.room)/sessions/$(uid):/databases/$(database)/documents/hkm_players/$(uid)/sessions/$(a.runId);}
+  function checkInSource(uid,a){return a.kind=='daily'?run(uid,a.runId):a.kind=='room'?/databases/$(database)/documents/hkm_rooms/$(a.room)/sessions/$(uid):/databases/$(database)/documents/hkm_players/$(uid)/sessions/$(a.runId);}
   function checkInLink(a,uid){
    let r=getAfter(checkInSource(uid,a)).data;
    return a.keys().hasOnly(['uid','day','kind','runId','runDay','room','amount','attendanceReward','createdAt'])&&a.uid==uid&&a.day==today()&&a.kind in ['daily','retry','weekend','room']&&a.runDay is int&&a.runId is string&&a.room is string
     &&a.amount==${CHECK_IN_PRIZE}&&a.createdAt==request.time&&!exists(checkInPath(uid))&&r.uid==uid&&r.phase=='finished'&&r.reason in ['wrong','timeout','walk','complete']&&r.endedAt is timestamp&&int((r.endedAt.toMillis()+28800000) / 86400000)==today()
-    &&r.day==a.runDay&&(a.kind=='daily'?a.runId==string(a.runDay)&&a.room=='':r.kind==a.kind&&r.id==a.runId&&r.room==a.room);
+    &&r.day==a.runDay&&(a.kind=='daily'?a.runId==dailyId(r)&&a.room=='':r.kind==a.kind&&r.id==a.runId&&r.room==a.room);
   }
   function checkInCredit(p,o,a,extra){
    let streak=attendanceStreak(o,today());let bonus=o.get('attendanceDay',-1)!=today()&&streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
@@ -254,14 +287,14 @@ ${checkpointRules()}
   }
   function checkInReceipt(a,uid){
    let before=get(player(uid)).data;let after=getAfter(player(uid)).data;let source=get(checkInSource(uid,a)).data;let completed=getAfter(checkInSource(uid,a)).data;
-   let egg=a.kind=='daily'&&source.phase!='finished'&&completed.get('dailyRewardsEnabled',false)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?${EGG_PRIZE}:0;
+   let egg=a.kind=='daily'&&source.phase!='finished'&&completed.get('dailyRewardsEnabled',false)&&completed.get('eggAllowed',true)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?${EGG_PRIZE}:0;
    return checkInLink(a,uid)&&after.updatedAt==request.time&&after.dailyRewardTotal==before.get('dailyRewardTotal',0)+${CHECK_IN_PRIZE}+a.attendanceReward+egg;
   }
   function profileUpdate(p,o,uid) {
    let changed=p.diff(o).affectedKeys();
    return p.updatedAt==request.time && (
     changed.hasOnly(['displayName','nameChangedAt','favourites','updatedAt'])?(nameChange(p,o) && p.favourites is list && p.favourites.toSet().size()==p.favourites.size() && p.favourites.hasOnly(o.unlocked))
-    :changed.hasOnly(['activeDay','activeKind','updatedAt'])?(o.activeDay==null && o.lastSettledDay!=today() && p.get('activeKind','daily')=='daily' && p.activeDay is int && p.activeDay==today() && getAfter(run(uid,today())).data.phase=='playing')
+    :changed.hasOnly(['activeDay','activeRunId','activeKind','updatedAt'])?(o.activeDay==null && p.get('activeKind','daily')=='daily' && p.activeDay is int && p.activeDay==today() && !exists(run(uid,activeDailyId(p))) && getAfter(run(uid,activeDailyId(p))).data.phase=='playing' && getAfter(run(uid,activeDailyId(p))).data.startedAt==request.time)
     :changed.hasOnly(['attendanceDay','attendanceStreak','dailyRewardTotal','updatedAt'])?checkInProfile(p,o,uid)
     :(retireExtraProfile(p,o,uid)||profileFinish(p,o,uid)));
   }
@@ -281,19 +314,19 @@ ${checkpointRules()}
   function publicFinish(uid,p,r) { return owner(uid) && get(player(uid)).data.games+1==p.games && p.activeDay==null && r.phase=='finished' && r.endedAt==request.time; }
   function resultValid(v,id) {
    let p=getAfter(player(v.uid)).data;
-   let r=getAfter(run(v.uid,p.lastSettledDay)).data;
+   let r=getAfter(run(v.uid,settledDailyId(p))).data;
    return publicFinish(v.uid,p,r) && v.keys().hasOnly(['uid','day','displayName','prize','timeMs','lifelinesLeft','correct','reason','completedAt'])
-    && id==v.uid+'_'+string(r.day) && v.day==r.day && v.displayName==p.displayName && v.prize==r.payout && v.timeMs==r.timeMs && v.lifelinesLeft==lifeLeft(r) && v.correct==r.correct && v.reason==r.reason && v.completedAt==request.time;
+    && id==v.uid+'_'+dailyId(r) && v.day==r.day && v.displayName==p.displayName && v.prize==r.payout && v.timeMs==r.timeMs && v.lifelinesLeft==lifeLeft(r) && v.correct==r.correct && v.reason==r.reason && v.completedAt==request.time;
   }
   function rankValid(v,uid) {
    let p=getAfter(player(uid)).data;
-   let r=getAfter(run(uid,p.lastSettledDay)).data;
+   let r=getAfter(run(uid,settledDailyId(p))).data;
    return publicFinish(uid,p,r) && v.keys().hasOnly(['uid','displayName','total','bestPrize','games','updatedAt']) && v.uid==uid && v.displayName==p.displayName
     && v.total==p.total && v.bestPrize==p.bestPrize && v.games==p.games && v.updatedAt==request.time;
   }
   function seasonValid(v,id,old) {
    let p=getAfter(player(v.uid)).data;
-   let r=getAfter(run(v.uid,p.lastSettledDay)).data;
+   let r=getAfter(run(v.uid,settledDailyId(p))).data;
    return publicFinish(v.uid,p,r) && v.keys().hasOnly(['uid','season','displayName','total','bestPrize','games','updatedAt'])
     && id==v.uid+'_'+r.season && v.season==r.season && v.displayName==p.displayName && v.updatedAt==request.time
     && v.total==old.total+r.payout && v.games==old.games+1 && v.bestPrize==(old.bestPrize>r.payout?old.bestPrize:r.payout);
@@ -315,7 +348,7 @@ ${rewardRules()}
 const collectionHelpers={
  "/hkm_players/{uid}":["attendanceStreak","checkInCredit","checkInProfile","extraRewards","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
- "/runs/{day}":["advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","featureRow","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
  "/hkm_rankings/{uid}":["rankValid"],
  "/hkm_seasons/{id}":["seasonValid"],

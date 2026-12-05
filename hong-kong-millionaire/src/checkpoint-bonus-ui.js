@@ -1,3 +1,4 @@
+import {dailyRunId} from './daily-rounds.js';
 import {checkpointBonus, checkpointSeed, offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, LEMON_RULES, STREET_MS, STREET_WIN} from './checkpoint-bonus.js';
 import {createCheckpointClock} from './checkpoint-clock.js';
 import {installLemonAnimation} from './lemon-animation.js';
@@ -77,18 +78,18 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
   const stage=document.createElement('div');stage.id='checkpoint-game';stage.hidden=true;stage.tabIndex=0;play.insertBefore(stage,progress);
   meter.max=LEMON_TOP_TARGET;
   let attempt=null,frame=0,lastDraw=0,suppressSwipeClick=null;
-  const sameQuestion=(a,run)=>run?.phase==='reveal'&&run.day===a.day&&run.uid===a.uid&&run.index===a.index;
+  const sameQuestion=(a,run)=>run?.phase==='reveal'&&dailyRunId(run)===a.runId&&run.uid===a.uid&&run.index===a.index;
   const elapsed=()=>Math.max(0,(attempt.now?.()??attempt.startedAt)-attempt.startedAt);
   const duration=()=>attempt.kind==='lemon'?attempt.lemonRules.duration:games[attempt.kind].duration;
   const inTime=()=>attempt?.phase==='playing'&&elapsed()<duration();
-  const receiptKey=a=>`hkm-checkpoint:${a.uid}:${a.day}:${a.index}:${a.kind}:${a.startedAt}`;
+  const receiptKey=a=>`hkm-checkpoint:${a.uid}:${a.runId??a.day}:${a.index}:${a.kind}:${a.startedAt}`;
   function save(){try{localStorage.setItem(receiptKey(attempt),JSON.stringify({events:attempt.events,taps:attempt.taps,selected:[...attempt.selected]}));}catch{}}
   function load(){try{const saved=JSON.parse(localStorage.getItem(receiptKey(attempt)));if(saved){attempt.events=Array.isArray(saved.events)?saved.events:[];attempt.taps=Number.isInteger(saved.taps)?Math.max(0,Math.min(attempt.lemonRules.top,saved.taps)):0;attempt.selected=new Set(Array.isArray(saved.selected)?saved.selected.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,4):[]);}}catch{}}
   function showIntro(){
     const run=getRun(),kind=offerBonus(run)??checkpointBonus(run);
     if(!kind||run[scoreKey(kind)]!=null)return;
     const lemonVersion=run.lemonTargetVersion??(run.lemonStartedAt!=null?1:LEMON_TARGET_VERSION);
-    attempt={kind,day:run.day,uid:run.uid,index:run.index,seed:checkpointSeed(run),phase:'intro',events:[],taps:0,selected:new Set(),lemonVersion,lemonRules:LEMON_RULES[lemonVersion]};
+    attempt={kind,day:run.day,runId:dailyRunId(run),uid:run.uid,index:run.index,seed:checkpointSeed(run),phase:'intro',events:[],taps:0,selected:new Set(),lemonVersion,lemonRules:LEMON_RULES[lemonVersion]};
     $('bonus-title').textContent=CHECKPOINT_LABELS[kind];
     const target=kind==='scale'?` 目標：${checkpointEvaluation(kind,attempt.seed,[],0).targetAngle}°（容許 ±12°）。`:'';
     $('bonus-intro').textContent=(kind==='lemon'?`${attempt.lemonRules.duration/1000} 秒內篤 ${attempt.lemonRules.target} 下贏 +5 秒，篤 ${attempt.lemonRules.top} 下贏 +10 秒。第 6 至 15 題可用一次。`:games[kind].intro)+target;

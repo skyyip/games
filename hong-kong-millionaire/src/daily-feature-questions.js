@@ -915,3 +915,17 @@ export function dailyFeatureQuestion(day,index,edition=1){
  if(index===12&&day%3===1)return micro[Math.floor(day/3)%micro.length];
  return null;
 }
+
+export function secondFeatureQuestion(day,index,seen=[],edition=DAILY_FEATURE_EDITION){
+ const bankEdition=DAILY_FEATURE_BANKS[edition],base=dailyFeatureQuestion(day,index,edition);
+ if(!base)return null;
+ const season=bankEdition.seasons[Math.floor((new Date(day*86400000).getUTCMonth()+1)%12/3)];
+ const bank=[bankEdition.photos,bankEdition.colloquial,...bankEdition.seasons,bankEdition.micro,bankEdition.reasoning??[]].find(rows=>rows.includes(base))??season;
+ const rows=bank.filter(q=>!base.choiceImages||q.index===index);
+ const start=rows.indexOf(base);
+ for(let n=1;n<=rows.length;n++){
+  const q=rows[(start+n)%rows.length];
+  if(q.id!==base.id&&!seen.includes(q.id))return q;
+ }
+ throw Error('daily-feature-pool');
+}

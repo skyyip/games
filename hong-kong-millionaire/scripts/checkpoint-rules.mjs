@@ -52,7 +52,7 @@ export function checkpointRules(){
   function cpNewResult(r,o,kind){
    let key=kind+'Score';let events=kind+'Events';let started=o.get(kind+'StartedAt',null);let changed=r.diff(o).affectedKeys();
    let score=r.get(key,0);let restore=cpRestore(o,kind,score);
-   let paid=getAfter(cpReceipt(o.uid,o.day,o.index)).data;
+   let paid=getAfter(cpReceipt(o.uid,dailyId(o),o.index)).data;
    return changed.hasOnly([key,events,'fishTimeFor','chopCash','chopBonusFrom','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key,events])
     &&o.day<=today()&&started is timestamp&&started.toMillis()+(kind=='scale'?(r[events].size()==1?r[events][0].t:6000):cpDuration(kind))<=(o.day+1)*86400000-28800000&&o.get(key,null)==null&&r[key] is int&&r[key]>=0&&request.time>=started+duration.value(kind=='scale'?0:cpDuration(kind),'ms')
     &&(r[events].size()==0||request.time>=started+duration.value(r[events][r[events].size()-1].t,'ms'))
@@ -61,7 +61,7 @@ export function checkpointRules(){
     &&r.get('fishTimeFor',-1)==(kind=='fish'&&score==12?o.index+1:o.get('fishTimeFor',-1))
     &&r.get('checkpointRestoredLife','')==(restore!=''?restore:o.get('checkpointRestoredLife',''))
     &&r.halfFor==(restore=='halfFor'?-1:o.halfFor)&&r.phoneFor==(restore=='phoneFor'?-1:o.phoneFor)&&r.audienceFor==(restore=='audienceFor'?-1:o.audienceFor)
-    &&!exists(cpReceipt(o.uid,o.day,o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score)&&paid.createdAt==request.time;
+    &&!exists(cpReceipt(o.uid,dailyId(o),o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score)&&paid.createdAt==request.time;
   }
   function cpNew(r,o,kind){
    let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();
@@ -72,36 +72,36 @@ export function checkpointRules(){
   function cpAnswerEligible(o){return o.get('chopScore',0)==7&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000;}
   function cpAnswerCash(r,o){
    let boosted=cpAnswerEligible(o)&&r.outcome=='correct';
-   let receipt=boosted?getAfter(cpAnswerReceipt(o.uid,o.day,o.index)).data:{};
-   return r.get('chopCash',0)==o.get('chopCash',0)+(boosted?4000:0)&&(!boosted||!exists(cpAnswerReceipt(o.uid,o.day,o.index))&&receipt.amount==4000&&receipt.createdAt==request.time);
+   let receipt=boosted?getAfter(cpAnswerReceipt(o.uid,dailyId(o),o.index)).data:{};
+   return r.get('chopCash',0)==o.get('chopCash',0)+(boosted?4000:0)&&(!boosted||!exists(cpAnswerReceipt(o.uid,dailyId(o),o.index))&&receipt.amount==4000&&receipt.createdAt==request.time);
   }
   function cpAnswerLinked(before,after){return before.phase=='playing'&&after.phase=='reveal'&&before.index==after.index&&cpAnswerEligible(before)&&after.outcome=='correct'&&after.get('chopCash',0)==before.get('chopCash',0)+4000&&after.updatedAt==request.time;}
   function cpAnswerWallet(w,o,uid){
-   let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[1]);
-   let before=get(run(uid,day)).data;let after=getAfter(run(uid,day)).data;let receipt=getAfter(cpAnswerReceipt(uid,day,index)).data;
-   return w.item.matches('^[0-9]+_([0-9]|1[0-4])$')&&day==today()&&before.index==index&&cpAnswerLinked(before,after)&&!exists(cpAnswerReceipt(uid,day,index))
+   let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
+   let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;let receipt=getAfter(cpAnswerReceipt(uid,runId,index)).data;
+   return w.item.matches('^[0-9]+(_2)?_([0-9]|1[0-4])$')&&day==today()&&before.index==index&&cpAnswerLinked(before,after)&&!exists(cpAnswerReceipt(uid,runId,index))
     &&rwChanged(w,o,['bonus'])&&w.bonus==o.bonus+4000&&receipt.amount==4000&&receipt.revision==w.revision&&receipt.createdAt==request.time;
   }
   function cpAnswerReceiptCreate(v,uid,id){
-   let before=get(run(uid,v.day)).data;let after=getAfter(run(uid,v.day)).data;let w=getAfter(rwPath(uid)).data;
-   return v.keys().hasOnly(['uid','day','index','amount','qid','revision','createdAt'])&&v.uid==uid&&v.day==today()&&v.index is int&&v.index>=0&&v.index<15&&id==string(v.day)+'_'+string(v.index)
+   let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;
+   return v.keys().hasOnly(['uid','day','runId','index','amount','qid','revision','createdAt'])&&v.uid==uid&&v.day==today()&&v.index is int&&v.index>=0&&v.index<15&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
     &&before.index==v.index&&cpAnswerLinked(before,after)&&v.qid==after.answers[string(v.index)].qid&&v.amount==4000&&v.createdAt==request.time
     &&w.op=='chop-answer'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;
   }
   function cpWallet(w,o,uid){
-   let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[1]);
-   let before=get(run(uid,day)).data;let after=getAfter(run(uid,day)).data;
-   let receipt=getAfter(cpReceipt(uid,day,index)).data;let kind=receipt.kind;
+   let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
+   let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;
+   let receipt=getAfter(cpReceipt(uid,runId,index)).data;let kind=receipt.kind;
    let frame=kind=='bun'&&after.bunScore>=27&&!('frame-bun' in o.owned);
    let card=kind=='dragon'&&after.dragonScore==12&&!('card-fire-dragon' in o.owned);
-   return w.item.matches('^[0-9]+_(4|9)$')&&day<=today()&&before.index==index&&before.get(kind+'Score',null)==null
-    &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,day,index))
+   return w.item.matches('^[0-9]+(_2)?_(4|9)$')&&day<=today()&&before.index==index&&before.get(kind+'Score',null)==null
+    &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,runId,index))
     &&rwChanged(w,o,['bonus','owned'])&&w.bonus==o.bonus+cpCash(kind,after[kind+'Score'])&&w.owned==o.owned.concat(frame?['frame-bun']:[]).concat(card?['card-fire-dragon']:[])
     &&receipt.amount==w.bonus-o.bonus&&receipt.frame==frame&&receipt.get('card',false)==card&&receipt.revision==w.revision;
   }
   function cpReceiptCreate(v,uid,id){
-   let before=get(run(uid,v.day)).data;let after=getAfter(run(uid,v.day)).data;let w=getAfter(rwPath(uid)).data;
-   return v.keys().hasOnly(['uid','day','index','kind','amount','frame','card','revision','createdAt'])&&v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==string(v.day)+'_'+string(v.index)
+   let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;
+   return v.keys().hasOnly(['uid','day','runId','index','kind','amount','frame','card','revision','createdAt'])&&v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
     &&v.kind in ['bun','tram','fish','scale','dimsum','chop','beat','dragon']&&cpEvidence(after[v.kind+'Events'],v.kind,after[v.kind+'Score'],cpSeed(before))&&before.index==v.index&&before.get(v.kind+'Score',null)==null&&after.updatedAt==request.time
     &&v.amount==cpCash(v.kind,after[v.kind+'Score'])&&v.amount is int&&v.amount>=0&&v.amount<=8000&&v.frame is bool&&v.get('card',false) is bool&&v.createdAt==request.time
     &&w.op=='checkpoint'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;

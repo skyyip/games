@@ -58,6 +58,6 @@ export async function createQuestionCard(q,artURL){
   ctx.strokeStyle='#53715a';ctx.lineWidth=2;ctx.strokeRect(72,y-32,936,h);
   for(const line of option){write(line,94,y,29);y+=43;}y+=24;
  }
- write('每日一局，挑戰你嘅香港知識。',72,canvas.height-56,27);
+ write('每日兩局，挑戰你嘅香港知識。',72,canvas.height-56,27);
  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('image-unavailable')),'image/png'));
 }

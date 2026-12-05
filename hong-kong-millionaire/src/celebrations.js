@@ -1,7 +1,8 @@
+import {dailyRunId} from './daily-rounds.js';
 const celebrated=new Set();
 export function celebrateMillion(run){
  if(run?.kind==='weekend'||run?.phase!=='finished'||run.reason!=='complete'||run.correct!==15||![1000000,2000000].includes(run.payout))return;
- const key='sky.hkm.celebration.'+(run.id??run.uid+':'+run.day+':'+(run.kind??'daily'));
+ const key='sky.hkm.celebration.'+(run.id??run.uid+':'+dailyRunId(run)+':'+(run.kind??'daily'));
  if(celebrated.has(key))return;
  try{if(localStorage.getItem(key))return;localStorage.setItem(key,'1');}catch{}
  celebrated.add(key);const dialog=document.getElementById('celebration-dialog');if(!dialog)return;

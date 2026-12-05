@@ -1,11 +1,12 @@
 import {transitionPatch,normalizeRun} from './cloud-transition.js';
 import {readServer} from './cloud-read.js';
+import {dailyRunId} from './daily-rounds.js';
 import {NEW_CHECKPOINT_KINDS,checkpointPending,checkpointCash,checkpointFrame,checkpointCard,BUN_FRAME,CHECKPOINT_CARD} from './checkpoint-bonus.js';
 // The deterministic day/checkpoint key makes retries and two-device claims idempotent.
 export const checkpointReceiptId=(day,index)=>`${day}_${index}`;
 export function checkpointReward(old,next,wallet,uid,stamp){
  const amount=checkpointCash(next)-checkpointCash(old),frame=checkpointFrame(next)&&!wallet.owned.includes(BUN_FRAME.id),card=checkpointCard(next)&&!wallet.owned.includes(CHECKPOINT_CARD.id);
- return {wallet:{bonus:wallet.bonus+amount,owned:[...wallet.owned,...(frame?[BUN_FRAME.id]:[]),...(card?[CHECKPOINT_CARD.id]:[])],revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(old.day,old.index),updatedAt:stamp},receipt:{uid,day:old.day,index:old.index,kind:NEW_CHECKPOINT_KINDS.find(kind=>next[kind+'Score']!==old[kind+'Score']),amount,frame,card,revision:wallet.revision+1,createdAt:stamp}};
+ return {wallet:{bonus:wallet.bonus+amount,owned:[...wallet.owned,...(frame?[BUN_FRAME.id]:[]),...(card?[CHECKPOINT_CARD.id]:[])],revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(dailyRunId(old),old.index),updatedAt:stamp},receipt:{uid,day:old.day,...(old.dailyRound===2?{runId:dailyRunId(old)}:{}),index:old.index,kind:NEW_CHECKPOINT_KINDS.find(kind=>next[kind+'Score']!==old[kind+'Score']),amount,frame,card,revision:wallet.revision+1,createdAt:stamp}};
 }
 export async function checkpointClock(c,uid,day){
  const ref=c.doc(c.db,'hkm_players',uid,'runs',String(day));
@@ -54,7 +55,7 @@ export async function answerWithCheckpoint(c,uid,day,action,now,expected=null){
    if(!w.exists())throw Error('wallet-missing');
    const wallet=w.data(),stamp=c.serverTimestamp();
    t.update(wRef,{bonus:wallet.bonus+amount,revision:wallet.revision+1,op:'chop-answer',item:chopAnswerReceiptId(day,index),updatedAt:stamp});
-   t.set(ref,{uid,day,index,amount,qid:patch['answers.'+index].qid,revision:wallet.revision+1,createdAt:stamp});
+   t.set(ref,{uid,day:old.day,...(old.dailyRound===2?{runId:dailyRunId(old)}:{}),index,amount,qid:patch['answers.'+index].qid,revision:wallet.revision+1,createdAt:stamp});
   }
   t.update(rRef,patch);
  });}catch(error){
