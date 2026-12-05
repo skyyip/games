@@ -1,0 +1,72 @@
+[debug] [2026-12-04T13:17:06.230Z] ----------------------------------------------------------------------
+[debug] [2026-12-04T13:17:06.234Z] Command:       /Users/skyyip/.nvm/versions/node/v26.14.0/bin/node /Users/skyyip/.npm/_npx/7750544ccf494d8b/node_modules/.bin/firebase deploy --only firestore:rules,firestore:indexes --project sky-playground-millionaire --config hong-kong-millionaire/firebase.json --debug
+[debug] [2026-12-04T13:17:06.235Z] CLI Version:   15.38.1
+[debug] [2026-12-04T13:17:06.235Z] Platform:      darwin
+[debug] [2026-12-04T13:17:06.235Z] Node Version:  v26.14.0
+[debug] [2026-12-04T13:17:06.235Z] Detected Agent: unknown
+[debug] [2026-12-04T13:17:06.235Z] Time:          Fri Dec 04 2026 21:17:06 GMT+0800 (Hong Kong Standard Time)
+[debug] [2026-12-04T13:17:06.236Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-12-04T13:17:07.202Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-12-04T13:17:07.202Z] > authorizing via signed-in user (skyyip@theorigo.com)
+[debug] [2026-12-04T13:17:07.202Z] [iam] checking project sky-playground-millionaire for permissions ["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]
+[debug] [2026-12-04T13:17:07.216Z] Checked if tokens are valid: true, expires at: 1796393757147
+[debug] [2026-12-04T13:17:07.216Z] Checked if tokens are valid: true, expires at: 1796393757147
+[debug] [2026-12-04T13:17:07.217Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/sky-playground-millionaire:testIamPermissions [none]
+[debug] [2026-12-04T13:17:07.218Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/sky-playground-millionaire:testIamPermissions  x-goog-user-project=sky-playground-millionaire
+[debug] [2026-12-04T13:17:07.218Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/sky-playground-millionaire:testIamPermissions {"permissions":["datastore.indexes.create","datastore.indexes.delete","datastore.indexes.list","datastore.indexes.update","firebase.projects.get"]}
+[debug] [2026-12-04T13:17:08.383Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/sky-playground-millionaire:testIamPermissions 403
+[debug] [2026-12-04T13:17:08.384Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/sky-playground-millionaire:testIamPermissions {"error":{"code":403,"message":"Caller does not have required permission to use project sky-playground-millionaire. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire and then retry. Propagation of the new permission may take a few minutes.","status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"USER_PROJECT_DENIED","domain":"googleapis.com","metadata":{"consoleUrl":"https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire","consumer":"projects/sky-playground-millionaire","service":"cloudresourcemanager.googleapis.com","containerInfo":"sky-playground-millionaire"}},{"@type":"type.googleapis.com/google.rpc.LocalizedMessage","locale":"en-US","message":"Caller does not have required permission to use project sky-playground-millionaire. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire and then retry. Propagation of the new permission may take a few minutes."},{"@type":"type.googleapis.com/google.rpc.Help","links":[{"description":"Google developer console IAM admin","url":"https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire"}]}]}}
+[debug] [2026-12-04T13:17:08.385Z] [iam] error while checking permissions, command may fail: Request to https://cloudresourcemanager.googleapis.com/v1/projects/sky-playground-millionaire:testIamPermissions had HTTP Error: 403, Caller does not have required permission to use project sky-playground-millionaire. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire and then retry. Propagation of the new permission may take a few minutes.
+[info] 
+[info] === Deploying to 'sky-playground-millionaire'...
+[info] 
+[info] i  deploying firestore 
+[info] i  firestore: ensuring required API firestore.googleapis.com is enabled... 
+[debug] [2026-12-04T13:17:08.387Z] Checked if tokens are valid: true, expires at: 1796393757147
+[debug] [2026-12-04T13:17:08.388Z] Checked if tokens are valid: true, expires at: 1796393757147
+[debug] [2026-12-04T13:17:08.388Z] >>> [apiv2][query] GET https://serviceusage.googleapis.com/v1/projects/sky-playground-millionaire/services/firestore.googleapis.com [none]
+[debug] [2026-12-04T13:17:08.388Z] >>> [apiv2][(partial)header] GET https://serviceusage.googleapis.com/v1/projects/sky-playground-millionaire/services/firestore.googleapis.com  x-goog-user-project=sky-playground-millionaire
+[debug] [2026-12-04T13:17:09.585Z] <<< [apiv2][status] GET https://serviceusage.googleapis.com/v1/projects/sky-playground-millionaire/services/firestore.googleapis.com 403
+[debug] [2026-12-04T13:17:09.585Z] <<< [apiv2][body] GET https://serviceusage.googleapis.com/v1/projects/sky-playground-millionaire/services/firestore.googleapis.com [omitted]
+[error] 
+[error] Error: Request to https://serviceusage.googleapis.com/v1/projects/sky-playground-millionaire/services/firestore.googleapis.com had HTTP Error: 403, Caller does not have required permission to use project sky-playground-millionaire. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire and then retry. Propagation of the new permission may take a few minutes.
+[debug] [2026-12-04T13:17:09.667Z] Error Context: {
+  "body": {
+    "error": {
+      "code": 403,
+      "message": "Caller does not have required permission to use project sky-playground-millionaire. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire and then retry. Propagation of the new permission may take a few minutes.",
+      "status": "PERMISSION_DENIED",
+      "details": [
+        {
+          "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+          "reason": "USER_PROJECT_DENIED",
+          "domain": "googleapis.com",
+          "metadata": {
+            "containerInfo": "sky-playground-millionaire",
+            "consumer": "projects/sky-playground-millionaire",
+            "service": "serviceusage.googleapis.com",
+            "consoleUrl": "https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire"
+          }
+        },
+        {
+          "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+          "locale": "en-US",
+          "message": "Caller does not have required permission to use project sky-playground-millionaire. Grant the caller the roles/serviceusage.serviceUsageConsumer role, or a custom role with the serviceusage.services.use permission, by visiting https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire and then retry. Propagation of the new permission may take a few minutes."
+        },
+        {
+          "@type": "type.googleapis.com/google.rpc.Help",
+          "links": [
+            {
+              "description": "Google developer console IAM admin",
+              "url": "https://console.developers.google.com/iam-admin/iam?project=sky-playground-millionaire"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "response": {
+    "statusCode": 403
+  }
+}

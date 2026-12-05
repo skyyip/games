@@ -61,7 +61,6 @@ function renderLobby(){
  lobbyDay=day;put('today-label',dayLabel(day));put('challenge-label','第 '+challengeNumber(day)+' 回');
  $('start').disabled=busy||!!user&&accountLoading;
  put('start',!user?'登入／註冊，坐上熱座 ↗':today?(run.phase==='finished'?(run.dailyRound===2?'查看今日成績 ↗':'開始今日第2局 ↗'):'返回今日第'+(run.dailyRound??1)+'局 ↗'):accountLoading?'正在連接帳戶…':'開始今日挑戰 ↗');
- put('daily-quota',user?'今日剩餘 '+(today?2-(run.dailyRound??1):2)+'／2 局'+(today&&run.phase!=='finished'?' · 第'+(run.dailyRound??1)+'局進行中':''):'每日兩局免費挑戰');
  put('lobby-status',!user?'保存成績、收藏香港故事，挑戰街坊排行榜。':'');
 }
 function renderAttendanceProgress(day=hkDay()){

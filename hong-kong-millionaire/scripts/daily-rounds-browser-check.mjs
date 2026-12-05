@@ -59,7 +59,7 @@ try{
   const {context,page,load}=await open(width),email='daily-'+width+'-'+Date.now()+'@example.test';
   await call(page,'emailLogin',email,'Test-only-365!',true);
   await page.waitForFunction(()=>!document.querySelector('#signed-in').hidden&&!document.querySelector('#start').disabled);
-  await dismiss(page);check(await page.locator('#daily-quota').textContent(),'今日剩餘 2／2 局');
+  await dismiss(page);check(await page.locator('#daily-quota').count(),0);
   await page.locator('#start').click();await page.locator('#game-screen').waitFor({state:'visible'});
   const day=hkDay(),first=await call(page,'currentRun',day);check(first.index,0);
   for(let index=0;index<10;index++){await answer(page,String(day));await next(page,index);}
@@ -73,7 +73,6 @@ try{
   await page.locator('#next-daily-round').click();await page.locator('#game-screen').waitFor({state:'visible'});
   const second=await call(page,'currentRun',day+'_2');check([second.dailyRound,second.index,second.eggAllowed],[2,0,false]);
   await load();await dismiss(page);await page.waitForFunction(()=>!document.querySelector('#start').disabled);
-  check(await page.locator('#daily-quota').textContent(),'今日剩餘 0／2 局 · 第2局進行中');
   await page.locator('#start').click();await page.locator('#game-screen').waitFor({state:'visible'});
   check((await call(page,'currentRun',day+'_2')).questionAt,second.questionAt);
   for(let index=0;index<15;index++){
@@ -83,7 +82,7 @@ try{
   await settled(page);check(await page.locator('#next-daily-round').isVisible(),false);
   const profile=await call(page,'account');check([profile.total,profile.games,profile.dailyRewardTotal],[2060000,2,10000]);
   const rows=await call(page,'leaderboard','daily');check(rows.filter(row=>row.uid===profile.uid).map(row=>row.prize),[2000000]);
-  await page.locator('#result-home').click();check(await page.locator('#daily-quota').textContent(),'今日剩餘 0／2 局');
+  await page.locator('#result-home').click();
   await page.locator('#start').click();await settled(page);check((await call(page,'account')).games,2);
   check(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   if(width===1280){await seedDailyBoard(day);const crowded=await call(page,'leaderboard','daily');check(crowded.length,50);check(new Set(crowded.map(row=>row.uid)).size,50);check(crowded.some(row=>row.uid===profile.uid),true);}
@@ -103,7 +102,7 @@ try{
   check(await rawPage.locator('#next-daily-round').isVisible(),round===1);
   if(round===1){await rawPage.locator('#next-daily-round').click();await rawPage.locator('#game-screen').waitFor({state:'visible'});}
  }
- await rawPage.locator('#result-home').click();check(await rawPage.locator('#daily-quota').textContent(),'今日剩餘 0／2 局');
+ await rawPage.locator('#result-home').click();
  await rawContext.close();
  check(errors,[]);console.log(`Daily two-round browser checks passed: ${checks}`);
 }finally{await browser.close();}
