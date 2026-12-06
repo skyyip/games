@@ -74,7 +74,8 @@ export function sessionAct(run,action,now=Date.now()){
 }
 export function roomWinner(room,sessions){return room.players.map((uid,order)=>({uid,order,run:sessions[uid]})).filter(p=>p.run?.phase==='finished').sort((a,b)=>b.run.correct-a.run.correct||a.run.timeMs-b.run.timeMs||a.order-b.order)[0]?.uid??'';}
 
-export const ROOM_LIMIT=4,ROOM_FEE=10000,ROOM_FEE_RESERVE=5000,ROOM_FEE_V3=6000,ROOM_ENTRY_MAX=1000000,ROOM_TARGET_OPTIONS=Object.freeze([2,3,4]),ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
+export const ROOM_LIMIT=4,MAX_HOSTED_ROOMS=1,ROOM_FEE=10000,ROOM_FEE_RESERVE=5000,ROOM_FEE_V3=6000,ROOM_ENTRY_MAX=1000000,ROOM_TARGET_OPTIONS=Object.freeze([2,3,4]),ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
+export const activeHostedRooms=(rooms,uid,now=Date.now())=>(rooms??[]).filter(r=>r?.hostUid===uid&&(r.status==='playing'||r.status==='lobby'&&(r.createdAt??0)>now-3600000));
 export const roomTargetValid=count=>Number.isInteger(count)&&count>=2&&count<=ROOM_LIMIT;
 export const roomTargetPlayers=room=>roomTargetValid(room?.targetPlayers)?room.targetPlayers:ROOM_LIMIT;
 export const roomFeeShare=(count,total=ROOM_FEE)=>{if(!roomTargetValid(count))throw Error('room-size');return Math.floor(total/count);};

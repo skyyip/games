@@ -260,6 +260,8 @@ body.show-gentle #double-dialog[open]{animation:none}
 @media(max-width:700px){.is-playing .round-bottom small{font-size:9.9px}}
 .arcade-playing .arcade-reveal>button.arcade-next-question,
 #arcade-dialog .arcade-boost-control,
+#arcade-dialog .arcade-resume-button,
+#arcade-dialog[data-view=join] .primary,
 #arcade-dialog .ticket-buy-button{font-size:15.4px}
 #result-reason.double-failure{font-size:15.4px}
 #arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) :is(.primary,.outline){font-size:15.4px}

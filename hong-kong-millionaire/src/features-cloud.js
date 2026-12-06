@@ -6,7 +6,7 @@ import {sessionClock} from './session-clock.js';
 import {readServer} from './cloud-read.js';
 import {COLLECTIONS} from './schema.js';
 import {emptyWallet,walletAction,walletBalance,unlockedPrefixes,weekendKey,isWeekend,practiceReward,randomSeed,WEEKEND_LIMIT,SUPPORT_GIFT} from './economy.js';
-import {newSession,sessionAct,sessionFinish,sessionTerminal,roomWinner,asyncRoom,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_FEE_RESERVE,ROOM_FEE_V3,ROOM_LIMIT,roomTargetPlayers,roomTargetValid,roomFeeShare,roomFeeTotal,roomFeeReserve,roomPlayerFee,roomCanFinish,roomCode,roomEntry} from './session-engine.js';
+import {newSession,sessionAct,sessionFinish,sessionTerminal,roomWinner,asyncRoom,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_FEE_RESERVE,ROOM_FEE_V3,ROOM_LIMIT,MAX_HOSTED_ROOMS,activeHostedRooms,roomTargetPlayers,roomTargetValid,roomFeeShare,roomFeeTotal,roomFeeReserve,roomPlayerFee,roomCanFinish,roomCode,roomEntry} from './session-engine.js';
 import {normalizeRun} from './cloud-transition.js';
 import {hkDay,QUESTION_MS} from './game.js';
 export const FEATURE_COLLECTIONS=Object.freeze({wallets:'hkm_wallets',styles:'hkm_styles',rooms:'hkm_rooms'});
@@ -131,6 +131,8 @@ export async function settleSession(c,uid,descriptor){
 }
 export async function createRoom(c,uid,{topic='all',entryFee,targetPlayers=2,code=roomCode()}){
  roomEntry(entryFee);if(!roomTargetValid(targetPlayers))throw Error('room-size');if(!/^[A-HJ-NP-Z2-9]{8}$/.test(code))throw Error('invalid-code');await wallet(c,uid);const ref=roomRef(c,code);
+ const hosted=activeHostedRooms(await myRooms(c,uid),uid,sessionClock.ready?sessionClock.lowerBound():Date.now());
+ if(hosted.length>=MAX_HOSTED_ROOMS&&!hosted.some(r=>r.id===code))throw Error('room-limit-reached');
  await c.runTransaction(c.db,async t=>{const [p,w,existing]=await Promise.all([t.get(player(c,uid)),t.get(walletRef(c,uid)),t.get(ref)]);if(existing.exists()){if(existing.data().hostUid===uid)return;throw Error('room-code-used');}
   const old=w.data(),share=roomFeeShare(targetPlayers,ROOM_FEE_V3),cost=entryFee+share;if(walletBalance(p.data(),old)<cost)throw Error('insufficient-balance');const stamp=c.serverTimestamp();
   t.set(ref,{id:code,hostUid:uid,hostName:p.data().displayName,players:[uid],names:{[uid]:p.data().displayName},topic,mode:'async',feeVersion:3,targetPlayers,questionOrderEdition:2,entryFee,pool:entryFee,feeShare:share,rebates:{[uid]:true},refunds:{[uid]:false},seed:randomSeed(),status:'lobby',scores:{[uid]:{correct:0,timeMs:0,finished:false,finishedAt:null}},winner:'',winnerOrder:-1,paidTo:'',createdAt:stamp,startedAt:null,updatedAt:stamp});

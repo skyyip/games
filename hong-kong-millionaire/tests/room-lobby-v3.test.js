@@ -54,6 +54,7 @@ function fakeRoomCloud(initialBalances = {host: 2000000, p2: 2000000, p3: 200000
         .map(([, v]) => structuredClone(v));
       for (const cl of q.clauses) {
         if (cl.kind === 'where' && cl.op === '==') rows = rows.filter(r => r[cl.field] === cl.value);
+        if (cl.kind === 'where' && cl.op === 'array-contains') rows = rows.filter(r => Array.isArray(r[cl.field]) && r[cl.field].includes(cl.value));
         if (cl.kind === 'orderBy') rows.sort((a, b) => cl.dir === 'desc' ? (b[cl.field] ?? 0) - (a[cl.field] ?? 0) : (a[cl.field] ?? 0) - (b[cl.field] ?? 0));
         if (cl.kind === 'limit') rows = rows.slice(0, cl.n);
       }
@@ -155,4 +156,45 @@ test('Firestore rules and indexes support public lobby listing, feeVersion 3 aut
     idx.fields[1].fieldPath === 'createdAt'
   );
   assert.ok(hasLobbyIndex, 'firestore.indexes.json must index hkm_rooms(status, createdAt)');
+});
+
+test('MAX_HOSTED_ROOMS is 1: activeHostedRooms filters active hosted rooms and createRoom enforces cap', async () => {
+  const {MAX_HOSTED_ROOMS, activeHostedRooms} = await import('../src/session-engine.js');
+  assert.equal(MAX_HOSTED_ROOMS, 1);
+  const {c, docs, setNow, getNow} = fakeRoomCloud({host: 2000000, p2: 2000000});
+  const now = getNow();
+  const sample = [
+    {id: 'AA22BB33', hostUid: 'host', status: 'lobby', createdAt: now - 1000},
+    {id: 'CC44DD55', hostUid: 'host', status: 'lobby', createdAt: now - 3600001}, // expired
+    {id: 'EE66FF77', hostUid: 'host', status: 'finished', createdAt: now - 1000},
+    {id: 'GG88HH99', hostUid: 'host', status: 'cancelled', createdAt: now - 1000},
+    {id: 'JJ22KK33', hostUid: 'p2', status: 'playing', createdAt: now - 1000} // not host
+  ];
+  assert.deepEqual(activeHostedRooms(sample, 'host', now).map(r => r.id), ['AA22BB33']);
+
+  const first = await createRoom(c, 'host', {topic: 'all', entryFee: 1000, targetPlayers: 2, code: 'AA22BB33'});
+  assert.equal(first, 'AA22BB33');
+  // Idempotent retry with same code succeeds
+  assert.equal(await createRoom(c, 'host', {topic: 'all', entryFee: 1000, targetPlayers: 2, code: 'AA22BB33'}), 'AA22BB33');
+  // Second concurrent room by same host is rejected
+  await assert.rejects(() => createRoom(c, 'host', {topic: 'all', entryFee: 1000, targetPlayers: 2, code: 'CC44DD55'}), /room-limit-reached/);
+  // Another player can still host their own room
+  assert.equal(await createRoom(c, 'p2', {topic: 'all', entryFee: 1000, targetPlayers: 2, code: 'EE66FF77'}), 'EE66FF77');
+  // After cancelling first room, host can open a new room
+  docs.get('hkm_rooms/AA22BB33').status = 'cancelled';
+  setNow(now + 2000);
+  assert.equal(await createRoom(c, 'host', {topic: 'all', entryFee: 1000, targetPlayers: 2, code: 'CC44DD55'}), 'CC44DD55');
+});
+
+test('arcade close fix prevents dialog overlap, open() stays on home, and target buttons are enlarged +10%', () => {
+  const rewardsCss = readFileSync(new URL('../rewards.css', import.meta.url), 'utf8');
+  const mobileCss = readFileSync(new URL('../mobile.css', import.meta.url), 'utf8');
+  const arcadeUi = readFileSync(new URL('../src/arcade-ui.js', import.meta.url), 'utf8');
+  assert.ok(rewardsCss.includes('.arcade-dialog.arcade-playing[open]'), 'rewards.css must scope display:flex to [open]');
+  assert.ok(!rewardsCss.includes('.arcade-dialog.arcade-playing{'), 'unscoped .arcade-dialog.arcade-playing must not remain');
+  assert.ok(arcadeUi.includes("dialog.classList.remove('arcade-playing','arcade-finished')"), 'close event must clear playing classes');
+  assert.ok(arcadeUi.includes('arcade-resume-button'), 'resume button must carry enlargement class');
+  assert.ok(mobileCss.includes('.arcade-resume-button') && mobileCss.includes('[data-view=join] .primary'), 'mobile.css must enlarge resume, 我去開房, and 查看房間 buttons to 15.4px');
+  const openFn = arcadeUi.slice(arcadeUi.indexOf('async function open()'));
+  assert.ok(!openFn.includes('bindRun(next)'), 'open() must stay on arcade home instead of auto-entering game view');
 });
