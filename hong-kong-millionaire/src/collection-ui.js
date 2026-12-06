@@ -49,7 +49,7 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    const follow=event=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches){reset();return;}const r=box.getBoundingClientRect(),x=Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(event.clientY-r.top)/r.height));box.style.setProperty('--holo-x',x*100+'%');box.style.setProperty('--holo-y',y*100+'%');box.style.setProperty('--holo-strength','.55');};
    box.onpointermove=box.onpointerdown=follow;box.onpointerleave=box.onpointercancel=reset;box.onpointerup=event=>{if(event.pointerType!=='mouse')reset();};
   }return box;}
- function checkpointCardFace(c,owned){const face=el('div','','checkpoint-collectible-face'+(owned?'':' locked')),image=new Image();image.src=ART[c.art];image.alt=c.name+'原創插畫';image.width=600;image.height=600;image.decoding='async';face.append(image);return face;}
+ function checkpointCardFace(c,owned){const face=el('div','','checkpoint-collectible-face'+(owned?'':' locked')),image=new Image();image.src=ART[c.art];image.alt=c.name+'原創插畫';image.width=360;image.height=480;image.decoding='sync';face.append(image);return face;}
  function showCheckpointCard(c){
   reveal.classList.remove('legend-first-reveal');
   reveal.querySelector('.card-done').textContent='收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(checkpointCardFace(c,true));reveal.querySelector('#culture-card-title').textContent=c.name;
