@@ -7,17 +7,21 @@ test('picture questions provide complete choices, explanations and descriptions 
  assert.deepEqual(Object.keys(PICTURE_BANK).sort(),Object.keys(FACTIONS).sort());
  const scenes=new Set();
  for(const [faction,questions]of Object.entries(PICTURE_BANK)){
-  assert.equal(questions.length,faction==='duo'?3:4,faction);
+  assert.equal(questions.length,faction==='duo'?23:24,faction);
   for(const q of questions){
    assert.equal(q.opts.length,4);assert.equal(new Set(q.opts).size,4);
    assert(Number.isInteger(q.correct)&&q.correct>=0&&q.correct<4);
    assert(q.text.length>15&&q.why.length>25);
    assert(q.picture.alt.length>20&&q.picture.title.length>2);
-   assert(Number.isInteger(q.picture.art)&&q.picture.art>=0&&q.picture.art<19);
+   assert(Number.isInteger(q.picture.art)&&q.picture.art>=0&&q.picture.art<119);
+   if(q.picture.art>=19){
+    assert.match(q.picture.atlas,/^pack-(?:[0-9]|1[0-9]|2[0-4])$/);
+    assert(Number.isInteger(q.picture.slot)&&q.picture.slot>=0&&q.picture.slot<4);
+   }
    assert(!scenes.has(q.picture.art));scenes.add(q.picture.art);
   }
  }
- assert.equal(scenes.size,19);
+ assert.equal(scenes.size,119);
 });
 
 test('the requested smile, branch and belly scenarios retain uncertainty and consent in their answers',()=>{

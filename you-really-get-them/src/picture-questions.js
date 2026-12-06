@@ -1,4 +1,6 @@
-// Original art IDs 0–8 retain the 3×3 atlas; IDs 9–18 use the everyday 4×3 atlas.
+import {EXTRA_PICTURE_BANK} from './picture-questions-pack.js';
+import {EXTRA_PICTURE_BANK_2} from './picture-questions-pack-2.js';
+// Original art IDs 0–8 retain the 3×3 atlas; IDs 9–18 use the everyday 4×3 atlas; IDs 19–118 use 2×2 pack-0..pack-24 atlases.
 export const PICTURE_BANK={
  women:[
   {"clue":"你打機遲到30分鐘，她露出圖中的微笑說「沒關係，你玩得開心就好」","text":"你打機遲到30分鐘，她露出圖中的微笑說「沒關係，你玩得開心就好」。此刻怎麼做先不用幫求生欲急救？","opts":["先買她愛吃的，等氣氛轉好再談","承認遲到並道歉，先聽她想怎樣安排","先說明剛才那局有多關鍵，請她體諒","先保證下次準時，這次先繼續約會"],"correct":1,"why":"笑容不能換算真正的存活率。先處理遲到的具體事，聽她想法；嘴角不是你的遊戲血量條。","tag":"圖片情境題","picture":{"art":0,"title":"女人的微笑","alt":"她坐在茶餐廳，嘴角微微上揚、雙手交叉；畫面邊緣有遊戲手掣，牆上有時鐘。"}},
@@ -30,3 +32,9 @@ export const PICTURE_BANK={
   {"text":"【今晚播邊套人生】如果我們係圖中共用毛毯的兩人，一個拎遙控、一個拎桌遊，我最想怎樣安排今晚？","opts":["先各玩一陣，再一起選個共同節目","先每人提一個，再一起選最想玩的","先做其中一項，之後換另一項","先問想聊天還是玩，按今晚心情安排"],"correct":0,"why":"雙人互測沒有標準答案，正解由出題者設定。遙控同桌遊都不是權杖，今晚的娛樂台長可以輪流做。","tag":"圖片情境題","picture":{"atlas":"everyday","art":18,"title":"梳化娛樂編委會","alt":"兩人微笑坐在梳化上共用一張毛毯，一人拿電視遙控，另一人拿無文字的桌遊盒，電視尚未開啟。"}}
  ]
 };
+for(const faction of Object.keys(EXTRA_PICTURE_BANK)){
+  PICTURE_BANK[faction].push(...EXTRA_PICTURE_BANK[faction]);
+}
+for(const faction of Object.keys(EXTRA_PICTURE_BANK_2)){
+  PICTURE_BANK[faction].push(...EXTRA_PICTURE_BANK_2[faction]);
+}

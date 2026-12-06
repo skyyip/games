@@ -1,5 +1,5 @@
 let scope='guest';
-const fresh=()=>({coins:0,cards:[],runs:0,bestHp:0,equippedCard:null,bonds:{},contracts:[],pendingRewards:[],pendingDraw:null,walletRevision:-1});
+const fresh=()=>({coins:0,cards:[],runs:0,bestHp:0,equippedCard:null,bonds:{},contracts:[],pendingRewards:[],pendingDraw:null,walletRevision:-1,seenQuestions:{}});
 const key=uid=>`${uid==='guest'?'yrgt-save-v1':'yrgt-save-v2'}:${uid}`;
 const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
 export function setSaveScope(uid){scope=uid||'guest';try{localStorage.setItem('yrgt-last-account-v2',scope)}catch{}}

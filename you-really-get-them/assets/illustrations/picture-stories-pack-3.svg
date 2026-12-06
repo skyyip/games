@@ -1,0 +1,314 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <style>
+      .ink { stroke: #2C1E18; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+      .ink-thin { stroke: #2C1E18; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+      .skin { fill: #FAD6B8; }
+      .hair { fill: #3E2A20; }
+      .blush { fill: #F29C8E; opacity: 0.65; }
+      .sweat { fill: #B7E4F9; stroke: #2C1E18; stroke-width: 3; }
+    </style>
+    <clipPath id="q0"><rect x="0" y="0" width="596" height="596"/></clipPath>
+    <clipPath id="q1"><rect x="604" y="0" width="596" height="596"/></clipPath>
+    <clipPath id="q2"><rect x="0" y="604" width="596" height="596"/></clipPath>
+    <clipPath id="q3"><rect x="604" y="604" width="596" height="596"/></clipPath>
+  </defs>
+
+  <!-- Base divider background -->
+  <rect width="1200" height="1200" fill="#2C1E18"/>
+
+  <!-- ==================== QUADRANT 0 (Top-Left): Couch Gaming Lean ==================== -->
+  <g clip-path="url(#q0)">
+    <!-- Living room background -->
+    <rect x="0" y="0" width="596" height="410" fill="#FDF3DF"/>
+    <rect x="0" y="410" width="596" height="186" fill="#E6B980"/>
+    <line x1="0" y1="410" x2="596" y2="410" class="ink"/>
+    <!-- Wall frame decoration -->
+    <rect x="40" y="55" width="120" height="90" rx="6" fill="#F4DFC0" class="ink-thin"/>
+    <circle cx="85" cy="95" r="16" fill="#E99A72"/>
+    <path d="M50 135 Q85 100 115 125 T150 135 Z" fill="#8BB381"/>
+    <!-- Floor planks -->
+    <line x1="0" y1="470" x2="596" y2="470" stroke="#C9965E" stroke-width="3"/>
+    <line x1="0" y1="530" x2="596" y2="530" stroke="#C9965E" stroke-width="3"/>
+
+    <!-- Warm tan sofa -->
+    <rect x="45" y="245" width="490" height="230" rx="28" fill="#D8AE7E" class="ink"/>
+    <rect x="30" y="320" width="70" height="160" rx="22" fill="#C79968" class="ink"/>
+    <rect x="480" y="320" width="70" height="160" rx="22" fill="#C79968" class="ink"/>
+    <rect x="95" y="380" width="390" height="100" rx="18" fill="#E3BC8E" class="ink"/>
+    <!-- Cushion pillow -->
+    <path d="M105 350 Q115 265 190 275 Q225 280 215 355 Z" fill="#F5D37B" class="ink"/>
+
+    <!-- Motion lines showing dramatic lean -->
+    <path d="M195 160 Q220 140 245 135" fill="none" stroke="#2C1E18" stroke-width="4" stroke-linecap="round"/>
+    <path d="M180 200 Q205 180 232 175" fill="none" stroke="#2C1E18" stroke-width="4" stroke-linecap="round"/>
+    <path d="M475 180 Q495 200 500 225" fill="none" stroke="#E06A4B" stroke-width="5" stroke-linecap="round"/>
+    <path d="M495 160 Q520 185 526 218" fill="none" stroke="#E06A4B" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Guy leaning dramatically right on couch -->
+    <g transform="translate(295, 345) rotate(24)">
+      <!-- Legs in slate jeans -->
+      <path d="M-55 55 Q-75 125 -35 155 L20 155 Q5 100 10 55 Z" fill="#6F8CA3" class="ink"/>
+      <path d="M5 55 Q25 125 65 155 L110 145 Q85 90 60 55 Z" fill="#6F8CA3" class="ink"/>
+      <!-- Socks -->
+      <ellipse cx="-12" cy="158" rx="30" ry="15" fill="#FFF7EA" class="ink"/>
+      <ellipse cx="90" cy="150" rx="30" ry="15" fill="#FFF7EA" class="ink"/>
+      <!-- Torso in cream tee -->
+      <path d="M-58 -55 Q0 -75 62 -55 L74 62 Q0 74 -66 62 Z" fill="#FFF7EA" class="ink"/>
+      <!-- Neck -->
+      <rect x="-16" y="-82" width="32" height="32" rx="10" class="skin ink"/>
+      <!-- Head -->
+      <ellipse cx="2" cy="-138" rx="64" ry="62" class="skin ink"/>
+      <!-- Messy dark brown hair -->
+      <path d="M-64 -145 Q-68 -212 0 -216 Q68 -214 68 -142 Q55 -168 38 -155 Q22 -184 0 -162 Q-20 -184 -36 -156 Q-52 -170 -64 -145 Z" class="hair ink"/>
+      <path d="M-38 -206 L-26 -226 L-8 -208 L14 -228 L24 -206 L46 -218 L42 -194" class="hair ink"/>
+      <!-- Ears -->
+      <circle cx="-63" cy="-135" r="12" class="skin ink"/>
+      <circle cx="65" cy="-135" r="12" class="skin ink"/>
+      <!-- Intense focused gaming face -->
+      <ellipse cx="-26" cy="-120" rx="12" ry="7" class="blush"/>
+      <ellipse cx="32" cy="-120" rx="12" ry="7" class="blush"/>
+      <!-- Furrowed eyebrows -->
+      <path d="M-40 -158 L-10 -148" class="ink"/>
+      <path d="M44 -158 L14 -148" class="ink"/>
+      <!-- Wide focused eyes -->
+      <ellipse cx="-22" cy="-138" rx="9" ry="11" fill="#FFF" class="ink-thin"/>
+      <circle cx="-19" cy="-138" r="5" fill="#2C1E18"/>
+      <ellipse cx="26" cy="-138" rx="9" ry="11" fill="#FFF" class="ink-thin"/>
+      <circle cx="29" cy="-138" r="5" fill="#2C1E18"/>
+      <!-- Gritted mouth -->
+      <path d="M-16 -104 Q4 -114 22 -102 Q4 -90 -16 -104 Z" fill="#FFF" class="ink-thin"/>
+      <!-- Arms gripping controller tilted right -->
+      <path d="M-56 -35 Q-82 22 -30 42 L-6 26 Q-40 10 -32 -28 Z" fill="#FFF7EA" class="ink"/>
+      <path d="M58 -35 Q96 10 66 42 L38 28 Q58 8 36 -25 Z" fill="#FFF7EA" class="ink"/>
+      <!-- Game controller -->
+      <g transform="translate(22, 34) rotate(12)">
+        <path d="M-55 -16 Q-62 28 -36 32 Q-18 32 -12 10 L12 10 Q18 32 36 32 Q62 28 55 -16 Q42 -28 0 -24 Q-42 -28 -55 -16 Z" fill="#4B5563" class="ink"/>
+        <circle cx="-30" cy="-4" r="9" fill="#9CA3AF" class="ink-thin"/>
+        <circle cx="24" cy="-9" r="5" fill="#F28B82"/>
+        <circle cx="35" cy="0" r="5" fill="#FDD663"/>
+        <circle cx="24" cy="8" r="5" fill="#81C995"/>
+        <circle cx="13" cy="0" r="5" fill="#8AB4F8"/>
+      </g>
+      <!-- Hands -->
+      <circle cx="-26" cy="34" r="14" class="skin ink"/>
+      <circle cx="62" cy="40" r="14" class="skin ink"/>
+    </g>
+    <!-- Sweat drops -->
+    <path d="M230 135 Q218 158 230 165 Q242 158 230 135 Z" class="sweat"/>
+    <path d="M445 145 Q435 164 445 170 Q455 164 445 145 Z" class="sweat"/>
+  </g>
+
+  <!-- ==================== QUADRANT 1 (Top-Right): Entryway Tie Sigh ==================== -->
+  <g clip-path="url(#q1)">
+    <!-- Entryway warm wall + door -->
+    <rect x="604" y="0" width="596" height="450" fill="#FAF0DC"/>
+    <rect x="604" y="450" width="596" height="146" fill="#D9C3A3"/>
+    <line x1="604" y1="450" x2="1200" y2="450" class="ink"/>
+    <!-- Wooden front door on left -->
+    <rect x="620" y="30" width="210" height="420" fill="#C9935B" class="ink"/>
+    <rect x="646" y="65" width="158" height="150" rx="6" fill="#BA824B" class="ink-thin"/>
+    <rect x="646" y="245" width="158" height="170" rx="6" fill="#BA824B" class="ink-thin"/>
+    <circle cx="805" cy="240" r="11" fill="#E6C36E" class="ink-thin"/>
+    <!-- Coat rack / shoe cabinet hint on right -->
+    <rect x="1070" y="300" width="130" height="150" fill="#B98758" class="ink"/>
+    <ellipse cx="1135" cy="285" rx="34" ry="18" fill="#88B07B" class="ink-thin"/>
+
+    <!-- Exhausted guy leaning against wall -->
+    <g transform="translate(925, 310)">
+      <!-- Dress pants -->
+      <path d="M-45 110 L-52 285 L-5 285 L0 140 L12 285 L62 285 L52 110 Z" fill="#46515E" class="ink"/>
+      <!-- White dress shirt -->
+      <path d="M-64 -40 Q0 -58 64 -40 L58 118 Q0 128 -56 118 Z" fill="#FFFFFF" class="ink"/>
+      <!-- Suit jacket open -->
+      <path d="M-68 -40 L-88 122 L-34 128 L-28 -36 Z" fill="#3B4554" class="ink"/>
+      <path d="M68 -40 L84 122 L30 128 L26 -36 Z" fill="#3B4554" class="ink"/>
+      <!-- Loosened navy tie -->
+      <path d="M-12 -32 L12 -32 L18 52 L0 74 L-18 52 Z" fill="#324B72" class="ink-thin"/>
+      <polygon points="-14,-36 14,-36 8,-14 -8,-14" fill="#253A5C" class="ink-thin"/>
+      <!-- Collar -->
+      <polygon points="-32,-44 -4,-22 -36,-10" fill="#FFF" class="ink-thin"/>
+      <polygon points="32,-44 4,-22 36,-10" fill="#FFF" class="ink-thin"/>
+      <!-- Neck -->
+      <rect x="-17" y="-76" width="34" height="36" rx="10" class="skin ink"/>
+      <!-- Head tilted slightly back in relief -->
+      <g transform="translate(0, -135) rotate(8)">
+        <ellipse cx="0" cy="0" rx="60" ry="62" class="skin ink"/>
+        <!-- Hair -->
+        <path d="M-60 -8 Q-64 -76 0 -80 Q64 -76 62 -6 Q46 -32 28 -20 Q12 -46 -6 -24 Q-26 -48 -42 -18 Z" class="hair ink"/>
+        <circle cx="-60" cy="4" r="11" class="skin ink"/>
+        <circle cx="60" cy="4" r="11" class="skin ink"/>
+        <!-- Closed relieved eyes -->
+        <path d="M-36 -6 Q-22 6 -8 -6" fill="none" class="ink"/>
+        <path d="M10 -6 Q24 6 38 -6" fill="none" class="ink"/>
+        <!-- Soft tired brows -->
+        <path d="M-38 -22 Q-22 -28 -8 -20" fill="none" class="ink-thin"/>
+        <path d="M10 -20 Q24 -28 38 -22" fill="none" class="ink-thin"/>
+        <!-- Exhaling mouth -->
+        <ellipse cx="0" cy="26" rx="11" ry="8" fill="#D98B7C" class="ink-thin"/>
+        <ellipse cx="-30" cy="14" rx="11" ry="6" class="blush"/>
+        <ellipse cx="30" cy="14" rx="11" ry="6" class="blush"/>
+      </g>
+      <!-- Left arm loosening tie -->
+      <path d="M-66 -26 Q-105 20 -36 16 L-18 -6 Q-64 -2 -44 -20 Z" fill="#3B4554" class="ink"/>
+      <circle cx="-18" cy="6" r="15" class="skin ink"/>
+      <!-- Right arm holding heavy briefcase -->
+      <path d="M68 -24 Q96 42 78 118 L48 112 Q64 46 46 -12 Z" fill="#3B4554" class="ink"/>
+      <circle cx="62" cy="124" r="15" class="skin ink"/>
+      <!-- Heavy leather briefcase -->
+      <g transform="translate(65, 195)">
+        <path d="M-24 -64 Q0 -84 24 -64" fill="none" stroke="#5A3622" stroke-width="8"/>
+        <rect x="-66" y="-56" width="132" height="94" rx="12" fill="#7D4E32" class="ink"/>
+        <path d="M-66 -24 L66 -24" class="ink-thin"/>
+        <rect x="-12" y="-32" width="24" height="18" rx="4" fill="#E6C36E" class="ink-thin"/>
+      </g>
+      <!-- Big white sigh cloud -->
+      <path d="M-42 -118 Q-78 -142 -108 -124 Q-136 -110 -120 -86 Q-100 -64 -74 -84 Q-54 -84 -42 -118 Z" fill="#FFFFFF" opacity="0.92" stroke="#9AA5B1" stroke-width="4"/>
+    </g>
+  </g>
+
+  <!-- ==================== QUADRANT 2 (Bottom-Left): Huge Cardboard Box on Stairs ==================== -->
+  <g clip-path="url(#q2)">
+    <!-- Stairwell background -->
+    <rect x="0" y="604" width="596" height="596" fill="#F8EEDB"/>
+    <!-- Wooden stair steps ascending right-to-left -->
+    <polygon points="0,1200 0,1040 160,1040 160,1115 340,1115 340,1170 596,1170 596,1200" fill="#D5A672" class="ink"/>
+    <line x1="0" y1="1040" x2="160" y2="1040" class="ink"/>
+    <line x1="160" y1="1115" x2="340" y2="1115" class="ink"/>
+    <!-- Stair handrail -->
+    <line x1="0" y1="730" x2="596" y2="950" stroke="#8C5E3C" stroke-width="18" stroke-linecap="round"/>
+    <line x1="0" y1="730" x2="596" y2="950" stroke="#2C1E18" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Guy struggling up stairs -->
+    <g transform="translate(305, 965)">
+      <!-- Legs stepping up -->
+      <path d="M-40 65 L-70 155 L-22 162 L6 85 Z" fill="#6F8CA3" class="ink"/>
+      <path d="M18 65 L48 188 L96 180 L65 65 Z" fill="#5D788E" class="ink"/>
+      <!-- Sneakers -->
+      <ellipse cx="-50" cy="166" rx="34" ry="16" fill="#D96B52" class="ink"/>
+      <ellipse cx="76" cy="192" rx="34" ry="16" fill="#D96B52" class="ink"/>
+      <!-- Torso leaning back slightly under weight -->
+      <path d="M-45 -35 L58 -35 L68 78 L-50 78 Z" fill="#FFF7EA" class="ink"/>
+      <!-- Top of head & worried peeking eyes just behind huge box -->
+      <g transform="translate(22, -238)">
+        <ellipse cx="0" cy="10" rx="52" ry="48" class="skin ink"/>
+        <path d="M-52 0 Q-56 -56 0 -60 Q56 -56 54 0 Q38 -20 20 -12 Q4 -32 -12 -14 Q-32 -32 -52 0 Z" class="hair ink"/>
+        <!-- Worried eyebrows & eyes peeking over box edge -->
+        <path d="M-32 -6 L-10 -14" class="ink-thin"/>
+        <path d="M10 -14 L32 -6" class="ink-thin"/>
+        <circle cx="-18" cy="4" r="5" fill="#2C1E18"/>
+        <circle cx="18" cy="4" r="5" fill="#2C1E18"/>
+      </g>
+
+      <!-- GIGANTIC Cardboard Box -->
+      <g transform="translate(-15, -90) rotate(-6)">
+        <!-- Front face -->
+        <rect x="-150" y="-145" width="275" height="245" rx="8" fill="#D8A76E" class="ink"/>
+        <!-- Side perspective face -->
+        <polygon points="125,-145 178,-122 178,120 125,100" fill="#BC8A52" class="ink"/>
+        <!-- Top flaps -->
+        <polygon points="-150,-145 -96,-168 178,-122 125,-145" fill="#E6BC86" class="ink"/>
+        <!-- Packing tape across top & front -->
+        <rect x="-32" y="-145" width="38" height="245" fill="#EED2A4" opacity="0.7" stroke="#A07240" stroke-width="3"/>
+        <!-- Little shipping icon (umbrella/up arrows, no text!) -->
+        <path d="M-112 52 L-112 24 M-122 34 L-112 24 L-102 34" fill="none" stroke="#6E4A28" stroke-width="4" stroke-linecap="round"/>
+        <path d="M-86 52 L-86 24 M-96 34 L-86 24 L-76 34" fill="none" stroke="#6E4A28" stroke-width="4" stroke-linecap="round"/>
+        <line x1="-126" y1="62" x2="-72" y2="62" stroke="#6E4A28" stroke-width="4"/>
+      </g>
+
+      <!-- Straining arms hugging bottom/sides of box -->
+      <path d="M-140 0 Q-175 45 -115 62 L-72 52 Q-118 35 -108 6 Z" fill="#FFF7EA" class="ink"/>
+      <circle cx="-136" cy="4" r="18" class="skin ink"/>
+      <path d="M120 -6 Q162 42 100 66 L58 54 Q108 36 92 2 Z" fill="#FFF7EA" class="ink"/>
+      <circle cx="118" cy="-4" r="18" class="skin ink"/>
+    </g>
+
+    <!-- Flying sweat drops & wobble lines -->
+    <path d="M225 690 Q212 712 225 720 Q238 712 225 690 Z" class="sweat"/>
+    <path d="M415 680 Q405 700 415 708 Q425 700 415 680 Z" class="sweat"/>
+    <path d="M95 795 Q85 835 95 875" fill="none" stroke="#2C1E18" stroke-width="4" stroke-linecap="round"/>
+    <path d="M485 775 Q498 815 485 855" fill="none" stroke="#2C1E18" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- ==================== QUADRANT 3 (Bottom-Right): Supermarket Chips vs Nuts ==================== -->
+  <g clip-path="url(#q3)">
+    <!-- Supermarket bright warm aisle -->
+    <rect x="604" y="604" width="596" height="596" fill="#FCF5E5"/>
+    <!-- Background snack shelves -->
+    <rect x="616" y="640" width="572" height="390" fill="#EFE2C6" class="ink-thin"/>
+    <line x1="616" y1="745" x2="1188" y2="745" class="ink"/>
+    <line x1="616" y1="860" x2="1188" y2="860" class="ink"/>
+    <line x1="616" y1="975" x2="1188" y2="975" class="ink"/>
+    <!-- Colorful abstract snack bags on shelves (zero text) -->
+    <rect x="635" y="665" width="60" height="76" rx="8" fill="#F08A6C" class="ink-thin"/>
+    <rect x="708" y="665" width="60" height="76" rx="8" fill="#F4C95D" class="ink-thin"/>
+    <rect x="780" y="665" width="60" height="76" rx="8" fill="#8CC084" class="ink-thin"/>
+    <rect x="1030" y="665" width="60" height="76" rx="8" fill="#7FB3D5" class="ink-thin"/>
+    <rect x="1102" y="665" width="60" height="76" rx="8" fill="#F08A6C" class="ink-thin"/>
+    <rect x="640" y="780" width="56" height="76" rx="8" fill="#8CC084" class="ink-thin"/>
+    <rect x="710" y="780" width="56" height="76" rx="8" fill="#E59866" class="ink-thin"/>
+    <rect x="1040" y="780" width="56" height="76" rx="8" fill="#A9DFBF" class="ink-thin"/>
+    <rect x="1110" y="780" width="56" height="76" rx="8" fill="#F9E79F" class="ink-thin"/>
+
+    <!-- Young man torn between chips (left) and nuts (right) -->
+    <g transform="translate(902, 955)">
+      <!-- Body in cardigan over cream tee -->
+      <path d="M-76 10 Q0 -12 76 10 L86 245 L-86 245 Z" fill="#FFF7EA" class="ink"/>
+      <path d="M-78 10 L-95 245 L-38 245 L-34 12 Z" fill="#4D5866" class="ink"/>
+      <path d="M78 10 L95 245 L38 245 L34 12 Z" fill="#4D5866" class="ink"/>
+      <!-- Neck -->
+      <rect x="-18" y="-26" width="36" height="36" rx="10" class="skin ink"/>
+      <!-- Head -->
+      <ellipse cx="0" cy="-88" rx="64" ry="64" class="skin ink"/>
+      <!-- Hair -->
+      <path d="M-64 -94 Q-68 -164 0 -168 Q68 -164 66 -92 Q50 -118 32 -106 Q16 -134 -4 -112 Q-24 -136 -42 -106 Z" class="hair ink"/>
+      <circle cx="-64" cy="-84" r="12" class="skin ink"/>
+      <circle cx="64" cy="-84" r="12" class="skin ink"/>
+      <!-- Conflicted expression glancing sideways right -->
+      <ellipse cx="-30" cy="-70" rx="12" ry="7" class="blush"/>
+      <ellipse cx="32" cy="-70" rx="12" ry="7" class="blush"/>
+      <!-- Worried tilted eyebrows -->
+      <path d="M-40 -106 Q-22 -118 -8 -104" fill="none" class="ink"/>
+      <path d="M8 -104 Q24 -118 42 -106" fill="none" class="ink"/>
+      <!-- Eyes sneaking a sideways glance -->
+      <ellipse cx="-20" cy="-88" rx="10" ry="11" fill="#FFF" class="ink-thin"/>
+      <circle cx="-14" cy="-88" r="5.5" fill="#2C1E18"/>
+      <ellipse cx="24" cy="-88" rx="10" ry="11" fill="#FFF" class="ink-thin"/>
+      <circle cx="30" cy="-88" r="5.5" fill="#2C1E18"/>
+      <!-- Wavy torn mouth -->
+      <path d="M-16 -52 Q-6 -60 2 -52 Q10 -44 18 -54" fill="none" class="ink"/>
+
+      <!-- Left arm holding RED POTATO CHIPS bag -->
+      <path d="M-78 36 Q-138 68 -148 16 L-116 8 Q-108 38 -66 20 Z" fill="#4D5866" class="ink"/>
+      <g transform="translate(-165, -24) rotate(-10)">
+        <path d="M-48 -68 L48 -68 L56 64 L-56 64 Z" fill="#E85D4A" class="ink"/>
+        <path d="M-48 -68 L-34 -78 L-16 -68 L0 -78 L16 -68 L34 -78 L48 -68" fill="#E85D4A" class="ink-thin"/>
+        <!-- Potato chip icon on bag -->
+        <ellipse cx="0" cy="-2" rx="30" ry="20" fill="#F8D258" class="ink-thin"/>
+        <path d="M-20 -2 Q0 -14 20 -2" fill="none" stroke="#C68B2C" stroke-width="3"/>
+      </g>
+      <circle cx="-134" cy="14" r="17" class="skin ink"/>
+
+      <!-- Right arm holding GREEN HEALTHY NUTS bag -->
+      <path d="M78 36 Q138 68 148 16 L116 8 Q108 38 66 20 Z" fill="#4D5866" class="ink"/>
+      <g transform="translate(165, -24) rotate(10)">
+        <path d="M-46 -64 L46 -64 L54 62 L-54 62 Z" fill="#77B27B" class="ink"/>
+        <rect x="-36" y="-36" width="72" height="58" rx="10" fill="#F6E8C8" class="ink-thin"/>
+        <!-- Almonds / nuts icons -->
+        <ellipse cx="-14" cy="-8" rx="11" ry="16" transform="rotate(-25 -14 -8)" fill="#A66B3F" class="ink-thin"/>
+        <ellipse cx="14" cy="-6" rx="11" ry="16" transform="rotate(20 14 -6)" fill="#8C532B" class="ink-thin"/>
+        <circle cx="0" cy="8" r="9" fill="#C4844E" class="ink-thin"/>
+      </g>
+      <circle cx="134" cy="14" r="17" class="skin ink"/>
+    </g>
+
+    <!-- Sweat drop -->
+    <path d="M976 802 Q966 822 976 830 Q986 822 976 802 Z" class="sweat"/>
+    <!-- Subtle scale/balance sparkles -->
+    <path d="M740 770 L744 756 L748 770 L762 774 L748 778 L744 792 L740 778 L726 774 Z" fill="#F4C95D" stroke="#2C1E18" stroke-width="2.5"/>
+  </g>
+
+  <!-- Crisp 2x2 center panel divider lines -->
+  <line x1="600" y1="0" x2="600" y2="1200" stroke="#2C1E18" stroke-width="8"/>
+  <line x1="0" y1="600" x2="1200" y2="600" stroke="#2C1E18" stroke-width="8"/>
+</svg>

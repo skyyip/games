@@ -19,7 +19,7 @@ export function rewardWallet(wallet,receipt,cards){
  const reward=settleRun(result.hp,result.faction,companion).coins;
  if(result.coins!==reward||wallet.coins+reward>MAX_COINS)throw Error('結算金額不符，未有改動雲端SC。');
  const progress=advanceProgress(wallet,{completed,companionId});
- const ranked=!(skillUsed&&['clue','time'].includes(companion?.kind));
+ const ranked=!(skillUsed&&companion&&companion.kind!=='bonus');
  return {wallet:{...wallet,...progress,coins:wallet.coins+reward,revision:wallet.revision+1},operation:{kind:'run',delta:reward,revision:wallet.revision+1,hp:result.hp,completed,companionId,contractId:'none',contractEarned:false,timeouts,hintsUsed,skillUsed,ranked}};
 }
 export function drawWallet(wallet,cards,cardId){

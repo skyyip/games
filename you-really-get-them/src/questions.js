@@ -1,5 +1,7 @@
 // Reviewed 2026-11-25: contextual distractors; option/scoring pairs stay together.
 import {COMEDY_BANK, COMEDY_AIR_BANK, COMEDY_MIXED_BANK} from './questions-comedy-pack.js';
+import {EXPANSION_BANK, EXPANSION_AIR_BANK, EXPANSION_MIXED_BANK} from './questions-expansion-160.js';
+import {EXPANSION_240_BANK, EXPANSION_240_AIR_BANK, EXPANSION_240_MIXED_BANK} from './questions-expansion-240.js';
 export const FACTIONS={"women":{"name":"她的心思","color":"#ff90e8","emoji":"💅"},"men":{"name":"他的心思","color":"#ffe853","emoji":"🧢"},"dog":{"name":"狗狗心思","color":"#ff9f43","emoji":"🐶"},"cat":{"name":"貓主子心思","color":"#b892ff","emoji":"🐱"},"duo":{"name":"雙人默契","color":"#d8b7ff","emoji":"🫶"}};
 
 export const BANK={
@@ -852,3 +854,9 @@ export const MIXED_BANK={
 for (const faction of Object.keys(COMEDY_BANK)) BANK[faction].push(...COMEDY_BANK[faction]);
 for (const faction of Object.keys(COMEDY_AIR_BANK)) AIR_BANK[faction].push(...COMEDY_AIR_BANK[faction]);
 for (const faction of Object.keys(COMEDY_MIXED_BANK)) MIXED_BANK[faction].push(...COMEDY_MIXED_BANK[faction]);
+for (const faction of Object.keys(EXPANSION_BANK)) BANK[faction].push(...EXPANSION_BANK[faction]);
+for (const faction of Object.keys(EXPANSION_AIR_BANK)) AIR_BANK[faction].push(...EXPANSION_AIR_BANK[faction]);
+for (const faction of Object.keys(EXPANSION_MIXED_BANK)) MIXED_BANK[faction].push(...EXPANSION_MIXED_BANK[faction]);
+for (const faction of Object.keys(EXPANSION_240_BANK)) BANK[faction].push(...EXPANSION_240_BANK[faction]);
+for (const faction of Object.keys(EXPANSION_240_AIR_BANK)) AIR_BANK[faction].push(...EXPANSION_240_AIR_BANK[faction]);
+for (const faction of Object.keys(EXPANSION_240_MIXED_BANK)) MIXED_BANK[faction].push(...EXPANSION_240_MIXED_BANK[faction]);

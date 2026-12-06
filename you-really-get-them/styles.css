@@ -976,7 +976,7 @@ dialog:has(.leaderboard-faction-tabs) {
 .incident-heading>span{font:bold 10px monospace;letter-spacing:.08em}
 .incident-heading h3{font-size:24px;line-height:1.3;margin:10px 0}
 .incident-badge{display:inline-block;padding:7px 10px;border:2px solid var(--ink);background:var(--yellow);font-size:16px;transform:rotate(-2deg)}
-.incident-heading p,.incident-footnote{font-size:12px;line-height:1.7;margin:14px 0 0}
+.incident-heading p{font-size:12px;line-height:1.7;margin:14px 0 0}
 .incident-evidence{padding:14px 0;border-bottom:1px solid #ccc3b3}
 .incident-evidence h4{font-size:16px;margin:0 0 8px}
 .incident-evidence p{font-size:14px;line-height:1.65;margin:7px 0}
@@ -1001,7 +1001,7 @@ dialog:has(.leaderboard-faction-tabs) {
 .reward-breakdown{margin:18px 0;padding:18px;border:2px solid var(--ink);background:#fff9d6;text-align:left}
 .reward-breakdown>div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;font-size:14px;line-height:1.5}
 .reward-breakdown b{white-space:nowrap}
-.reward-breakdown .reward-total{border-top:2px dashed var(--ink);margin-top:7px;padding-top:14px;font-weight:900;font-size:18px}
+.reward-breakdown .reward-total{padding:4px 0;font-weight:900;font-size:16px}
 .reward-breakdown p{margin:8px 0 0;font-size:12px;line-height:1.6}
 .result-certification{display:inline-block;padding:8px 12px;border:3px solid #236444;background:#d9f4cf;transform:rotate(-3deg);font-size:17px}
 .result-certification[hidden]{display:none}
@@ -1210,8 +1210,7 @@ dialog:has(.leaderboard-faction-tabs) {
 .vibe-badge[data-tier="warning"]{background:#ff9f43}
 .vibe-badge[data-tier="critical"]{background:#ef5350;color:#fff}
 .vibe-badge[data-tier="dead"]{background:#7c1420;color:#fff}
-.vibe-toast{margin:8px 0 0;padding:8px 12px;border:2px solid var(--ink);background:#fff3a0;color:var(--ink);font-size:13px;font-weight:800;line-height:1.5;box-shadow:3px 3px 0 var(--ink);animation:vibe-pop .25s ease-out both}
-.answers[hidden],.vibe-toast[hidden],.subtext-panel[hidden],.trap-panel[hidden],.duo-mode .vibe-badge,.duo-mode .vibe-toast{display:none}
+.answers[hidden],.subtext-panel[hidden],.trap-panel[hidden],.duo-mode .vibe-badge{display:none}
 .subtext-panel{margin:14px 0;padding:14px;border:3px solid var(--ink);background:#eef6ff;text-align:left;box-shadow:4px 4px 0 var(--ink)}
 .subtext-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:8px}
 .subtext-head strong{font-size:14px}
@@ -1235,7 +1234,7 @@ dialog:has(.leaderboard-faction-tabs) {
 .answer-btn.trap-pending{background:#ffe853;box-shadow:inset 4px 0 0 var(--ink)}
 @keyframes vibe-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:480px){.trap-actions{grid-template-columns:1fr}.vibe-badge{font-size:10px;padding:2px 6px}}
-@media(prefers-reduced-motion:reduce){.vibe-toast,.trap-panel,.trap-bar{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.trap-panel,.trap-bar{animation:none;transition:none}}
 #home.home-screen{padding-top:clamp(10px,2vw,20px)}#home .hero-copy{padding-top:4px}#home .hero-copy h1{margin-top:6px}#homeLink{font-size:1.15em}
 @media(max-width:760px){#home.home-screen{padding-top:10px}}
 @media(max-width:420px){#homeLink>span:last-child{font-size:13.8px;max-width:96px}}
@@ -1243,3 +1242,36 @@ dialog:has(.leaderboard-faction-tabs) {
 @media(max-width:360px){.game-bottom .hint-btn,.game-bottom .run-coins{font-size:12.5px}}
 #game #answers .answer-btn,#modal .duo-setup-answers .answer-btn{font-size:15.4px}
 @media(max-width:760px){#game #answers .answer-btn,#modal .duo-setup-answers .answer-btn{font-size:15.75px}}
+.answer-btn.is-eliminated,.answer-btn.is-rewound{opacity:.42!important;text-decoration:line-through;background:#e4ded2!important}
+.answer-btn.is-radar-danger{border-color:#c62828;background:#ffebee;box-shadow:3px 3px 0 #c62828}
+.radar-tag{margin-left:auto;flex:none;padding:2px 6px;border:2px solid #c62828;background:#c62828;color:#fff;font-size:11px;font-weight:900;white-space:nowrap}
+.air-details{margin-top:12px;border-top:2px dashed var(--ink);padding-top:10px}
+.air-details>summary{cursor:pointer;font-size:13px;font-weight:900;min-height:36px;display:flex;align-items:center}
+
+/* Auth modal +10% text, consistent mobile authBtn, +10% history/leaderboard & collection filters, mobile horizontal faction cards. */
+#modal .modal-inner:has(#emailAuthForm) p{font-size:15.4px}
+#modal .auth-form label{font-size:14.3px}
+.auth-actions button,.auth-wide{font-size:14.3px}
+.auth-divider{font-size:12.1px}
+.auth-feedback{font-size:13.2px}
+.top-actions .action-menu-panel #authBtn{padding:10px 12px;font-size:14.3px}
+.score-intro{font-size:13.2px!important}
+.score-main strong{font-size:15.4px}.score-main small{font-size:11px}
+.score-metrics small{font-size:9.9px}.score-metrics b{font-size:14.3px}
+.score-status{font-size:11px}.score-empty{font-size:15.4px}
+.leaderboard-faction-tab{font-size:14.3px}
+.leaderboard-head{font-size:11px}.rank-number{font-size:13.2px}
+.leader-name{font-size:14.3px}.leader-hp,.leader-correct{font-size:15.4px}
+.leader-hp small,.leader-correct small{font-size:9.9px}
+@media(max-width:520px){.leaderboard-head{font-size:9.9px}.rank-number{font-size:11px}.leader-name{font-size:12.1px}.leader-hp,.leader-correct{font-size:13.2px}}
+.collection-tabs button{font-size:15.4px;white-space:nowrap;padding:9px 2px}
+.collection-filters select{font-size:17.6px}
+@media(max-width:380px){.collection-tabs button{font-size:14.3px}.collection-filters select{font-size:15.4px}}
+@media(max-width:760px){
+  .faction-grid{grid-template-columns:1fr;gap:10px}
+  .faction-card{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:3px;align-items:center;min-height:76px;padding:12px 14px}
+  .faction-card:last-child{grid-column:auto;min-height:76px}
+  .faction-card .faction-emoji{grid-column:1;grid-row:1/3;width:52px;height:52px;margin:0}
+  .faction-card b{grid-column:2;grid-row:1;align-self:end}
+  .faction-card small{grid-column:2;grid-row:2;align-self:start}
+}
