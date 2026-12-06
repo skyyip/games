@@ -171,7 +171,7 @@ export function rewardRules(){
    let slot=(r.day*__RETRY_DAYSTEP__[tier]+(offset+r.index%5)*__RETRY_SLOTSTEP__[tier]+tier*11)%refs.size();return bankQuestion(int(refs[slot]));
   }
   function rsQuestion(r){
-   return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.topic=='all'?(r.get('questionOrderEdition',1)>=3&&r.index in [3,7]?additionalRoomQuestion(r,'photos'):orderedRoom_all(r.seed,r.index,-1)):additionalRoomQuestion(r,r.topic)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):
+   return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.get('questionOrderEdition',1)>=3&&r.index in [3,7]?additionalRoomQuestion(r,'photos'):r.topic=='all'?orderedRoom_all(r.seed,r.index,-1):additionalRoomQuestion(r,r.topic)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):
     r.kind=='room'?(r.topic=='all'?question(r.seed,r.index<3?r.index:r.index<7?r.index+2:r.index+3):rsRoomQuestion(r.seed,r.index,r.topic))
     :r.kind=='retry'?rsRetryQuestion(r):question(r.seed,r.index);
   }

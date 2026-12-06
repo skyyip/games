@@ -142,7 +142,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
  function quiz(list){
   if(!run)return;const q=sessionQuestion(run),revealed=isRevealed(),head=el('div','','arcade-score');head.append(el('strong',run.kind==='room'?'街坊對戰':run.kind==='retry'?'再挑戰一次':'週末狂熱'),el('span','第 '+(run.index+1)+'／'+run.count+' 題'),el('b','答對 '+run.correct+' 題'));list.append(head);
   if(run.phase==='finished'){
-   const result=el('section','','arcade-result');result.append(el('div','','gacha-icon'));result.firstChild.dataset.icon='trophy';result.append(el('h3',run.kind==='room'?'已交卷！':run.kind==='weekend'?'週末狂熱完成！':titleFor(run.payout).name),el('strong',run.kind==='room'?run.correct+'／10':money(run.kind==='weekend'?run.credit:run.payout),'result-prize'),el('p',run.kind==='room'?(asyncRoom(run)?run.endedAt>=run.deadlineAt?'本局已逾交卷期限，不列入房間勝負；請到房間核對結算。':'全員交卷或24小時期限到後可結算。請到房間更新狀態，勝出者取得全池獎金。':'等齊街坊即可立即結算。勝出者取得全池獎金。'):run.kind==='weekend'?'本場獎金已入帳；不計入每日榜。':'本場入帳 '+money(run.credit)+'；不計入每日榜。'));
+   const result=el('section','','arcade-result');result.append(el('div','','gacha-icon'));result.firstChild.dataset.icon='trophy';result.append(el('h3',run.kind==='room'?'已交卷！':run.kind==='weekend'?'週末狂熱完成！':titleFor(run.payout).name),el('strong',run.kind==='room'?run.correct+'／10':money(run.kind==='weekend'?run.credit:run.payout),'result-prize'),el('p',run.kind==='room'?(asyncRoom(run)?run.endedAt>=run.deadlineAt?'本局已逾交卷期限，不列入房間勝負；請到房間核對結算。':'全員交卷或12小時期限到後可結算。請到房間更新狀態，勝出者取得全池獎金。':'等齊街坊即可立即結算。勝出者取得全池獎金。'):run.kind==='weekend'?'本場獎金已入帳；不計入每日榜。':'本場入帳 '+money(run.credit)+'；不計入每日榜。'));
    const review=button('查看本局解說',()=>{if(!reviewReady())return;hint.querySelector('h2').textContent='本局香港故事';const body=hint.querySelector('#arcade-hint-body');body.replaceChildren();for(const a of Object.values(run.answers)){const question=questionById(a.qid);if(question){const item=el('article','','arcade-review');item.append(el('h3',questionView(question).question),el('p','答案：'+question.options[question.answer]),el('p',question.explanation));body.append(item);}}openModal(hint);},!reviewReady());review.id='arcade-review-open';result.append(review);
    if(run.kind==='room'){const note=el('small',asyncRoom(run)?'全員交卷或房間結算後，即可查看解說。':'本題揭曉或全員交卷後，即可查看解說。');note.id='arcade-review-wait';result.append(note);}
    if(run.kind==='room'){result.append(button('查看房間及結算',()=>operation('room',()=>attach(run.room)),false,'primary'));const live=el('p');live.id='room-live';result.append(live);}
@@ -248,7 +248,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
    quota.append(wrap);
   }
   list.append(quota);
-  const form=el('form','','room-form');form.innerHTML=`<h3>開個街坊房</h3><label>題目專場<select name="topic"></select></label><label>滿人自動開賽人數<select name="targetPlayers"></select></label><label>每人參加費（全數入獎金池）<input name="entryFee" type="number" inputmode="numeric" min="1000" max="${ROOM_ENTRY_MAX}" step="1" placeholder="請輸入整數金額" required></label><div class="room-cost-preview"></div><p class="quiet">開房費 ${money(ROOM_FEE_V3)} 由選定人數均分，無須預收退差額；集齊人數系統即自動開賽，24小時內各自作答。開賽前取消全數退還。</p><button class="primary" type="submit">${atLimit?`已達上限（${MAX_HOSTED_ROOMS}／${MAX_HOSTED_ROOMS} 間）`:'確認開房'}</button>`;
+  const form=el('form','','room-form');form.innerHTML=`<h3>開個街坊房</h3><label>題目專場<select name="topic"></select></label><label>滿人自動開賽人數<select name="targetPlayers"></select></label><label>每人參加費（全數入獎金池）<input name="entryFee" type="number" inputmode="numeric" min="1000" max="${ROOM_ENTRY_MAX}" step="1" placeholder="請輸入整數金額" required></label><div class="room-cost-preview"></div><p class="quiet">開房費 ${money(ROOM_FEE_V3)} 由選定人數均分，無須預收退差額；集齊人數系統即自動開賽，12小時內各自作答。開賽前取消全數退還。</p><button class="primary" type="submit">${atLimit?`已達上限（${MAX_HOSTED_ROOMS}／${MAX_HOSTED_ROOMS} 間）`:'確認開房'}</button>`;
   const topics=form.querySelector('select[name=topic]');topics.replaceChildren(...TOPICS.filter(topic=>topic.id!=='photos').map(topic=>{const option=el('option',topic.name);option.value=topic.id;return option;}));
   const targets=form.querySelector('select[name=targetPlayers]');targets.replaceChildren(...ROOM_TARGET_OPTIONS.map(n=>{const option=el('option',`${n} 人（每人開房費 ${money(roomFeeShare(n,ROOM_FEE_V3))}）`);option.value=String(n);return option;}));
   const input=form.querySelector('input'),preview=form.querySelector('.room-cost-preview'),submitBtn=form.querySelector('button[type=submit]');
@@ -309,7 +309,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   const summary=el('div','','room-summary');summary.append(el('p',TOPICS.find(t=>t.id===room.topic)?.name??'香港綜合'),el('b','每人 '+money(room.entryFee)),el('strong','獎金池 '+money(room.pool)));list.append(summary);
   const roster=el('div','','room-roster');for(let i=0;i<target;i++){const p=room.players[i],seat=el('div','','room-seat');const won=room.status==='finished'&&p===room.winner;seat.classList.toggle('is-winner',won);const art=el('span','','seat-avatar');art.dataset.icon=won?'trophy':p?'bao':'lantern';seat.append(art,el(won?'mark':'b',p?room.names[p]:'等街坊加入',won?'winner-name':''),el('small',p?(room.status==='lobby'?'已報名':room.scores[p]?.finished?room.scores[p].correct+'／10・已交卷':room.mode==='async'?'尚未交卷':'作答中'):'空位'));roster.append(seat);}list.append(roster);
   if(room.status==='lobby'){
-   list.append(el('p',v3?`集齊 ${target} 人自動開賽 · 24小時內各自作答 · 每題30秒`:'2人起鎖定名單 · 最多4人 · 24小時內各自作答 · 每題30秒','room-help'));
+   list.append(el('p',v3?`集齊 ${target} 人自動開賽 · 12小時內各自作答 · 每題30秒`:'2人起鎖定名單 · 最多4人 · 12小時內各自作答 · 每題30秒','room-help'));
    if(!member){
     const joinedRooms=activeJoinedRooms(myRoomList,uid,now()),atJoinLimit=joinedRooms.length>=MAX_JOINED_ROOMS;
     if(atJoinLimit){
@@ -331,7 +331,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
      list.append(button(otherActive?'先完成目前進行中的挑戰':room.mode==='async'?'開始／繼續我的挑戰':'繼續對戰',()=>startRoomSession(true),!!pending||otherActive||room.mode==='async'&&now()>=roomDeadline(room),'primary'));
     }
     const ready=roomCanFinish(room,cloud.sessionSafeNow?.()??now()),finish=button(ready?'立即核對全場結果':'等街坊交卷',()=>operation('finalise',async current=>{const next=await cloud.finaliseRoom(room.id);if(current()){room=next;refreshMyRooms();}}),!!pending||!ready,'primary');finish.id='room-finish';list.append(finish);
-   }const count=el('p');count.id='room-live';list.append(count,el('small',room.mode==='async'?'全員交卷或24小時期限到後可結算；逾期只比較期限內已交卷的成績。':'全部交卷即能結算；有人斷線，最遲開局355秒後結算。'));
+   }const count=el('p');count.id='room-live';list.append(count,el('small',room.mode==='async'?'全員交卷或12小時期限到後可結算；逾期只比較期限內已交卷的成績。':'全部交卷即能結算；有人斷線，最遲開局355秒後結算。'));
    if(room.mode==='async')list.append(el('p','截止：'+new Intl.DateTimeFormat('zh-HK',{timeZone:'Asia/Hong_Kong',dateStyle:'medium',timeStyle:'short'}).format(roomDeadline(room))+'（香港時間）'));
   }else{
    const heading=el('h3',room.status==='cancelled'?'房間已取消':'勝出街坊：');if(room.status==='finished')heading.append(el('mark',room.names[room.winner]??'—','winner-name'));list.append(heading);

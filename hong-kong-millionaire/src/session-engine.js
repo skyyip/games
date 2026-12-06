@@ -3,7 +3,7 @@ import {chooseVisualMode,visualSpec} from './question-view.js';
 import {DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION} from './daily-feature-questions.js';
 import {QUESTIONS} from './questions.js';
 import {questionId,questionById,QUESTION_PLANS,QUESTION_PROGRESSION,BANK_VERSION,hkDay,dayEnd,hash,PRIZES,QUESTION_MS} from './game.js';
-export const ROOM_ASYNC_WINDOW=24*60*60*1000;
+export const ROOM_ASYNC_WINDOW=12*60*60*1000;
 export const asyncRoom=run=>run?.roomMode==='async';
 export const ROOM_QUESTIONS=10,ROOM_REVEAL_MS=2500,ROOM_INTERVAL=QUESTION_MS+ROOM_REVEAL_MS,ROOM_ALL_PHOTO_SLOTS=Object.freeze([3,7]);
 export const TOPICS=Object.freeze([{id:'all',name:'香港綜合'},{id:'sport',name:'體育專場'},{id:'places',name:'地理與景點'},{id:'transport',name:'交通與城市規矩'},{id:'food',name:'飲食與茶記'},{id:'cantonese',name:'粵語與雙線索推理'},{id:'culture',name:'文化歷史與傳統'},{id:'nature',name:'自然郊野與天氣'},{id:'photos',name:'看圖找碴與細節辨識'}]);
@@ -14,7 +14,7 @@ export const ROOM_POOLS=Object.freeze(Object.fromEntries(TOPICS.map(t=>{const id
 export const ROOM_PROGRESSION=Object.fromEntries(TOPICS.map(topic=>[topic.id,questionProgression(topicQuestions(topic.id),[3,4,3])]));
 export function sessionQid(run,index=run.index){
  if(run.questionOrderEdition>=2){
-  const photoSlot=run.kind==='room'&&run.topic==='all'&&run.questionOrderEdition>=3&&ROOM_ALL_PHOTO_SLOTS.includes(index);
+  const photoSlot=run.kind==='room'&&run.questionOrderEdition>=3&&ROOM_ALL_PHOTO_SLOTS.includes(index);
   const plan=run.kind==='room'?ROOM_PROGRESSION[photoSlot?'photos':run.topic]:QUESTION_PROGRESSION;
   return progressionId(plan,run.kind==='retry'?run.day:run.seed,index,run.kind==='retry'?run.seed:-1);
  }

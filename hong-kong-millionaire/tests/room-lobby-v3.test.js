@@ -16,7 +16,7 @@ import {createRoom, joinRoom, openRooms} from '../src/features-cloud.js';
 
 function fakeRoomCloud(initialBalances = {host: 2000000, p2: 2000000, p3: 2000000}) {
   const docs = new Map();
-  let now = Date.UTC(2026, 11, 6, 4, 0, 0);
+  let now = Date.now();
   for (const [uid, total] of Object.entries(initialBalances)) {
     docs.set(`hkm_players/${uid}`, {uid, displayName: `街坊_${uid}`, total, dailyRewardTotal: 0});
     docs.set(`hkm_wallets/${uid}`, {uid, spent: 0, bonus: 0, supportGift: 0, revision: 0, owned: [], cards: {}, activeSession: '', activeKind: '', activeRoom: ''});
@@ -250,26 +250,35 @@ test('MAX_JOINED_ROOMS is 1: player can host 1 room and join 1 other room concur
   assert.ok(cloudJs.includes('join-limit-reached'), 'cloud.js must provide friendly error text for join-limit-reached');
 });
 
-test('香港綜合 questionOrderEdition 3 injects 2 distinct photo/spot-the-difference questions at Q4 and Q8 while keeping edition 2 unchanged', async () => {
-  const {ROOM_ALL_PHOTO_SLOTS, sessionQid, sessionQuestion} = await import('../src/session-engine.js');
+test('all room topics under questionOrderEdition 3 inject 2 distinct photo/spot-the-difference questions at Q4 and Q8 while keeping edition 2 unchanged', async () => {
+  const {ROOM_ALL_PHOTO_SLOTS, TOPICS, sessionQid, sessionQuestion} = await import('../src/session-engine.js');
   assert.deepEqual(ROOM_ALL_PHOTO_SLOTS, [3, 7]);
-  for (const seed of [1, 42, 99999]) {
-    const v3Run = {kind: 'room', topic: 'all', seed, questionOrderEdition: 3};
-    const v2Run = {kind: 'room', topic: 'all', seed, questionOrderEdition: 2};
-    const q3 = sessionQuestion({...v3Run, index: 3});
-    const q7 = sessionQuestion({...v3Run, index: 7});
-    assert.ok(Array.isArray(q3?.choiceImages) && q3.choiceImages.length === 4, 'Q4 must be a 4-image photo/spot-the-difference question');
-    assert.ok(Array.isArray(q7?.choiceImages) && q7.choiceImages.length === 4, 'Q8 must be a 4-image photo/spot-the-difference question');
-    assert.notEqual(q3.id, q7.id, 'Q4 and Q8 photo questions must be distinct');
-    for (const idx of [0, 1, 2, 4, 5, 6, 8, 9]) {
-      assert.equal(sessionQid(v3Run, idx), sessionQid(v2Run, idx), `non-photo slot ${idx} stays regular`);
-      assert.ok(!sessionQuestion({...v3Run, index: idx})?.choiceImages, `slot ${idx} is regular`);
+  const regularTopics = TOPICS.filter(t => t.id !== 'photos').map(t => t.id);
+  assert.equal(regularTopics.length, 8, 'all 8 non-photos room topics must be covered');
+  for (const topic of regularTopics) {
+    for (const seed of [1, 42, 99999]) {
+      const v3Run = {kind: 'room', topic, seed, questionOrderEdition: 3};
+      const v2Run = {kind: 'room', topic, seed, questionOrderEdition: 2};
+      const q3 = sessionQuestion({...v3Run, index: 3});
+      const q7 = sessionQuestion({...v3Run, index: 7});
+      assert.ok(Array.isArray(q3?.choiceImages) && q3.choiceImages.length === 4, `${topic} Q4 must be a 4-image photo/spot-the-difference question`);
+      assert.ok(Array.isArray(q7?.choiceImages) && q7.choiceImages.length === 4, `${topic} Q8 must be a 4-image photo/spot-the-difference question`);
+      assert.notEqual(q3.id, q7.id, `${topic} Q4 and Q8 photo questions must be distinct`);
+      for (const idx of [0, 1, 2, 4, 5, 6, 8, 9]) {
+        assert.equal(sessionQid(v3Run, idx), sessionQid(v2Run, idx), `${topic} non-photo slot ${idx} stays regular`);
+        assert.ok(!sessionQuestion({...v3Run, index: idx})?.choiceImages, `${topic} slot ${idx} is regular`);
+      }
+      assert.ok(!sessionQuestion({...v2Run, index: 3})?.choiceImages, `${topic} legacy edition 2 Q4 unchanged`);
     }
-    assert.ok(!sessionQuestion({...v2Run, index: 3})?.choiceImages, 'legacy edition 2 Q4 unchanged');
+  }
+  // Pure photos topic remains 10/10 photo questions under edition 3
+  for (let idx = 0; idx < 10; idx++) {
+    const q = sessionQuestion({kind: 'room', topic: 'photos', seed: 42, questionOrderEdition: 3, index: idx});
+    assert.ok(Array.isArray(q?.choiceImages) && q.choiceImages.length === 4, `photos slot ${idx} stays photo question`);
   }
   const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
   assert.ok(rules.includes('[1,2,3]'), 'rules must allow questionOrderEdition 3');
-  assert.ok(rules.includes('[3,7]'), 'rules must route Q4/Q8 of 香港綜合 to photos pool');
+  assert.ok(rules.includes("r.kind=='room'?(r.get('questionOrderEdition',1)>=3&&r.index in [3,7]?additionalRoomQuestion(r,'photos'):"), 'rules must route Q4/Q8 of ALL room topics to photos pool');
 });
 
 test('arcade landing shows direct active room CTAs, roomView hides start when finished, and open() awaits refreshMyRooms', () => {

@@ -691,7 +691,7 @@ allow get:if owner(uid);allow create:if owner(uid)&&mkReceiptCreate(request.reso
    let slot=(r.day*[17,17,18][tier]+(offset+r.index%5)*[7,7,7][tier]+tier*11)%refs.size();return bankQuestion(int(refs[slot]));
   }
   function rsQuestion(r){
-   return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.topic=='all'?(r.get('questionOrderEdition',1)>=3&&r.index in [3,7]?additionalRoomQuestion(r,'photos'):orderedRoom_all(r.seed,r.index,-1)):additionalRoomQuestion(r,r.topic)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):
+   return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.get('questionOrderEdition',1)>=3&&r.index in [3,7]?additionalRoomQuestion(r,'photos'):r.topic=='all'?orderedRoom_all(r.seed,r.index,-1):additionalRoomQuestion(r,r.topic)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):
     r.kind=='room'?(r.topic=='all'?question(r.seed,r.index<3?r.index:r.index<7?r.index+2:r.index+3):rsRoomQuestion(r.seed,r.index,r.topic))
     :r.kind=='retry'?rsRetryQuestion(r):question(r.seed,r.index);
   }
@@ -704,7 +704,7 @@ allow get:if owner(uid);allow create:if owner(uid)&&mkReceiptCreate(request.reso
     &&r.answerAt==null&&r.endedAt==null&&r.outcome==''&&r.choice is int&&r.choice==-1&&r.halfFor is int&&r.halfFor==-1&&r.phoneFor is int&&r.phoneFor==-1&&r.audienceFor is int&&r.audienceFor==-1
     &&r.answers=={}&&r.seen==[]&&r.payout is int&&r.payout==0&&r.credit is int&&r.credit==0&&r.credited==false&&r.reason==''
     &&w.op=='start-session'&&w.item==id&&w.activeSession==id&&w.activeKind==r.kind&&w.activeRoom==r.room&&w.updatedAt==request.time
-    &&(roomId!=''?(r.kind=='room'&&r.room==roomId&&id==roomId&&r.count==10&&get(rrPath(roomId)).data.status=='playing'&&uid in get(rrPath(roomId)).data.players&&r.seed==get(rrPath(roomId)).data.seed&&r.topic==get(rrPath(roomId)).data.topic&&r.get('questionOrderEdition',1)==get(rrPath(roomId)).data.get('questionOrderEdition',1)&&(get(rrPath(roomId)).data.get('mode','live')=='async'?(r.roomMode=='async'&&r.questionAt==request.time&&r.deadlineAt==get(rrPath(roomId)).data.startedAt+duration.value(86400,'s')&&request.time<r.deadlineAt):(!r.keys().hasAny("roomMode,deadlineAt".split(','))&&r.questionAt==get(rrPath(roomId)).data.startedAt&&request.time<get(rrPath(roomId)).data.startedAt+duration.value(325,'s')))):
+    &&(roomId!=''?(r.kind=='room'&&r.room==roomId&&id==roomId&&r.count==10&&get(rrPath(roomId)).data.status=='playing'&&uid in get(rrPath(roomId)).data.players&&r.seed==get(rrPath(roomId)).data.seed&&r.topic==get(rrPath(roomId)).data.topic&&r.get('questionOrderEdition',1)==get(rrPath(roomId)).data.get('questionOrderEdition',1)&&(get(rrPath(roomId)).data.get('mode','live')=='async'?(r.roomMode=='async'&&r.questionAt==request.time&&r.deadlineAt==get(rrPath(roomId)).data.startedAt+duration.value(43200,'s')&&request.time<r.deadlineAt):(!r.keys().hasAny("roomMode,deadlineAt".split(','))&&r.questionAt==get(rrPath(roomId)).data.startedAt&&request.time<get(rrPath(roomId)).data.startedAt+duration.value(325,'s')))):
      (!r.keys().hasAny("roomMode,deadlineAt".split(','))&&r.room==''&&r.topic=='all'&&r.count==15&&r.questionAt==request.time&&((r.kind=='weekend'&&id.matches('^weekend_[a-f0-9-]{36}$')&&rwIsWeekend()&&get(rwPath(uid)).data.pass==rwWeekend()&&get(rwPath(uid)).data.get('passUses',0)<5)||(r.kind=='retry'&&id.matches('^retry_[a-f0-9-]{36}$')&&get(rwPath(uid)).data.get('retryBoughtDay',-1)==today()&&get(rwPath(uid)).data.get('retryUsedDay',-1)!=today()))));
   }
   function rsLife(r,o){
@@ -789,7 +789,7 @@ allow get:if owner(uid);allow create:if owner(uid)&&mkReceiptCreate(request.reso
    }
    function rrReport(v,o,id){
     let uid=request.auth.uid;let r=getAfter(rrSession(id,uid)).data;let item=v.scores[uid];
-    return o.status=='playing'&&(o.get('mode','live')!='async'||request.time<o.startedAt+duration.value(86400,'s'))&&uid in o.players&&o.scores[uid].finished==false&&v.diff(o).affectedKeys().hasOnly("scores,updatedAt".split(','))&&v.scores.diff(o.scores).affectedKeys().hasOnly([uid])
+    return o.status=='playing'&&(o.get('mode','live')!='async'||request.time<o.startedAt+duration.value(43200,'s'))&&uid in o.players&&o.scores[uid].finished==false&&v.diff(o).affectedKeys().hasOnly("scores,updatedAt".split(','))&&v.scores.diff(o.scores).affectedKeys().hasOnly([uid])
      &&get(rrSession(id,uid)).data.phase!='finished'&&r.phase=='finished'&&r.endedAt==request.time&&item.keys().hasOnly("correct,timeMs,finished,finishedAt".split(','))&&item.finished==true&&item.correct==r.correct&&item.timeMs==r.timeMs&&item.finishedAt==request.time;
    }
    function rrUpdate(v,o,id){
@@ -799,7 +799,7 @@ allow get:if owner(uid);allow create:if owner(uid)&&mkReceiptCreate(request.reso
      changed.hasOnly("status,startedAt,feeShare,updatedAt".split(','))&&v.status=='playing'?(o.status=='lobby'&&o.get('feeVersion',1)!=3&&uid==o.hostUid&&o.players.size()>=2&&request.time<o.createdAt+duration.value(1,'h')&&v.startedAt==request.time&&v.feeShare==int(rrFeeTotal(o) / o.players.size())):
      changed.hasOnly("status,updatedAt".split(','))&&v.status=='cancelled'&&o.status=='lobby'?(uid==o.hostUid):
      changed.hasOnly("scores,updatedAt".split(','))?rrReport(v,o,id):
-     o.status=='playing'&&changed.hasOnly("status,winner,winnerOrder,updatedAt".split(','))?(uid in o.players&&(rrAll(o)||request.time>=o.startedAt+duration.value(o.get('mode','live')=='async'?86400:355,'s'))&&(v.status=='finished'?rrWinner(v,o):(v.status=='cancelled'&&v.winner==''&&v.winnerOrder==-1&&rrNone(o)))):
+     o.status=='playing'&&changed.hasOnly("status,winner,winnerOrder,updatedAt".split(','))?(uid in o.players&&(rrAll(o)||request.time>=o.startedAt+duration.value(o.get('mode','live')=='async'?43200:355,'s'))&&(v.status=='finished'?rrWinner(v,o):(v.status=='cancelled'&&v.winner==''&&v.winnerOrder==-1&&rrNone(o)))):
      rrPayment(v,o,id));
    }
    function rrWinner(v,o){
