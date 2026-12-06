@@ -38,13 +38,13 @@ export const CHECKPOINT_FRAMES=Object.freeze([
 export const CHECKPOINT_CARD=card('card-fire-dragon','dragon','香港非物質文化遺產・大坑舞火龍','checkpoint-fire-dragon.webp','大坑舞火龍與中秋節慶相連，社區成員以協作延續這項傳統。',ICH,'舞火龍插中 11 支或以上香枝');
 export const CHECKPOINT_CARDS=Object.freeze([
  CHECKPOINT_CARD,
- card('card-street-sign','street','街角藍白路牌','checkpoint-street-sign.svg','藍底白字嘅街牌指住香港大街小巷，中英對照，一眼認得出係邊區。',TOURISM,'街牌搜查 8 秒內揀齊 4 張真貨'),
- card('card-tram-switch','tram','叮叮雙軌轉轍','checkpoint-tram-switch.svg','電車路軌交匯處要靠轉轍，叮叮先知行邊條線；一撥一轉，港島街道照樣準時。','https://www.hktramways.com/tc/','撥道岔三班電車全中'),
- card('card-curry-fishball','fish','街頭咖喱魚蛋檔','checkpoint-curry-fishball.svg','一鑊咖喱汁滾住魚蛋，竹籤一篤，街頭小食模式即刻啟動。',TOURISM,'篤魚蛋篤中 10 粒或以上'),
- card('card-dimsum-cage','dimsum','茶樓竹籠點心山','checkpoint-dimsum-cage.svg','蒸籠一層疊一層，推車姐姐一聲「蝦餃燒賣」，茶樓即刻熱鬧起嚟。',TOURISM,'疊籠仔疊到 6 層或以上'),
- card('card-siu-mei','chop','燒味明檔斬料','checkpoint-siu-mei.svg','燒味師傅一刀落去，叉燒燒肉件件均勻；斬料加餸，一家人晚飯就有着落。',TOURISM,'斬料 7 刀斬中 6 刀或以上'),
- card('card-lion-dance','lion','醒獅梅花樁採青','checkpoint-lion-dance.svg','醒獅踏住高低梅花樁，一躍採青，鑼鼓一響，好意頭即刻到。',ICH,'梅花樁四樁完美跳過並採青'),
- card('card-star-ferry','ferry','天星維港泊岸','checkpoint-star-ferry.svg','水手一拋船纜套中繫船柱，天星小輪穩穩泊岸，維港渡海又一程。','https://www.starferry.com.hk/tc','第一拋就套中繫船柱')
+ card('card-street-sign','street','街角藍白路牌','checkpoint-street-sign.jpg','藍底白字嘅街牌指住香港大街小巷，中英對照，一眼認得出係邊區。',TOURISM,'街牌搜查 8 秒內揀齊 4 張真貨'),
+ card('card-tram-switch','tram','叮叮雙軌轉轍','checkpoint-tram-switch.jpg','電車路軌交匯處要靠轉轍，叮叮先知行邊條線；一撥一轉，港島街道照樣準時。','https://www.hktramways.com/tc/','撥道岔三班電車全中'),
+ card('card-curry-fishball','fish','街頭咖喱魚蛋檔','checkpoint-curry-fishball.jpg','一鑊咖喱汁滾住魚蛋，竹籤一篤，街頭小食模式即刻啟動。',TOURISM,'篤魚蛋篤中 10 粒或以上'),
+ card('card-dimsum-cage','dimsum','茶樓竹籠點心山','checkpoint-dimsum-cage.jpg','蒸籠一層疊一層，推車姐姐一聲「蝦餃燒賣」，茶樓即刻熱鬧起嚟。',TOURISM,'疊籠仔疊到 6 層或以上'),
+ card('card-siu-mei','chop','燒味明檔斬料','checkpoint-siu-mei.jpg','燒味師傅一刀落去，叉燒燒肉件件均勻；斬料加餸，一家人晚飯就有着落。',TOURISM,'斬料 7 刀斬中 6 刀或以上'),
+ card('card-lion-dance','lion','醒獅梅花樁採青','checkpoint-lion-dance.jpg','醒獅踏住高低梅花樁，一躍採青，鑼鼓一響，好意頭即刻到。',ICH,'梅花樁四樁完美跳過並採青'),
+ card('card-star-ferry','ferry','天星維港泊岸','checkpoint-star-ferry.jpg','水手一拋船纜套中繫船柱，天星小輪穩穩泊岸，維港渡海又一程。','https://www.starferry.com.hk/tc','第一拋就套中繫船柱')
 ]);
 export const checkpointCard=run=>(run?.dragonScore??0)>=12;
 export const checkpointRemoval=run=>run?.streetSelection===STREET_WIN||(run?.streetScore??0)>=1||(run?.dimsumScore??0)>=(edition(run)>=4?5:6);

@@ -27,8 +27,8 @@ export function additionalRoomRules(){
    let pair=(ref>=${regularIds.length}?${JSON.stringify(extra.join(','))}.split(',')[ref-${regularIds.length}]:progressionRows(group)[ref-${JSON.stringify(groupOffsets)}[group]]).split(':');
    return [pair[0],int(pair[1])];
   }
-  function additionalRoomQuestion(r){
-   let plan=${JSON.stringify(plans)}[r.topic].split(';');
+  function additionalRoomQuestion(r,topic){
+   let plan=${JSON.stringify(plans)}[topic].split(';');
    let group=int(plan[0].split(',')[r.index]);
    let rows=${JSON.stringify(pools.join('|'))}.split('[|]')[int(plan[4].split(',')[group])].split(',');
    let slot=(r.seed*int(plan[2].split(',')[group])+(r.index-int(plan[1].split(',')[group]))*int(plan[3].split(',')[group])+group*11)%rows.size();

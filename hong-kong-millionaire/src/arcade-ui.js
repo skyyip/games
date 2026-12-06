@@ -7,7 +7,7 @@ import {optionOrder} from './choice-order.js';
 import {ART} from './art.js';
 import {titleFor,PRIZES,MODE_NAMES,questionById,QUESTION_MS,hkDay,isLastTenSeconds} from './game.js';
 import {isWeekend,weekendKey,WEEKEND_LIMIT,WEEKEND_PASS_PRICE,RETRY_PRICE,retryPrice,retryDiscount,weekendDiscount,weekendPassPrice} from './economy.js';
-import {TOPICS,asyncRoom,roomDeadline,sessionQuestion,sessionRemaining,sessionRemoved,sessionVotes,sessionPresentation,sessionReviewReady,sessionTerminal,ROOM_INTERVAL,ROOM_DURATION,ROOM_FEE_RESERVE,ROOM_FEE_V3,ROOM_ENTRY_MAX,ROOM_TARGET_OPTIONS,MAX_HOSTED_ROOMS,activeHostedRooms,roomTargetPlayers,roomFeeShare,roomCode,roomFeeReserve,roomPlayerFee,roomCanFinish} from './session-engine.js';
+import {TOPICS,asyncRoom,roomDeadline,sessionQuestion,sessionRemaining,sessionRemoved,sessionVotes,sessionPresentation,sessionReviewReady,sessionTerminal,ROOM_INTERVAL,ROOM_DURATION,ROOM_FEE_RESERVE,ROOM_FEE_V3,ROOM_ENTRY_MAX,ROOM_TARGET_OPTIONS,MAX_HOSTED_ROOMS,MAX_JOINED_ROOMS,activeHostedRooms,activeJoinedRooms,roomTargetPlayers,roomFeeShare,roomCode,roomFeeReserve,roomPlayerFee,roomCanFinish} from './session-engine.js';
 import {celebrateMillion} from './celebrations.js';
 import {playExit} from './reward-effects.js';
 const money=n=>'$'+Number(n).toLocaleString('en-HK'),el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
@@ -41,7 +41,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
  function failed(error){if(timingWait(error)){retryAt=performance.now()+400;return;}failureCount++;const code=String(error?.code??error?.message??'').replace(/^firestore\//,'');autoPaused=['permission-denied','unauthenticated','not-configured'].includes(code)||failureCount>=3;retryAt=performance.now()+Math.min(8000,1000*2**(failureCount-1));}
  const descriptor=r=>({id:r.id,kind:r.kind,room:r.room});
  function setIdentity(next){if(uid===next)return;resetFailures();transitionRetry.reset();rebated.clear();uid=next;epoch++;loadId++;stopRoom?.();stopRun?.();stopRoom=stopRun=null;run=room=state=pending=null;myRoomList=[];openRoomList=null;ticketIntent=null;starting=auto=false;view='home';dialog.close();hint.close();confirm.close();}
- function refreshMyRooms(){if(!uid||typeof cloud.myRooms!=='function')return Promise.resolve();const actor=uid,version=epoch;return cloud.myRooms().then(rows=>{if(uid===actor&&epoch===version){myRoomList=rows;if(view==='home'||view==='create')render();}}).catch(()=>{});}
+ function refreshMyRooms(){if(!uid||typeof cloud.myRooms!=='function')return Promise.resolve();const actor=uid,version=epoch;return cloud.myRooms().then(rows=>{if(uid===actor&&epoch===version){myRoomList=rows;if(view==='home'||view==='create'||view==='join'||view==='room')render();}}).catch(()=>{});}
  async function bounded(promise){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('request-timeout'),{code:'unavailable'})),10000);})]);}finally{clearTimeout(timer);}}
  async function wallet(){const actor=uid,version=epoch,next=await cloud.wallet();if(uid===actor&&epoch===version){if(!state||next.wallet.revision>=state.wallet.revision){state=next;onChange(next);if(view==='home')render();}}return next;}
  async function operation(key,fn,label='正在連接…'){
@@ -100,8 +100,9 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
  }
  const photoLoads=new Map();
  async function preloadRoomPhotos(value){
-  if(value.kind!=='room'||value.topic!=='photos')return;
-  await Promise.all(sessionQuestion(value).choiceImages.map(url=>{
+  if(value.kind!=='room')return;
+  const images=sessionQuestion(value)?.choiceImages;if(!images)return;
+  await Promise.all(images.map(url=>{
    if(!photoLoads.has(url))photoLoads.set(url,new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=()=>{photoLoads.delete(url);reject(Error('image-unavailable'));};image.src=url;}));
    return photoLoads.get(url);
   }));
@@ -162,12 +163,65 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   else{const reveal=el('section','','arcade-reveal'),done=sessionTerminal(run,now());reveal.append(el('h3',run.outcome==='correct'?'答啱！':'本題'+({wrong:'答錯',timeout:'時間到',walk:'已放棄'}[run.outcome]??'已結束')));if(run.kind!=='room')reveal.append(el('p',q.explanation),button(done?'查看本局結果':'下一題',()=>move({type:done?'finish':'next'}),false,'primary'+(done?'':' arcade-next-question')));else reveal.append(el('p','答案：'+q.options[q.answer]),button('查看解說',()=>{hint.querySelector('h2').textContent='香港小知識';hint.querySelector('#arcade-hint-body').replaceChildren(el('p',q.explanation));openModal(hint);}));list.append(reveal);}
   clock(false);
  }
+ async function startRoomFromHome(roomId){
+  if(!canStart()){status('先完成目前的每日熱座，再加入額外挑戰。');return;}
+  const ok=await operation('find',()=>attach(roomId));
+  if(ok&&room?.id===roomId&&room.status==='playing'&&!room.scores[uid]?.finished)await startRoomSession(true);
+ }
+ function homeActiveSection(list,w,hosted,joined){
+  const activeRooms=[...hosted,...joined];
+  const unclaimed=(myRoomList??[]).filter(r=>r.players?.includes(uid)&&(r.status==='finished'&&r.winner===uid&&!r.paidTo||r.status==='cancelled'&&!r.refunds?.[uid]));
+  const activeRoomHandled=w?.activeKind==='room'&&activeRooms.some(r=>r.id===w.activeRoom&&r.status==='playing'&&!r.scores?.[uid]?.finished);
+  if(w?.activeSession&&!activeRoomHandled)list.append(button('繼續未完成挑戰',resumeChallenge,!canStart(),'primary arcade-resume-button'));
+  if(!activeRooms.length&&!unclaimed.length)return;
+  const panel=el('section','','arcade-active-panel');
+  panel.append(el('h3','我的進行中挑戰'));
+  for(const r of activeRooms){
+   const target=roomTargetPlayers(r),topicName=TOPICS.find(t=>t.id===r.topic)?.name??'香港綜合',isHost=r.hostUid===uid;
+   const card=el('article','','arcade-active-card');
+   const top=el('div','','open-room-top');
+   const stateText=r.status==='lobby'?`等候中 ${r.players.length}／${target} 人`:r.scores?.[uid]?.finished?'已交卷':'對戰中';
+   top.append(el('strong',topicName),el('span',(isHost?'我開的房':'已參加')+' · '+stateText,'open-room-seats'));
+   const meta=el('div','','open-room-meta');meta.append(el('span',`代號 ${r.id}`),el('span',`獎金池 ${money(r.pool)}`));
+   const actions=el('div','','arcade-active-actions');
+   if(r.status==='playing'&&!r.scores?.[uid]?.finished){
+    const isCurrentActive=w?.activeKind==='room'&&w.activeRoom===r.id;
+    const otherActive=!!w?.activeSession&&!isCurrentActive;
+    const expired=r.mode==='async'&&now()>=roomDeadline(r);
+    if(isCurrentActive){
+     actions.append(button('繼續未完成挑戰',resumeChallenge,!canStart()||!!pending,'primary arcade-resume-button'));
+    }else if(otherActive){
+     actions.append(button('先完成目前進行中的挑戰',()=>{},true,'primary'),button('查看房間',()=>operation('find',()=>attach(r.id)),!!pending,'outline'));
+    }else{
+     actions.append(button(expired?'已逾截止 · 查看房間':'開始我的挑戰',()=>expired?operation('find',()=>attach(r.id)):startRoomFromHome(r.id),!canStart()&&!expired||!!pending,'primary arcade-resume-button'));
+    }
+   }else if(r.status==='playing'&&r.scores?.[uid]?.finished){
+    const doneCount=r.players.filter(p=>r.scores?.[p]?.finished).length,ready=roomCanFinish(r,cloud.sessionSafeNow?.()??now());
+    actions.append(button(ready?'立即核對全場結果':`查看房間進度（${doneCount}／${r.players.length} 人已交卷）`,()=>operation('find',()=>attach(r.id)),!!pending,ready?'primary':'outline'));
+   }else{
+    actions.append(button(`查看／管理房間（尚欠 ${Math.max(0,target-r.players.length)} 人）`,()=>operation('find',()=>attach(r.id)),!!pending,'outline'));
+   }
+   card.append(top,meta,actions);panel.append(card);
+  }
+  for(const r of unclaimed){
+   const topicName=TOPICS.find(t=>t.id===r.topic)?.name??'香港綜合',isWin=r.status==='finished'&&r.winner===uid&&!r.paidTo;
+   const card=el('article','','arcade-active-card is-claim');
+   const top=el('div','','open-room-top');top.append(el('strong',topicName),el('span',isWin?'待領獎金':'待領退款','open-room-seats is-claim'));
+   const meta=el('div','','open-room-meta');meta.append(el('span',`代號 ${r.id}`),el('span',isWin?`全池 ${money(r.pool)}`:'房間已取消'));
+   const actions=el('div','','arcade-active-actions');
+   actions.append(button(isWin?`領取全池 ${money(r.pool)}`:'進入領回退款',()=>operation('find',()=>attach(r.id)),!!pending,'primary arcade-resume-button'));
+   card.append(top,meta,actions);panel.append(card);
+  }
+  list.append(panel);
+ }
  function home(list){
   renderedDay=hkDay();const w=state?.wallet,blocked=!!pending||!state||!!purchasePending(),balance=el('div','','wallet-summary arcade-balance');balance.append(el('span','可用獎金'),el('strong',state?money(state.balance):'—'));list.append(balance);
-  if(w?.activeSession)list.append(button('繼續未完成挑戰',recover,!canStart(),'primary arcade-resume-button'));
-  const hosted=activeHostedRooms(myRoomList,uid,now()),atLimit=hosted.length>=MAX_HOSTED_ROOMS;
-  const createCopy=atLimit?`已開 ${hosted.length}／${MAX_HOSTED_ROOMS} 間 · 點此查看／管理`:`同時最多開 ${MAX_HOSTED_ROOMS} 間 · 滿員自動開賽`;
-  const grid=el('div','','arcade-entry-grid');for(const [to,title,copy,icon]of [['create','我來開房',createCopy,'tram'],['join','加入街坊房','瀏覽開放房間或輸入代號加入。','lantern']]){const card=button('',()=>{view=to;if(to==='join'){openRoomList=null;render();loadOpenRooms();}else{render();if(to==='create')refreshMyRooms();}},false,'arcade-entry');const picture=el('span','','arcade-entry-art');picture.dataset.icon=icon;card.append(picture,el('strong',title),el('small',copy));grid.append(card);}list.append(grid);
+  const hosted=activeHostedRooms(myRoomList,uid,now()),atHostLimit=hosted.length>=MAX_HOSTED_ROOMS;
+  const joined=activeJoinedRooms(myRoomList,uid,now()),atJoinLimit=joined.length>=MAX_JOINED_ROOMS;
+  homeActiveSection(list,w,hosted,joined);
+  const createCopy=atHostLimit?`已開 ${hosted.length}／${MAX_HOSTED_ROOMS} 間 · 點此查看／管理`:`同時最多開 ${MAX_HOSTED_ROOMS} 間 · 滿員自動開賽`;
+  const joinCopy=atJoinLimit?`已參加 ${joined.length}／${MAX_JOINED_ROOMS} 間 · 點此查看該房`:`同時最多參加 ${MAX_JOINED_ROOMS} 間 · 瀏覽房間或輸入代號`;
+  const grid=el('div','','arcade-entry-grid');for(const [to,title,copy,icon]of [['create','我來開房',createCopy,'tram'],['join','加入街坊房',joinCopy,'lantern']]){const card=button('',()=>{view=to;if(to==='join'){openRoomList=null;render();loadOpenRooms();refreshMyRooms();}else{render();if(to==='create')refreshMyRooms();}},false,'arcade-entry');const picture=el('span','','arcade-entry-art');picture.dataset.icon=icon;card.append(picture,el('strong',title),el('small',copy));grid.append(card);}list.append(grid);
   const today=hkDay(),cost=retryPrice(today),retry=el('section','','weekend-compact retry-compact'),ready=w?.retryBoughtDay===today&&w?.retryUsedDay!==today,bought=w?.retryBoughtDay===today,price=el('div','','ticket-price');
   price.append(el('del',money(RETRY_PRICE),'original-price'),el('span','今日'+retryDiscount(today)+'折','daily-discount'),el('strong',money(cost),'reward-price'));
   retry.append(el('h3','再挑戰一次'),el('p','全新隨機15題，最高1,000,000。每天最多購買及使用一次，不計入每日榜。'),price,el('b',ready?'今天尚有1次機會':bought?'今天機會已使用':'今日限用一次'),button(ready?'開始再挑戰':bought?'明天再嚟':'購買今天再挑戰券',()=>ready?startWeekend('retry'):requestTicket({type:'retry-ticket',day:today,price:cost},'購買今天再挑戰券？',cost),blocked||bought&&!ready||!bought&&state?.balance<cost,'primary'+(bought&&!ready?' ticket-closed-label':!bought?' ticket-buy-button':'')));
@@ -214,8 +268,24 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   await operation('open-rooms',async current=>{const rows=await cloud.openRooms();if(current()){openRoomList=rows;if(view==='join')render();}},'正在搜尋開放房間…');
  }
  function join(list){
+  const joinedRooms=activeJoinedRooms(myRoomList,uid,now()),atJoinLimit=joinedRooms.length>=MAX_JOINED_ROOMS;
+  const quota=el('section','','room-quota-banner'+(atJoinLimit?' is-full':''));
+  quota.append(el('strong',atJoinLimit?`你目前已參加 ${joinedRooms.length}／${MAX_JOINED_ROOMS} 間其他街坊建立的房間（已達上限）`:`目前參賽額度：${joinedRooms.length}／${MAX_JOINED_ROOMS} 間（每人同時最多參加 ${MAX_JOINED_ROOMS} 間他人房間）`));
+  if(atJoinLimit){
+   quota.append(el('p','請先完成該場挑戰或等房間結算／取消後，才可再加入其他街坊的房間。','quiet'));
+   const wrap=el('div','','room-quota-list');
+   for(const r of joinedRooms){
+    const target=roomTargetPlayers(r),topicName=TOPICS.find(t=>t.id===r.topic)?.name??'香港綜合',stateLabel=r.status==='lobby'?'等候開賽':'進行中';
+    const card=button('',()=>operation('find',()=>attach(r.id)),!!pending,'open-room-card');
+    const top=el('div','','open-room-top');top.append(el('strong',topicName),el('span',`${stateLabel} · ${r.players.length}／${target} 人`,'open-room-seats'));
+    const meta=el('div','','open-room-meta');meta.append(el('span',`房主：${r.hostName} · 代號 ${r.id}`),el('span','點擊進入房間 →'));
+    card.append(top,meta);wrap.append(card);
+   }
+   quota.append(wrap);
+  }
+  list.append(quota);
   const panel=el('section','','open-rooms-panel'),head=el('div','','open-rooms-head');
-  head.append(el('h3','開放中的街坊房'),button('重新整理',()=>loadOpenRooms(),!!pending,'outline small'));
+  head.append(el('h3','開放中的街坊房'));
   panel.append(head);
   if(openRoomList===null)panel.append(el('p','正在載入開放中的街坊房…','quiet'));
   else if(!openRoomList.length)panel.append(el('p','目前未有開放中的街坊房，不如由你開一間等街坊加入！','quiet'),button('我去開房',()=>{view='create';render();},false,'primary'));
@@ -240,26 +310,39 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   const roster=el('div','','room-roster');for(let i=0;i<target;i++){const p=room.players[i],seat=el('div','','room-seat');const won=room.status==='finished'&&p===room.winner;seat.classList.toggle('is-winner',won);const art=el('span','','seat-avatar');art.dataset.icon=won?'trophy':p?'bao':'lantern';seat.append(art,el(won?'mark':'b',p?room.names[p]:'等街坊加入',won?'winner-name':''),el('small',p?(room.status==='lobby'?'已報名':room.scores[p]?.finished?room.scores[p].correct+'／10・已交卷':room.mode==='async'?'尚未交卷':'作答中'):'空位'));roster.append(seat);}list.append(roster);
   if(room.status==='lobby'){
    list.append(el('p',v3?`集齊 ${target} 人自動開賽 · 24小時內各自作答 · 每題30秒`:'2人起鎖定名單 · 最多4人 · 24小時內各自作答 · 每題30秒','room-help'));
-   if(!member)list.append(el('p',v3?`加入實付 ${money(room.entryFee+roomFeeReserve(room))}（參加費 ${money(room.entryFee)} ＋ 開房費 ${money(roomFeeReserve(room))}），滿 ${target} 人即自動開賽。`:'加入先預收 '+money(room.entryFee+roomFeeReserve(room))+'，開局後按人數退回差額。','quiet'),button('確認付款並加入',()=>operation('join',async current=>{const next=await cloud.joinRoom(room.id);if(current()){room=next;wallet().catch(()=>{});}}),!!pending,'primary'));
+   if(!member){
+    const joinedRooms=activeJoinedRooms(myRoomList,uid,now()),atJoinLimit=joinedRooms.length>=MAX_JOINED_ROOMS;
+    if(atJoinLimit){
+     const currentJoined=joinedRooms[0];
+     list.append(el('p',`你目前已參加了一間其他街坊的房間（代號 ${currentJoined.id}），每人同時最多參加 ${MAX_JOINED_ROOMS} 間；請先完成或等該房結算後再加入新房。`,'quiet'),button('前往我已參加的房間',()=>operation('find',()=>attach(currentJoined.id)),!!pending,'outline'),button(`已達參賽上限（${MAX_JOINED_ROOMS}／${MAX_JOINED_ROOMS} 間）`,()=>{},true,'primary'));
+    }else{
+     list.append(el('p',v3?`加入實付 ${money(room.entryFee+roomFeeReserve(room))}（參加費 ${money(room.entryFee)} ＋ 開房費 ${money(roomFeeReserve(room))}），滿 ${target} 人即自動開賽。`:'加入先預收 '+money(room.entryFee+roomFeeReserve(room))+'，開局後按人數退回差額。','quiet'),button('確認付款並加入',()=>operation('join',async current=>{const next=await cloud.joinRoom(room.id);if(current()){room=next;wallet().catch(()=>{});refreshMyRooms();}}),!!pending,'primary'));
+    }
+   }
    if(room.hostUid===uid){
-    if(v3)list.append(el('p',`等待街坊加入（尚欠 ${Math.max(0,target-room.players.length)} 人），集齊 ${target} 人系統即自動開始比賽。`,'room-fee-note'),button('取消房間並退款',()=>operation('cancel',async current=>{const next=await cloud.cancelRoom(room.id);if(current()){room=next;const credit=await cloud.claimRoom(room.id);if(current()){state=credit;onChange(credit);}}}),!!pending));
-    else list.append(button(room.players.length<2?'等多一位街坊':'鎖定名單，開放挑戰',()=>operation('room-start',async current=>{const next=await cloud.startRoom(room.id);if(current())room=next;}),!!pending||room.players.length<2,'primary'),button('取消房間並退款',()=>operation('cancel',async current=>{const next=await cloud.cancelRoom(room.id);if(current()){room=next;const credit=await cloud.claimRoom(room.id);if(current()){state=credit;onChange(credit);}}}),!!pending));
+    if(v3)list.append(el('p',`等待街坊加入（尚欠 ${Math.max(0,target-room.players.length)} 人），集齊 ${target} 人系統即自動開始比賽。`,'room-fee-note'),button('取消房間並退款',()=>operation('cancel',async current=>{const next=await cloud.cancelRoom(room.id);if(current()){room=next;const credit=await cloud.claimRoom(room.id);if(current()){state=credit;onChange(credit);}refreshMyRooms();}}),!!pending));
+    else list.append(button(room.players.length<2?'等多一位街坊':'鎖定名單，開放挑戰',()=>operation('room-start',async current=>{const next=await cloud.startRoom(room.id);if(current())room=next;}),!!pending||room.players.length<2,'primary'),button('取消房間並退款',()=>operation('cancel',async current=>{const next=await cloud.cancelRoom(room.id);if(current()){room=next;const credit=await cloud.claimRoom(room.id);if(current()){state=credit;onChange(credit);}refreshMyRooms();}}),!!pending));
    }
    if(!v3&&room.players.length>=2)list.append(el('small','你的開房費 '+money(roomPlayerFee(room,uid))+'；開始後自動退回 '+money(roomFeeReserve(room)-roomPlayerFee(room,uid))+'。','room-fee-note'));
   }else if(room.status==='playing'){
-   if(member){if(!run||run.room!==room.id||run.phase!=='finished')list.append(button(room.mode==='async'?'開始／繼續我的挑戰':'繼續對戰',()=>startRoomSession(true),!!pending||room.mode==='async'&&now()>=roomDeadline(room),'primary'));const ready=roomCanFinish(room,cloud.sessionSafeNow?.()??now()),finish=button(ready?'立即核對全場結果':'等街坊交卷',()=>operation('finalise',async current=>{const next=await cloud.finaliseRoom(room.id);if(current())room=next;}),!!pending||!ready,'primary');finish.id='room-finish';list.append(finish);}const count=el('p');count.id='room-live';list.append(count,el('small',room.mode==='async'?'全員交卷或24小時期限到後可結算；逾期只比較期限內已交卷的成績。':'全部交卷即能結算；有人斷線，最遲開局355秒後結算。'));
+   if(member){
+    const w=state?.wallet,otherActive=!!w?.activeSession&&(w.activeKind!=='room'||w.activeRoom!==room.id);
+    if(!room.scores[uid]?.finished&&(!run||run.room!==room.id||run.phase!=='finished')){
+     list.append(button(otherActive?'先完成目前進行中的挑戰':room.mode==='async'?'開始／繼續我的挑戰':'繼續對戰',()=>startRoomSession(true),!!pending||otherActive||room.mode==='async'&&now()>=roomDeadline(room),'primary'));
+    }
+    const ready=roomCanFinish(room,cloud.sessionSafeNow?.()??now()),finish=button(ready?'立即核對全場結果':'等街坊交卷',()=>operation('finalise',async current=>{const next=await cloud.finaliseRoom(room.id);if(current()){room=next;refreshMyRooms();}}),!!pending||!ready,'primary');finish.id='room-finish';list.append(finish);
+   }const count=el('p');count.id='room-live';list.append(count,el('small',room.mode==='async'?'全員交卷或24小時期限到後可結算；逾期只比較期限內已交卷的成績。':'全部交卷即能結算；有人斷線，最遲開局355秒後結算。'));
    if(room.mode==='async')list.append(el('p','截止：'+new Intl.DateTimeFormat('zh-HK',{timeZone:'Asia/Hong_Kong',dateStyle:'medium',timeStyle:'short'}).format(roomDeadline(room))+'（香港時間）'));
   }else{
    const heading=el('h3',room.status==='cancelled'?'房間已取消':'勝出街坊：');if(room.status==='finished')heading.append(el('mark',room.names[room.winner]??'—','winner-name'));list.append(heading);
    const canClaim=member&&(!room.rebates[uid]||room.status==='cancelled'&&!room.refunds[uid]||room.winner===uid&&!room.paidTo);
-   if(canClaim)list.append(button(room.winner===uid&&!room.paidTo?'領取全池 '+money(room.pool):'領回退款／開房費差額',()=>operation('claim',async current=>{const next=await cloud.claimRoom(room.id);if(current()){room=next.room;state=next;onChange(next);}}),!!pending,'primary'));else if(member)list.append(el('p','本局獎金及差額已處理。','quiet'));
+   if(canClaim)list.append(button(room.winner===uid&&!room.paidTo?'領取全池 '+money(room.pool):'領回退款／開房費差額',()=>operation('claim',async current=>{const next=await cloud.claimRoom(room.id);if(current()){room=next.room;state=next;onChange(next);refreshMyRooms();}}),!!pending,'primary'));else if(member)list.append(el('p','本局獎金及差額已處理。','quiet'));
   }
   if(member&&room.mode==='async'&&now()>=roomDeadline(room)&&state?.wallet?.activeKind==='room'&&state.wallet.activeRoom===room.id)list.append(button('結束逾期挑戰',()=>operation('expired-room',async current=>{const saved=await cloud.getSession({id:room.id,kind:'room',room:room.id});if(current()&&saved)await bindRun(saved);}),!!pending));
   if(member&&(room.scores[uid]?.finished||run?.room===room.id&&run.phase==='finished'))list.append(button('查看我的答卷',()=>operation('room-review',async current=>{const saved=await cloud.getSession({id:room.id,kind:'room',room:room.id});if(current()&&saved)await bindRun(saved,{calibrate:false});}),!!pending));
-  if(room.mode==='async')list.append(button('更新房間狀態',()=>operation('room-refresh',()=>attach(room.id)),!!pending));
   updateRoomProgress();
  }
- async function loadRooms(){await operation('rooms',async current=>{const rows=await cloud.myRooms();if(!current())return;view='history';const list=$('arcade-content');list.replaceChildren(el('h3','我的房間紀錄'));for(const r of rows)list.append(button(r.id+' · '+money(r.pool)+' · '+({lobby:'等候',playing:'對戰',finished:'已結算',cancelled:'已取消'}[r.status]),()=>operation('room',()=>attach(r.id))));if(!rows.length)list.append(el('p','開房或參加對戰後，會在這裏留下紀錄。'));});}
+ async function loadRooms(){await operation('rooms',async current=>{const rows=await cloud.myRooms();if(!current())return;myRoomList=rows;view='history';const list=$('arcade-content');list.replaceChildren(el('h3','我的房間紀錄'));const wrap=el('div','','open-room-list');for(const r of rows){const topicName=TOPICS.find(t=>t.id===r.topic)?.name??'香港綜合',role=r.hostUid===uid?'我開的房':'已參加',statusText={lobby:'等候中',playing:'對戰中',finished:'已結算',cancelled:'已取消'}[r.status]??r.status,unclaimed=r.status==='finished'&&r.winner===uid&&!r.paidTo?'待領獎金':r.status==='cancelled'&&!r.refunds?.[uid]?'待領退款':'';const card=button('',()=>operation('room',()=>attach(r.id)),false,'open-room-card');const top=el('div','','open-room-top');top.append(el('strong',topicName),el('span',unclaimed||`${role} · ${statusText}`,'open-room-seats'+(unclaimed?' is-claim':'')));const meta=el('div','','open-room-meta');meta.append(el('span',`代號 ${r.id} · 獎金池 ${money(r.pool)}`),el('span',`${r.players.length}／${roomTargetPlayers(r)} 人`));card.append(top,meta);wrap.append(card);}if(rows.length)list.append(wrap);else list.append(el('p','開房或參加對戰後，會在這裏留下紀錄。'));});}
  function syncPending(){
   if(view==='game')for(const b of $('arcade-content').querySelectorAll('button')){if(!b.hasAttribute('data-base-disabled'))b.dataset.baseDisabled=String(b.disabled);b.disabled=!!pending||b.dataset.baseDisabled==='true';}
   $('arcade-retry').disabled=!!pending;$('arcade-lobby').disabled=!!pending;
@@ -268,6 +351,8 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   return withDialogScroll(dialog,()=>{
   if(!dialog.open)return;dialog.classList.toggle('arcade-playing',view==='game'&&run?.phase!=='finished');dialog.classList.toggle('arcade-finished',view==='game'&&run?.phase==='finished');dialog.dataset.view=view;
   const purchase=purchasePending();$('arcade-ticket-recover').hidden=view!=='home'||!purchase;$('arcade-ticket-recover').disabled=!!pending;$('arcade-ticket-recover').textContent=isTicket(purchase)?'核對上次購票':'前往收藏核對上次操作';
+  $('arcade-lobby').hidden=view==='home';
+  $('arcade-retry').textContent={home:'重新整理',create:'重新整理額度',join:'重新整理列表',room:'更新房間狀態',history:'重新整理紀錄',game:'重新整理進度'}[view]??'重新整理';
   const list=$('arcade-content'),key=view==='game'&&run?.phase!=='finished'?[snapshotKey(run),selection,isRevealed(),liveSessionPrize(run)].join('|'):'';
   if(key&&key===paintedQuizKey&&list.querySelector('.arcade-score')){syncPending();updateRoomProgress();return;}
   paintedQuizKey=key;visualObserver?.disconnect();visualAnimation?.cancel();visualObserver=visualAnimation=null;
@@ -284,11 +369,29 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   const key=snapshotKey(run)+':'+isRevealed();if(allowAction&&lastRender!==key){lastRender=key;render();return;}if(visualAnimation)visualAnimation.currentTime=Math.max(0,Math.min(QUESTION_MS,clockAt-run.questionAt));
   if(!allowAction||auto||pending||!automaticReady())return;const safeAt=cloud.sessionSafeNow?.()??clockAt,action=sessionTerminal(run,safeAt)&&(run.kind!=='room'||asyncRoom(run)||isRevealed())?{type:'finish'}:run.phase==='playing'&&sessionRemaining(run,safeAt)<=0?{type:'timeout'}:run.kind==='room'&&!asyncRoom(run)&&run.phase==='reveal'&&safeAt>=run.questionAt+ROOM_INTERVAL?{type:'next'}:null;if(action){const key=snapshotKey(run)+':'+action.type;if(transitionRetry.exhausted(key)){autoPaused=true;status('本題同步暫停；已提交的答案仍保留。請按「重新整理」核對。');return;}if(!transitionRetry.begin(key))return;auto=true;move(action,{automatic:true}).finally(()=>{auto=false;});}
  }
- async function recover(){if(pending)return;resetFailures();transitionRetry.reset();await operation('recover',async current=>{if(view==='room'&&room){await attach(room.id);return;}const next=view==='home'||!run?await cloud.activeSession():await cloud.getSession(descriptor(run));if(!current())return;if(next){await bindRun(next);if(next.kind==='room'&&room?.id!==next.room){await attach(next.room);view='game';}}else{let payload;try{payload=JSON.parse(localStorage.getItem('sky.hkm.pending-room.'+uid));}catch{}if(payload){const id=await cloud.createRoom(payload);if(current()){localStorage.removeItem('sky.hkm.pending-room.'+uid);await attach(id);}}}await wallet();});}
- async function open(){setIdentity(getUser()?.uid??null);if(!uid){login();return;}openModal(dialog);view='home';if(!pending){resetFailures();transitionRetry.reset();}render();const ticket=++loadId;const ok=await operation('open',async current=>{await wallet();if(!current())return;const action=purchasePending();if(isTicket(action))await confirmPurchase(action,current);if(!current())return;if(state?.wallet?.activeSession&&canStart()){const active=await cloud.activeSession();if(!current()||ticket!==loadId)return;if(!active)await wallet();}refreshMyRooms();});if(!ok)return;if(!canStart())status('請先完成目前的每日熱座。');else if(view==='home'&&purchasePending())status('有一筆未確認操作，請先核對上次結果。');}
- function reconnectVisible(){if(!document.hidden&&dialog.open&&view==='game'&&run?.phase!=='finished'&&!pending)recover();}
+ async function resumeChallenge(){if(pending)return;if(!canStart()){status('先完成目前的每日熱座，再繼續額外挑戰。');return;}resetFailures();transitionRetry.reset();await operation('resume',async current=>{const next=await cloud.activeSession();if(!current())return;if(next){await bindRun(next);if(next.kind==='room'&&room?.id!==next.room){await attach(next.room);view='game';}}await wallet();});}
+ async function syncActiveGame(){if(pending||!run)return;resetFailures();transitionRetry.reset();await operation('sync-game',async current=>{const next=await cloud.getSession(descriptor(run));if(!current())return;if(next){await bindRun(next);if(next.kind==='room'&&room?.id!==next.room){await attach(next.room);view='game';}}await wallet();});}
+ async function refreshView(){
+  if(pending)return;resetFailures();transitionRetry.reset();
+  if(view==='home'&&purchasePending()){recoverPurchase();return;}
+  if(view==='join'){await loadOpenRooms();await refreshMyRooms();return;}
+  if(view==='history'){await loadRooms();return;}
+  if(view==='game'){await syncActiveGame();return;}
+  await operation('refresh',async current=>{
+   if(view==='room'&&room){await attach(room.id);if(current())await wallet();return;}
+   await wallet();if(!current())return;
+   if(view==='home'){
+    if(state?.wallet?.activeSession&&canStart()){const active=await cloud.activeSession();if(!current())return;if(!active)await wallet();}
+    let payload;try{payload=JSON.parse(localStorage.getItem('sky.hkm.pending-room.'+uid));}catch{}
+    if(payload){const id=await cloud.createRoom(payload);if(current()){localStorage.removeItem('sky.hkm.pending-room.'+uid);await attach(id);}}
+   }
+   await refreshMyRooms();
+  });
+ }
+ async function open(){setIdentity(getUser()?.uid??null);if(!uid){login();return;}openModal(dialog);view='home';if(!pending){resetFailures();transitionRetry.reset();}render();const ticket=++loadId;const ok=await operation('open',async current=>{await wallet();if(!current())return;const action=purchasePending();if(isTicket(action))await confirmPurchase(action,current);if(!current())return;if(state?.wallet?.activeSession&&canStart()){const active=await cloud.activeSession();if(!current()||ticket!==loadId)return;if(!active)await wallet();}await refreshMyRooms();});if(!ok)return;if(!canStart())status('請先完成目前的每日熱座。');else if(view==='home'&&purchasePending())status('有一筆未確認操作，請先核對上次結果。');}
+ function reconnectVisible(){if(!document.hidden&&dialog.open&&view==='game'&&run?.phase!=='finished'&&!pending)syncActiveGame();}
  document.addEventListener('visibilitychange',reconnectVisible);window.addEventListener('pageshow',event=>{if(event.persisted)reconnectVisible();});
- $('arcade-ticket-recover').onclick=recoverPurchase;$('arcade-retry').onclick=()=>view==='home'&&purchasePending()?recoverPurchase():recover();$('arcade-lobby').onclick=()=>{view='home';render();refreshMyRooms();};dialog.addEventListener('close',()=>{dialog.classList.remove('arcade-playing','arcade-finished');hint.close();confirm.close();ticketIntent=null;visualObserver?.disconnect();visualAnimation?.cancel();visualObserver=visualAnimation=null;});setInterval(clock,150);
+ $('arcade-ticket-recover').onclick=recoverPurchase;$('arcade-retry').onclick=refreshView;$('arcade-lobby').onclick=()=>{view='home';render();refreshMyRooms();};dialog.addEventListener('close',()=>{dialog.classList.remove('arcade-playing','arcade-finished');hint.close();confirm.close();ticketIntent=null;visualObserver?.disconnect();visualAnimation?.cancel();visualObserver=visualAnimation=null;});setInterval(clock,150);
  for(const type of ['copy','cut','contextmenu','selectstart','dragstart'])dialog.addEventListener(type,event=>{if(view==='game'&&run?.phase!=='finished'&&event.target.closest?.('.arcade-question,.arcade-options,.arcade-visual'))event.preventDefault();});
  return {open,setIdentity,get run(){return run;},get visibleRun(){return dialog.open&&view==='game'?run:null;},get visibleTimeLeft(){return dialog.open&&view==='game'&&run?sessionRemaining(run,now()):0;}};
 }

@@ -5,7 +5,7 @@ import {QUESTIONS} from './questions.js';
 import {questionId,questionById,QUESTION_PLANS,QUESTION_PROGRESSION,BANK_VERSION,hkDay,dayEnd,hash,PRIZES,QUESTION_MS} from './game.js';
 export const ROOM_ASYNC_WINDOW=24*60*60*1000;
 export const asyncRoom=run=>run?.roomMode==='async';
-export const ROOM_QUESTIONS=10,ROOM_REVEAL_MS=2500,ROOM_INTERVAL=QUESTION_MS+ROOM_REVEAL_MS;
+export const ROOM_QUESTIONS=10,ROOM_REVEAL_MS=2500,ROOM_INTERVAL=QUESTION_MS+ROOM_REVEAL_MS,ROOM_ALL_PHOTO_SLOTS=Object.freeze([3,7]);
 export const TOPICS=Object.freeze([{id:'all',name:'香港綜合'},{id:'sport',name:'體育專場'},{id:'places',name:'地理與景點'},{id:'transport',name:'交通與城市規矩'},{id:'food',name:'飲食與茶記'},{id:'cantonese',name:'粵語與雙線索推理'},{id:'culture',name:'文化歷史與傳統'},{id:'nature',name:'自然郊野與天氣'},{id:'photos',name:'看圖找碴與細節辨識'}]);
 const topicMatch={all:()=>true,sport:q=>/體育|奧運|賽馬|劍擊|運動/.test(q.category),places:q=>/景點|郊遊|地質|水塘|地名|圍村|文物徑|地理|山|海岸|古蹟/.test(q.category),transport:q=>/交通|港鐵|電車|鐵路|的士|小巴|巴士|渡輪|道路/.test(q.category),food:q=>/飲食|茶餐廳|茶樓|茶記|飲茶|食|餅|小吃|小食/.test(q.category),cantonese:q=>/粵語|俗語|歇後語|行話|暗號|口語|推理|廣東話|語感|一字多義|雙線索/.test(q.category),culture:q=>/歷史|文化|節慶|節日|傳統|非遺|工藝|書法|象形/.test(q.category),nature:q=>/郊|行山|自然|生態|天氣|植物|地質|山徑/.test(q.category)};
 const topicQuestions=topic=>topic==='photos'?DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos:QUESTIONS.filter(topicMatch[topic]);
@@ -14,7 +14,8 @@ export const ROOM_POOLS=Object.freeze(Object.fromEntries(TOPICS.map(t=>{const id
 export const ROOM_PROGRESSION=Object.fromEntries(TOPICS.map(topic=>[topic.id,questionProgression(topicQuestions(topic.id),[3,4,3])]));
 export function sessionQid(run,index=run.index){
  if(run.questionOrderEdition>=2){
-  const plan=run.kind==='room'?ROOM_PROGRESSION[run.topic]:QUESTION_PROGRESSION;
+  const photoSlot=run.kind==='room'&&run.topic==='all'&&run.questionOrderEdition>=3&&ROOM_ALL_PHOTO_SLOTS.includes(index);
+  const plan=run.kind==='room'?ROOM_PROGRESSION[photoSlot?'photos':run.topic]:QUESTION_PROGRESSION;
   return progressionId(plan,run.kind==='retry'?run.day:run.seed,index,run.kind==='retry'?run.seed:-1);
  }
  if(run.kind==='retry'){const tier=Math.floor(index/5),pool=QUESTION_PLANS[run.bankVersion][tier],offset=5+(run.seed%Math.floor((pool.ids.length-5)/5))*5;return pool.ids[(run.day*pool.dayStep+(offset+index%5)*pool.slotStep+tier*11)%pool.ids.length];}
@@ -74,8 +75,10 @@ export function sessionAct(run,action,now=Date.now()){
 }
 export function roomWinner(room,sessions){return room.players.map((uid,order)=>({uid,order,run:sessions[uid]})).filter(p=>p.run?.phase==='finished').sort((a,b)=>b.run.correct-a.run.correct||a.run.timeMs-b.run.timeMs||a.order-b.order)[0]?.uid??'';}
 
-export const ROOM_LIMIT=4,MAX_HOSTED_ROOMS=1,ROOM_FEE=10000,ROOM_FEE_RESERVE=5000,ROOM_FEE_V3=6000,ROOM_ENTRY_MAX=1000000,ROOM_TARGET_OPTIONS=Object.freeze([2,3,4]),ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
-export const activeHostedRooms=(rooms,uid,now=Date.now())=>(rooms??[]).filter(r=>r?.hostUid===uid&&(r.status==='playing'||r.status==='lobby'&&(r.createdAt??0)>now-3600000));
+export const ROOM_LIMIT=4,MAX_HOSTED_ROOMS=1,MAX_JOINED_ROOMS=1,ROOM_FEE=10000,ROOM_FEE_RESERVE=5000,ROOM_FEE_V3=6000,ROOM_ENTRY_MAX=1000000,ROOM_TARGET_OPTIONS=Object.freeze([2,3,4]),ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
+export const roomIsActive=(r,now=Date.now())=>!!r&&(r.status==='playing'||r.status==='lobby'&&(r.createdAt??0)>now-3600000);
+export const activeHostedRooms=(rooms,uid,now=Date.now())=>(rooms??[]).filter(r=>r?.hostUid===uid&&roomIsActive(r,now));
+export const activeJoinedRooms=(rooms,uid,now=Date.now())=>(rooms??[]).filter(r=>r?.hostUid!==uid&&Array.isArray(r?.players)&&r.players.includes(uid)&&roomIsActive(r,now));
 export const roomTargetValid=count=>Number.isInteger(count)&&count>=2&&count<=ROOM_LIMIT;
 export const roomTargetPlayers=room=>roomTargetValid(room?.targetPlayers)?room.targetPlayers:ROOM_LIMIT;
 export const roomFeeShare=(count,total=ROOM_FEE)=>{if(!roomTargetValid(count))throw Error('room-size');return Math.floor(total/count);};

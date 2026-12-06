@@ -198,3 +198,85 @@ test('arcade close fix prevents dialog overlap, open() stays on home, and target
   const openFn = arcadeUi.slice(arcadeUi.indexOf('async function open()'));
   assert.ok(!openFn.includes('bindRun(next)'), 'open() must stay on arcade home instead of auto-entering game view');
 });
+
+test('arcade deduplicates refresh buttons, keeps home refresh on home, and hides 遊樂場首頁 on home only', () => {
+  const arcadeUi = readFileSync(new URL('../src/arcade-ui.js', import.meta.url), 'utf8');
+  assert.ok(!arcadeUi.includes("button('重新整理',()=>loadOpenRooms()"), 'join panel must not duplicate footer refresh button');
+  assert.ok(!arcadeUi.includes("button('更新房間狀態',()=>operation('room-refresh'"), 'room view must not duplicate footer refresh button');
+  assert.ok(arcadeUi.includes('async function refreshView()'), 'must define context-aware refreshView()');
+  assert.ok(arcadeUi.includes('async function resumeChallenge()'), 'must separate resumeChallenge() from refreshView()');
+  assert.ok(arcadeUi.includes("$('arcade-lobby').hidden=view==='home'"), 'must hide 遊樂場首頁 on landing page only');
+  const refreshFn = arcadeUi.slice(arcadeUi.indexOf('async function refreshView()'), arcadeUi.indexOf('async function open()'));
+  assert.ok(!refreshFn.includes('bindRun('), 'refreshView() must not directly call bindRun() on home');
+});
+
+test('MAX_JOINED_ROOMS is 1: player can host 1 room and join 1 other room concurrently, but cannot join a 2nd other room', async () => {
+  const {MAX_JOINED_ROOMS, activeJoinedRooms} = await import('../src/session-engine.js');
+  assert.equal(MAX_JOINED_ROOMS, 1);
+  const {c, docs, setNow, getNow} = fakeRoomCloud({a: 2000000, b: 2000000, c3: 2000000});
+  const now = getNow();
+  const sample = [
+    {id: 'AA22BB33', hostUid: 'a', players: ['a'], status: 'lobby', createdAt: now - 1000}, // own hosted room
+    {id: 'BB22CC33', hostUid: 'b', players: ['b', 'a'], status: 'lobby', createdAt: now - 1000}, // active joined
+    {id: 'CC22DD33', hostUid: 'c3', players: ['c3', 'a'], status: 'lobby', createdAt: now - 3600001}, // expired
+    {id: 'DD22EE33', hostUid: 'c3', players: ['c3', 'a'], status: 'finished', createdAt: now - 1000}, // finished
+    {id: 'EE22FF33', hostUid: 'c3', players: ['c3', 'a'], status: 'cancelled', createdAt: now - 1000} // cancelled
+  ];
+  assert.deepEqual(activeJoinedRooms(sample, 'a', now).map(r => r.id), ['BB22CC33']);
+
+  // Player A hosts 1 room; B and C each host 1 room (target 3 so joining doesn't immediately finish)
+  await createRoom(c, 'a', {topic: 'all', entryFee: 1000, targetPlayers: 3, code: 'AA22BB33'});
+  await createRoom(c, 'b', {topic: 'all', entryFee: 1000, targetPlayers: 3, code: 'BB22CC33'});
+  await createRoom(c, 'c3', {topic: 'all', entryFee: 1000, targetPlayers: 3, code: 'CC22DD33'});
+
+  // Player A can still join B's room while hosting own room (1 hosted + 1 joined)
+  const joinedB = await joinRoom(c, 'a', 'BB22CC33');
+  assert.ok(joinedB.players.includes('a'));
+  // Idempotent retry on B's room succeeds
+  assert.ok((await joinRoom(c, 'a', 'BB22CC33')).players.includes('a'));
+  // Joining a 2nd other player's room (C's room) is rejected
+  await assert.rejects(() => joinRoom(c, 'a', 'CC22DD33'), /join-limit-reached/);
+
+  // Once B's room finishes, Player A can join C's room
+  docs.get('hkm_rooms/BB22CC33').status = 'finished';
+  setNow(now + 2000);
+  const joinedC = await joinRoom(c, 'a', 'CC22DD33');
+  assert.ok(joinedC.players.includes('a'));
+
+  // UI & error text wiring check
+  const arcadeUi = readFileSync(new URL('../src/arcade-ui.js', import.meta.url), 'utf8');
+  const cloudJs = readFileSync(new URL('../src/cloud.js', import.meta.url), 'utf8');
+  assert.ok(arcadeUi.includes('MAX_JOINED_ROOMS') && arcadeUi.includes('activeJoinedRooms'), 'arcade-ui must render joined-room quota');
+  assert.ok(cloudJs.includes('join-limit-reached'), 'cloud.js must provide friendly error text for join-limit-reached');
+});
+
+test('香港綜合 questionOrderEdition 3 injects 2 distinct photo/spot-the-difference questions at Q4 and Q8 while keeping edition 2 unchanged', async () => {
+  const {ROOM_ALL_PHOTO_SLOTS, sessionQid, sessionQuestion} = await import('../src/session-engine.js');
+  assert.deepEqual(ROOM_ALL_PHOTO_SLOTS, [3, 7]);
+  for (const seed of [1, 42, 99999]) {
+    const v3Run = {kind: 'room', topic: 'all', seed, questionOrderEdition: 3};
+    const v2Run = {kind: 'room', topic: 'all', seed, questionOrderEdition: 2};
+    const q3 = sessionQuestion({...v3Run, index: 3});
+    const q7 = sessionQuestion({...v3Run, index: 7});
+    assert.ok(Array.isArray(q3?.choiceImages) && q3.choiceImages.length === 4, 'Q4 must be a 4-image photo/spot-the-difference question');
+    assert.ok(Array.isArray(q7?.choiceImages) && q7.choiceImages.length === 4, 'Q8 must be a 4-image photo/spot-the-difference question');
+    assert.notEqual(q3.id, q7.id, 'Q4 and Q8 photo questions must be distinct');
+    for (const idx of [0, 1, 2, 4, 5, 6, 8, 9]) {
+      assert.equal(sessionQid(v3Run, idx), sessionQid(v2Run, idx), `non-photo slot ${idx} stays regular`);
+      assert.ok(!sessionQuestion({...v3Run, index: idx})?.choiceImages, `slot ${idx} is regular`);
+    }
+    assert.ok(!sessionQuestion({...v2Run, index: 3})?.choiceImages, 'legacy edition 2 Q4 unchanged');
+  }
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.ok(rules.includes('[1,2,3]'), 'rules must allow questionOrderEdition 3');
+  assert.ok(rules.includes('[3,7]'), 'rules must route Q4/Q8 of 香港綜合 to photos pool');
+});
+
+test('arcade landing shows direct active room CTAs, roomView hides start when finished, and open() awaits refreshMyRooms', () => {
+  const arcadeUi = readFileSync(new URL('../src/arcade-ui.js', import.meta.url), 'utf8');
+  assert.ok(arcadeUi.includes('arcade-active-panel'), 'home() must render direct active/unclaimed cards');
+  assert.ok(arcadeUi.includes('開始我的挑戰'), 'home() must provide 1-tap 開始我的挑戰 CTA');
+  assert.ok(arcadeUi.includes('!room.scores[uid]?.finished'), 'roomView must hide start button after player already finished');
+  assert.ok(arcadeUi.includes('await refreshMyRooms()'), 'open() must await refreshMyRooms() to prevent layout jump');
+  assert.ok(arcadeUi.includes('sessionQuestion(value)?.choiceImages'), 'preloadRoomPhotos must preload choiceImages for 香港綜合 too');
+});

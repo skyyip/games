@@ -34,7 +34,7 @@
  .is-playing .round-bottom>.outline{min-height:48px;font-size:16px;padding:10px}
  .is-playing .reveal{max-height:none;overflow:visible;padding:12px;margin-top:4px}
  .is-playing .reveal p{font-size:13.5px;line-height:1.7}
- .arcade-dialog.arcade-playing{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;inset:0;margin:0;padding:12px;border-radius:0;box-sizing:border-box;overflow-y:auto}
+ .arcade-dialog.arcade-playing[open]{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;inset:0;margin:0;padding:12px;border-radius:0;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch}
  .arcade-dialog>#arcade-content{width:100%;max-width:none;margin:0;box-sizing:border-box}
  .arcade-playing #arcade-content{align-items:stretch;flex:none;gap:12px}
  .arcade-playing .arcade-timer{position:sticky;top:0;z-index:3;background:var(--panel);padding:6px}
