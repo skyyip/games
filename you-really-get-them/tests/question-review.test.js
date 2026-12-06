@@ -21,9 +21,9 @@ test('reviewed copy retains existing option/scoring pairs, question order and il
 });
 test('sixty additional playable scenarios expand all five factions without duplicates',()=>{
  const all=Object.values(banks).flatMap(bank=>Object.values(bank).flat());
- assert.equal(all.length,1527);assert.equal(new Set(all.map(q=>q.text)).size,1527);
+ assert.equal(all.length,1727);assert.equal(new Set(all.map(q=>q.text)).size,1727);
  for(const faction of ['women','men','dog','cat','duo']){
-  assert.equal(BANK[faction].length,faction==='duo'?205:156);
+  assert.equal(BANK[faction].length,faction==='duo'?215:166);
   const added=Object.values(banks).flatMap(bank=>bank[faction]).filter(q=>q.tag==='城市加場');assert.equal(added.length,12,faction);
  }
  assert.equal(all.filter(q=>q.tag==='城市加場').length,60);
@@ -51,7 +51,7 @@ test('normal question answers balance all four positions without a consistently 
   const best=q.correct??q.profiles.map(p=>p.reduce((a,b)=>a+b,0)).reduce((b,v,i,a)=>v>a[b]?i:b,0);
   counts[best]++;total++;if(q.opts[best].length>Math.max(...q.opts.filter((_,i)=>i!==best).map(o=>o.length)))longest++;
  }
- assert.deepEqual(counts,[320,320,320,320]);assert(longest/total<.35);
+ assert.deepEqual(counts,[365,365,365,365]);assert(longest/total<.35);
 });
 
 test('high-blood-pressure comedy pack adds twenty deceptive questions per faction',()=>{
@@ -142,7 +142,7 @@ test('200-question expansion adds 50 per bank with balanced answers and <35% lon
  for(const faction of ['women','men','dog','cat','duo']){
   const textAdded=Object.values({BANK,AIR_BANK,MIXED_BANK}).flatMap(bank=>bank[faction]).filter(q=>q.tag==='高血壓終極彈');
   assert.equal(textAdded.length,faction==='duo'?10:35,faction);
-  const picAdded=PICTURE_BANK[faction].filter(q=>q.picture.art>=119);
+  const picAdded=PICTURE_BANK[faction].filter(q=>q.picture.art>=119&&q.picture.art<=168);
   assert.equal(picAdded.length,10,faction);
   if(faction!=='duo'){
    for(const q of [...textAdded,...picAdded]){
@@ -155,4 +155,25 @@ test('200-question expansion adds 50 per bank with balanced answers and <35% lon
  }
  assert.deepEqual(expCounts,[45,45,45,45]);
  assert(expLongest/expTotal<.35,`expLongest200=${expLongest}/${expTotal}`);
+});
+
+test('second 200-question expansion adds 50 per bank with balanced answers and <35% longest ratio',()=>{
+ let expTotal=0,expLongest=0;
+ const expCounts=[0,0,0,0];
+ for(const faction of ['women','men','dog','cat','duo']){
+  const textAdded=Object.values({BANK,AIR_BANK,MIXED_BANK}).flatMap(bank=>bank[faction]).filter(q=>q.tag==='高血壓魔鬼彈');
+  assert.equal(textAdded.length,faction==='duo'?10:35,faction);
+  const picAdded=PICTURE_BANK[faction].filter(q=>q.picture.art>=169&&q.picture.art<=218);
+  assert.equal(picAdded.length,10,faction);
+  if(faction!=='duo'){
+   for(const q of [...textAdded,...picAdded]){
+    expTotal++;
+    const best=q.correct??q.profiles.map(p=>p.reduce((a,b)=>a+b,0)).reduce((b,v,i,a)=>v>a[b]?i:b,0);
+    expCounts[best]++;
+    if(q.opts[best].length>Math.max(...q.opts.filter((_,i)=>i!==best).map(o=>o.length)))expLongest++;
+   }
+  }
+ }
+ assert.deepEqual(expCounts,[45,45,45,45]);
+ assert(expLongest/expTotal<.35,`expLongest200v2=${expLongest}/${expTotal}`);
 });

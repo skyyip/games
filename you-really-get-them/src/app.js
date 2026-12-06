@@ -63,7 +63,20 @@ const picturePackSources={
  'pack-34':new URL('../assets/illustrations/picture-stories-pack-34.svg',import.meta.url).href,
  'pack-35':new URL('../assets/illustrations/picture-stories-pack-35.svg',import.meta.url).href,
  'pack-36':new URL('../assets/illustrations/picture-stories-pack-36.svg',import.meta.url).href,
- 'pack-37':new URL('../assets/illustrations/picture-stories-pack-37.svg',import.meta.url).href
+ 'pack-37':new URL('../assets/illustrations/picture-stories-pack-37.svg',import.meta.url).href,
+ 'pack-38':new URL('../assets/illustrations/picture-stories-pack-38.svg',import.meta.url).href,
+ 'pack-39':new URL('../assets/illustrations/picture-stories-pack-39.svg',import.meta.url).href,
+ 'pack-40':new URL('../assets/illustrations/picture-stories-pack-40.svg',import.meta.url).href,
+ 'pack-41':new URL('../assets/illustrations/picture-stories-pack-41.svg',import.meta.url).href,
+ 'pack-42':new URL('../assets/illustrations/picture-stories-pack-42.svg',import.meta.url).href,
+ 'pack-43':new URL('../assets/illustrations/picture-stories-pack-43.svg',import.meta.url).href,
+ 'pack-44':new URL('../assets/illustrations/picture-stories-pack-44.svg',import.meta.url).href,
+ 'pack-45':new URL('../assets/illustrations/picture-stories-pack-45.svg',import.meta.url).href,
+ 'pack-46':new URL('../assets/illustrations/picture-stories-pack-46.svg',import.meta.url).href,
+ 'pack-47':new URL('../assets/illustrations/picture-stories-pack-47.svg',import.meta.url).href,
+ 'pack-48':new URL('../assets/illustrations/picture-stories-pack-48.svg',import.meta.url).href,
+ 'pack-49':new URL('../assets/illustrations/picture-stories-pack-49.svg',import.meta.url).href,
+ 'pack-50':new URL('../assets/illustrations/picture-stories-pack-50.svg',import.meta.url).href
 };
 const illustration=(name,picture=null)=>{
  const isPack=Boolean(picture?.atlas&&picturePackSources[picture.atlas]);

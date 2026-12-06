@@ -2,6 +2,7 @@ import {editedMessage} from './story-events.js';
 import {EXTRA_COMIC_SCENES} from './picture-questions-pack.js';
 import {EXTRA_COMIC_SCENES_2} from './picture-questions-pack-2.js';
 import {EXTRA_COMIC_SCENES_3} from './picture-questions-pack-3.js';
+import {EXTRA_COMIC_SCENES_4} from './picture-questions-pack-4.js';
 // The thoughts below belong to these fictional comic scenes, not to real people or pets.
 export const COMIC_SCENES={
   0:{"said":"沒關係，你玩得開心就好。","good":["你終於發現，時鐘不是茶餐廳的裝飾。","好，先講遲到。遊戲戰績可以留返下集。"],"miss":["小食可以晚點，先接住遲到嗰半個鐘。",null,"排位賽有原因，約會的時鐘亦有上班。","下次準時值得期待，今次感受都要有人聽。"],"accidents":["先用小食處理氣氛，把遲到的交代排到後面。",null,"先解釋遊戲多重要，尚未接住遲到造成的影響。","先談下次承諾，未處理這一次的感受。"],"best":"先承認遲到，成功關閉藉口發佈會。"},
@@ -24,7 +25,7 @@ export const COMIC_SCENES={
   17:{"said":"兩個導航可以共用一個目的地。","good":["原來你想這樣找路，有問就少轉一個圈。","偏好對上頻，車站圖都開心了。"],"miss":["我哋選的導航模式不同，商量一下就有路。","我哋選的導航模式不同，商量一下就有路。","我哋選的導航模式不同，商量一下就有路。","我哋選的導航模式不同，商量一下就有路。"],"accidents":[null,"未先確認對方需要或偏好，就決定了下一步節奏。","未先確認對方需要或偏好，就接管眼前的安排。","未先確認對方需要或偏好，就替對方轉換了活動。"],"best":"按出題者本人偏好安排一起看地圖。"},
   18:{"said":"今晚梳化由我哋一齊排節目。","good":["答案有共識，遙控同桌遊都不用開戰。","你記得我想怎麼安排，梳化氣氛加暖。"],"miss":["同一張毛毯可以有兩套節目表，問清楚先。","同一張毛毯可以有兩套節目表，問清楚先。","同一張毛毯可以有兩套節目表，問清楚先。","同一張毛毯可以有兩套節目表，問清楚先。"],"accidents":[null,"未先確認對方需要或偏好，就決定了下一步節奏。","未先確認對方需要或偏好，就接管眼前的安排。","未先確認對方需要或偏好，就替對方轉換了活動。"],"best":"以出題者的娛樂安排偏好為準。"}
 };
-Object.assign(COMIC_SCENES,EXTRA_COMIC_SCENES,EXTRA_COMIC_SCENES_2,EXTRA_COMIC_SCENES_3);
+Object.assign(COMIC_SCENES,EXTRA_COMIC_SCENES,EXTRA_COMIC_SCENES_2,EXTRA_COMIC_SCENES_3,EXTRA_COMIC_SCENES_4);
 const speakers={women:'她的內心小劇場',men:'他的內心小劇場',dog:'狗狗字幕組',cat:'貓主子字幕組',duo:'兩個人的字幕組'};
 export function comicReveal(q,{choice=null,success=false,faction='women',run=0}={}){
   const scene=COMIC_SCENES[q.picture?.art];

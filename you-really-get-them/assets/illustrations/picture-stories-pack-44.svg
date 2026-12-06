@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <style>
+      .ink { stroke: #2C1E18; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+      .ink-thin { stroke: #2C1E18; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+      .skin { fill: #FAD6B8; }
+      .hair { fill: #3E2A20; }
+      .blush { fill: #F29C8E; opacity: 0.65; }
+      .sweat { fill: #B7E4F9; stroke: #2C1E18; stroke-width: 2.8; }
+      .spark { fill: #F4C95D; stroke: #2C1E18; stroke-width: 2.4; }
+    </style>
+    <clipPath id="q0"><rect x="0" y="0" width="596" height="596"/></clipPath>
+    <clipPath id="q1"><rect x="604" y="0" width="596" height="596"/></clipPath>
+    <clipPath id="q2"><rect x="0" y="604" width="596" height="596"/></clipPath>
+    <clipPath id="q3"><rect x="604" y="604" width="596" height="596"/></clipPath>
+  </defs>
+  <rect width="1200" height="1200" fill="#2C1E18"/>
+  <g clip-path="url(#q0)"><g transform="translate(0,0)"><rect width="596" height="360" fill="#BCE8FA"/><circle cx="495" cy="82" r="42" fill="#FCE08B" class="ink-thin"/><rect y="360" width="596" height="236" fill="#F4D599" class="ink"/><rect y="260" width="596" height="100" fill="#4FC3F7" class="ink-thin"/><g transform="translate(298,335) scale(0.96)">
+    <ellipse cx="0" cy="86" rx="68" ry="54" fill="#D9934E" class="ink"/>
+    <ellipse cx="0" cy="96" rx="42" ry="38" fill="#FFF5E1"/>
+    <polygon points="-48,-30 -24,-78 -6,-34" fill="#D9934E" class="ink"/>
+    <polygon points="48,-30 24,-78 6,-34" fill="#D9934E" class="ink"/>
+    <ellipse cx="0" cy="-2" rx="54" ry="48" fill="#D9934E" class="ink"/>
+    <ellipse cx="0" cy="12" rx="34" ry="26" fill="#FFF5E1"/>
+    <circle cx="-16" cy="-6" r="6" fill="#2C1E18"/><circle cx="16" cy="-6" r="6" fill="#2C1E18"/><ellipse cx="0" cy="10" rx="9" ry="7" fill="#2C1E18"/><path d="M-10 20 Q0 28 10 20" fill="none" class="ink"/><ellipse cx="0" cy="27" rx="7" ry="9" fill="#F28B82" class="ink-thin"/>
+  </g><circle cx="298" cy="355" r="22" fill="#F7E4B4" opacity="0.85"/></g></g>
+  <g clip-path="url(#q1)"><g transform="translate(604,0)"><rect width="596" height="390" fill="#FFFDF5"/><rect y="390" width="596" height="206" fill="#E0C3A1" class="ink"/><line x1="0" y1="435" x2="596" y2="435" stroke="#C62828" stroke-width="6" stroke-dasharray="14 10"/><ellipse cx="450" cy="365" rx="70" ry="22" fill="#FFF" class="ink"/><ellipse cx="450" cy="358" rx="44" ry="14" fill="#F5CBA7" class="ink-thin"/><g transform="translate(215,355) scale(0.88)">
+    <ellipse cx="0" cy="86" rx="68" ry="54" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="96" rx="42" ry="38" fill="#FFF5E1"/>
+    <polygon points="-48,-30 -24,-78 -6,-34" fill="#E9A85B" class="ink"/>
+    <polygon points="48,-30 24,-78 6,-34" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="-2" rx="54" ry="48" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="12" rx="34" ry="26" fill="#FFF5E1"/>
+    <circle cx="-16" cy="-6" r="6" fill="#2C1E18"/><circle cx="16" cy="-6" r="6" fill="#2C1E18"/><ellipse cx="0" cy="10" rx="9" ry="7" fill="#2C1E18"/><path d="M-10 20 Q0 28 10 20" fill="none" class="ink"/><ellipse cx="0" cy="27" rx="7" ry="9" fill="#F28B82" class="ink-thin"/>
+  </g></g></g>
+  <g clip-path="url(#q2)"><g transform="translate(0,604)"><rect width="596" height="360" fill="#C8ECFA"/><circle cx="495" cy="82" r="42" fill="#FCE08B" class="ink-thin"/><rect y="360" width="596" height="236" fill="#A3D977" class="ink"/><rect x="175" y="290" width="245" height="165" rx="22" fill="#5C6BC0" class="ink"/><circle cx="220" cy="495" r="34" fill="#37474F" class="ink"/><circle cx="375" cy="495" r="34" fill="#37474F" class="ink"/><g transform="translate(298,275) scale(0.82)">
+    <ellipse cx="0" cy="86" rx="68" ry="54" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="96" rx="42" ry="38" fill="#FFF5E1"/>
+    <polygon points="-48,-30 -24,-78 -6,-34" fill="#E9A85B" class="ink"/>
+    <polygon points="48,-30 24,-78 6,-34" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="-2" rx="54" ry="48" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="12" rx="34" ry="26" fill="#FFF5E1"/>
+    <circle cx="-16" cy="-6" r="6" fill="#2C1E18"/><circle cx="16" cy="-6" r="6" fill="#2C1E18"/><ellipse cx="0" cy="10" rx="9" ry="7" fill="#2C1E18"/><path d="M-10 20 Q0 28 10 20" fill="none" class="ink"/><ellipse cx="0" cy="27" rx="7" ry="9" fill="#F28B82" class="ink-thin"/>
+  </g><path d="M415 330 Q475 375 450 435" fill="none" stroke="#29B6F6" stroke-width="9" stroke-linecap="round"/></g></g>
+  <g clip-path="url(#q3)"><g transform="translate(604,604)"><rect width="596" height="390" fill="#FDF2DF"/><rect y="390" width="596" height="206" fill="#D9A773" class="ink"/><g transform="translate(240,340) scale(0.92)">
+    <ellipse cx="0" cy="86" rx="68" ry="54" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="96" rx="42" ry="38" fill="#FFF5E1"/>
+    <polygon points="-48,-30 -24,-78 -6,-34" fill="#E9A85B" class="ink"/>
+    <polygon points="48,-30 24,-78 6,-34" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="-2" rx="54" ry="48" fill="#E9A85B" class="ink"/>
+    <ellipse cx="0" cy="12" rx="34" ry="26" fill="#FFF5E1"/>
+    <circle cx="-16" cy="-6" r="6" fill="#2C1E18"/><circle cx="16" cy="-6" r="6" fill="#2C1E18"/><ellipse cx="0" cy="10" rx="9" ry="7" fill="#2C1E18"/><path d="M-10 20 Q0 28 10 20" fill="none" class="ink"/><ellipse cx="0" cy="27" rx="7" ry="9" fill="#F28B82" class="ink-thin"/>
+  </g><rect x="270" y="365" width="215" height="36" rx="14" fill="#81D4FA" class="ink"/><polygon points="155,274 160,285 171,290 160,295 155,306 150,295 139,290 150,285" class="spark"/></g></g>
+</svg>

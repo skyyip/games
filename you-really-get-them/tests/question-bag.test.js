@@ -7,11 +7,11 @@ import { loadSave, save, setSaveScope } from '../src/storage.js';
 
 const identityShuffle = (items) => [...items];
 
-test('questionKey produces unique stable keys across all 1527 questions without collisions', () => {
+test('questionKey produces unique stable keys across all 1727 questions without collisions', () => {
   const all = [BANK, AIR_BANK, MIXED_BANK, PICTURE_BANK].flatMap((b) => Object.values(b).flat());
   const keys = all.map(questionKey);
-  assert.equal(keys.length, 1527);
-  assert.equal(new Set(keys).size, 1527);
+  assert.equal(keys.length, 1727);
+  assert.equal(new Set(keys).size, 1727);
   for (const q of PICTURE_BANK.women) {
     assert.equal(questionKey(q), `p:${q.picture.art}`);
   }
