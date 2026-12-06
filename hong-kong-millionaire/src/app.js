@@ -21,6 +21,7 @@ import {QUESTIONS} from './questions.js';
 import {ART} from './art.js';
 import {DailyLedger,pendingAccount} from './ledger.js';
 import {newRun,act,hkDay,dayEnd,dayLabel,challengeNumber,questionFor,questionById,MODE_NAMES,PRIZES,TITLES,titleFor,earned,insurance,remaining,questionLimit,doubleOffer,livesLeft,removedOptions,audience,shareText,terminal,spent} from './game.js';
+import {buildSupportUrl,consumeTippedFlag} from './support.js';
 import * as cloud from './cloud.js';
 import '../../grid-rush/src/site-updates.js';
 const $=id=>document.getElementById(id),money=n=>'$'+Number(n).toLocaleString('en-HK'),put=(id,value)=>{const n=$(id);if(n.textContent!==String(value))n.textContent=value;},show=(id,value)=>{$(id).hidden=!value;};
@@ -487,9 +488,12 @@ collectionUI=installCollection({cloud,getUser:()=>user,getProfile:()=>profile,lo
 arcadeUI=installArcade({cloud,getUser:()=>user,getProfile:()=>profile,login:()=>dialog('account-dialog'),onShop:tab=>collectionUI.open(tab),onChange:rewardChanged,onComplete:run=>attendanceUI.finish(run),onLearning:(container,run)=>learningUI.mount(container,run),soundEnabled:()=>collectionUI.soundEnabled(),showtime,canStart:()=>!run||run.phase==='finished'});
 for(const id of ['collection-open','lobby-collection','result-collection'])$(id).onclick=()=>{close('book-dialog');collectionUI.open();};
 for(const id of ['arcade-open','lobby-arcade','result-arcade'])$(id).onclick=()=>{close('book-dialog');arcadeUI.open();};
+function openSupportModal(){const link=$('support-tip-link');if(link)link.href=buildSupportUrl({uid:user?.uid??'',email:user?.email??''});dialog('support-tip-dialog');}
+for(const id of ['lobby-support','result-support']){const btn=$(id);if(btn)btn.onclick=openSupportModal;}
 $('download-result-card').onclick=async()=>{try{await downloadResultCard({run,name:profile?.displayName??'香港街坊',wallet:collectionUI.wallet,badge:showtime.shareBadge(run)});put('share-status','分享卡已準備下載；不含題目及答案。');}catch{put('share-status','圖片未能產生，仍可複製成績。');}};
 
 installIcons();
 renderLadders();render();if(run?.phase==='playing'&&remaining(run)<=0)perform({type:'timeout'});initAuth();
-try{if(localStorage.getItem('sky.hkm.support-gift.seen.v1')!=='1'){dialog('support-gift-dialog');localStorage.setItem('sky.hkm.support-gift.seen.v1','1');}}catch{dialog('support-gift-dialog');}
+if(consumeTippedFlag(location.search,next=>history.replaceState(null,'',next+location.hash)))dialog('support-thanks-dialog');
+else try{if(localStorage.getItem('sky.hkm.support-gift.seen.v1')!=='1'){dialog('support-gift-dialog');localStorage.setItem('sky.hkm.support-gift.seen.v1','1');}}catch{dialog('support-gift-dialog');}
 setInterval(tick,250);
