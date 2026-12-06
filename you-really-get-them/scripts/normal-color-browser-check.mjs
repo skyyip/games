@@ -12,7 +12,7 @@ try{
   await context.addInitScript(installBrowserFirebaseFixture);
   await context.addInitScript(()=>localStorage.setItem('yrgt-save-v1:guest',JSON.stringify({coins:4400,cards:[],runs:3,bestHp:100})));
   await context.route('https://www.gstatic.com/firebasejs/**',r=>r.fulfill({contentType:'text/javascript',body:firebaseSDKSource}));
-  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await page.waitForFunction(()=>document.querySelector('#authBtn').textContent==='登入');await page.locator('#companionPicker').click();await page.locator('#collectionRarity').selectOption('N');
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await page.waitForFunction(()=>document.querySelector('#authBtn').textContent==='登入');await page.locator('#actionMenu').evaluate(n=>n.open=true);await page.locator('#collectionBtn').click();await page.locator('#collectionRarity').selectOption('N');
   assert.equal(await page.locator('.collect-card').count(),44);checks++;
   const samples=[];
   for(const [i,card]of normal.entries()){
@@ -35,7 +35,7 @@ try{
     assert.equal(await page.locator('.gacha-result figcaption').textContent(),card.name);assert((await page.locator('.gacha-result .flash-card-art').evaluate(n=>getComputedStyle(n).backgroundImage)).includes(i<36?`normal-color-${Math.floor(i/12)}`:`${card.atlas}-polaroids`));assert.equal(await page.locator('.gacha-result .flash-card-art').evaluate(n=>getComputedStyle(n,'::after').animationName),'none');checks+=3;await page.locator('#keepGachaCard').click();
    }
    const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('yrgt-save-v1:guest')));assert.equal(save.coins,0);for(const card of normal)assert(save.cards.includes(card.id));checks+=2;
-   await page.locator(`[data-card="${normal[0].id}"] .card-open`).click();await page.locator(`[data-equip="${normal[0].id}"]`).click();await page.locator('#backBtn').click();assert((await page.locator('#companionPortrait .flash-card-art').evaluate(n=>getComputedStyle(n).backgroundImage)).includes('normal-color-0'));checks++;
+   await page.locator(`[data-card="${normal[0].id}"] .card-open`).click();await page.locator(`[data-equip="${normal[0].id}"]`).click();assert((await page.locator(`[data-card="${normal[0].id}"] .flash-card-art`).evaluate(n=>getComputedStyle(n).backgroundImage)).includes('normal-color-0'));checks++;
   }
   await context.close();
  }

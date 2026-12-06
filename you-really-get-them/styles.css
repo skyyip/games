@@ -1142,21 +1142,15 @@ dialog:has(.leaderboard-faction-tabs) {
 }
 
 /* One companion, one small intervention; foil finishes still follow card rarity. */
-.companion-picker{display:flex;align-items:center;gap:16px;width:100%;margin:24px 0 0;padding:16px;border:3px solid var(--ink);background:#d8f2ed;color:var(--ink);font:inherit;cursor:pointer;box-shadow:4px 4px 0 var(--ink);text-align:left;text-decoration:none}
-.companion-picker .companion-copy{flex:1}.companion-picker .companion-copy>strong{font-size:17px}.companion-picker .companion-copy>b{font-size:14px}.companion-destination{font-size:13px;font-weight:800;white-space:nowrap}
-.companion-picker:focus-visible{outline:3px solid #6852c0;outline-offset:5px}
 .card-skill{display:grid;gap:5px;text-align:left;border-top:2px solid var(--ink);padding-top:10px;margin-top:auto}
 .card-skill strong{font-size:14px}.card-skill small{font-size:12px;line-height:1.6}
 .equip-companion{width:100%;min-height:44px;justify-content:center;margin-top:6px;padding:8px!important;white-space:normal}
 .equip-companion[aria-pressed=true]{background:#a8ef9b;box-shadow:inset 2px 2px 0 var(--ink)}
-.companion-portrait{width:68px;flex:none;overflow:hidden;pointer-events:none}.companion-portrait[hidden]{display:none}.companion-portrait .flash-card-polaroid{width:100%;margin:0;padding:3px;border-width:2px;box-shadow:none;transform:none}.companion-portrait figcaption{display:none}
-.companion-copy{display:grid;gap:5px;min-width:0}.companion-copy strong{font-size:14px;line-height:1.6;overflow-wrap:anywhere}.companion-copy>span{font-size:13px;line-height:1.6}
 .companion-action{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:14px 0}.companion-action[hidden]{display:none}.companion-action button{min-height:44px;padding:9px 12px;white-space:normal}.companion-action button[hidden]{display:none}
 #companionLine{flex:1 1 220px;margin:0;font-size:13px;line-height:1.7}#companionLine:empty{display:none}
 .companion-action.is-paused{border-left:4px solid var(--ink);padding-left:10px;background:#fff3a0}
 .companion-clue{background:#ffe853;color:#171717;box-shadow:0 3px 0 #171717;padding:1px 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .companion-result{border-top:2px dashed var(--ink);padding-top:12px;line-height:1.7;font-size:13px}
-@media(max-width:600px){.companion-picker{flex-wrap:wrap;gap:10px 14px;padding:14px}.companion-destination{flex-basis:100%;text-align:right}.companion-picker .companion-copy>strong{font-size:15px}.companion-portrait{width:56px}}
 .companion-clock{display:none}.is-paused .companion-clock{display:flex;grid-column:1/-1;justify-content:center;align-items:center;gap:4px;font-size:27px}.companion-clock i{font-style:normal;animation:unplug-clock .5s ease-out both}
 .companion-payday{display:flex;align-items:center;justify-content:center;gap:14px;max-width:100%;overflow:hidden;padding:12px 0 20px}
 .companion-payday .flash-card-polaroid{width:60px;flex:none;margin:0;padding:3px;transform:rotate(-8deg)}.companion-payday figcaption{display:none}
@@ -1181,7 +1175,7 @@ dialog:has(.leaderboard-faction-tabs) {
 .companion-banter{padding:12px;border:2px dashed var(--ink);background:#fff1ab;text-align:left;font-size:14px;line-height:1.8}
 @media(max-width:420px){.story-evidence,.message-original,.message-confirm{padding:11px}.message-bubble{padding:10px}.message-bubble p{font-size:15px}}
 
-.progress-result{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:18px 0;text-align:left}.progress-result[hidden]{display:none}.progress-result article{padding:14px;border:3px solid var(--ink);background:#e6f3e7}.progress-result p,.progress-result small{font-size:13px;line-height:1.7}#companionBond[hidden]{display:none}#companionBond{font-size:12px;line-height:1.6}
+.progress-result{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:18px 0;text-align:left}.progress-result[hidden]{display:none}.progress-result article{padding:14px;border:3px solid var(--ink);background:#e6f3e7}.progress-result p,.progress-result small{font-size:13px;line-height:1.7}
 .flash-card-polaroid{position:relative}.bond-sticker{position:absolute;right:-3px;bottom:24px;padding:3px 6px;border:2px solid var(--ink);background:#ffe853;color:var(--ink);font-size:10px;font-weight:900;line-height:1.4;transform:rotate(-8deg);z-index:3}.bond-level-2 .bond-sticker{background:#adf0d2}.bond-level-3 .bond-sticker{background:#ffd0ed;box-shadow:2px 2px 0 var(--ink)}
 @media(max-width:600px){.progress-result{grid-template-columns:1fr}}
 #game[data-bond-level="2"] #companionUse,#game[data-bond-level="3"] #companionUse{animation:bond-arrival .55s ease-out both}.companion-action{position:relative}.bond-skill-pop{position:absolute;right:4px;top:-20px;padding:7px 10px;border:3px solid var(--ink);background:#fff08b;box-shadow:4px 4px 0 var(--ink);font-size:13px;font-weight:900;pointer-events:none;z-index:5;animation:bond-pop .65s ease-out both}.progress-result blockquote{margin:10px 0;padding-left:10px;border-left:3px solid var(--ink);font-size:13px;line-height:1.7}

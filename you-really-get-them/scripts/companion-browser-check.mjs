@@ -29,19 +29,19 @@ async function stored(page){return page.evaluate(()=>JSON.parse(localStorage.get
 async function fits(page){assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++}
 try{
  for(const width of [320,390,1280]){
-  const {page,context}=await open('w_2',width);assert.equal(await page.locator('#equippedName').textContent(),'名偵探女友');assert.equal(await page.locator('#home #companionName').textContent(),'重讀案情');assert((await page.locator('#home #companionEffect').textContent()).includes('每局一次'));assert.equal(await page.locator('#companionPicker').getAttribute('href'),'#collection');await fits(page);await page.screenshot({path:`/tmp/yrgt-companion-home-${width}.png`,fullPage:true,animations:'disabled'});await start(page);assert.equal(await page.locator('#game #companionPortrait,#game #companionName,#game #companionEffect').count(),0);checks+=4;
+  const {page,context}=await open('w_2',width);assert.equal(await page.locator('#companionPicker').count(),0);await fits(page);await page.screenshot({path:`/tmp/yrgt-companion-home-${width}.png`,fullPage:true,animations:'disabled'});await start(page);assert.equal(await page.locator('#game #companionPortrait,#game #companionName,#game #companionEffect').count(),0);checks+=2;
   const original=await page.locator('#questionText').textContent(),answers=await page.locator('#answers button').allTextContents(),hp=await page.locator('#hpValue').textContent();
   await page.locator('#companionUse').click();const clue=await page.locator('#questionText mark').textContent();assert(original.includes(clue));assert.equal(await page.locator('#questionText').textContent(),original);assert.deepEqual(await page.locator('#answers button').allTextContents(),answers);assert.equal(await page.locator('#hpValue').textContent(),hp);
   assert.equal(await page.locator('#companionLine').textContent(),'證據一直喺度，你個腦剛才落咗樓買嘢。');assert(await page.locator('#companionUse').isDisabled());checks+=7;await fits(page);
   await page.screenshot({path:`/tmp/yrgt-companion-clue-${width}.png`,fullPage:true,animations:'disabled'});
   await answerBest(page);await page.locator('#companionUse').dispatchEvent('click');await page.locator('#nextQuestionBtn').click();assert.equal(await page.locator('#questionText mark').count(),0);assert(await page.locator('#companionUse').isDisabled());checks+=2;
   await quit(page);assert.equal((await stored(page)).coins,123);await start(page);assert(await page.locator('#companionUse').isEnabled());checks+=2;
-  await quit(page);await page.locator('#companionPicker').click();await page.locator('[data-card="w_2"] .card-open').click();assert.equal(await page.locator('[data-equip="w_2"]').getAttribute('aria-pressed'),'true');await page.locator('#modalClose').click();await page.locator('[data-card="c_3"] .card-open').click();assert.equal(await page.locator('[data-equip="c_3"]').count(),0);await page.locator('#modalClose').click();checks+=2;
-  await page.locator('[data-card="m_1"] .card-open').click();await page.locator('[data-equip="m_1"]').click();assert.equal((await stored(page)).equippedCard,'m_1');await page.locator('#backBtn').click();assert.equal(await page.locator('#equippedName').textContent(),'鋼鐵直男');checks+=2;await fits(page);
+  await quit(page);await page.locator('#actionMenu').evaluate(n=>n.open=true);await page.locator('#collectionBtn').click();await page.locator('[data-card="w_2"] .card-open').click();assert.equal(await page.locator('[data-equip="w_2"]').getAttribute('aria-pressed'),'true');await page.locator('#modalClose').click();await page.locator('[data-card="c_3"] .card-open').click();assert.equal(await page.locator('[data-equip="c_3"]').count(),0);await page.locator('#modalClose').click();checks+=2;
+  await page.locator('[data-card="m_1"] .card-open').click();await page.locator('[data-equip="m_1"]').click();assert.equal((await stored(page)).equippedCard,'m_1');await page.locator('#backBtn').click();checks++;await fits(page);
   // Equipment persists after a genuine refresh.
   await page.reload();await page.waitForFunction(()=>document.querySelector('#authBtn').textContent==='登入');
-  assert.equal(await page.locator('#equippedName').textContent(),'鋼鐵直男');checks++;
-  await page.locator('#companionPicker').click();await page.locator('[data-card="m_1"] .card-open').click();await page.locator('[data-equip="m_1"]').click();assert.equal((await stored(page)).equippedCard,null);await page.locator('#backBtn').click();await start(page);assert.equal(await page.locator('#companionBar').isVisible(),false);checks+=2;
+  assert.equal((await stored(page)).equippedCard,'m_1');checks++;
+  await page.locator('#actionMenu').evaluate(n=>n.open=true);await page.locator('#collectionBtn').click();await page.locator('[data-card="m_1"] .card-open').click();await page.locator('[data-equip="m_1"]').click();assert.equal((await stored(page)).equippedCard,null);await page.locator('#backBtn').click();await start(page);assert.equal(await page.locator('#companionBar').isVisible(),false);checks+=2;
   await context.close();
  }
  {
@@ -58,13 +58,13 @@ try{
   await page.screenshot({path:'/tmp/yrgt-companion-stipend.png',fullPage:true,animations:'disabled'});await context.close();
  }
  {
-  const {page,context}=await open('w_2',390,{owned:[]});assert.equal(await page.locator('#equippedName').textContent(),'獨自求生');await start(page);assert.equal(await page.locator('#companionBar').isVisible(),false);checks+=2;await context.close();
+  const {page,context}=await open('w_2',390,{owned:[]});await start(page);assert.equal(await page.locator('#companionBar').isVisible(),false);checks++;await context.close();
  }
  {
   const {page,context}=await open('w_2');await page.locator('[data-faction="duo"]').click();await start(page);for(let i=0;i<5;i++)await page.locator('[data-duo-expected="0"]').click();await page.locator('#duoBeginTest').click();assert.equal(await page.locator('#companionBar').isVisible(),false);checks++;await context.close();
  }
  {
-  const {page,context}=await open('w_2');await page.locator('#companionPicker').click();await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('blocked')}});await page.locator('[data-card="m_1"] .card-open').click();await page.locator('[data-equip="m_1"]').click();assert.equal((await stored(page)).equippedCard,'w_2');assert((await page.locator('#companionSaveStatus').textContent()).includes('未能儲存'));checks+=2;await context.close();
+  const {page,context}=await open('w_2');await page.locator('#actionMenu').evaluate(n=>n.open=true);await page.locator('#collectionBtn').click();await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('blocked')}});await page.locator('[data-card="m_1"] .card-open').click();await page.locator('[data-equip="m_1"]').click();assert.equal((await stored(page)).equippedCard,'w_2');assert((await page.locator('#companionSaveStatus').textContent()).includes('未能儲存'));checks+=2;await context.close();
  }
  if(process.env.YRGT_SOURCE_FIXTURES==='1'){
   {

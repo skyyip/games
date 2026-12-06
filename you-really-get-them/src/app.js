@@ -97,7 +97,7 @@ window.addEventListener('offline',()=>{if(getSaveScope()!=='guest'){walletReady=
 window.addEventListener('storage',event=>{if(event.key===`yrgt-save-v2:${getSaveScope()}`){updateSaveUI();flushWalletRewards()}});
 
 function seededShuffle(items,seed){let state=seed>>>0;const random=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296};const out=[...items];for(let i=out.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}
-function show(name){screens.forEach(s=>$(s).classList.toggle('hidden',s!==name));window.scrollTo({top:0,behavior:'smooth'})}function shuffle(a){const out=[...a];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}function updateSaveUI(){saveData=loadSave();if(walletOwner===getSaveScope()&&liveWallet)saveData={...saveData,coins:liveWallet.coins,bonds:liveWallet.bonds,contracts:liveWallet.contracts};$('cardCount').textContent=saveData.cards.length;renderCompanionPreview();renderWalletUI()}
+function show(name){screens.forEach(s=>$(s).classList.toggle('hidden',s!==name));window.scrollTo({top:0,behavior:'smooth'})}function shuffle(a){const out=[...a];for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out}function updateSaveUI(){saveData=loadSave();if(walletOwner===getSaveScope()&&liveWallet)saveData={...saveData,coins:liveWallet.coins,bonds:liveWallet.bonds,contracts:liveWallet.contracts};$('cardCount').textContent=saveData.cards.length;renderWalletUI()}
 function persistFavoriteCards(cards){if(getCloudUser()&&!getCloudUser().isAnonymous)saveCloudFavoriteCards(cards).catch(error=>console.error('收藏同步失敗',error))}
 function selectFaction(id){duoTestPhase=false;faction=id;document.querySelectorAll('.faction-card').forEach(b=>b.classList.toggle('selected',b.dataset.faction===id))}
 let duoSetupQuestions=[],duoExpected=[],duoTestAnswers=[],duoTestPhase=false;
@@ -391,15 +391,6 @@ function followHologram(root){
 function companionScope(){const user=getCloudUser();return user&&!user.isAnonymous?user.uid:'guest'}
 function eligibleCompanion(){return companionBonus(companionRun,hp,companionScope())?companionRun.card:null}
 function stopCompanionPause(){if(companionRun)companionRun.pauseUntil=0;$('companionBar').classList.remove('is-paused');$('timer').removeAttribute('aria-label');if(companionRun?.used)renderCompanion()}
-function renderCompanionPreview(){
- const card=equippedCompanion(saveData);
- $('companionPortrait').hidden=!card;
- $('companionPortrait').innerHTML=card?cardArt(card,''):'';
- $('companionPortrait').querySelector('[tabindex]')?.removeAttribute('tabindex');
- $('equippedName').textContent=card?.name||'獨自求生';$('companionBond').hidden=!card;$('companionBond').textContent=card?bondLabel(saveData.bonds?.[card.id]||0):'';
- $('companionName').textContent=card?.skillName||'求生隊友';
- $('companionEffect').textContent=card?EFFECTS[card.kind].description:'前往求生收藏冊，選一位隊友';
-}
 function renderCompanion(){
  const run=companionRun,bar=$('companionBar');bar.hidden=!run||duoTestPhase||run.card.kind==='bonus';
  if(bar.hidden)return;
@@ -516,7 +507,7 @@ async function drawGacha(){
  },reduced?0:1250);
 }
 
-$('companionPicker').onclick=event=>{event.preventDefault();showCollection()};$('companionUse').onclick=activateCompanion;$('sendMessageBtn').onclick=sendMessage;$('collectionGrid').addEventListener('click',event=>{const button=event.target.closest('[data-card]');if(button)openCardDetail(button.dataset.card)});
+$('companionUse').onclick=activateCompanion;$('sendMessageBtn').onclick=sendMessage;$('collectionGrid').addEventListener('click',event=>{const button=event.target.closest('[data-card]');if(button)openCardDetail(button.dataset.card)});
 $('collectionFactions').addEventListener('click',event=>{const button=event.target.closest('[data-collection-faction]');if(button){collectionFilters.faction=button.dataset.collectionFaction;renderCollectionGrid()}});
 $('collectionOwnership').onchange=()=>{collectionFilters.ownership=$('collectionOwnership').value;renderCollectionGrid()};
 $('collectionRarity').onchange=()=>{collectionFilters.rarity=$('collectionRarity').value;renderCollectionGrid()};
