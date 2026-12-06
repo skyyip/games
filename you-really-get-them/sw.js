@@ -1,7 +1,7 @@
-const CACHE='you-really-get-them-v84';
+const CACHE='you-really-get-them-v85';
 const FILES=[
   './','./index.html','./styles.css','./manifest.webmanifest',
-  './src/app.js','./src/progression.js','./src/wallet-model.js','./src/story-events.js','./src/banter.js','./src/companions.js','./src/gacha.js','./src/settlement.js','./src/comedy.js','./src/comedy-mechanics.js','./src/picture-questions.js','./src/picture-questions-pack.js','./src/picture-questions-pack-2.js','./src/picture-questions-pack-3.js','./src/question-bag.js','./src/support.js','./src/firebase/cloud.js','./src/firebase/wallet-transaction.js','./src/firebase/config.js','./src/questions.js','./src/questions-comedy-pack.js','./src/questions-expansion-160.js','./src/questions-expansion-240.js','./src/questions-expansion-200.js','./src/audio.js','./src/storage.js','./src/poster/poster.js',
+  './src/app.js','./src/progression.js','./src/wallet-model.js','./src/story-events.js','./src/banter.js','./src/companions.js','./src/gacha.js','./src/settlement.js','./src/comedy.js','./src/comedy-mechanics.js','./src/picture-questions.js','./src/picture-questions-pack.js','./src/picture-questions-pack-2.js','./src/picture-questions-pack-3.js','./src/question-bag.js','./src/support.js','./src/pacing-badges.js','./src/firebase/cloud.js','./src/firebase/wallet-transaction.js','./src/firebase/config.js','./src/questions.js','./src/questions-comedy-pack.js','./src/questions-expansion-160.js','./src/questions-expansion-240.js','./src/questions-expansion-200.js','./src/audio.js','./src/storage.js','./src/poster/poster.js',
   './assets/illustrations/woman.webp','./assets/illustrations/man.webp',
   './assets/illustrations/dog.webp','./assets/illustrations/cat.webp',
   './assets/illustrations/duo.webp',

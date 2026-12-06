@@ -1,8 +1,8 @@
-# Immersion, Pacing & Replayability Design — Three-Act Shuraba, Live Faction Nags & Survival Badge Wall
+# Immersion, Pacing & Replayability Design — Three-Act Shuraba, 5s Reflex Ambushes, Live Nags, Badges & Ending Gallery
 
 **Date:** 2026-12-07
 **Project:** `you-really-get-them` (`你真的懂他／她／牠嗎？`)
-**Selected Approach:** Approach 1 — Three-Act Shuraba + Live Faction Nags + Optional Challenge Modifiers & Survival Badge Wall
+**Selected Approach:** Approach 1 + Approach 3 Hybrid — Three-Act Shuraba + 5-Second Reflex Ambushes + Live Faction Nags + Optional Challenge Modifiers + Survival Badge Wall + 16-Ending Relationship Gallery
 
 ---
 
@@ -22,9 +22,12 @@ The user wants **situational-comedy tension first, with a light dash of real cha
 
 ### Goals
 - Give every 12-question solo run a clear **Three-Act dramatic arc** (Warm-up → Rising Pressure → Final Shuraba + 25s Boss Question on Q12).
+- Inject **2 surprise 5-Second Reflex Ambushes** ("⚡ 突發靈魂拷問") at the Act transitions (after Q4 and after Q8) — short, punchy 2-choice gut-instinct prompts with a 5.0-second countdown that deliver instant adrenaline and laughs without altering the 12-question `5+4+3` mix.
 - Turn countdown pressure into **faction-specific comedy** via live, non-blocking nag speech bubbles from the partner/pet as time runs down.
 - Provide **optional pre-run Challenge Modifiers** ("作死詞條") that add genuine stakes without penalizing casual players.
-- Introduce a **14-badge Survival Badge Wall** ("求生勳章圖鑑") covering skillful clears, clutch plays, modifier clears, multi-faction mastery, and comedic failures — surfaced on the Result screen, Shareable Poster, and Collection screen.
+- Introduce two complementary long-term replay collections surfaced on the Result screen, Shareable Poster, and Collection screen:
+  1. **14-badge Survival Badge Wall** ("求生勳章圖鑑") for skillful clears, clutch plays, reflex sweeps, modifier clears, and hilarious wipeouts.
+  2. **16-ending Relationship Ending Gallery** ("關係結局圖鑑", 4 distinct comic endings per solo faction) unlocked by run outcome.
 
 ### Non-Goals
 - No changes to Firebase / Firestore security rules, cloud wallet SC formulas, or leaderboard schema.
@@ -63,7 +66,7 @@ The user wants **situational-comedy tension first, with a light dash of real cha
 - **What it does:** Adds a second "partner patience" meter that drains with answer time, injects 2 rapid-fire 5s reflex questions per run, and unlocks narrative endings.
 - **Trade-offs:** Highest dramatic contrast, but requires authoring a separate reflex question bank, altering the 12-question scoring/mix contract, and adding HUD clutter on 390px mobile screens.
 
-**Why Approach 1 was chosen:** The user selected Approach 1 because it delivers maximum situational-comedy immersion and a crisp dramatic curve while keeping the challenge opt-in and preserving existing game balance and tests.
+**Why Approach 1 + Approach 3 Hybrid was chosen:** The user selected Approach 1 as the foundation and explicitly requested adding Approach 3's 5-second reflex questions and relationship ending gallery. Placing the 2 reflex ambushes as Act-transition intermissions (after Q4 and Q8) preserves the exact 12-question `5+4+3` scoring contract and all 118 existing unit tests while maximizing dramatic contrast, comedy, and replayability.
 
 ---
 
@@ -127,7 +130,7 @@ All rules, copy tables, and pure evaluators live in a standalone, easily unit-te
 - **Interaction with `fragile` HP:** `hp` starts at `60`, `#hpValue` shows `60`, `#hpBar` shows `60%` (yellow tier). `settleRun` still uses remaining `hp` directly (never exceeds normal max, completely valid for cloud wallet & leaderboard).
 
 #### D. Survival Badge Wall (`BADGES` & `evaluateBadges(runMetrics, existingBadges, clearedFactions)`)
-14 badges with `{ id, icon, name, desc, category }`:
+15 badges with `{ id, icon, name, desc, category }`:
 1. `first-blood` (🏅 首次生還): 任意陣營通關 1 局
 2. `perfect-run` (💎 滿血求生神): 100 HP 滿血通關
 3. `miracle-hp` (🩹 一滴血奇蹟): 剩餘 1–15 HP 驚險生還
@@ -137,26 +140,75 @@ All rules, copy tables, and pure evaluators live in a standalone, easily unit-te
 7. `last-second` (⏱️ 壓線心跳王): 單局至少 2 題在剩餘 ≤ 5 秒內答對
 8. `speed-demon` (🚀 閃電求生手): 單局平均作答 ≤ 6 秒且成功生還
 9. `nag-survivor` (😎 耳邊風大師): 單局被催促至最後 5 秒達 3 次以上仍生還
-10. `mod-speed` (⚡ 手速作死王): 開啟「手速求生」並成功生還
-11. `mod-no-hint` (🐺 真・孤狼求生): 開啟「孤立無援」並成功生還
-12. `mod-fragile` (💔 玻璃心不碎): 開啟「玻璃心模式」並成功生還
-13. `all-factions` (👑 全棲求生大師): 她／他／狗／貓四陣營皆至少生還 1 次
-14. `epic-fail` (💀 原地升天紀念): 第 6 題結束前就歸零陣亡（搞笑翻車紀念）
+10. `reflex-master` (⚡ 反射神經王): 單局兩場 5 秒靈魂拷問全數答對
+11. `mod-speed` (⚡ 手速作死王): 開啟「手速求生」並成功生還
+12. `mod-no-hint` (🐺 真・孤狼求生): 開啟「孤立無援」並成功生還
+13. `mod-fragile` (💔 玻璃心不碎): 開啟「玻璃心模式」並成功生還
+14. `all-factions` (👑 全棲求生大師): 她／他／狗／貓四陣營皆至少生還 1 次
+15. `epic-fail` (💀 原地升天紀念): 第 6 題結束前就歸零陣亡（搞笑翻車紀念）
+
+#### E. 5-Second Reflex Ambushes (`REFLEX_AMBUSHS` & `pickReflexAmbush(faction, slot, usedIds)`)
+- **When they trigger:** Twice per solo run, right as the player clicks "下一題" after **Q4** (entering Act 2) and after **Q8** (entering Act 3) — only if `hp > 0` and not in Duo mode (`!duoTestPhase`) and not in Friend Challenge mode (`!challengeId`).
+- **Format:** Full-focus inline overlay card `#reflexPanel` inside `#game` (replaces the question card view cleanly during the 5-second ambush, zero overlap with `#timerAlert`):
+  - Header: `⚡ 突發靈魂拷問 · 5 秒直覺二選一！`
+  - Live `5.0s` countdown bar + numeric timer (`#reflexTimer`).
+  - Short punchy situation prompt (12–24 chars) + **2 large comic choice buttons** (A / B).
+- **Outcomes:**
+  - **Correct within 5.0s:** `reflexHits++`, `+5 HP` clutch bonus (capped at run starting max HP: `100` normal or `60` fragile), `beep('good')`, short comedic relief verdict (`1.4s` or tap "繼續 →"), then proceeds cleanly to Q5 / Q9 and shows the Act transition banner.
+  - **Wrong choice or 5.0s timeout:** `-10 HP` (minimum `0`), `beep('bad')`, short comedic roast verdict (`1.4s` or tap "繼續 →"). If `hp` hits `0` here, record `zeroHpRound` if not yet set and continue to Q5 / Q9 (matching normal game flow where a run always completes all 12 questions before `finish()`, with `hp = 0` marking failed survival).
+- **Content Pool:** 6 authored reflex questions per solo faction (24 total, Traditional Chinese, zero Cantonese), drawn without repeating within the same run. Examples:
+  - `women`: 「她突然回頭問：『我剛剪的瀏海有差嗎？』」（A: 立刻誇「超顯臉小！」 / B: 盯三秒問「有剪嗎？」）
+  - `men`: 「他打排位剩最後一滴血時你路過，他喊『別動』！」（A: 瞬間定格當雕像 / B: 湊過去問晚餐吃啥）
+  - `dog`: 「你剛開零食袋，牠 0.5 秒衝到腳邊坐超直！」（A: 先給一小口誇牠乖 / B: 說「這是我的」轉身吃）
+  - `cat`: 「主子突然在你面前翻肚，尾巴卻快速左右拍打！」（A: 忍住不摸，口頭誇可愛 / B: 雙手埋進去狂吸）
+- **Companion skills during reflex:** Companion active skills are disabled during the 5s reflex ambush (`#companionBar` hidden during ambush) so players rely on pure gut instinct.
+
+#### F. 16-Ending Relationship Gallery (`ENDINGS` & `resolveEnding(faction, runMetrics)`)
+Each solo faction (`women`, `men`, `dog`, `cat`) has **4 distinct comic endings** (16 total), resolved deterministically at `finish()` in priority order:
+1. **神級結局 (`tier: 'S'`)**: `survived && hp >= 80`
+   - `women`: 《讀心術滿級・求生王者結局》
+   - `men`: 《頻道完全同步・零誤會結局》
+   - `dog`: 《本汪欽點・終身散步合夥人》
+   - `cat`: 《御前帶刀侍衛・准許摸肚三秒》
+2. **驚險過關結局 (`tier: 'A'`)**: `survived && hp < 80`
+   - `women`: 《跪完鍵盤勉強哄好結局》
+   - `men`: 《各自冷靜十分鐘結局》
+   - `dog`: 《靠肉泥挽回信任結局》
+   - `cat`: 《主子勉為其難放過你結局》
+3. **速死翻車結局 (`tier: 'C'`)**: `!survived && zeroHpRound !== null && zeroHpRound <= 6`
+   - `women`: 《沙發過夜・已讀不回結局》
+   - `men`: 《話題終結・直接冷場結局》
+   - `dog`: 《零食沒收・背對拒絕散步結局》
+   - `cat`: 《水杯落地・當場開除鏟屎官》
+4. **惜敗拉黑結局 (`tier: 'B'`)**: `!survived` (survived past Q6 before falling)
+   - `women`: 《差點生還・還是踩雷結局》
+   - `men`: 《就差一步讀懂直男結局》
+   - `dog`: 《尾巴停在最後一刻結局》
+   - `cat`: 《主子高冷轉身離場結局》
+
+Each ending has `{ id, faction, tier, icon, title, epilogue, hint }` (where `hint` shows how to unlock it when locked in the gallery).
 
 **Per-run telemetry tracked in `src/app.js` (in-memory only during run):**
 - `activeModifier`: `'none' | 'speed' | 'no-hint' | 'fragile'`
 - `maxStreak`: highest `streak` achieved in the run
 - `questionTimeLimit`: time limit for the current question (`35`, `25`, or `22`)
-- `runAnswerTimes`: array of seconds spent per answered question (`Math.max(0, questionTimeLimit - timer)`)
+- `runAnswerTimes`: array of seconds spent per question — answered questions push `Math.max(0, questionTimeLimit - timer)`, and timed-out questions push `questionTimeLimit` (builder-review call: prevents gaming `speed-demon` by timing out)
 - `clutchCorrectCount`: count of questions answered correctly with `timer <= 5.05`
 - `bossClutch`: boolean (`index === 11 && isRight && timer <= 5.05`)
 - `act3CorrectCount`: count of correct answers in `index` 8..11
 - `panicNagCount`: count of questions where the `panic` (`<= 5.05s`) nag fired
-- `zeroHpRound`: 1-based round number when `hp` first hits `0` (or `null`)
+- `reflexHits`: count of 5-second reflex ambushes answered correctly (`0..2`)
+- `reflexTotal`: count of 5-second reflex ambushes encountered (`0..2`)
+- `zeroHpRound`: 1-based round number when `hp` first hits `0` (or `null`; if `hp` drops to `0` during a reflex ambush after Q4, record `4`, after Q8 record `8`)
+
+**Badge & Ending Eligibility Rules (builder-review calls, user-overridable):**
+- **Companion-assisted & Friend Challenge runs:** Eligible for all badges, endings, and `clearedFactions` (personal local collection milestones, not public leaderboard rankings).
+- **Event-based badges on failed runs:** `boss-clutch`, `act3-sweep`, `hot-streak`, `last-second`, and `reflex-master` can unlock even if the player does not survive the run; the 9 survival badges require `survived === true`, and `epic-fail` requires `!survived && zeroHpRound <= 6`.
+- **Speed Demon timeout rule:** Timed-out questions record their full `questionTimeLimit` in `runAnswerTimes`, so `speed-demon` requires `survived && runAnswerTimes.length === questionCount && avgTime <= 6`.
 
 **Persistence (`src/storage.js`):**
-- Add `badges: {}` and `clearedFactions: []` to `fresh()`.
-- At `finish()`, evaluate badges, merge into `saveData.badges` (`{ [id]: { unlockedAt, count } }`) and `saveData.clearedFactions` (if `survived`), and save via `save(data, owner)`.
+- Add `badges: {}`, `endings: {}`, and `clearedFactions: []` to `fresh()`.
+- At `finish()`, evaluate badges and resolve the faction ending, merge into `saveData.badges` (`{ [id]: { unlockedAt, count } }`), `saveData.endings` (`{ [endingId]: { unlockedAt, count } }`), and `saveData.clearedFactions` (if `survived`), and save via `save(data, owner)`.
 
 ### 5.2 UI & Visual Integration
 
@@ -166,13 +218,16 @@ All rules, copy tables, and pure evaluators live in a standalone, easily unit-te
    - `#game` receives `data-act="act-1" | "act-2" | "act-3"` and optional `data-boss="true"` on Q12 for subtle CSS atmosphere escalation (border accent / warm tint on Act 3, bold red/gold accent on Boss Q12).
    - `#actChip` inside `.game-title` (or `.question-meta`) shows the current Act name (e.g. `第一幕 · 日常試探`, `終局 BOSS 題`) and active modifier tag if any.
    - `#streakBadge` inside `.question-meta` (hidden unless `streak >= 3`).
-   - `#actBanner`: floating non-blocking comic ribbon (`pointer-events: none`) shown briefly (`2.2s`) at Act 2, Act 3, and Q12 Boss transitions. Positioned safely below `#timerAlert` or centered vertically over the card header with zero layout shift.
-   - `#nagBubble`: comic speech bubble anchored inside `.question-visual` (bottom-right or top-left overlay, `position: absolute; pointer-events: none; z-index: 6`) so it literally looks like the character in the polaroid is talking to you, with zero layout shift and zero overlap with `#timerAlert` or `#answers`.
+   - `#actBanner`: floating non-blocking comic ribbon (`pointer-events: none`) shown briefly (`2.2s`) at Act 2, Act 3, and Q12 Boss transitions.
+   - `#nagBubble`: comic speech bubble anchored inside `.question-visual` (`position: absolute; pointer-events: none; z-index: 6`) with zero layout shift and zero overlap with `#timerAlert` or `#answers`.
+   - `#reflexPanel`: inline high-contrast comic ambush card inside `#game` shown during the 2 Act-transition 5-second reflex ambushes (hiding `.question-card` and `#companionBar` cleanly until resolved, then restoring them for Q5 / Q9).
 3. **Result Screen & Shareable Poster (`index.html`, `src/app.js`, `src/poster/poster.js`):**
-   - Add `#badgeUnlockPanel` inside `#result` (hidden if no badges unlocked and modifier is `none`, or shows newly unlocked badges + current `X / 14` badge counter + active modifier tag).
-   - In `drawPoster()`: if `data.modifier && data.modifier !== 'none'` or `data.newBadges?.length`, render a compact single-line stamp inside the poster summary area without shifting the incident panel.
+   - Add `#endingCard` inside `#result` showing the unlocked Relationship Ending (tier badge `S/A/B/C`, title, comedic epilogue, and `NEW` stamp on first unlock, plus total `X / 16` endings unlocked).
+   - Add `#badgeUnlockPanel` inside `#result` showing newly unlocked badges this run + total `X / 15` badge counter + active modifier tag.
+   - In `drawPoster()`: render a compact single-line ending / modifier stamp inside the poster summary area without shifting the incident panel.
 4. **Collection Screen (`index.html`, `src/app.js`, `styles.css`):**
-   - Add `<details id="badgeWallDetails" class="badge-drawer">` showing `求生勳章圖鑑` + `X / 14` progress pill, expanding into a responsive 2-column (mobile) / 3-column (desktop) comic badge grid (`#badgeGrid`).
+   - Add `<details id="endingWallDetails" class="badge-drawer">` showing `關係結局圖鑑` + `X / 16` progress pill, grouped/tagged by faction (`#endingGrid`).
+   - Add `<details id="badgeWallDetails" class="badge-drawer">` showing `求生勳章圖鑑` + `X / 15` progress pill, expanding into a responsive 2-column (mobile) / 3-column (desktop) comic badge grid (`#badgeGrid`).
 
 ---
 
