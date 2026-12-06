@@ -185,7 +185,7 @@ test('authentication messages and offline cache include the current login flow',
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(app, /auth\/unauthorized-domain/);
   assert.match(app, /auth\/popup-closed-by-user/);
-  assert.match(sw, /you-really-get-them-v72/);
+  assert.match(sw, /you-really-get-them-v73/);
   assert.match(sw, /\.\/src\/firebase\/cloud\.js/);
   assert.match(sw, /requestUrl\.origin!==self\.location\.origin/);
 });
@@ -266,7 +266,7 @@ test('mobile responsive guardrails keep the home headline readable and header co
   assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.hero-copy h1 \{[\s\S]*?font-size: clamp\(18px, 5\.4vw, 24px\)/);
   assert.match(css, /@media \(max-width: 420px\)[\s\S]*?\.brand > span:last-child[\s\S]*?text-overflow: ellipsis/);
   assert.match(css, /@media \(max-width: 360px\)[\s\S]*?\.brand > span:last-child \{ display: none; \}/);
-  assert.match(sw, /you-really-get-them-v72/);
+  assert.match(sw, /you-really-get-them-v73/);
 });
 
 
@@ -277,7 +277,7 @@ test('game performance uses linear Fisher-Yates shuffle after the removed intera
   assert.match(app, /function shuffle\(a\)\{const out=\[\.\.\.a\];for\(let i=out\.length-1;i>0;i--\)/);
   assert.doesNotMatch(app, /function shuffle\(a\)\{return \[\.\.\.a\]\.sort\(\(\)=>Math\.random\(\)-\.5\)/);
   assert.doesNotMatch(app, /setupScratch|scratch-pad|scratchMeter|刮開怒氣黑霧/);
-  assert.match(sw, /you-really-get-them-v72/);
+  assert.match(sw, /you-really-get-them-v73/);
 });
 
 
@@ -316,7 +316,7 @@ test('all shipped image assets are included in the versioned offline cache', asy
   assert.match(css, /collection-polaroids\.webp/);
   assert.ok(sw.includes("'./src/gacha.js'"));
   assert.ok(sw.includes("'./assets/illustrations/gacha-polaroids.webp'"));
-  assert.match(sw, /you-really-get-them-v72/);
+  assert.match(sw, /you-really-get-them-v73/);
   assert.match(html, /\.\/assets\/(?:icons|illustrations)\//);
 });
 
@@ -370,4 +370,10 @@ test('comedy overhaul UI containers and offline precache entries are wired', asy
   assert.match(app, /air-details/);
   assert.match(app, /通關 100 SC/);
   assert.match(app, /rewindRound=-1;[\s\S]*?is-eliminated[\s\S]*?messageChoice=null[\s\S]*?renderCompanion\(\)/);
+  assert.match(app, /if\(!isSignedInUser\(\)\)\{pendingStartAfterAuth=true;showAuthModal/);
+  assert.match(app, /（透過 Stripe 安全結帳）。/);
+  assert.doesNotMatch(app, /USD \$1–\$100/);
+  assert.match(app, /請我喝杯咖啡/);
+  assert.match(html, /id="startAuthHint"/);
+  assert.match(html, /請我喝杯咖啡/);
 });

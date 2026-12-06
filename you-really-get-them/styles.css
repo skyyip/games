@@ -1268,10 +1268,16 @@ dialog:has(.leaderboard-faction-tabs) {
 .collection-filters select{font-size:17.6px}
 @media(max-width:380px){.collection-tabs button{font-size:14.3px}.collection-filters select{font-size:15.4px}}
 @media(max-width:760px){
-  .faction-grid{grid-template-columns:1fr;gap:10px}
-  .faction-card{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:3px;align-items:center;min-height:76px;padding:12px 14px}
-  .faction-card:last-child{grid-column:auto;min-height:76px}
-  .faction-card .faction-emoji{grid-column:1;grid-row:1/3;width:52px;height:52px;margin:0}
-  .faction-card b{grid-column:2;grid-row:1;align-self:end}
-  .faction-card small{grid-column:2;grid-row:2;align-self:start}
+  .faction-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .faction-card{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:2px;align-items:center;min-height:72px;padding:10px}
+  .faction-card:last-child{grid-column:1/-1;min-height:72px}
+  .faction-card .faction-emoji{grid-column:1;grid-row:1/3;width:40px;height:40px;margin:0}
+  .faction-card b{grid-column:2;grid-row:1;align-self:end;font-size:14.5px;line-height:1.25}
+  .faction-card small{grid-column:2;grid-row:2;align-self:start;font-size:11px;line-height:1.3}
 }
+.start-auth-hint{margin:-14px 0 8px;text-align:center;font-size:13px;font-weight:700;color:#5b554d}
+.start-auth-hint[hidden]{display:none!important}
+.support-menu-btn,.support-result-btn,.support-cta-btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(135deg,#ffe082,#ffb74d)!important;border:3px solid var(--ink)!important;color:var(--ink)!important;font-weight:900!important;box-shadow:4px 4px 0 var(--ink)!important;text-decoration:none}
+.action-menu-panel .support-menu-btn{justify-content:flex-start;gap:14px;box-shadow:3px 3px 0 var(--ink)!important}
+.support-menu-btn .support-icon,.support-result-btn .support-icon,.support-cta-btn .support-icon{font-size:1.15em;line-height:1;flex:none}
+.support-cta-btn{width:100%;margin-top:4px}
