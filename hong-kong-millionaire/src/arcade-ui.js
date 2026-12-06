@@ -14,7 +14,7 @@ const money=n=>'$'+Number(n).toLocaleString('en-HK'),el=(tag,text='',cls='')=>{c
 const snapshotKey=r=>r?[r.id,r.index,r.phase,r.questionAt,r.halfFor,r.phoneFor,r.audienceFor,r.correct,r.credited].join(':'):'';
 export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onChange=()=>{},onComplete=()=>{},onLearning=()=>{},canStart=()=>true,soundEnabled=()=>false,showtime=null}){
  const dialog=el('dialog','','wide-dialog arcade-dialog');dialog.id='arcade-dialog';dialog.setAttribute('aria-labelledby','arcade-title');
- dialog.innerHTML='<header class="arcade-header"><div><h2 id="arcade-title">街坊遊樂場</h2></div><button class="close-button" type="button" aria-label="關閉遊樂場">×</button></header><p id="arcade-status" class="status" role="status" aria-live="polite"></p><button id="arcade-ticket-recover" class="outline" type="button" hidden>核對上次購票</button><main id="arcade-content"></main><footer class="arcade-footer"><button id="arcade-retry" class="outline" type="button">重新整理</button><button id="arcade-lobby" class="text-button" type="button">遊樂場首頁</button></footer>';
+ dialog.innerHTML='<div class="arcade-top"><header class="arcade-header"><div><h2 id="arcade-title">街坊遊樂場</h2></div><button class="close-button" type="button" aria-label="關閉遊樂場">×</button></header><nav class="arcade-toolbar" aria-label="遊樂場操作"><button id="arcade-lobby" class="outline arcade-back-button" type="button">遊樂場首頁</button><button id="arcade-retry" class="outline" type="button">重新整理</button></nav></div><p id="arcade-status" class="status" role="status" aria-live="polite"></p><button id="arcade-ticket-recover" class="outline" type="button" hidden>核對上次購票</button><main id="arcade-content"></main>';
  document.body.append(dialog);const $=id=>dialog.querySelector('#'+id);dialog.querySelector('.close-button').onclick=()=>{if(view==='game'){view='home';render();refreshMyRooms();}else dialog.close();};
  const hint=el('dialog');hint.id='arcade-hint';hint.innerHTML='<button class="close-button" type="button" aria-label="關閉提示">×</button><h2 id="arcade-hint-title"></h2><div id="arcade-hint-body"></div>';document.body.append(hint);hint.querySelector('button').onclick=()=>hint.close();
  const alerts=[dialog,hint].map((container,i)=>{
@@ -25,7 +25,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
  });
  const confirm=el('dialog');confirm.id='arcade-ticket-confirm';confirm.setAttribute('aria-labelledby','arcade-ticket-title');confirm.innerHTML='<h2 id="arcade-ticket-title"></h2><p id="arcade-ticket-copy"></p><button id="arcade-ticket-buy" class="primary" type="button">確認購買</button><button class="outline" type="button">先再看看</button>';document.body.append(confirm);confirm.querySelector('.outline').onclick=()=>confirm.close();
  let visualObserver=null,visualAnimation=null;
- let uid=null,epoch=0,state=null,room=null,run=null,view='home',selection=null,pending=null,stopRoom=null,stopRun=null,starting=false,auto=false,lastRender='',paintedQuizKey='',loadId=0,roomFetch=0,openRoomList=null,myRoomList=[];
+ let uid=null,epoch=0,state=null,room=null,run=null,view='home',lastView='home',selection=null,pending=null,stopRoom=null,stopRun=null,starting=false,auto=false,lastRender='',paintedQuizKey='',loadId=0,roomFetch=0,openRoomList=null,myRoomList=[];
  let ticketIntent=null,renderedDay=hkDay();
  const purchaseKey=()=>uid?'sky.hkm.shop.pending.'+uid:null;
  function purchasePending(){try{return JSON.parse(localStorage.getItem(purchaseKey()));}catch{return null;}}
@@ -228,7 +228,7 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   const passCost=weekendPassPrice(today),passPrice=el('div','','ticket-price');
   passPrice.append(el('del',money(WEEKEND_PASS_PRICE),'original-price'),el('span','今日'+weekendDiscount(today)+'折','daily-discount'),el('strong',money(passCost),'reward-price'));
   const passDay=weekendKey(),dates=[passDay,passDay+1].map(d=>new Intl.DateTimeFormat('zh-HK',{timeZone:'UTC',month:'numeric',day:'numeric'}).format(new Date(d*86400000))).join('—'),pass=el('section','','weekend-compact');
-  pass.append(el('h3','週末狂熱'),el('p',dates+'（香港時間）· 隨機15題，整個週末合共最多玩5次。第1–10題每題 $5,000，第11–15題每題 $10,000；全中 $100,000，獎金不設每場及每日上限。不計入每日榜。'));
+  pass.append(el('h3','週末狂熱'),el('p',dates+'（香港時間）· 隨機15題，整個週末合共最多玩5次。第1–10題每題 $5,000，第11–15題每題 $10,000；全中 $100,000。不計入每日榜。'));
   const owned=w?.pass===passDay,left=owned?Math.max(0,WEEKEND_LIMIT-(w.passUses??0)):0;pass.append(passPrice,el('b',owned?'本週末剩餘 '+left+'／5 次':'一張通行券，五次挑戰'),button(owned?(isWeekend()?'開始週末挑戰':'星期六、日開放'):'購買本週末通行',()=>owned?startWeekend():requestTicket({type:'pass',day:today,price:passCost},'購買週末通行？',passCost),blocked||owned&&(!isWeekend()||!left)||!owned&&state?.balance<passCost,'primary'+(owned&&!isWeekend()?' ticket-closed-label':owned?' arcade-boost-control':' ticket-buy-button')));list.append(button('我的房間紀錄',()=>loadRooms(),false,'outline arcade-boost-control'),retry,pass);
  }
  function create(list){
@@ -348,7 +348,8 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   $('arcade-retry').disabled=!!pending;$('arcade-lobby').disabled=!!pending;
  }
  function render(){
-  return withDialogScroll(dialog,()=>{
+  const viewChanged=lastView!==view;lastView=view;
+  const result=withDialogScroll(dialog,()=>{
   if(!dialog.open)return;dialog.classList.toggle('arcade-playing',view==='game'&&run?.phase!=='finished');dialog.classList.toggle('arcade-finished',view==='game'&&run?.phase==='finished');dialog.dataset.view=view;
   const purchase=purchasePending();$('arcade-ticket-recover').hidden=view!=='home'||!purchase;$('arcade-ticket-recover').disabled=!!pending;$('arcade-ticket-recover').textContent=isTicket(purchase)?'核對上次購票':'前往收藏核對上次操作';
   $('arcade-lobby').hidden=view==='home';
@@ -359,6 +360,8 @@ export function installArcade({cloud,getUser,getProfile,login,onShop=()=>{},onCh
   if(view==='history'){updateRoomProgress();return;}list.replaceChildren();if(view==='game')quiz(list);else if(view==='room')roomView(list);else if(view==='create')create(list);else if(view==='join')join(list);else home(list);
   syncPending();updateRoomProgress();if(view==='room'&&room?.status==='playing'&&room.mode!=='async'&&!pending&&!starting&&automaticReady()&&room.players.includes(uid)&&!(run?.room===room.id&&run.phase==='finished')&&now()<room.startedAt+ROOM_DURATION)queueMicrotask(startRoomSession);
   });
+  if(viewChanged&&dialog.open)dialog.scrollTo({top:0,behavior:'instant'});
+  return result;
  }
  function clock(allowAction=true){
   const clockAt=now();

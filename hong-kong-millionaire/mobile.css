@@ -50,8 +50,9 @@
  .arcade-playing .arcade-reveal{min-height:0;flex-shrink:0;max-height:none;padding:12px}
  .arcade-playing .arcade-reveal h3{font-size:18px}
  .arcade-playing .arcade-reveal p{font-size:13.5px;line-height:1.7}
- .arcade-playing .arcade-footer{margin-top:14px;padding-top:12px}
- .arcade-playing .arcade-footer button{min-height:44px;font-size:14px;padding:8px}
+ .arcade-playing .arcade-top{margin:0 0 6px;padding:0 0 6px}
+ .arcade-playing .arcade-toolbar{padding-top:6px}
+ .arcade-playing .arcade-toolbar button{min-height:38px;font-size:13px;padding:6px 10px}
  #show-sound-toggle{width:36px;min-height:36px}
 }
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){
@@ -229,7 +230,7 @@ body.show-gentle .is-double #ten-second-alert:not([hidden]){animation:none}
 #retry-sync{font-size:16.1px}
 #arcade-retry{font-size:13.8px}
 @media(max-width:700px){#double-title{font-size:21.25px}}
-@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing #arcade-retry{font-size:16.1px}}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing #arcade-retry{font-size:13.5px}}
 
 #double-dialog[open]{animation:double-offer-surprise .75s cubic-bezier(.2,.8,.3,1);transform-origin:50% 60%}
 @keyframes double-offer-surprise{
@@ -281,7 +282,7 @@ body.show-gentle #double-dialog[open]{animation:none}
 .arcade-finished :is(.primary,.outline){font-size:15.4px}
 .arcade-finished :is(.quiet,.learning-sample,small){font-size:13.2px}
 .arcade-finished .status{font-size:14.3px}
-.arcade-finished .arcade-footer button{font-size:13.2px}
+.arcade-finished .arcade-toolbar button{font-size:13.2px}
 .arcade-finished .close-button{font-size:28.6px}
 .arcade-finished #arcade-retry{font-size:15.18px}
 

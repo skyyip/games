@@ -289,3 +289,16 @@ test('arcade landing shows direct active room CTAs, roomView hides start when fi
   assert.ok(arcadeUi.includes('await refreshMyRooms()'), 'open() must await refreshMyRooms() to prevent layout jump');
   assert.ok(arcadeUi.includes('sessionQuestion(value)?.choiceImages'), 'preloadRoomPhotos must preload choiceImages for 香港綜合 too');
 });
+
+test('arcade navigation & refresh controls live in sticky top toolbar and weekend copy omits removed cap phrase', () => {
+  const arcadeUi = readFileSync(new URL('../src/arcade-ui.js', import.meta.url), 'utf8');
+  const rewardsCss = readFileSync(new URL('../rewards.css', import.meta.url), 'utf8');
+  assert.ok(arcadeUi.includes('<div class="arcade-top">') && arcadeUi.includes('<nav class="arcade-toolbar"'), 'controls must live in top sticky toolbar');
+  assert.ok(!arcadeUi.includes('class="arcade-footer"'), 'bottom arcade-footer must be removed from dialog markup');
+  assert.ok(arcadeUi.indexOf('id="arcade-lobby"') < arcadeUi.indexOf('id="arcade-content"'), '遊樂場首頁 must appear above main content');
+  assert.ok(arcadeUi.indexOf('id="arcade-retry"') < arcadeUi.indexOf('id="arcade-content"'), '重新整理 must appear above main content');
+  assert.ok(arcadeUi.includes("dialog.scrollTo({top:0,behavior:'instant'})"), 'view transitions must scroll dialog back to top');
+  assert.ok(!arcadeUi.includes('獎金不設每場及每日上限'), 'weekend copy must omit removed cap phrase');
+  assert.ok(rewardsCss.includes('.arcade-top{position:sticky;top:0;'), 'rewards.css must pin .arcade-top to top');
+  assert.ok(rewardsCss.includes('.arcade-playing .arcade-top{position:static;'), 'playing mode must unpin .arcade-top so timer stays unobstructed');
+});
