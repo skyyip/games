@@ -43,11 +43,14 @@ service cloud.firestore {
   // Strict diff allowlists preserve immutable fields and valid untouched state; do not revalidate the whole run on every update.
 
   function cpSeed(r){return (int(r.startedAt.toMillis() / 1000)+r.day)%1000003;}
+  function cpIdx(k){return {'lemon':0,'street':1,'bun':2,'tram':3,'fish':4,'scale':5,'dimsum':6,'chop':7,'beat':8,'dragon':9,'lion':10,'rainbow':11,'ferry':12,'wok':13,'fencing':14}.get(k,-1);}
   function cpReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/checkpointReceipts/$(id);}
-  function cpCash(kind,score){return kind=='bun'?score*200:((kind=='tram'&&score==3)||(kind=='fish'&&score==12)||(kind=='scale'&&score==1)||(kind=='dimsum'&&score>=6)||(kind=='chop'&&score==7)||(kind=='beat'&&score==8)||(kind=='dragon'&&score==12))?8000:0;}
+  function cpCash(kind,score,ed){
+   let i=cpIdx(kind);
+   return i<0?0:kind=='bun'?score*200:score>=int((ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i])?8000:0;
+  }
   function cpAnswerReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/chopAnswerReceipts/$(id);}
-  function cpAnswerEligible(o){return o.get('chopScore',0)==7&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000;}
-  function cpAnswerLinked(before,after){return before.phase=='playing'&&after.phase=='reveal'&&before.index==after.index&&cpAnswerEligible(before)&&after.outcome=='correct'&&after.get('chopCash',0)==before.get('chopCash',0)+4000&&after.updatedAt==request.time;}
+  function cpAnswerAmount(o){return o.get('chopScore',0)>=(o.get('checkpointEdition',1)>=4?5:7)&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000?4000:o.get('lionScore',0)>=3&&o.index>=o.get('lionBonusFrom',99)&&o.index<o.get('lionBonusFrom',99)+2&&o.get('lionCash',0)<12000?6000:0;}
 
   function scheduledEgg(r) {
    let bank=r.get('eggEdition',1)>=5?"2:1,6:2,11:0,3:1,7:2,12:0,2:3,6:0,11:2,2:0,6:1,11:2,2:3,6:0,11:1,2:2,6:3,11:0,2:1,6:2,11:3,2:0,6:1,11:2,2:3,6:0,11:1,2:2,6:3,11:0,2:1,6:2,11:3,11:0,11:1,11:2,11:3,11:0,11:1,11:2,11:3,11:0,11:1,11:2,11:3":r.get('eggEdition',1)==4?"2:1,6:2,11:0,3:1,7:2,12:0,2:3,6:0,11:2,2:0,6:1,11:2,2:3,6:0,11:1,2:2,6:3,11:0,2:1,6:2,11:3,2:0,6:1,11:2,2:3,6:0,11:1,2:2,6:3,11:0,2:1,6:2,11:3":r.get('eggEdition',1)==3?"2:1,6:2,11:0,3:1,7:2,12:0,2:3,6:0,11:2,2:0,6:1,11:2,2:3,6:0,11:1,2:2,6:3,11:0,2:1,6:2,11:3":r.get('eggEdition',1)==2?"2:1,6:2,11:0,3:1,7:2,12:0,2:3,6:0,11:2":"2:1,6:2,11:0";
@@ -82,12 +85,17 @@ service cloud.firestore {
     let streak=attendanceStreak(o,r.day);
     let attendance=o.get('attendanceDay',-1)<r.day&&streak==5?50000:0;
     let egg=r.get('dailyRewardsEnabled',false)&&r.get('eggAllowed',true)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?5000:0;
+    let bonus=egg+ferryShield(r);
     return r.get('checkInHandled',false)
-     ? (exists(checkInPath(r.uid))?r.attendanceReward==0&&p.get('attendanceDay',-1)==o.get('attendanceDay',-1)&&p.get('attendanceStreak',0)==o.get('attendanceStreak',0)&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+egg:checkInCredit(p,o,getAfter(checkInPath(r.uid)).data,egg)&&r.attendanceReward==getAfter(checkInPath(r.uid)).data.attendanceReward)
+     ? (exists(checkInPath(r.uid))?r.attendanceReward==0&&p.get('attendanceDay',-1)==o.get('attendanceDay',-1)&&p.get('attendanceStreak',0)==o.get('attendanceStreak',0)&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+bonus:checkInCredit(p,o,getAfter(checkInPath(r.uid)).data,bonus)&&r.attendanceReward==getAfter(checkInPath(r.uid)).data.attendanceReward)
      : r.get('attendanceReward',-1)==-1
-     ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)
+     ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)+ferryShield(r)
      : r.attendanceReward is int && r.attendanceReward==attendance && p.attendanceDay is int && p.attendanceDay==(o.get('attendanceDay',-1)>r.day?o.attendanceDay:r.day)
-       && p.attendanceStreak is int && p.attendanceStreak==streak && p.dailyRewardTotal is int && p.dailyRewardTotal==o.get('dailyRewardTotal',0)+attendance+egg;
+       && p.attendanceStreak is int && p.attendanceStreak==streak && p.dailyRewardTotal is int && p.dailyRewardTotal==o.get('dailyRewardTotal',0)+attendance+bonus;
+   }
+   function ferryShield(r) {
+    let half=int(prize(r.correct) / 2)-floorPrize(r.correct);
+    return r.phase=='finished'&&r.reason=='wrong'&&!r.get('doubleMode',false)&&r.get('ferryShieldFrom',-1) is int&&r.get('ferryShieldFrom',-1)>=0&&r.answers.size()-1>=r.get('ferryShieldFrom',-1)&&half>0?half:0;
    }
    function nameChange(p,o) {
     return p.displayName==o.displayName?p.diff(o).affectedKeys().hasOnly("favourites,updatedAt".split(',')):
@@ -137,8 +145,10 @@ service cloud.firestore {
    match /attendance/{day}{
     function checkInReceipt(a,uid){
      let before=get(player(uid)).data;let after=getAfter(player(uid)).data;let source=get(checkInSource(uid,a)).data;let completed=getAfter(checkInSource(uid,a)).data;
-     let egg=a.kind=='daily'&&source.phase!='finished'&&completed.get('dailyRewardsEnabled',false)&&completed.get('eggAllowed',true)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?5000:0;
-     return checkInLink(a,uid)&&after.updatedAt==request.time&&after.dailyRewardTotal==before.get('dailyRewardTotal',0)+5000+a.attendanceReward+egg;
+     let daily=a.kind=='daily'&&source.phase!='finished';
+     let egg=daily&&completed.get('dailyRewardsEnabled',false)&&completed.get('eggAllowed',true)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?5000:0;
+     let shield=daily?ferryShield(completed):0;
+     return checkInLink(a,uid)&&after.updatedAt==request.time&&after.dailyRewardTotal==before.get('dailyRewardTotal',0)+5000+a.attendanceReward+egg+shield;
     }
 allow get:if owner(uid);allow list,update,delete:if false;
     allow create:if owner(uid)&&day==string(today())&&checkInReceipt(request.resource.data,uid);
@@ -176,7 +186,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
     function answer(r,o) {
      let expected=dailyQuestion(o);
      let item=r.answers[string(o.index)];
-     return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly("phase,correct,answerAt,updatedAt,outcome,choice,answers,seen,chopCash".split(','))
+     return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly("phase,correct,answerAt,updatedAt,outcome,choice,answers,seen,chopCash,lionCash".split(','))
       && cpAnswerCash(r,o) && r.choice is int && r.correct is int && r.answerAt==request.time && r.seen==o.seen.concat([expected[0]])
       && r.answers.size()==o.answers.size()+1 && r.answers.diff(o.answers).affectedKeys().hasOnly([string(o.index)])
       && item.keys().hasOnly("qid,choice,outcome,startedAt,answeredAt".split(',')) && item.qid==expected[0] && item.choice==r.choice && item.outcome==r.outcome && item.startedAt==o.questionAt && item.answeredAt==request.time
@@ -184,8 +194,8 @@ allow get:if owner(uid);allow list,update,delete:if false;
         || (r.choice==-1 && r.correct==o.correct && ((r.outcome=='walk' && !o.get('doubleMode',false) && timely(o)) || (r.outcome=='timeout' && (today()!=o.day || request.time>=o.questionAt+duration.value(dailyCap(o),'ms'))))));
     }
     function checkpoint(r,o) {
-     let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);
-     return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : o.get('checkpointEdition',1)>=2 && kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',') ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',[0,22,30,60][version],[0,5000,5000,10000][version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
+     let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);let ed=o.get('checkpointEdition',1);
+     return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : (ed>=4 || (ed>=2 && kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(','))) ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',[0,22,30,60,36][version],[0,5000,5000,10000,10000][version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
     }
     function checkpointResult(r,o,startKey,resultKey,maxScore,minMs) {
      let changed=r.diff(o).affectedKeys();
@@ -197,43 +207,59 @@ allow get:if owner(uid);allow list,update,delete:if false;
      );
     }
     function cpAnswerCash(r,o){
-     let boosted=cpAnswerEligible(o)&&r.outcome=='correct';
-     let receipt=boosted?getAfter(cpAnswerReceipt(o.uid,dailyId(o),o.index)).data:{};
-     return r.get('chopCash',0)==o.get('chopCash',0)+(boosted?4000:0)&&(!boosted||!exists(cpAnswerReceipt(o.uid,dailyId(o),o.index))&&receipt.amount==4000&&receipt.createdAt==request.time);
+     let amt=r.outcome=='correct'?cpAnswerAmount(o):0;
+     let receipt=amt>0?getAfter(cpAnswerReceipt(o.uid,dailyId(o),o.index)).data:{};
+     return r.get('chopCash',0)==o.get('chopCash',0)+(amt==4000?4000:0)&&r.get('lionCash',0)==o.get('lionCash',0)+(amt==6000?6000:0)
+      &&(amt==0||(!exists(cpAnswerReceipt(o.uid,dailyId(o),o.index))&&receipt.amount==amt&&receipt.createdAt==request.time));
     }
-    function cpClock(r,o,kind){return r.diff(o).affectedKeys().hasOnly("checkpointClockAt,updatedAt".split(','))&&r.checkpointClockAt==request.time&&kind in "lemon,street,bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')&&o.get(kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score',null)==null;}
-    function cpDuration(kind){return kind=='scale'?6000:kind=='dragon'?8000:10000;}
+    function cpClock(r,o,kind){return r.diff(o).affectedKeys().hasOnly("checkpointClockAt,updatedAt".split(','))&&r.checkpointClockAt==request.time&&kind!=''&&o.get(cpResultKey(o,kind),null)==null;}
+    function cpDuration(kind,ed){return kind=='scale'?6000:kind=='fencing'?8000:kind=='street'?12000:kind=='dragon'&&ed<4?8000:10000;}
     function cpNew(r,o,kind){
-     let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();
-     return o.get('checkpointEdition',1)>=2&&kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')
-      &&(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start])&&o.day==today()&&request.time.toMillis()+cpDuration(kind)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time||cpNewResult(r,o,kind));
+     let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();let ed=o.get('checkpointEdition',1);
+     return (ed>=4?kind!='':ed>=2&&kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(','))
+      &&((o.day==today()&&request.time.toMillis()+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
+        &&(ed>=4&&kind=='lemon'?(changed.hasOnly("lemonStartedAt,lemonTargetVersion,updatedAt".split(','))&&changed.hasAll("lemonStartedAt,lemonTargetVersion".split(','))&&r.lemonTargetVersion==4):(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start]))))
+       ||cpNewResult(r,o,kind));
     }
     function cpNewResult(r,o,kind){
-     let key=kind+'Score';let events=kind+'Events';let started=o.get(kind+'StartedAt',null);let changed=r.diff(o).affectedKeys();
-     let score=r.get(key,0);let restore=cpRestore(o,kind,score);
-     let paid=getAfter(cpReceipt(o.uid,dailyId(o),o.index)).data;
-     return changed.hasOnly([key,events,'fishTimeFor','chopCash','chopBonusFrom','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key,events])
-      &&o.day<=today()&&started is timestamp&&started.toMillis()+(kind=='scale'?(r[events].size()==1?r[events][0].t:6000):cpDuration(kind))<=(o.day+1)*86400000-28800000&&o.get(key,null)==null&&r[key] is int&&r[key]>=0&&request.time>=started+duration.value(kind=='scale'?0:cpDuration(kind),'ms')
-      &&(r[events].size()==0||request.time>=started+duration.value(r[events][r[events].size()-1].t,'ms'))
+     let ed=o.get('checkpointEdition',1);let key=kind+'Score';let started=o.get(kind+'StartedAt',null);let changed=r.diff(o).affectedKeys();
+     let score=r.get(key,0);let restore=cpRestore(o,kind,score);let paid=getAfter(cpReceipt(o.uid,dailyId(o),o.index)).data;
+     return o.day<=today()&&started is timestamp&&o.get(key,null)==null&&r[key] is int&&score>=0
+      &&(ed>=4
+       ?(changed.hasOnly([key,'lemonTaps','fishTimeFor','wokTimeFor','chopCash','chopBonusFrom','lionCash','lionBonusFrom','ferryShieldFrom','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key])
+        &&started.toMillis()+cpDuration(kind,4)<=(o.day+1)*86400000-28800000&&score<=int("36,2,39,3,12,2,8,7,8,12,4,3,2,10,2".split(',')[cpIdx(kind)])
+        &&request.time>=started+duration.value(kind in "scale,street,lion,rainbow,ferry,fencing".split(',')?0:10000,'ms')
+        &&(kind!='street'||score<2||request.time<=started+duration.value(10000,'ms'))
+        &&r.get('lemonTaps',-1)==(kind=='lemon'?r.lemonScore:o.get('lemonTaps',-1))
+        &&r.get('wokTimeFor',-1)==(kind=='wok'&&score>=5?o.index+1:o.get('wokTimeFor',-1))
+        &&r.get('lionCash',0)==o.get('lionCash',0)&&r.get('lionBonusFrom',-1)==(kind=='lion'&&score>=3?o.index+1:o.get('lionBonusFrom',-1))
+        &&r.get('ferryShieldFrom',-1)==(kind=='ferry'&&score>=1?o.index+1:o.get('ferryShieldFrom',-1)))
+       :(changed.hasOnly([key,kind+'Events','fishTimeFor','chopCash','chopBonusFrom','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key,kind+'Events'])
+        &&started.toMillis()+(kind=='scale'?(r[kind+'Events'].size()==1?r[kind+'Events'][0].t:6000):cpDuration(kind,ed))<=(o.day+1)*86400000-28800000
+        &&request.time>=started+duration.value(kind=='scale'?0:cpDuration(kind,ed),'ms')
+        &&(r[kind+'Events'].size()==0||request.time>=started+duration.value(r[kind+'Events'][r[kind+'Events'].size()-1].t,'ms'))))
       &&r.get('chopCash',0)==o.get('chopCash',0)
-      &&r.get('chopBonusFrom',-1)==(kind=='chop'&&score==7?o.index+1:o.get('chopBonusFrom',-1))
-      &&r.get('fishTimeFor',-1)==(kind=='fish'&&score==12?o.index+1:o.get('fishTimeFor',-1))
+      &&r.get('chopBonusFrom',-1)==(kind=='chop'&&score>=(ed>=4?5:7)?o.index+1:o.get('chopBonusFrom',-1))
+      &&r.get('fishTimeFor',-1)==(kind=='fish'&&score>=(ed>=4?8:12)?o.index+1:o.get('fishTimeFor',-1))
       &&r.get('checkpointRestoredLife','')==(restore!=''?restore:o.get('checkpointRestoredLife',''))
       &&r.halfFor==(restore=='halfFor'?-1:o.halfFor)&&r.phoneFor==(restore=='phoneFor'?-1:o.phoneFor)&&r.audienceFor==(restore=='audienceFor'?-1:o.audienceFor)
-      &&!exists(cpReceipt(o.uid,dailyId(o),o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score)&&paid.createdAt==request.time;
+      &&!exists(cpReceipt(o.uid,dailyId(o),o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score,ed)&&paid.createdAt==request.time;
     }
-    function cpPending(o){return o.index in [4,9]&&o.get('checkpointEdition',1)>=2&&cpPick(o) in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')&&cpUnresolved(o,cpPick(o));}
+    function cpPending(o){let ed=o.get('checkpointEdition',1);let k=cpPick(o);return o.index in [4,9]&&(ed>=4?k!='':ed>=2&&k in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(','))&&cpUnresolved(o,k);}
     function cpPick(r){
-     let seed=cpSeed(r);let size=r.get('checkpointEdition',1)>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
-     return r.index in [4,9]?(r.get('checkpointEdition',1)>=2?"lemon,street,bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')[r.index==4?first:second]:r.index==4?'lemon':'street'):'';
+     let seed=cpSeed(r);let ed=r.get('checkpointEdition',1);let size=ed>=4?15:ed>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
+     return r.index in [4,9]?(ed>=2?"lemon,street,bun,tram,fish,scale,dimsum,chop,beat,dragon,lion,rainbow,ferry,wok,fencing".split(',')[r.index==4?first:second]:r.index==4?'lemon':'street'):'';
     }
     function cpRestore(o,kind,score){
+     let ed=o.get('checkpointEdition',1);
      let eligible=(o.halfFor>=0&&o.halfFor<=o.index?['halfFor']:[]).concat(o.phoneFor>=0&&o.phoneFor<=o.index?['phoneFor']:[]).concat(o.audienceFor>=0&&o.audienceFor<=o.index?['audienceFor']:[]);
-     return o.get('checkpointRestoredLife','')==''&&((kind=='tram'&&score==3)||(kind=='scale'&&score==1)||(kind=='beat'&&score==8))&&eligible.size()>0?eligible[(int(cpSeed(o) / (o.get('checkpointEdition',1)>=3?90:30))+(kind=='tram'?1:kind=='scale'?2:3))%eligible.size()]:'';
+     let ok=ed>=4?((kind=='tram'&&score>=2)||(kind=='scale'&&score>=1)||(kind=='beat'&&score>=6)||(kind=='rainbow'&&score>=1)||(kind=='wok'&&score>=5)):((kind=='tram'&&score==3)||(kind=='scale'&&score==1)||(kind=='beat'&&score==8));
+     return o.get('checkpointRestoredLife','')==''&&ok&&eligible.size()>0?eligible[(int(cpSeed(o) / (ed>=4?210:ed>=3?90:30))+int("0,0,0,1,0,2,0,0,3,0,0,4,0,5,0".split(',')[cpIdx(kind)]))%eligible.size()]:'';
     }
-    function cpUnresolved(o,kind){return kind!=''&&o.get(kind+'StartedAt',null) is timestamp&&o.get(kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score',null)==null;}
+    function cpResultKey(o,kind){return o.get('checkpointEdition',1)>=4?kind+'Score':kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score';}
+    function cpUnresolved(o,kind){return kind!=''&&o.get(kind+'StartedAt',null) is timestamp&&o.get(cpResultKey(o,kind),null)==null;}
     function dailyCap(r) {
-     return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0)+(r.get('fishTimeFor',-1)==r.index?8000:0))/(r.get('doubleMode',false)&&r.index>=10?2:1));
+     return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0)+(r.get('fishTimeFor',-1)==r.index||r.get('wokTimeFor',-1)==r.index?8000:0)+(r.get('fencingTimeFor',-1)==r.index?15000:0))/(r.get('doubleMode',false)&&r.index>=10?2:1));
     }
     function dailyElapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); let limit=dailyCap(r); return ms>limit?limit:ms; }
     function dailyQuestion(r) {
@@ -288,7 +314,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
     function lemonBonus(r) {
      let taps=r.get('lemonTaps',0);
      let version=r.get('lemonTargetVersion',1);
-     return taps>=[0,22,30,60][version]?10000:taps>=[0,15,20,40][version]?5000:0;
+     return taps>=[0,22,30,60,36][version]?10000:taps>=[0,15,20,40,22][version]?5000:0;
     }
     function lifeline(r,o) {
      let changed=r.diff(o).affectedKeys();
@@ -296,8 +322,9 @@ allow get:if owner(uid);allow list,update,delete:if false;
       (changed.hasOnly("halfFor,updatedAt".split(',')) && o.halfFor==-1 && r.halfFor is int && r.halfFor==o.index && o.get('bonusRemoveFor',-1)!=o.index)
       || (changed.hasOnly("phoneFor,updatedAt".split(',')) && o.phoneFor==-1 && r.phoneFor is int && r.phoneFor==o.index)
       || (changed.hasOnly("audienceFor,audienceHadHalf,updatedAt".split(',')) && o.audienceFor==-1 && r.audienceFor is int && r.audienceFor==o.index && r.audienceHadHalf==(o.halfFor==o.index))
-      || (changed.hasOnly("bonusTimeFor,updatedAt".split(',')) && o.index>=5 && lemonBonus(o)>0 && o.get('bonusTimeFor',-1)==-1 && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
-      || (changed.hasOnly("bonusRemoveFor,bonusRemovedChoice,updatedAt".split(',')) && o.index>=10 && (o.get('streetSelection',0)==15||o.get('dimsumScore',0)>=6) && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
+      || (changed.hasOnly("bonusTimeFor,updatedAt".split(',')) && o.index>=5 && lemonBonus(o)>0 && o.get('bonusTimeFor',-1)==-1 && o.get('fencingTimeFor',-1)!=o.index && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
+      || (changed.hasOnly("fencingTimeFor,updatedAt".split(',')) && o.index>=12 && o.get('fencingScore',0)>=1 && o.get('fencingTimeFor',-1)==-1 && o.get('bonusTimeFor',-1)!=o.index && r.fencingTimeFor is int && r.fencingTimeFor==o.index)
+      || (changed.hasOnly("bonusRemoveFor,bonusRemovedChoice,updatedAt".split(',')) && o.index>=10 && (o.get('streetSelection',0)==15||o.get('streetScore',0)>=1||o.get('dimsumScore',0)>=(o.get('checkpointEdition',1)>=4?5:6)) && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
        && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=dailyQuestion(o)[1])
      );
     }
@@ -314,7 +341,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
       && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
       && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,6]))
       && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]))
-      && r.get('checkpointEdition',1) in [1,2,3] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='hk-2026-11' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
+      && r.get('checkpointEdition',1) in [1,2,3,4] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='hk-2026-11' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
       && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
       && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
       && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -428,24 +455,39 @@ allow get:if owner(uid);allow list,update,delete:if false;
   function rwWeekend(){let d=today();let n=(d+4)%7;return n==0?d-1:d+(6-n+7)%7;}
   function rwIsWeekend(){return (today()+4)%7 in [0,6];}
   function rwLegendComplete(w){return w.cards.get("legend-lion-rock",0)>0&&w.cards.get("legend-victoria-harbour",0)>0&&w.cards.get("legend-peak",0)>0&&w.cards.get("legend-star-ferry",0)>0&&w.cards.get("legend-tram",0)>0&&w.cards.get("legend-neon",0)>0&&w.cards.get("legend-diner",0)>0&&w.cards.get("legend-taxi",0)>0&&w.cards.get("legend-kai-tak",0)>0&&w.cards.get("legend-walled-city",0)>0&&w.cards.get("legend-cinema",0)>0&&w.cards.get("legend-wong-tai-sin",0)>0&&w.cards.get("legend-bun-festival",0)>0&&w.cards.get("legend-fire-dragon",0)>0&&w.cards.get("legend-wishing-tree",0)>0&&w.cards.get("legend-tai-o",0)>0&&w.cards.get("legend-big-buddha",0)>0&&w.cards.get("legend-high-island",0)>0&&w.cards.get("legend-shek-o",0)>0&&w.cards.get("legend-flower-market",0)>0;}
-  function rwOwned(w){return (w.frame=='none'||(w.frame in "frame-rwb,frame-neon,frame-gold,frame-jade,frame-harbour,frame-lantern,frame-ferry,frame-waffle,frame-bamboo,frame-tile,frame-minibus,frame-dimsum,frame-bauhinia,frame-lion,frame-rooster-bowl,frame-mahjong,frame-bus-stop,frame-flower-window,frame-bun".split(',')&&w.frame in w.owned))&&(w.theme=='default'||(w.theme=='theme-legend'&&rwLegendComplete(w))||(w.theme in "theme-cafe,theme-ink,theme-harbour,theme-tram,theme-lantern,theme-porcelain,theme-village,theme-island,theme-workshop,theme-neon-rain,theme-estate,theme-teahouse".split(',')&&w.theme in w.owned))&&(w.exit=='default'||(w.exit in "exit-redvan,exit-tram,exit-ferry,exit-gondola".split(',')&&w.exit in w.owned))&&(w.prefix==''||(w.prefix=="transport"&&w.cards.get("hotdog",0)>0&&w.cards.get("old-ferry",0)>0&&w.cards.get("new-ferry",0)>0&&w.cards.get("first-metro",0)>0&&w.cards.get("whiteplate-foil",0)>0&&w.cards.get("tram-foil",0)>0&&w.cards.get("light-rail-car",0)>0&&w.cards.get("peak-tram-foil",0)>0&&w.cards.get("cross-harbour-bus",0)>0&&w.cards.get("kai-tak-ferry-foil",0)>0&&w.cards.get("green-minibus-corner",0)>0&&w.cards.get("airport-express-foil",0)>0&&w.cards.get("red-taxi-corner",0)>0&&w.cards.get("ngong-ping-cabin-foil",0)>0&&w.cards.get("hong-kong-rickshaw",0)>0&&w.cards.get("whitty-tram-depot-foil",0)>0&&w.cards.get("cross-harbour-tunnel-portal",0)>0&&w.cards.get("airport-baggage-tractor",0)>0&&w.cards.get("mid-levels-escalator-foil",0)>0&&w.cards.get("hung-hom-platform-foil",0)>0)||(w.prefix=="heritage"&&w.cards.get("bun-tower",0)>0&&w.cards.get("fire-dragon",0)>0&&w.cards.get("mahjong-carving",0)>0&&w.cards.get("bamboo-theatre",0)>0&&w.cards.get("flower-foil",0)>0&&w.cards.get("floating-colour-foil",0)>0&&w.cards.get("flower-cannon",0)>0&&w.cards.get("paper-windmill-foil",0)>0&&w.cards.get("hungry-ghost-theatre",0)>0&&w.cards.get("hakka-unicorn-foil",0)>0&&w.cards.get("rabbit-lantern",0)>0&&w.cards.get("tai-o-dragonboat-foil",0)>0&&w.cards.get("poon-choi-courtyard",0)>0&&w.cards.get("tin-hau-procession-foil",0)>0&&w.cards.get("hakka-mountain-song",0)>0&&w.cards.get("cantonese-opera-dan-foil",0)>0&&w.cards.get("pulling-milk-tea",0)>0&&w.cards.get("naam-yam-recital",0)>0&&w.cards.get("pixiu-dance-foil",0)>0&&w.cards.get("chiu-chow-gongs-foil",0)>0)||(w.prefix=="snacks"&&w.cards.get("rice-roll",0)>0&&w.cards.get("egg-waffle",0)>0&&w.cards.get("dog-noodle",0)>0&&w.cards.get("bowl-pudding",0)>0&&w.cards.get("milk-tea-foil",0)>0&&w.cards.get("lemon-tea-foil",0)>0&&w.cards.get("siu-mai-skewer",0)>0&&w.cards.get("red-bean-ice-foil",0)>0&&w.cards.get("sugar-onion-wrap",0)>0&&w.cards.get("pineapple-bun-foil",0)>0&&w.cards.get("cart-noodle-stall",0)>0&&w.cards.get("egg-tart-counter-foil",0)>0&&w.cards.get("tofu-pudding-stall",0)>0&&w.cards.get("wife-cake-foil",0)>0&&w.cards.get("imitation-fin-soup",0)>0&&w.cards.get("grid-waffle-foil",0)>0&&w.cards.get("curry-fishballs",0)>0&&w.cards.get("roasted-sweet-potato",0)>0&&w.cards.get("stuffed-three-treasures-foil",0)>0&&w.cards.get("sugared-egg-puff-foil",0)>0&&w.cards.get("fried-squid-skewer",0)>0&&w.cards.get("beef-offal-pot",0)>0&&w.cards.get("roasted-chestnut-cart",0)>0&&w.cards.get("peanut-sesame-candy",0)>0&&w.cards.get("white-sugar-sponge-cake",0)>0&&w.cards.get("dragon-beard-candy-foil",0)>0&&w.cards.get("mango-pomelo-sago-foil",0)>0&&w.cards.get("hong-kong-egg-sandwich-foil",0)>0&&w.cards.get("deep-fried-stinky-tofu-foil",0)>0&&w.cards.get("fried-sesame-ball-foil",0)>0)||(w.prefix=="streets"&&w.cards.get("postbox",0)>0&&w.cards.get("stationery",0)>0&&w.cards.get("folding-gate",0)>0&&w.cards.get("birdcage",0)>0&&w.cards.get("pawn-neon-foil",0)>0&&w.cards.get("enamel-mug-foil",0)>0&&w.cards.get("shoe-repair-stall",0)>0&&w.cards.get("letter-writer-foil",0)>0&&w.cards.get("fruit-market-crates",0)>0&&w.cards.get("night-dai-pai-dong-foil",0)>0&&w.cards.get("newspaper-kiosk",0)>0&&w.cards.get("rainy-arcade-foil",0)>0&&w.cards.get("tenement-mailboxes",0)>0&&w.cards.get("gas-lamp-steps-foil",0)>0&&w.cards.get("estate-laundry",0)>0&&w.cards.get("staircase-locksmith-foil",0)>0&&w.cards.get("estate-chess-corner",0)>0&&w.cards.get("barber-pole-shop",0)>0&&w.cards.get("shanghai-street-kitchenware-foil",0)>0&&w.cards.get("sham-shui-po-fabric-foil",0)>0)||(w.prefix=="harbour"&&w.cards.get("island-pier",0)>0&&w.cards.get("harbour-tram",0)>0&&w.cards.get("sampan",0)>0&&w.cards.get("junk-sunset",0)>0&&w.cards.get("lighthouse-foil",0)>0&&w.cards.get("harbour-night-foil",0)>0&&w.cards.get("typhoon-shelter",0)>0&&w.cards.get("lei-yue-mun-foil",0)>0&&w.cards.get("seafood-market",0)>0&&w.cards.get("star-ferry-rope-foil",0)>0&&w.cards.get("container-port",0)>0&&w.cards.get("stonecutters-bridge-foil",0)>0&&w.cards.get("noon-day-gun",0)>0&&w.cards.get("tsing-ma-bridge-foil",0)>0&&w.cards.get("shau-kei-wan-slipway",0)>0&&w.cards.get("blake-pier-foil",0)>0&&w.cards.get("central-public-pier",0)>0&&w.cards.get("western-cargo-pier",0)>0&&w.cards.get("kap-shui-mun-bridge-foil",0)>0&&w.cards.get("maritime-museum-model-foil",0)>0)||(w.prefix=="villages"&&w.cards.get("peng-chau-lane",0)>0&&w.cards.get("tai-o-bridge",0)>0&&w.cards.get("lamma-bay",0)>0&&w.cards.get("tsang-house",0)>0&&w.cards.get("lai-chi-wo-foil",0)>0&&w.cards.get("cheung-chau-pier-foil",0)>0&&w.cards.get("kat-hing-courtyard",0)>0&&w.cards.get("mui-wo-silvermine-foil",0)>0&&w.cards.get("sha-tau-kok-lanterns",0)>0&&w.cards.get("po-toi-shore-foil",0)>0&&w.cards.get("yim-tin-tsai-chapel",0)>0&&w.cards.get("tung-ping-chau-foil",0)>0&&w.cards.get("lam-tsuen-wishes",0)>0&&w.cards.get("tung-chung-fort-foil",0)>0&&w.cards.get("sam-tung-uk-courtyard",0)>0&&w.cards.get("fong-yuen-study-hall-foil",0)>0&&w.cards.get("tsui-sing-lau",0)>0&&w.cards.get("sheung-cheung-wai-gate",0)>0&&w.cards.get("yi-tai-study-hall-foil",0)>0&&w.cards.get("tap-mun-temple-foil",0)>0)||(w.prefix=="crafts"&&w.cards.get("bamboo-steamer",0)>0&&w.cards.get("salt-crystals",0)>0&&w.cards.get("eggroll-workshop",0)>0&&w.cards.get("neon-workshop",0)>0&&w.cards.get("paper-lion-foil",0)>0&&w.cards.get("painted-porcelain-foil",0)>0&&w.cards.get("scissor-repair",0)>0&&w.cards.get("dough-figurine-foil",0)>0&&w.cards.get("minibus-signwriting",0)>0&&w.cards.get("wedding-embroidery-foil",0)>0&&w.cards.get("bamboo-birdcage-maker",0)>0&&w.cards.get("man-wa-seal-foil",0)>0&&w.cards.get("scales-workshop",0)>0&&w.cards.get("floral-button-foil",0)>0&&w.cards.get("gilded-woodcarving",0)>0&&w.cards.get("opera-headdress-foil",0)>0&&w.cards.get("shoemaking-last",0)>0&&w.cards.get("hand-painted-shop-sign",0)>0&&w.cards.get("copperware-hammering-foil",0)>0&&w.cards.get("letterpress-typesetting-foil",0)>0)||(w.prefix=="adventure"&&w.cards.get("lion-rock",0)>0&&w.cards.get("tai-mo-shan",0)>0&&w.cards.get("kowloon-peak",0)>0&&w.cards.get("high-junk-peak",0)>0&&w.cards.get("castle-peak",0)>0&&w.cards.get("lantau-peak",0)>0&&w.cards.get("sunset-peak-foil",0)>0&&w.cards.get("ma-on-shan-foil",0)>0&&w.cards.get("pat-sin-leng-foil",0)>0&&w.cards.get("dragons-back-foil",0)>0&&w.cards.get("repulse-bay",0)>0&&w.cards.get("stanley-main-beach",0)>0&&w.cards.get("big-wave-bay-hk-island",0)>0&&w.cards.get("cheung-sha-beach",0)>0&&w.cards.get("silverstrand-beach",0)>0&&w.cards.get("shek-o-beach",0)>0&&w.cards.get("ham-tin-wan-foil",0)>0&&w.cards.get("clear-water-bay-second-foil",0)>0&&w.cards.get("hap-mun-bay-foil",0)>0&&w.cards.get("chung-hom-kok-foil",0)>0&&w.cards.get("sharp-peak",0)>0&&w.cards.get("mount-parker",0)>0&&w.cards.get("tates-cairn",0)>0&&w.cards.get("kau-nga-ling-foil",0)>0&&w.cards.get("tai-to-yan-foil",0)>0&&w.cards.get("silvermine-bay",0)>0&&w.cards.get("golden-beach",0)>0&&w.cards.get("deep-water-bay-foil",0)>0&&w.cards.get("butterfly-beach-foil",0)>0&&w.cards.get("turtle-cove-foil",0)>0)||(w.prefix=="legend"&&w.cards.get("legend-lion-rock",0)>0&&w.cards.get("legend-victoria-harbour",0)>0&&w.cards.get("legend-peak",0)>0&&w.cards.get("legend-star-ferry",0)>0&&w.cards.get("legend-tram",0)>0&&w.cards.get("legend-neon",0)>0&&w.cards.get("legend-diner",0)>0&&w.cards.get("legend-taxi",0)>0&&w.cards.get("legend-kai-tak",0)>0&&w.cards.get("legend-walled-city",0)>0&&w.cards.get("legend-cinema",0)>0&&w.cards.get("legend-wong-tai-sin",0)>0&&w.cards.get("legend-bun-festival",0)>0&&w.cards.get("legend-fire-dragon",0)>0&&w.cards.get("legend-wishing-tree",0)>0&&w.cards.get("legend-tai-o",0)>0&&w.cards.get("legend-big-buddha",0)>0&&w.cards.get("legend-high-island",0)>0&&w.cards.get("legend-shek-o",0)>0&&w.cards.get("legend-flower-market",0)>0));}
+  function rwOwned(w){return (w.frame=='none'||(w.frame in "frame-rwb,frame-neon,frame-gold,frame-jade,frame-harbour,frame-lantern,frame-ferry,frame-waffle,frame-bamboo,frame-tile,frame-minibus,frame-dimsum,frame-bauhinia,frame-lion,frame-rooster-bowl,frame-mahjong,frame-bus-stop,frame-flower-window,frame-bun,frame-lemon,frame-scale,frame-beat,frame-rainbow,frame-wok,frame-fencing".split(',')&&w.frame in w.owned))&&(w.theme=='default'||(w.theme=='theme-legend'&&rwLegendComplete(w))||(w.theme in "theme-cafe,theme-ink,theme-harbour,theme-tram,theme-lantern,theme-porcelain,theme-village,theme-island,theme-workshop,theme-neon-rain,theme-estate,theme-teahouse".split(',')&&w.theme in w.owned))&&(w.exit=='default'||(w.exit in "exit-redvan,exit-tram,exit-ferry,exit-gondola".split(',')&&w.exit in w.owned))&&(w.prefix==''||(w.prefix=="transport"&&w.cards.get("hotdog",0)>0&&w.cards.get("old-ferry",0)>0&&w.cards.get("new-ferry",0)>0&&w.cards.get("first-metro",0)>0&&w.cards.get("whiteplate-foil",0)>0&&w.cards.get("tram-foil",0)>0&&w.cards.get("light-rail-car",0)>0&&w.cards.get("peak-tram-foil",0)>0&&w.cards.get("cross-harbour-bus",0)>0&&w.cards.get("kai-tak-ferry-foil",0)>0&&w.cards.get("green-minibus-corner",0)>0&&w.cards.get("airport-express-foil",0)>0&&w.cards.get("red-taxi-corner",0)>0&&w.cards.get("ngong-ping-cabin-foil",0)>0&&w.cards.get("hong-kong-rickshaw",0)>0&&w.cards.get("whitty-tram-depot-foil",0)>0&&w.cards.get("cross-harbour-tunnel-portal",0)>0&&w.cards.get("airport-baggage-tractor",0)>0&&w.cards.get("mid-levels-escalator-foil",0)>0&&w.cards.get("hung-hom-platform-foil",0)>0)||(w.prefix=="heritage"&&w.cards.get("bun-tower",0)>0&&w.cards.get("fire-dragon",0)>0&&w.cards.get("mahjong-carving",0)>0&&w.cards.get("bamboo-theatre",0)>0&&w.cards.get("flower-foil",0)>0&&w.cards.get("floating-colour-foil",0)>0&&w.cards.get("flower-cannon",0)>0&&w.cards.get("paper-windmill-foil",0)>0&&w.cards.get("hungry-ghost-theatre",0)>0&&w.cards.get("hakka-unicorn-foil",0)>0&&w.cards.get("rabbit-lantern",0)>0&&w.cards.get("tai-o-dragonboat-foil",0)>0&&w.cards.get("poon-choi-courtyard",0)>0&&w.cards.get("tin-hau-procession-foil",0)>0&&w.cards.get("hakka-mountain-song",0)>0&&w.cards.get("cantonese-opera-dan-foil",0)>0&&w.cards.get("pulling-milk-tea",0)>0&&w.cards.get("naam-yam-recital",0)>0&&w.cards.get("pixiu-dance-foil",0)>0&&w.cards.get("chiu-chow-gongs-foil",0)>0)||(w.prefix=="snacks"&&w.cards.get("rice-roll",0)>0&&w.cards.get("egg-waffle",0)>0&&w.cards.get("dog-noodle",0)>0&&w.cards.get("bowl-pudding",0)>0&&w.cards.get("milk-tea-foil",0)>0&&w.cards.get("lemon-tea-foil",0)>0&&w.cards.get("siu-mai-skewer",0)>0&&w.cards.get("red-bean-ice-foil",0)>0&&w.cards.get("sugar-onion-wrap",0)>0&&w.cards.get("pineapple-bun-foil",0)>0&&w.cards.get("cart-noodle-stall",0)>0&&w.cards.get("egg-tart-counter-foil",0)>0&&w.cards.get("tofu-pudding-stall",0)>0&&w.cards.get("wife-cake-foil",0)>0&&w.cards.get("imitation-fin-soup",0)>0&&w.cards.get("grid-waffle-foil",0)>0&&w.cards.get("curry-fishballs",0)>0&&w.cards.get("roasted-sweet-potato",0)>0&&w.cards.get("stuffed-three-treasures-foil",0)>0&&w.cards.get("sugared-egg-puff-foil",0)>0&&w.cards.get("fried-squid-skewer",0)>0&&w.cards.get("beef-offal-pot",0)>0&&w.cards.get("roasted-chestnut-cart",0)>0&&w.cards.get("peanut-sesame-candy",0)>0&&w.cards.get("white-sugar-sponge-cake",0)>0&&w.cards.get("dragon-beard-candy-foil",0)>0&&w.cards.get("mango-pomelo-sago-foil",0)>0&&w.cards.get("hong-kong-egg-sandwich-foil",0)>0&&w.cards.get("deep-fried-stinky-tofu-foil",0)>0&&w.cards.get("fried-sesame-ball-foil",0)>0)||(w.prefix=="streets"&&w.cards.get("postbox",0)>0&&w.cards.get("stationery",0)>0&&w.cards.get("folding-gate",0)>0&&w.cards.get("birdcage",0)>0&&w.cards.get("pawn-neon-foil",0)>0&&w.cards.get("enamel-mug-foil",0)>0&&w.cards.get("shoe-repair-stall",0)>0&&w.cards.get("letter-writer-foil",0)>0&&w.cards.get("fruit-market-crates",0)>0&&w.cards.get("night-dai-pai-dong-foil",0)>0&&w.cards.get("newspaper-kiosk",0)>0&&w.cards.get("rainy-arcade-foil",0)>0&&w.cards.get("tenement-mailboxes",0)>0&&w.cards.get("gas-lamp-steps-foil",0)>0&&w.cards.get("estate-laundry",0)>0&&w.cards.get("staircase-locksmith-foil",0)>0&&w.cards.get("estate-chess-corner",0)>0&&w.cards.get("barber-pole-shop",0)>0&&w.cards.get("shanghai-street-kitchenware-foil",0)>0&&w.cards.get("sham-shui-po-fabric-foil",0)>0)||(w.prefix=="harbour"&&w.cards.get("island-pier",0)>0&&w.cards.get("harbour-tram",0)>0&&w.cards.get("sampan",0)>0&&w.cards.get("junk-sunset",0)>0&&w.cards.get("lighthouse-foil",0)>0&&w.cards.get("harbour-night-foil",0)>0&&w.cards.get("typhoon-shelter",0)>0&&w.cards.get("lei-yue-mun-foil",0)>0&&w.cards.get("seafood-market",0)>0&&w.cards.get("star-ferry-rope-foil",0)>0&&w.cards.get("container-port",0)>0&&w.cards.get("stonecutters-bridge-foil",0)>0&&w.cards.get("noon-day-gun",0)>0&&w.cards.get("tsing-ma-bridge-foil",0)>0&&w.cards.get("shau-kei-wan-slipway",0)>0&&w.cards.get("blake-pier-foil",0)>0&&w.cards.get("central-public-pier",0)>0&&w.cards.get("western-cargo-pier",0)>0&&w.cards.get("kap-shui-mun-bridge-foil",0)>0&&w.cards.get("maritime-museum-model-foil",0)>0)||(w.prefix=="villages"&&w.cards.get("peng-chau-lane",0)>0&&w.cards.get("tai-o-bridge",0)>0&&w.cards.get("lamma-bay",0)>0&&w.cards.get("tsang-house",0)>0&&w.cards.get("lai-chi-wo-foil",0)>0&&w.cards.get("cheung-chau-pier-foil",0)>0&&w.cards.get("kat-hing-courtyard",0)>0&&w.cards.get("mui-wo-silvermine-foil",0)>0&&w.cards.get("sha-tau-kok-lanterns",0)>0&&w.cards.get("po-toi-shore-foil",0)>0&&w.cards.get("yim-tin-tsai-chapel",0)>0&&w.cards.get("tung-ping-chau-foil",0)>0&&w.cards.get("lam-tsuen-wishes",0)>0&&w.cards.get("tung-chung-fort-foil",0)>0&&w.cards.get("sam-tung-uk-courtyard",0)>0&&w.cards.get("fong-yuen-study-hall-foil",0)>0&&w.cards.get("tsui-sing-lau",0)>0&&w.cards.get("sheung-cheung-wai-gate",0)>0&&w.cards.get("yi-tai-study-hall-foil",0)>0&&w.cards.get("tap-mun-temple-foil",0)>0)||(w.prefix=="crafts"&&w.cards.get("bamboo-steamer",0)>0&&w.cards.get("salt-crystals",0)>0&&w.cards.get("eggroll-workshop",0)>0&&w.cards.get("neon-workshop",0)>0&&w.cards.get("paper-lion-foil",0)>0&&w.cards.get("painted-porcelain-foil",0)>0&&w.cards.get("scissor-repair",0)>0&&w.cards.get("dough-figurine-foil",0)>0&&w.cards.get("minibus-signwriting",0)>0&&w.cards.get("wedding-embroidery-foil",0)>0&&w.cards.get("bamboo-birdcage-maker",0)>0&&w.cards.get("man-wa-seal-foil",0)>0&&w.cards.get("scales-workshop",0)>0&&w.cards.get("floral-button-foil",0)>0&&w.cards.get("gilded-woodcarving",0)>0&&w.cards.get("opera-headdress-foil",0)>0&&w.cards.get("shoemaking-last",0)>0&&w.cards.get("hand-painted-shop-sign",0)>0&&w.cards.get("copperware-hammering-foil",0)>0&&w.cards.get("letterpress-typesetting-foil",0)>0)||(w.prefix=="adventure"&&w.cards.get("lion-rock",0)>0&&w.cards.get("tai-mo-shan",0)>0&&w.cards.get("kowloon-peak",0)>0&&w.cards.get("high-junk-peak",0)>0&&w.cards.get("castle-peak",0)>0&&w.cards.get("lantau-peak",0)>0&&w.cards.get("sunset-peak-foil",0)>0&&w.cards.get("ma-on-shan-foil",0)>0&&w.cards.get("pat-sin-leng-foil",0)>0&&w.cards.get("dragons-back-foil",0)>0&&w.cards.get("repulse-bay",0)>0&&w.cards.get("stanley-main-beach",0)>0&&w.cards.get("big-wave-bay-hk-island",0)>0&&w.cards.get("cheung-sha-beach",0)>0&&w.cards.get("silverstrand-beach",0)>0&&w.cards.get("shek-o-beach",0)>0&&w.cards.get("ham-tin-wan-foil",0)>0&&w.cards.get("clear-water-bay-second-foil",0)>0&&w.cards.get("hap-mun-bay-foil",0)>0&&w.cards.get("chung-hom-kok-foil",0)>0&&w.cards.get("sharp-peak",0)>0&&w.cards.get("mount-parker",0)>0&&w.cards.get("tates-cairn",0)>0&&w.cards.get("kau-nga-ling-foil",0)>0&&w.cards.get("tai-to-yan-foil",0)>0&&w.cards.get("silvermine-bay",0)>0&&w.cards.get("golden-beach",0)>0&&w.cards.get("deep-water-bay-foil",0)>0&&w.cards.get("butterfly-beach-foil",0)>0&&w.cards.get("turtle-cove-foil",0)>0)||(w.prefix=="legend"&&w.cards.get("legend-lion-rock",0)>0&&w.cards.get("legend-victoria-harbour",0)>0&&w.cards.get("legend-peak",0)>0&&w.cards.get("legend-star-ferry",0)>0&&w.cards.get("legend-tram",0)>0&&w.cards.get("legend-neon",0)>0&&w.cards.get("legend-diner",0)>0&&w.cards.get("legend-taxi",0)>0&&w.cards.get("legend-kai-tak",0)>0&&w.cards.get("legend-walled-city",0)>0&&w.cards.get("legend-cinema",0)>0&&w.cards.get("legend-wong-tai-sin",0)>0&&w.cards.get("legend-bun-festival",0)>0&&w.cards.get("legend-fire-dragon",0)>0&&w.cards.get("legend-wishing-tree",0)>0&&w.cards.get("legend-tai-o",0)>0&&w.cards.get("legend-big-buddha",0)>0&&w.cards.get("legend-high-island",0)>0&&w.cards.get("legend-shek-o",0)>0&&w.cards.get("legend-flower-market",0)>0));}
   match /hkm_wallets/{uid}{
+   function cpAnswerLinked(before,after){
+    let amt=cpAnswerAmount(before);
+    return before.phase=='playing'&&after.phase=='reveal'&&before.index==after.index&&amt>0&&after.outcome=='correct'
+     &&after.get('chopCash',0)==before.get('chopCash',0)+(amt==4000?4000:0)&&after.get('lionCash',0)==before.get('lionCash',0)+(amt==6000?6000:0)&&after.updatedAt==request.time;
+   }
    function cpAnswerWallet(w,o,uid){
     let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
-    let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;let receipt=getAfter(cpAnswerReceipt(uid,runId,index)).data;
+    let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;let receipt=getAfter(cpAnswerReceipt(uid,runId,index)).data;let amt=cpAnswerAmount(before);
     return w.item.matches('^[0-9]+(_2)?_([0-9]|1[0-4])$')&&day==today()&&before.index==index&&cpAnswerLinked(before,after)&&!exists(cpAnswerReceipt(uid,runId,index))
-     &&rwChanged(w,o,['bonus'])&&w.bonus==o.bonus+4000&&receipt.amount==4000&&receipt.revision==w.revision&&receipt.createdAt==request.time;
+     &&rwChanged(w,o,['bonus'])&&w.bonus==o.bonus+amt&&receipt.amount==amt&&receipt.revision==w.revision&&receipt.createdAt==request.time;
    }
-   function cpWallet(w,o,uid){
-    let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
-    let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;
-    let receipt=getAfter(cpReceipt(uid,runId,index)).data;let kind=receipt.kind;
+   function cpLegacyOwned(w,o,kind,after,receipt){
     let frame=kind=='bun'&&after.bunScore>=27&&!('frame-bun' in o.owned);
     let card=kind=='dragon'&&after.dragonScore==12&&!('card-fire-dragon' in o.owned);
-    return w.item.matches('^[0-9]+(_2)?_(4|9)$')&&day<=today()&&before.index==index&&before.get(kind+'Score',null)==null
+    return w.owned==o.owned.concat(frame?['frame-bun']:[]).concat(card?['card-fire-dragon']:[])&&receipt.frame==frame&&receipt.get('card',false)==card;
+   }
+   function cpUnlock(kind,score,owned){
+    let i=cpIdx(kind);
+    let pair=i>=0?"36:frame-lemon,2:card-street-sign,27:frame-bun,3:card-tram-switch,10:card-curry-fishball,2:frame-scale,6:card-dimsum-cage,6:card-siu-mei,7:frame-beat,11:card-fire-dragon,4:card-lion-dance,2:frame-rainbow,2:card-star-ferry,7:frame-wok,2:frame-fencing".split(',')[i].split(':'):['999',''];
+    return score>=int(pair[0])&&!(pair[1] in owned)?pair[1]:'';
+   }
+   function cpWallet(w,o,uid){
+    let parts=w.item.split('_');let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
+    let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;
+    let receipt=getAfter(cpReceipt(uid,runId,index)).data;let kind=receipt.kind;let ed=before.get('checkpointEdition',1);
+    let unlocked=ed>=4?cpUnlock(kind,after[kind+'Score'],o.owned):'';
+    return w.item.matches('^[0-9]+(_2)?_(4|9)$')&&int(parts[0])<=today()&&before.index==index&&before.get(kind+'Score',null)==null
      &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,runId,index))
-     &&rwChanged(w,o,"bonus,owned".split(','))&&w.bonus==o.bonus+cpCash(kind,after[kind+'Score'])&&w.owned==o.owned.concat(frame?['frame-bun']:[]).concat(card?['card-fire-dragon']:[])
-     &&receipt.amount==w.bonus-o.bonus&&receipt.frame==frame&&receipt.get('card',false)==card&&receipt.revision==w.revision;
+     &&rwChanged(w,o,"bonus,owned".split(','))&&w.bonus==o.bonus+cpCash(kind,after[kind+'Score'],ed)
+     &&receipt.amount==w.bonus-o.bonus&&receipt.revision==w.revision
+     &&(ed>=4?(w.owned==o.owned.concat(unlocked!=''?[unlocked]:[])&&receipt.unlocked==unlocked):cpLegacyOwned(w,o,kind,after,receipt));
    }
    function mkReceipt(uid,id){return /databases/$(database)/documents/hkm_wallets/$(uid)/marketReceipts/$(id);}
    function mkReceiptLink(w,uid,kind){
@@ -574,9 +616,9 @@ allow get:if owner(uid);allow list,update,delete:if false;
    allow update:if (owner(uid)&&rwUpdate(request.resource.data,resource.data,uid))||(signedPlayer()&&mkSale(request.resource.data,resource.data,uid));
    match /chopAnswerReceipts/{id}{
     function cpAnswerReceiptCreate(v,uid,id){
-     let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;
+     let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;let amt=cpAnswerAmount(before);
      return v.keys().hasOnly("uid,day,runId,index,amount,qid,revision,createdAt".split(','))&&v.uid==uid&&v.day==today()&&v.index is int&&v.index>=0&&v.index<15&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
-      &&before.index==v.index&&cpAnswerLinked(before,after)&&v.qid==after.answers[string(v.index)].qid&&v.amount==4000&&v.createdAt==request.time
+      &&before.index==v.index&&cpAnswerLinked(before,after)&&v.qid==after.answers[string(v.index)].qid&&v.amount==amt&&v.createdAt==request.time
       &&w.op=='chop-answer'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;
     }
 allow get:if owner(uid);allow create:if owner(uid)&&cpAnswerReceiptCreate(request.resource.data,uid,id);allow list,update,delete:if false;}
@@ -589,10 +631,12 @@ allow get:if owner(uid);allow create:if owner(uid)&&cpAnswerReceiptCreate(reques
     function cpEvidence(events,kind,score,seed){return events is list&&(kind=='bun'?cpBun(events,score,seed):kind=='tram'?cpTram(events,score,seed):kind=='fish'?cpFish(events,score):kind=='scale'?cpScale(events,score,seed):cpWaveTwo(events,kind,score,seed));}
     function cpFish(events,score){return score>=0&&score<=12&&events==(score>0?[{"t":0,"type":"pick","id":0}]:[]).concat((score>1?[{"t":0,"type":"pick","id":1}]:[]).concat((score>2?[{"t":900,"type":"pick","id":2}]:[]).concat((score>3?[{"t":900,"type":"pick","id":3}]:[]).concat((score>4?[{"t":1800,"type":"pick","id":5}]:[]).concat((score>5?[{"t":2700,"type":"pick","id":6}]:[]).concat((score>6?[{"t":2700,"type":"pick","id":7}]:[]).concat((score>7?[{"t":3600,"type":"pick","id":8}]:[]).concat((score>8?[{"t":4500,"type":"pick","id":10}]:[]).concat((score>9?[{"t":4500,"type":"pick","id":11}]:[]).concat((score>10?[{"t":5400,"type":"pick","id":12}]:[]).concat((score>11?[{"t":5400,"type":"pick","id":13}]:[]))))))))))));}
     function cpReceiptCreate(v,uid,id){
-     let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;
-     return v.keys().hasOnly("uid,day,runId,index,kind,amount,frame,card,revision,createdAt".split(','))&&v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
-      &&v.kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')&&cpEvidence(after[v.kind+'Events'],v.kind,after[v.kind+'Score'],cpSeed(before))&&before.index==v.index&&before.get(v.kind+'Score',null)==null&&after.updatedAt==request.time
-      &&v.amount==cpCash(v.kind,after[v.kind+'Score'])&&v.amount is int&&v.amount>=0&&v.amount<=8000&&v.frame is bool&&v.get('card',false) is bool&&v.createdAt==request.time
+     let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;let ed=before.get('checkpointEdition',1);
+     return v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
+      &&before.index==v.index&&before.get(v.kind+'Score',null)==null&&after.updatedAt==request.time
+      &&(ed>=4?(v.keys().hasOnly("uid,day,runId,index,kind,amount,unlocked,revision,createdAt".split(','))&&v.kind in "lemon,street,bun,tram,fish,scale,dimsum,chop,beat,dragon,lion,rainbow,ferry,wok,fencing".split(',')&&v.unlocked is string&&v.unlocked.size()<=32)
+        :(v.keys().hasOnly("uid,day,runId,index,kind,amount,frame,card,revision,createdAt".split(','))&&v.kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')&&cpEvidence(after[v.kind+'Events'],v.kind,after[v.kind+'Score'],cpSeed(before))&&v.frame is bool&&v.get('card',false) is bool))
+      &&v.amount==cpCash(v.kind,after[v.kind+'Score'],ed)&&v.amount is int&&v.amount>=0&&v.amount<=8000&&v.createdAt==request.time
       &&w.op=='checkpoint'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;
     }
     function cpScale(events,score,seed){

@@ -5,7 +5,7 @@ import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
 import {checkpointEvaluation,checkpointEventsValid,checkpointDuration} from './checkpoint-games.js';
-import {chopAnswerPrize,NEW_CHECKPOINT_KINDS,checkpointPending,checkpointSeed,restoredLife,canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TARGET_VERSION,LEMON_RULES} from './checkpoint-bonus.js';
+import {answerBonusPrize,NEW_CHECKPOINT_KINDS,CHECKPOINT_KINDS,CHECKPOINT_EDITION,CHECKPOINT_MAX_SCORE,checkpointMinDuration,checkpointPending,checkpointSeed,restoredLife,canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TARGET_VERSION,LEMON_V4_VERSION,LEMON_RULES} from './checkpoint-bonus.js';
 export const BANK_VERSION='hk-2026-11';
 export const SUPPORTED_BANK_VERSIONS=Object.freeze([BANK_VERSION]);
 export const DAY_MS=86400000,HK_OFFSET=28800000;
@@ -37,12 +37,12 @@ export const QUESTION_MS=30000;
 export const isLastTenSeconds=remainingMs=>remainingMs>0&&remainingMs<=10000;
 export const limitMs=()=>QUESTION_MS;
 export const doubleOffer=run=>!!run&&(!run.kind||run.kind==='daily')&&run.phase==='reveal'&&run.index===9&&run.correct===10&&run.outcome==='correct'&&run.doubleMode==null;
-export const questionLimit=run=>(limitMs(run.index)+Math.min(18000,(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps,run.lemonTargetVersion):0)+(run.fishTimeFor===run.index?8000:0)))/(run.doubleMode===true&&run.index>=10?2:1);
+export const questionLimit=run=>(limitMs(run.index)+(run.bonusTimeFor===run.index?lemonExtraMs(run.lemonTaps,run.lemonTargetVersion):0)+(run.fishTimeFor===run.index||run.wokTimeFor===run.index?8000:0)+(run.fencingTimeFor===run.index?15000:0))/(run.doubleMode===true&&run.index>=10?2:1);
 export const earned=count=>count?PRIZES[count-1]:0;
 export const insurance=count=>count>=10?60000:count>=5?8000:0;
 export const titleFor=prize=>TITLES.filter(t=>prize>=t.min).at(-1);
 export const titleIdsFor=prize=>TITLES.filter(t=>prize>=t.min).map(t=>t.id);
-export function newRun(day=hkDay(),now=Date.now(),uid='guest'){return {version:1,checkpointEdition:3,bankVersion:BANK_VERSION,questionOrderEdition:2,uid,day,season:seasonForDay(day),phase:'playing',index:0,correct:0,timeMs:0,startedAt:now,questionAt:now,answerAt:null,endedAt:null,updatedAt:now,outcome:'',choice:-1,halfFor:-1,phoneFor:-1,audienceFor:-1,audienceHadHalf:false,answers:{},seen:[],payout:0,reason:''};}
+export function newRun(day=hkDay(),now=Date.now(),uid='guest'){return {version:1,checkpointEdition:CHECKPOINT_EDITION,bankVersion:BANK_VERSION,questionOrderEdition:2,uid,day,season:seasonForDay(day),phase:'playing',index:0,correct:0,timeMs:0,startedAt:now,questionAt:now,answerAt:null,endedAt:null,updatedAt:now,outcome:'',choice:-1,halfFor:-1,phoneFor:-1,audienceFor:-1,audienceHadHalf:false,answers:{},seen:[],payout:0,reason:''};}
 export const elapsedQuestion=run=>run.answerAt===null?0:Math.max(0,Math.min(questionLimit(run),run.answerAt-run.questionAt));
 export const spent=run=>run.timeMs+(run.phase==='reveal'?elapsedQuestion(run):0);
 export const remaining=(run,now=Date.now())=>run.phase==='playing'?Math.max(0,Math.min(run.questionAt+questionLimit(run),dayEnd(run.day))-now):0;
@@ -50,11 +50,31 @@ export const livesLeft=run=>[run.halfFor,run.phoneFor,run.audienceFor].filter(n=
 export const terminal=run=>run.phase==='reveal'&&(run.outcome!=='correct'||run.correct===15);
 export function removedOptions(run){if(run.bonusRemoveFor===run.index)return [run.bonusRemovedChoice];if(run.halfFor!==run.index)return [];const q=questionFor(run),wrong=[0,1,2,3].filter(n=>n!==q.answer),keep=wrong[hash(run.day+q.id)%3];return wrong.filter(n=>n!==keep);}
 export function audience(run){const q=questionFor(run),hidden=run.bonusRemoveFor===run.index||run.audienceHadHalf?removedOptions({...run,halfFor:run.audienceHadHalf?run.index:run.halfFor}):[],available=[0,1,2,3].filter(n=>!hidden.includes(n)),seed=hash(run.day+q.id+'audience'),misled=seed%100<(q.tier===1?8:q.tier===2?28:48),leader=misled?available.filter(n=>n!==q.answer)[seed%Math.max(1,available.length-1)]:q.answer,weights=[0,1,2,3].map(i=>hidden.includes(i)?0:i===leader?(q.tier===1?90:q.tier===2?58:39):12+(hash(seed+':'+i)%19)),total=weights.reduce((a,b)=>a+b,0),values=weights.map(n=>Math.floor(n/total*100));let rest=100-values.reduce((a,b)=>a+b,0);for(let i=0;rest;i=(i+1)%4)if(!hidden.includes(i)){values[i]++;rest--;}return values;}
-function answered(run,choice,now,outcome){const q=questionFor(run),boost=outcome==='correct'?chopAnswerPrize(run):0;return {...run,...(boost?{chopCash:(run.chopCash??0)+boost}:{}),phase:'reveal',correct:run.correct+(outcome==='correct'?1:0),answerAt:now,updatedAt:now,outcome,choice,seen:[...run.seen,q.id],answers:{...run.answers,[run.index]:{qid:q.id,choice,outcome,startedAt:run.questionAt,answeredAt:now}}};}
+function answered(run,choice,now,outcome){const q=questionFor(run),boost=outcome==='correct'?answerBonusPrize(run):null,key=boost&&boost.kind+'Cash';return {...run,...(boost?{[key]:(run[key]??0)+boost.amount}:{}),phase:'reveal',correct:run.correct+(outcome==='correct'?1:0),answerAt:now,updatedAt:now,outcome,choice,seen:[...run.seen,q.id],answers:{...run.answers,[run.index]:{qid:q.id,choice,outcome,startedAt:run.questionAt,answeredAt:now}}};}
 export function finish(run,now=Date.now(),reason=null){if(checkpointPending(run))throw Error('checkpoint-pending');if(run.phase!=='reveal')throw Error('not-ready');const why=reason??(run.correct===15&&run.outcome==='correct'?'complete':run.outcome==='correct'?'walk':run.outcome);if(why==='walk'&&run.doubleMode===true)throw Error('walk-unavailable');if(why==='complete'&&run.correct!==15)throw Error('not-complete');const payout=run.doubleMode===true?(why==='complete'?2000000:0):why==='wrong'?insurance(run.correct):earned(run.correct);return {...run,phase:'finished',timeMs:spent(run),payout,reason:why,endedAt:now,updatedAt:now};}
+export const checkpointV4Duration=kind=>checkpointMinDuration(kind)||checkpointDuration(kind,4);
+// Edition 4: all 15 kinds finish through one receipt path. Event kinds are replayed
+// locally; lemon/street scores are bounded claims. Run documents keep no event arrays.
+function finishV4(run,action,now){
+ const {kind,score}=action,key=kind+'Score',start=run[kind+'StartedAt'],elapsed=now-start,duration=checkpointV4Duration(kind),events=action.events??[];
+ if(checkpointBonus(run)!==kind||start==null||run[key]!=null||!Number.isInteger(score)||score<0||score>CHECKPOINT_MAX_SCORE[kind]||elapsed<0||run.day>hkDay(now)||start+duration>dayEnd(run.day))throw Error('bonus-unavailable');
+ if(kind==='lemon'){if(elapsed<duration)throw Error('bonus-unavailable');}
+ else if(kind==='street'){if(score===2&&elapsed>10000)throw Error('bonus-unavailable');}
+ else{const result=checkpointEvaluation(kind,checkpointSeed(run),events,Math.min(elapsed,duration),4);if(!checkpointEventsValid(kind,events,4)||!result.done||result.score!==score)throw Error('bonus-unavailable');}
+ const next={...run,[key]:score,updatedAt:now},to=run.index+1;
+ if(kind==='lemon')next.lemonTaps=score;
+ if(kind==='fish'&&score>=8)next.fishTimeFor=to;
+ if(kind==='wok'&&score>=5)next.wokTimeFor=to;
+ if(kind==='chop'&&score>=5){next.chopBonusFrom=to;next.chopCash=0;}
+ if(kind==='lion'&&score>=3){next.lionBonusFrom=to;next.lionCash=0;}
+ if(kind==='ferry'&&score>=1)next.ferryShieldFrom=to;
+ const restored=restoredLife(next,kind);if(restored){next[restored]=-1;next.checkpointRestoredLife=restored;}
+ return next;
+}
 export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  if(!SUPPORTED_BANK_VERSIONS.includes(run.bankVersion))throw Error('bank-version');if(run.phase==='finished')throw Error('already-finished');
  if(checkpointPending(run)&&['next','finish','walk','timeout'].includes(action.type))throw Error('checkpoint-pending');
+ if(action.type==='bonus-finish'&&(run.checkpointEdition??1)>=4&&CHECKPOINT_KINDS.includes(action.kind))return finishV4(run,action,now);
  if(action.type==='bonus-finish'&&NEW_CHECKPOINT_KINDS.includes(action.kind)){
   const {kind,score}=action;
    const key=kind+'Score',events=action.events??[],elapsed=now-run[kind+'StartedAt'];
@@ -76,8 +96,8 @@ export function act(run,action,now=Date.now(),{autoFinish=true}={}){
   return {...run,eggChoice:action.choice,updatedAt:now};
  }
  if(action.type==='bonus-start'){
-  if(!action.kind||offerBonus(run)!==action.kind||NEW_CHECKPOINT_KINDS.includes(action.kind)&&now+checkpointDuration(action.kind)>dayEnd(run.day))throw Error('bonus-unavailable');
-  return {...run,[`${action.kind}StartedAt`]:now,...(action.kind==='lemon'?{lemonTargetVersion:LEMON_TARGET_VERSION}:{}),updatedAt:now};
+  const v4=(run.checkpointEdition??1)>=4,reserve=v4?checkpointV4Duration(action.kind):NEW_CHECKPOINT_KINDS.includes(action.kind)?checkpointDuration(action.kind):0;if(!action.kind||offerBonus(run)!==action.kind||reserve&&now+reserve>dayEnd(run.day))throw Error('bonus-unavailable');
+  return {...run,[`${action.kind}StartedAt`]:now,...(action.kind==='lemon'?{lemonTargetVersion:v4?LEMON_V4_VERSION:LEMON_TARGET_VERSION}:{}),updatedAt:now};
  }
  if(action.type==='bonus-finish'){
   const {kind,score}=action;
@@ -88,7 +108,7 @@ export function act(run,action,now=Date.now(),{autoFinish=true}={}){
  }
  if(action.type==='bonus-use'){
   if(!canUseBonus(run,action.kind))throw Error('bonus-unavailable');
-  if(action.kind==='time')return {...run,bonusTimeFor:run.index,updatedAt:now};
+  if(action.kind==='time')return {...run,bonusTimeFor:run.index,updatedAt:now};if(action.kind==='fencing-time')return {...run,fencingTimeFor:run.index,updatedAt:now};
   const wrong=[0,1,2,3].filter(choice=>choice!==questionFor(run).answer);
   return {...run,bonusRemoveFor:run.index,bonusRemovedChoice:wrong[Math.floor(Math.random()*wrong.length)],updatedAt:now};
  }

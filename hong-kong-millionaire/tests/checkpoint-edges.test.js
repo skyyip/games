@@ -5,7 +5,7 @@ import * as bonus from '../src/checkpoint-bonus.js';
 import {checkpointDuration,checkpointEvaluation} from '../src/checkpoint-games.js';
 import {normalizeRun} from '../src/cloud-transition.js';
 const now=Date.UTC(2026,11,3,3),day=hkDay(now);
-function offered(kind,index=4){for(let n=0;n<100;n++){const r={...newRun(day,now+n*1000),phase:'reveal',index,correct:index+1,outcome:'correct'};if(bonus.checkpointBonus(r)===kind)return r;}throw Error('offer');}
+function offered(kind,index=4){for(let n=0;n<100;n++){const r={...newRun(day,now+n*1000),checkpointEdition:3,phase:'reveal',index,correct:index+1,outcome:'correct'};if(bonus.checkpointBonus(r)===kind)return r;}throw Error('offer');}
 test('started new checkpoint blocks every progression path until resolved',()=>{
  for(const kind of bonus.NEW_CHECKPOINT_KINDS){const r=act(offered(kind),{type:'bonus-start',kind},now);assert.equal(bonus.checkpointPending(r),kind);for(const type of ['next','walk','finish','timeout'])assert.throws(()=>act(r,{type},now+12000),/checkpoint-pending/);assert.throws(()=>finish(r,now+12000),/checkpoint-pending/);const done=act(r,{type:'bonus-finish',kind,score:checkpointEvaluation(kind,bonus.checkpointSeed(r),[],10000).score,events:[]},now+12000);assert.equal(bonus.checkpointPending(done),null);assert.equal(act(done,{type:'next'},now+12000).index,5);}
  assert.equal(bonus.checkpointPending(offered('bun')),null);
@@ -24,7 +24,7 @@ test('scale midnight eligibility follows its stop event, including failure, rath
  const events=[{t:1001,type:'stop'}],score=checkpointEvaluation('scale',bonus.checkpointSeed(r),events,1001).score;assert.throws(()=>act(r,{type:'bonus-finish',kind:'scale',events,score},dayEnd(day)+1000),/bonus-unavailable/);
 });
 test('each offered restoration game independently reaches all three used lifelines',()=>{
- for(const kind of ['tram','scale'])for(const index of [4,9]){const seen=new Set();for(let n=0;n<900;n++){const r={...newRun(day,now+n*1000),phase:'reveal',index,outcome:'correct',halfFor:0,phoneFor:1,audienceFor:2,[kind+'Score']:kind==='tram'?3:1};if(bonus.checkpointBonus(r)===kind)seen.add(bonus.restoredLife(r,kind));}assert.deepEqual([...seen].sort(),['audienceFor','halfFor','phoneFor']);}
+ for(const kind of ['tram','scale'])for(const index of [4,9]){const seen=new Set();for(let n=0;n<900;n++){const r={...newRun(day,now+n*1000),checkpointEdition:3,phase:'reveal',index,outcome:'correct',halfFor:0,phoneFor:1,audienceFor:2,[kind+'Score']:kind==='tram'?3:1};if(bonus.checkpointBonus(r)===kind)seen.add(bonus.restoredLife(r,kind));}assert.deepEqual([...seen].sort(),['audienceFor','halfFor','phoneFor']);}
 });
 test('server checkpoint clock stamp normalizes to milliseconds',()=>assert.equal(normalizeRun({checkpointClockAt:{toMillis:()=>1234}}).checkpointClockAt,1234));
 function fakeCloud(run,serverNow){

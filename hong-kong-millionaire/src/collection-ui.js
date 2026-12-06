@@ -1,7 +1,7 @@
 import {withDialogScroll,openModal} from './dialog-scroll.js';
 import {installMarket} from './market-ui.js';
 import {ART} from './art.js';
-import {CHECKPOINT_CARD} from './checkpoint-bonus.js';
+import {CHECKPOINT_CARDS} from './checkpoint-bonus.js';
 import {CULTURE_CARDS,STANDARD_CARDS,SERIES,GEAR,DISPLAY_GEAR,cardById,gearById,unlockedPrefixes,walletBalance,DRAW_PRICE,GOLD_PRICE,legendTickets,legendComplete} from './economy.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from './legend-cards.js';
 import {titleFor} from './game.js';
@@ -49,12 +49,12 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    const follow=event=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches){reset();return;}const r=box.getBoundingClientRect(),x=Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(event.clientY-r.top)/r.height));box.style.setProperty('--holo-x',x*100+'%');box.style.setProperty('--holo-y',y*100+'%');box.style.setProperty('--holo-strength','.55');};
    box.onpointermove=box.onpointerdown=follow;box.onpointerleave=box.onpointercancel=reset;box.onpointerup=event=>{if(event.pointerType!=='mouse')reset();};
   }return box;}
- function checkpointCardFace(owned){const face=el('figure','','checkpoint-collectible-face'+(owned?'':' locked')),image=new Image();image.src=ART['checkpoint-fire-dragon.webp'];image.alt='大坑舞火龍草紮龍頭與線香原創插畫';image.loading='lazy';face.append(image);return face;}
- function showCheckpointCard(){
+ function checkpointCardFace(c,owned){const face=el('figure','','checkpoint-collectible-face'+(owned?'':' locked')),image=new Image();image.src=ART[c.art];image.alt=c.name+'原創插畫';image.loading='lazy';face.append(image);return face;}
+ function showCheckpointCard(c){
   reveal.classList.remove('legend-first-reveal');
-  reveal.querySelector('.card-done').textContent='收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(checkpointCardFace(true));reveal.querySelector('#culture-card-title').textContent=CHECKPOINT_CARD.name;
-  reveal.querySelector('#culture-card-story').textContent='大坑舞火龍係香港中秋民俗活動，草紮龍身插滿燃着嘅線香，靠街坊協作舞動。呢張限定圖鑑卡由火龍插線香成功解鎖，永久收藏，不能買賣，亦不計入扭蛋集卡進度。';
-  const link=reveal.querySelector('#culture-card-source');link.href='https://www.icho.hk/tc/web/icho/home.html';link.hidden=false;openModal(reveal);
+  reveal.querySelector('.card-done').textContent='收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(checkpointCardFace(c,true));reveal.querySelector('#culture-card-title').textContent=c.name;
+  reveal.querySelector('#culture-card-story').textContent=c.story+' 呢張限定圖鑑卡由「'+c.unlockHint+'」解鎖，永久收藏，不能買賣，亦不計入扭蛋集卡進度。';
+  const link=reveal.querySelector('#culture-card-source');link.href=c.source;link.hidden=false;openModal(reveal);
  }
  function showCard(c,owned=true,marketPreview=false,firstReveal=false){
   if(!c)return;reveal.classList.toggle('legend-first-reveal',!!(c.hidden&&owned&&firstReveal));reveal.querySelector('.card-done').textContent=marketPreview?'返回市集':'收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(cardFace(c,owned));reveal.querySelector('#culture-card-title').textContent=c.hidden&&!owned?'未揭曉的典藏':c.name;
@@ -93,8 +93,9 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
   }else if(tab==='cards'){
    list.append(el('p','集齊每類全部卡片，解鎖相應收集稱號','quiet'),filters('cards',SERIES,cardFilter));list.querySelector('.card-filters').scrollLeft=filterScroll;
    if(cardFilter==='all'){
-    const owned=w.owned.includes(CHECKPOINT_CARD.id),section=el('section','','card-series checkpoint-collectibles');section.dataset.checkpointCard=CHECKPOINT_CARD.id;section.append(el('h3','快閃限定圖鑑'));
-    const card=button('',showCheckpointCard,!owned);card.className='culture-tile checkpoint-collectible'+(owned?' owned':' locked');card.append(checkpointCardFace(owned),el('b',CHECKPOINT_CARD.name),el('small',owned?'已收藏 · 永久保留 · 不可交易':'成功完成火龍插線香解鎖'));section.append(card);list.append(section);
+    const section=el('section','','card-series checkpoint-collectibles'),grid=el('div','','culture-grid');section.dataset.series='checkpoint';const have=CHECKPOINT_CARDS.filter(c=>w.owned.includes(c.id));section.append(el('h3','快閃限定圖鑑 · '+have.length+'／'+CHECKPOINT_CARDS.length));
+    for(const c of CHECKPOINT_CARDS){const owned=w.owned.includes(c.id),card=button('',()=>showCheckpointCard(c),!owned);card.className='culture-tile checkpoint-collectible'+(owned?' owned':' locked');card.dataset.checkpointCard=c.id;card.append(checkpointCardFace(c,owned),el('b',c.name),el('small',owned?'已收藏 · 永久保留 · 不可交易':c.unlockHint+'解鎖'));grid.append(card);}
+    section.append(grid);list.append(section);
    }
    for(const series of SERIES.filter(s=>cardFilter==='all'||s.id===cardFilter)){const cards=CULTURE_CARDS.filter(c=>c.series===series.id),owned=cards.filter(c=>(w.cards[c.id]??0)>0),section=el('section','','card-series');section.dataset.series=series.id;section.append(el('h3',series.name+' · '+owned.length+'／'+cards.length));
     const grid=el('div','','culture-grid');for(const c of cards){const n=w.cards[c.id]??0,b=el('button','','culture-tile'+(n?' owned':' locked'));b.type='button';b.append(cardFace(c,n>0),el('b',c.hidden&&!n?c.clue:c.name),el('small',n?'已收藏 ×'+n:c.hidden?'未揭曉':'未抽到'));b.onclick=()=>showCard(c,n>0);grid.append(b);}section.append(grid);
@@ -103,7 +104,7 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
   }else if(tab==='market'){market.render(list);
   }else if(tab==='gear'){
    const preview=el('div','','identity-preview'),avatar=el('span',(getProfile()?.displayName??'香港')[0],'profile-avatar '+w.frame);const title=el('strong');renderPrefixedTitle(title,w,titleFor(getProfile()?.bestPrize??0).name,uid,cloud.millionaireWins);avatar.setAttribute('translate','no');preview.append(avatar,title);list.append(preview,filters('gear',[{id:'frame',name:'頭像邊框'},{id:'theme',name:'香港主題'},{id:'exit',name:'離場動畫'}],gearFilter));list.querySelector('.gear-filters').scrollLeft=gearScroll;
-   const grid=el('div','','reward-grid gear-grid');let previousKind='';for(const g of DISPLAY_GEAR.filter(g=>gearFilter==='all'||g.kind===gearFilter)){if(g.kind!==previousKind){if(gearFilter==='all')grid.append(el('h3',{frame:'頭像邊框',theme:'香港主題',exit:'離場動畫'}[g.kind],'gear-section-title'));previousKind=g.kind;}const owned=g.unlockOnly?legendComplete(w):w.owned.includes(g.id),active=w[g.kind]===g.id,box=tile(g.name,g.description),demo=el('div',g.kind==='frame'?'港':'',g.kind==='frame'?'profile-avatar gear-preview '+g.id:'theme-preview '+g.id);if(g.kind!=='frame'&&!g.unlockOnly){const image=new Image();const index=['theme-cafe','theme-ink','theme-harbour','theme-tram','theme-lantern','theme-porcelain'].indexOf(g.id);image.src=g.kind==='theme'?(index>=0?ART['theme-panels.webp']:ART[g.id+'.webp']):ART[g.id+'.webp'];if(g.kind==='theme'&&index<0)demo.classList.add('theme-single');if(g.kind==='theme'&&index>=0){demo.classList.add('theme-atlas');image.style.left=(-(index%2)*100)+'%';image.style.top=(-Math.floor(index/2)*100)+'%';}image.alt=g.name+'原創插畫';image.loading='lazy';image.decoding='async';demo.append(image);}box.dataset.gearId=g.id;box.dataset.gearKind=g.kind;box.dataset.gearPrice=g.price??0;box.prepend(demo);box.append(el('strong',owned?'已擁有':g.rewardOnly?'搶包山27分解鎖':g.unlockOnly?'集齊 20 款隱藏典藏':money(g.price),'reward-price'),button(owned?(active?'使用中，按此還原':'套用'):g.unlockOnly||g.rewardOnly?'尚未解鎖':'購買',()=>request(owned?{type:'equip',slot:g.kind,id:active?(g.kind==='frame'?'none':'default'):g.id}:{type:'buy',id:g.id},owned?'更新展示設定？':'購買'+g.name+'？',owned?0:g.price),!owned&&(g.unlockOnly||g.rewardOnly||state.balance<g.price)));grid.append(box);}list.append(grid);
+   const grid=el('div','','reward-grid gear-grid');let previousKind='';for(const g of DISPLAY_GEAR.filter(g=>gearFilter==='all'||g.kind===gearFilter)){if(g.kind!==previousKind){if(gearFilter==='all')grid.append(el('h3',{frame:'頭像邊框',theme:'香港主題',exit:'離場動畫'}[g.kind],'gear-section-title'));previousKind=g.kind;}const owned=g.unlockOnly?legendComplete(w):w.owned.includes(g.id),active=w[g.kind]===g.id,box=tile(g.name,g.description),demo=el('div',g.kind==='frame'?'港':'',g.kind==='frame'?'profile-avatar gear-preview '+g.id:'theme-preview '+g.id);if(g.kind!=='frame'&&!g.unlockOnly){const image=new Image();const index=['theme-cafe','theme-ink','theme-harbour','theme-tram','theme-lantern','theme-porcelain'].indexOf(g.id);image.src=g.kind==='theme'?(index>=0?ART['theme-panels.webp']:ART[g.id+'.webp']):ART[g.id+'.webp'];if(g.kind==='theme'&&index<0)demo.classList.add('theme-single');if(g.kind==='theme'&&index>=0){demo.classList.add('theme-atlas');image.style.left=(-(index%2)*100)+'%';image.style.top=(-Math.floor(index/2)*100)+'%';}image.alt=g.name+'原創插畫';image.loading='lazy';image.decoding='async';demo.append(image);}box.dataset.gearId=g.id;box.dataset.gearKind=g.kind;box.dataset.gearPrice=g.price??0;box.prepend(demo);box.append(el('strong',owned?'已擁有':g.rewardOnly?g.unlockHint+'解鎖':g.unlockOnly?'集齊 20 款隱藏典藏':money(g.price),'reward-price'),button(owned?(active?'使用中，按此還原':'套用'):g.unlockOnly||g.rewardOnly?'尚未解鎖':'購買',()=>request(owned?{type:'equip',slot:g.kind,id:active?(g.kind==='frame'?'none':'default'):g.id}:{type:'buy',id:g.id},owned?'更新展示設定？':'購買'+g.name+'？',owned?0:g.price),!owned&&(g.unlockOnly||g.rewardOnly||state.balance<g.price)));grid.append(box);}list.append(grid);
   }
   });
  }

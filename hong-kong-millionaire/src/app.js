@@ -2,7 +2,7 @@ import {dailyRunId,secondRoundFields} from './daily-rounds.js';
 import {installLearning} from './learning-ui.js';
 import {installAttendance} from './attendance-ui.js';
 import {openModal,withDialogScroll} from './dialog-scroll.js';
-import {ATTENDANCE_TARGET, ATTENDANCE_PRIZE, eggQuestion, offeredEgg, eggPrize, exitQuote} from './daily-extras.js';
+import {ATTENDANCE_TARGET, ATTENDANCE_PRIZE, eggQuestion, offeredEgg, eggPrize, ferryShieldPrize, exitQuote} from './daily-extras.js';
 import {nextNameChange} from './name-policy.js';
 import {questionView,visualSpec} from './question-view.js';
 import {paintQuestionImage} from './visual-effects.js';
@@ -122,10 +122,13 @@ function renderOptions(){
 }
 function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q).question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(run.doubleMode===true&&run.index===14?2000000:PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));$('game-screen').classList.toggle('is-double',run.doubleMode===true);show('double-mode-note',run.doubleMode===true);for(const note of document.querySelectorAll('.ladder-note'))note.textContent=run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰：第11至15題總限時減半；不設割禾青，答錯／超時歸零。':'◇ 第5、10題是保險線；答錯跌回保險線，割禾青或超時保留已累積獎金。';put('insurance-note',run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰已啟用 · 答錯／超時 $0 · 不設割禾青':insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy||!!checkpointPending(run);$('retry-sync').disabled=busy;show('walk',run.phase==='playing'&&!pending&&run.doubleMode!==true);$('walk').disabled=busy||pending||!!checkpointPending(run)||run.doubleMode===true||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新整理後會核對最新狀態。'):q.explanation);}tick();}
 function renderBonusControls(){
- const chopPaid=!pending&&run.phase==='reveal'&&run.outcome==='correct'&&run.chopScore===7&&run.index>=run.chopBonusFrom&&run.index<run.chopBonusFrom+2&&(run.chopCash??0)>=4000;
- show('chop-answer-reward',chopPaid);if(chopPaid)put('chop-answer-reward','斬料加碼 +$4,000 · 已加入可用餘額');
+ const ed4=(run.checkpointEdition??1)>=4,inWindow=(score,from,min)=>!pending&&run.phase==='reveal'&&run.outcome==='correct'&&(run[score]??0)>=min&&Number.isInteger(run[from])&&run.index>=run[from]&&run.index<run[from]+2;
+ const chopPaid=inWindow('chopScore','chopBonusFrom',ed4?5:7)&&(run.chopCash??0)>=4000,lionPaid=inWindow('lionScore','lionBonusFrom',3)&&(run.lionCash??0)>=6000;
+ const shieldOn=run.phase==='playing'&&run.doubleMode!==true&&Number.isInteger(run.ferryShieldFrom)&&run.index>=run.ferryShieldFrom;
+ const perkNote=chopPaid?'斬料加碼 +$4,000 · 已加入可用餘額':lionPaid?'採青好意頭 +$6,000 · 已加入可用餘額':shieldOn?'維穩免死金牌生效中：答錯保留一半獎金退場':'';
+ show('chop-answer-reward',!!perkNote);if(perkNote)put('chop-answer-reward',perkNote);
  const checkpoint=checkpointBonus(run);
- const resultKey=checkpoint==='lemon'?'lemonTaps':checkpoint==='street'?'streetSelection':`${checkpoint}Score`;
+ const resultKey=ed4||(checkpoint!=='lemon'&&checkpoint!=='street')?`${checkpoint}Score`:checkpoint==='lemon'?'lemonTaps':'streetSelection';
  const resume=checkpoint&&run[`${checkpoint}StartedAt`]!=null&&run[resultKey]==null?checkpoint:null;
  const offer=!pending&&(run.day===hkDay()||resume)?(offerBonus(run)??resume):null;
  show('bonus-open',!!offer);
@@ -137,10 +140,11 @@ function renderBonusControls(){
  $('next-question').classList.toggle('outline',!!offer);
  const extra=lemonExtraMs(run.lemonTaps,run.lemonTargetVersion)/1000;
  const time=run.phase==='playing'&&run.index>=5&&extra>0&&run.bonusTimeFor==null;
+ const fencing=run.phase==='playing'&&run.index>=12&&(run.fencingScore??0)>=1&&run.fencingTimeFor==null;
  const remove=run.phase==='playing'&&run.index>=10&&checkpointRemoval(run)&&run.bonusRemoveFor==null;
- show('bonus-rewards',time||remove);
+ show('bonus-rewards',time||remove||fencing);
  show('bonus-time',time);
- show('bonus-remove',remove);
+ show('bonus-remove',remove);show('bonus-fencing-time',fencing);$('bonus-fencing-time').disabled=busy||pending||!canUseBonus(run,'fencing-time');put('bonus-fencing-time','黃金一劍 +'+(run.doubleMode===true?7.5:15)+' 秒');
  $('bonus-time').disabled=busy||pending||!canUseBonus(run,'time');
  $('bonus-remove').disabled=busy||pending||!canUseBonus(run,'remove');
  put('bonus-time','加 '+(run.doubleMode===true?extra/2:extra)+' 秒');
@@ -183,6 +187,7 @@ function renderDailyRewards(){
  const rewards=[];
  if(run.attendanceReward)rewards.push('全勤獎 '+money(run.attendanceReward));
  if(eggPrize(run))rewards.push('彩蛋獎金 '+money(eggPrize(run)));
+ if(ferryShieldPrize(run))rewards.push('維穩免死金牌 '+money(ferryShieldPrize(run)));
  show('result-rewards',rewards.length>0);
  put('result-rewards',rewards.join(' · ')+(rewards.length?' · 已存入可用獎金':''));
 }
@@ -255,7 +260,7 @@ async function perform(action){
    if(!current())return;page('result');announce('挑戰結束，'+titleFor(run.payout).name+'，'+money(run.payout)+'港幣。');
   }else if(run.phase==='reveal')announce(run.outcome==='correct'?'答啱！累積'+money(earned(run.correct)):'挑戰已結束。');
   if(action.type==='life'&&run.phase==='playing'){if(action.kind==='phone')openPhone();if(action.kind==='audience')openAudience();}
-  if(action.type==='bonus-finish'||action.type==='answer'&&(run.chopCash??0)>(previous.chopCash??0))void collectionUI?.reload();
+  if(action.type==='bonus-finish'||action.type==='answer'&&((run.chopCash??0)>(previous.chopCash??0)||(run.lionCash??0)>(previous.lionCash??0)))void collectionUI?.reload();
   return run;
  }catch(error){
   if(!current())return;
@@ -270,13 +275,13 @@ async function reconcile(){
   // Inspect the authoritative state before resending. Accepted answers are never sent twice.
   run=next;
   const attempt=pendingAttempt,same=attempt&&next.phase===attempt.expected.phase&&next.index===attempt.expected.index&&next.questionAt===attempt.expected.questionAt;
-  const bonusRecorded=attempt?.action.type==='double-choice'?next.doubleMode!=null:attempt?.action.type==='bonus-finish'&&next[attempt.action.kind==='lemon'?'lemonTaps':attempt.action.kind==='street'?'streetSelection':`${attempt.action.kind}Score`]!=null;
+  const bonusRecorded=attempt?.action.type==='double-choice'?next.doubleMode!=null:attempt?.action.type==='bonus-finish'&&next[(next.checkpointEdition??1)>=4||(attempt.action.kind!=='lemon'&&attempt.action.kind!=='street')?`${attempt.action.kind}Score`:attempt.action.kind==='lemon'?'lemonTaps':'streetSelection']!=null;
   if((same||attempt?.action.type==='bonus-finish')&&!bonusRecorded)next=await timeout(cloud.move(day,attempt.action,{expected:attempt.expected}));
   else if(next.phase==='playing'&&remaining(next)<=0)next=await timeout(cloud.move(day,{type:'timeout'},{expected:questionState(next)}));
-  if(!current())return;if(attempt?.action.type==='bonus-finish'&&next[attempt.action.kind==='lemon'?'lemonTaps':attempt.action.kind==='street'?'streetSelection':`${attempt.action.kind}Score`]==null)throw Error('checkpoint-pending');run=next;
+  if(!current())return;if(attempt?.action.type==='bonus-finish'&&next[(next.checkpointEdition??1)>=4||(attempt.action.kind!=='lemon'&&attempt.action.kind!=='street')?`${attempt.action.kind}Score`:attempt.action.kind==='lemon'?'lemonTaps':'streetSelection']==null)throw Error('checkpoint-pending');run=next;
   if(terminal(next)){next=await timeout(cloud.settle(day));if(!current())return;run=next;}
   pending=false;pendingAttempt=null;syncMessage='';put('game-status','');
-  if(attempt?.action.type==='bonus-finish'||attempt?.action.type==='answer'&&next.chopCash>0)void collectionUI?.reload();
+  if(attempt?.action.type==='bonus-finish'||attempt?.action.type==='answer'&&(next.chopCash>0||next.lionCash>0))void collectionUI?.reload();
   if(run.phase==='finished'){
    page('result');
    try{const nextProfile=await timeout(cloud.account());if(!current())return;profile=nextProfile;}catch{}
@@ -429,6 +434,7 @@ $('next-question').onclick=advanceDaily;
 for(const [id,accept]of [['double-accept',true],['double-decline',false]])$(id).onclick=async()=>{if(!run||busy||pending||!doubleOffer(run))return;const actor=owner,day=run.day;close('double-dialog');const next=await perform({type:'double-choice',accept});if(next&&owner===actor&&run?.day===day&&run.phase==='reveal'&&run.index===9)await advanceDaily();};$('retry-sync').onclick=reconcile;
 $('bonus-time').onclick=()=>perform({type:'bonus-use',kind:'time'});
 $('bonus-remove').onclick=()=>perform({type:'bonus-use',kind:'remove'});
+$('bonus-fencing-time').onclick=()=>perform({type:'bonus-use',kind:'fencing-time'});
 for(const kind of ['half','phone','audience'])$('life-'+kind).onclick=()=>{if(!run||run.phase!=='playing')return;const key={half:'halfFor',phone:'phoneFor',audience:'audienceFor'}[kind];if(run[key]>=0)return;perform({type:'life',kind});};
 $('google-login').onclick=beginGoogle;$('google-open').onclick=()=>{try{googleAttempt?.popup.open();put('account-status','正在連接 Google，請在登入視窗選擇帳戶。');renderAccount();}catch(error){put('account-status',cloud.errorText(error));}};$('auth-cancel').onclick=()=>{googleAttempt?.popup.cancel?.();};$('auth-retry').onclick=initAuth;
 $('register-account').onchange=()=>{const register=$('register-account').checked;put('email-login',register?'建立電郵帳戶':'電郵登入');$('password').autocomplete=register?'new-password':'current-password';};$('email-form').onsubmit=async e=>{e.preventDefault();if(authBusy||!authReady)return;accountRequested=true;authBusy=true;renderAccount();put('account-status','正在驗證帳戶…');try{await timeout(cloud.emailLogin($('email').value.trim(),$('password').value,$('register-account').checked));$('password').value='';}catch(error){put('account-status',cloud.errorText(error));}finally{authBusy=false;renderAccount();}};

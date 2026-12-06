@@ -1,5 +1,5 @@
 import {DAILY_FEATURE_EDITION} from './daily-feature-questions.js';
-import {EGG_EDITION,eggPrize} from './daily-extras.js';
+import {EGG_EDITION,eggPrize,ferryShieldPrize} from './daily-extras.js';
 import {dailyRunId,runDay,secondRoundFields} from './daily-rounds.js';
 import {newRun,finish,hkDay,nextProfile,spent,livesLeft,seasonForDay} from './game.js';
 import {normalizeRun} from './cloud-transition.js';
@@ -45,7 +45,7 @@ export async function settleDailyRound(c,uid,id,reason=null){
   const forced=old.day!==hkDay()&&old.outcome==='correct'&&old.correct<15?'timeout':reason;
   const next=finish(old,Date.now(),forced),profile=p.data(),updated=nextProfile(profile,next),stamp=c.serverTimestamp();
   const checkIn=attendanceUpdate(profile,a.exists(),uid,{kind:'daily',id:dailyRunId(old),day},attendanceDay,stamp);
-  const rewardTotal=(checkIn.profilePatch.dailyRewardTotal??profile.dailyRewardTotal??0)+eggPrize(next);
+  const rewardTotal=(checkIn.profilePatch.dailyRewardTotal??profile.dailyRewardTotal??0)+eggPrize(next)+ferryShieldPrize(next);
   const season=s.exists()?s.data():{total:0,games:0,bestPrize:0};
   t.update(rRef,{phase:'finished',timeMs:spent(old),payout:next.payout,reason:next.reason,attendanceReward:checkIn.attendanceReward,checkInHandled:true,endedAt:stamp,updatedAt:stamp});
   t.update(pRef,{total:updated.total,bestPrize:updated.bestPrize,games:updated.games,titles:updated.titles,unlocked:updated.unlocked,wrong:updated.wrong,activeDay:null,activeRunId:null,lastSettledDay:day,lastSettledRunId:dailyRunId(old),...checkIn.profilePatch,dailyRewardTotal:rewardTotal,updatedAt:stamp});

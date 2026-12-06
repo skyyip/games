@@ -38,6 +38,12 @@ html[data-hkm-theme=theme-workshop] body{background-color:#eadbc0;background-ima
 .profile-avatar.frame-dimsum::after{background-image:url('./assets/frame-dimsum.svg')}
 .profile-avatar.frame-bauhinia::after{background-image:url('./assets/frame-bauhinia.svg')}
 .profile-avatar.frame-lion::after{background-image:url('./assets/frame-lion.svg')}
+.profile-avatar.frame-lemon::after{background-image:url('./assets/frame-lemon.svg')}
+.profile-avatar.frame-scale::after{background-image:url('./assets/frame-scale.svg')}
+.profile-avatar.frame-beat::after{background-image:url('./assets/frame-beat.svg')}
+.profile-avatar.frame-rainbow::after{background-image:url('./assets/frame-rainbow.svg')}
+.profile-avatar.frame-wok::after{background-image:url('./assets/frame-wok.svg')}
+.profile-avatar.frame-fencing::after{background-image:url('./assets/frame-fencing.svg')}
 
 .theme-preview.theme-single{aspect-ratio:1}.theme-preview.theme-single>img{width:100%;height:100%;object-fit:cover}
 

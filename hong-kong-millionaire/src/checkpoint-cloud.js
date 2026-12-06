@@ -1,12 +1,18 @@
 import {transitionPatch,normalizeRun} from './cloud-transition.js';
 import {readServer} from './cloud-read.js';
 import {dailyRunId} from './daily-rounds.js';
-import {NEW_CHECKPOINT_KINDS,checkpointPending,checkpointCash,checkpointFrame,checkpointCard,BUN_FRAME,CHECKPOINT_CARD} from './checkpoint-bonus.js';
+import {CHECKPOINT_KINDS,checkpointPending,checkpointCash,checkpointFrame,checkpointCard,checkpointUnlockedItem,BUN_FRAME,CHECKPOINT_CARD} from './checkpoint-bonus.js';
 // The deterministic day/checkpoint key makes retries and two-device claims idempotent.
 export const checkpointReceiptId=(day,index)=>`${day}_${index}`;
 export function checkpointReward(old,next,wallet,uid,stamp){
- const amount=checkpointCash(next)-checkpointCash(old),frame=checkpointFrame(next)&&!wallet.owned.includes(BUN_FRAME.id),card=checkpointCard(next)&&!wallet.owned.includes(CHECKPOINT_CARD.id);
- return {wallet:{bonus:wallet.bonus+amount,owned:[...wallet.owned,...(frame?[BUN_FRAME.id]:[]),...(card?[CHECKPOINT_CARD.id]:[])],revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(dailyRunId(old),old.index),updatedAt:stamp},receipt:{uid,day:old.day,...(old.dailyRound===2?{runId:dailyRunId(old)}:{}),index:old.index,kind:NEW_CHECKPOINT_KINDS.find(kind=>next[kind+'Score']!==old[kind+'Score']),amount,frame,card,revision:wallet.revision+1,createdAt:stamp}};
+ const amount=checkpointCash(next)-checkpointCash(old),kind=CHECKPOINT_KINDS.find(kind=>next[kind+'Score']!==old[kind+'Score']),base={uid,day:old.day,...(old.dailyRound===2?{runId:dailyRunId(old)}:{}),index:old.index,kind,amount},walletBase={bonus:wallet.bonus+amount,revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(dailyRunId(old),old.index),updatedAt:stamp};
+ if((old.checkpointEdition??1)>=4){
+  // Repeat wins still pay cash; an already-owned collectible is never duplicated.
+  const item=checkpointUnlockedItem(kind,next[kind+'Score'],4),unlocked=item&&!wallet.owned.includes(item)?item:'';
+  return {wallet:{...walletBase,owned:unlocked?[...wallet.owned,unlocked]:[...wallet.owned]},receipt:{...base,unlocked,revision:wallet.revision+1,createdAt:stamp}};
+ }
+ const frame=checkpointFrame(next)&&!wallet.owned.includes(BUN_FRAME.id),card=checkpointCard(next)&&!wallet.owned.includes(CHECKPOINT_CARD.id);
+ return {wallet:{...walletBase,owned:[...wallet.owned,...(frame?[BUN_FRAME.id]:[]),...(card?[CHECKPOINT_CARD.id]:[])]},receipt:{...base,frame,card,revision:wallet.revision+1,createdAt:stamp}};
 }
 export async function checkpointClock(c,uid,day){
  const ref=c.doc(c.db,'hkm_players',uid,'runs',String(day));
@@ -48,7 +54,7 @@ export async function answerWithCheckpoint(c,uid,day,action,now,expected=null){
   const old=normalizeRun(r.data());index??=old.index;
   if(old.index!==index||old.phase!=='playing')return;
   const patch=transitionPatch(r.data(),action,now,c.serverTimestamp,expected);if(!patch)return;
-  const amount=(patch.chopCash??old.chopCash??0)-(old.chopCash??0);
+  const amount=(patch.chopCash??old.chopCash??0)-(old.chopCash??0)+(patch.lionCash??old.lionCash??0)-(old.lionCash??0);
   if(amount){
    const wRef=c.doc(c.db,'hkm_wallets',uid),ref=receiptRef();
    const [w,receipt]=await Promise.all([t.get(wRef),t.get(ref)]);if(receipt.exists())return;

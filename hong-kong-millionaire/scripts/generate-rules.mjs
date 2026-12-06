@@ -14,7 +14,7 @@ const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify;
 const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
 const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
 const eggBank=questions=>json(questions.map(egg=>egg.index+':'+egg.answer).join(','));
-const lemonVersions=json(Object.keys(LEMON_RULES).map(Number));
+const lemonVersions=json(Object.keys(LEMON_RULES).map(Number).filter(v=>v<4));
 const lemonField=key=>json([0,...Object.values(LEMON_RULES).map(rule=>rule[key])]);
 const legacyRefs=choose(pools.map(p=>json(regularReferences(p.ids))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
@@ -130,7 +130,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    return taps>=${lemonField('top')}[version]?10000:taps>=${lemonField('target')}[version]?5000:0;
   }
   function dailyCap(r) {
-   return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0)+(r.get('fishTimeFor',-1)==r.index?8000:0))/(r.get('doubleMode',false)&&r.index>=10?2:1));
+   return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0)+(r.get('fishTimeFor',-1)==r.index||r.get('wokTimeFor',-1)==r.index?8000:0)+(r.get('fencingTimeFor',-1)==r.index?15000:0))/(r.get('doubleMode',false)&&r.index>=10?2:1));
   }
   function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(dailyCap(r)+2000,'ms'); }
   function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap()?cap():ms; }
@@ -156,7 +156,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,${EGG_EDITION}]))
     && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
-    && r.get('checkpointEdition',1) in [1,2,3] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
+    && r.get('checkpointEdition',1) in [1,2,3,4] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -175,8 +175,9 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     (changed.hasOnly(['halfFor','updatedAt']) && o.halfFor==-1 && r.halfFor is int && r.halfFor==o.index && o.get('bonusRemoveFor',-1)!=o.index)
     || (changed.hasOnly(['phoneFor','updatedAt']) && o.phoneFor==-1 && r.phoneFor is int && r.phoneFor==o.index)
     || (changed.hasOnly(['audienceFor','audienceHadHalf','updatedAt']) && o.audienceFor==-1 && r.audienceFor is int && r.audienceFor==o.index && r.audienceHadHalf==(o.halfFor==o.index))
-    || (changed.hasOnly(['bonusTimeFor','updatedAt']) && o.index>=5 && lemonBonus(o)>0 && o.get('bonusTimeFor',-1)==-1 && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
-    || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && (o.get('streetSelection',0)==${STREET_WIN}||o.get('dimsumScore',0)>=6) && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
+    || (changed.hasOnly(['bonusTimeFor','updatedAt']) && o.index>=5 && lemonBonus(o)>0 && o.get('bonusTimeFor',-1)==-1 && o.get('fencingTimeFor',-1)!=o.index && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
+    || (changed.hasOnly(['fencingTimeFor','updatedAt']) && o.index>=12 && o.get('fencingScore',0)>=1 && o.get('fencingTimeFor',-1)==-1 && o.get('bonusTimeFor',-1)!=o.index && r.fencingTimeFor is int && r.fencingTimeFor==o.index)
+    || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && (o.get('streetSelection',0)==${STREET_WIN}||o.get('streetScore',0)>=1||o.get('dimsumScore',0)>=(o.get('checkpointEdition',1)>=4?5:6)) && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
      && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=dailyQuestion(o)[1])
    );
   }
@@ -208,13 +209,13 @@ ${checkpointRules()}
     && r.diff(o).affectedKeys().hasOnly(['doubleMode','updatedAt']);
   }
   function checkpoint(r,o) {
-   let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);
-   return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : o.get('checkpointEdition',1)>=2 && kind in ['bun','tram','fish','scale','dimsum','chop','beat','dragon'] ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
+   let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);let ed=o.get('checkpointEdition',1);
+   return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : (ed>=4 || (ed>=2 && kind in ['bun','tram','fish','scale','dimsum','chop','beat','dragon'])) ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
   }
   function answer(r,o) {
    let expected=dailyQuestion(o);
    let item=r.answers[string(o.index)];
-   return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly(['phase','correct','answerAt','updatedAt','outcome','choice','answers','seen','chopCash'])
+   return r.phase=='reveal' && r.diff(o).affectedKeys().hasOnly(['phase','correct','answerAt','updatedAt','outcome','choice','answers','seen','chopCash','lionCash'])
     && cpAnswerCash(r,o) && r.choice is int && r.correct is int && r.answerAt==request.time && r.seen==o.seen.concat([expected[0]])
     && r.answers.size()==o.answers.size()+1 && r.answers.diff(o.answers).affectedKeys().hasOnly([string(o.index)])
     && item.keys().hasOnly(['qid','choice','outcome','startedAt','answeredAt']) && item.qid==expected[0] && item.choice==r.choice && item.outcome==r.outcome && item.startedAt==o.questionAt && item.answeredAt==request.time
@@ -242,16 +243,21 @@ ${checkpointRules()}
   function attendanceStreak(p,day) {
    return p.get('attendanceDay',-1)>=day?p.get('attendanceStreak',0):p.get('attendanceDay',-1)==day-1?p.get('attendanceStreak',0)%${ATTENDANCE_TARGET}+1:1;
   }
+  function ferryShield(r) {
+   let half=int(prize(r.correct) / 2)-floorPrize(r.correct);
+   return r.phase=='finished'&&r.reason=='wrong'&&!r.get('doubleMode',false)&&r.get('ferryShieldFrom',-1) is int&&r.get('ferryShieldFrom',-1)>=0&&r.answers.size()-1>=r.get('ferryShieldFrom',-1)&&half>0?half:0;
+  }
   function extraRewards(p,o,r) {
    let streak=attendanceStreak(o,r.day);
    let attendance=o.get('attendanceDay',-1)<r.day&&streak==${ATTENDANCE_TARGET}?${ATTENDANCE_PRIZE}:0;
    let egg=r.get('dailyRewardsEnabled',false)&&r.get('eggAllowed',true)&&eggDay(r)&&r.get('eggChoice',-1)==scheduledEgg(r)[1]?${EGG_PRIZE}:0;
+   let bonus=egg+ferryShield(r);
    return r.get('checkInHandled',false)
-    ? (exists(checkInPath(r.uid))?r.attendanceReward==0&&p.get('attendanceDay',-1)==o.get('attendanceDay',-1)&&p.get('attendanceStreak',0)==o.get('attendanceStreak',0)&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+egg:checkInCredit(p,o,getAfter(checkInPath(r.uid)).data,egg)&&r.attendanceReward==getAfter(checkInPath(r.uid)).data.attendanceReward)
+    ? (exists(checkInPath(r.uid))?r.attendanceReward==0&&p.get('attendanceDay',-1)==o.get('attendanceDay',-1)&&p.get('attendanceStreak',0)==o.get('attendanceStreak',0)&&p.dailyRewardTotal==o.get('dailyRewardTotal',0)+bonus:checkInCredit(p,o,getAfter(checkInPath(r.uid)).data,bonus)&&r.attendanceReward==getAfter(checkInPath(r.uid)).data.attendanceReward)
     : r.get('attendanceReward',-1)==-1
-    ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)
+    ? p.get('attendanceDay',-1)==o.get('attendanceDay',-1) && p.get('attendanceStreak',0)==o.get('attendanceStreak',0) && p.get('dailyRewardTotal',0)==o.get('dailyRewardTotal',0)+ferryShield(r)
     : r.attendanceReward is int && r.attendanceReward==attendance && p.attendanceDay is int && p.attendanceDay==(o.get('attendanceDay',-1)>r.day?o.attendanceDay:r.day)
-      && p.attendanceStreak is int && p.attendanceStreak==streak && p.dailyRewardTotal is int && p.dailyRewardTotal==o.get('dailyRewardTotal',0)+attendance+egg;
+      && p.attendanceStreak is int && p.attendanceStreak==streak && p.dailyRewardTotal is int && p.dailyRewardTotal==o.get('dailyRewardTotal',0)+attendance+bonus;
   }
   function profileFinish(p,o,uid) {
    let r=getAfter(run(uid,activeDailyId(o))).data;
@@ -286,8 +292,10 @@ ${checkpointRules()}
   }
   function checkInReceipt(a,uid){
    let before=get(player(uid)).data;let after=getAfter(player(uid)).data;let source=get(checkInSource(uid,a)).data;let completed=getAfter(checkInSource(uid,a)).data;
-   let egg=a.kind=='daily'&&source.phase!='finished'&&completed.get('dailyRewardsEnabled',false)&&completed.get('eggAllowed',true)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?${EGG_PRIZE}:0;
-   return checkInLink(a,uid)&&after.updatedAt==request.time&&after.dailyRewardTotal==before.get('dailyRewardTotal',0)+${CHECK_IN_PRIZE}+a.attendanceReward+egg;
+   let daily=a.kind=='daily'&&source.phase!='finished';
+   let egg=daily&&completed.get('dailyRewardsEnabled',false)&&completed.get('eggAllowed',true)&&eggDay(completed)&&completed.get('eggChoice',-1)==scheduledEgg(completed)[1]?${EGG_PRIZE}:0;
+   let shield=daily?ferryShield(completed):0;
+   return checkInLink(a,uid)&&after.updatedAt==request.time&&after.dailyRewardTotal==before.get('dailyRewardTotal',0)+${CHECK_IN_PRIZE}+a.attendanceReward+egg+shield;
   }
   function profileUpdate(p,o,uid) {
    let changed=p.diff(o).affectedKeys();
@@ -345,15 +353,15 @@ ${rewardRules()}
 // Keep collection-only helpers out of scopes inherited by unrelated collections.
 // Each group is closed over its callers; shared helpers remain at the document root.
 const collectionHelpers={
- "/hkm_players/{uid}":["attendanceStreak","checkInCredit","checkInProfile","extraRewards","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
+ "/hkm_players/{uid}":["attendanceStreak","checkInCredit","checkInProfile","extraRewards","ferryShield","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
- "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","featureRow","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","featureRow","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
  "/hkm_rankings/{uid}":["rankValid"],
  "/hkm_seasons/{id}":["seasonValid"],
  "/hkm_market_listings/{id}":["mkListingCreate","mkListingUpdate","mkPrice"],
  "/hkm_market_trades/{id}":["mkTradeCreate"],
- "/hkm_wallets/{uid}":["cpAnswerWallet","cpWallet","mkReceipt","mkReceiptLink","mkSale","mkWalletBuy","mkWalletCancel","mkWalletList","rsPath","rwActivePath","rwAvailable","rwBuy","rwChanged","rwCreate","rwDraw","rwDrawMix","rwDrawSlot","rwLegend","rwReceipt","rwReceiptPath","rwRetire","rwRetryPrice","rwRoomCredit","rwRoomDebit","rwSettle","rwShop","rwStart","rwSupportGift","rwUpdate","rwWeekendPrice"],
+ "/hkm_wallets/{uid}":["cpAnswerLinked","cpAnswerWallet","cpLegacyOwned","cpUnlock","cpWallet","mkReceipt","mkReceiptLink","mkSale","mkWalletBuy","mkWalletCancel","mkWalletList","rsPath","rwActivePath","rwAvailable","rwBuy","rwChanged","rwCreate","rwDraw","rwDrawMix","rwDrawSlot","rwLegend","rwReceipt","rwReceiptPath","rwRetire","rwRetryPrice","rwRoomCredit","rwRoomDebit","rwSettle","rwShop","rwStart","rwSupportGift","rwUpdate","rwWeekendPrice"],
  "/chopAnswerReceipts/{id}":["cpAnswerReceiptCreate"],
  "/checkpointReceipts/{id}":["cpBun","cpEvent","cpEvidence","cpFish","cpReceiptCreate","cpScale","cpTram","cpWaveTwo"],
  "/marketReceipts/{id}":["mkReceiptCreate"],

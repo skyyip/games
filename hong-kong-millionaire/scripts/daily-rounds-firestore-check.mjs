@@ -79,7 +79,7 @@ try{
  for(const round of [1,2]){
   let run;
   for(let n=0;n<1000;n++){
-   const candidate={...newRun(day,Date.now()-120000-n*1000,cashUid),...(round===2?{dailyRound:2,firstSeen:[],eggAllowed:true}:{}),index:4,correct:5,phase:'reveal',outcome:'correct',questionAt:Date.now()-20000,answerAt:Date.now()-19000,chopStartedAt:Date.now()-15000,halfFor:0,phoneFor:1,audienceFor:2};
+   const candidate={...newRun(day,Date.now()-120000-n*1000,cashUid),checkpointEdition:3,...(round===2?{dailyRound:2,firstSeen:[],eggAllowed:true}:{}),index:4,correct:5,phase:'reveal',outcome:'correct',questionAt:Date.now()-20000,answerAt:Date.now()-19000,chopStartedAt:Date.now()-15000,halfFor:0,phoneFor:1,audienceFor:2};
    if(checkpointBonus(candidate)==='chop'&&checkpointBonus({...candidate,index:9})==='tram'){run=candidate;break;}
   }
   assert(run,'checkpoint seed');const id=dailyRunId(run),raw={...run};

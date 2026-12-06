@@ -1,6 +1,7 @@
 import {progressionRules} from './progression-rules.mjs';
 import {marketRules} from './market-rules.mjs';
 import {STARTER_FUNDS,SUPPORT_GIFT,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_LATE_REWARD,RETRY_PRICE} from '../src/economy.js';
+import {CHECKPOINT_FRAMES} from '../src/checkpoint-bonus.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
 import {additionalRoomRules,roomQuestionReferences} from './room-topic-rules.mjs';
 import {TOPICS,ROOM_POOLS,ROOM_PROGRESSION,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
@@ -22,7 +23,7 @@ export function rewardRules(){
   __PREFIX_CHECK__:prefixCheck,
   __LEGEND__:packedIds(LEGEND_CARDS.map(c=>c.id)),__LEGEND_COMPLETE__:LEGEND_CARDS.map(c=>'w.cards.get('+json(c.id)+',0)>0').join('&&'),
   __STANDARD_ZERO__:json(Object.fromEntries(STANDARD_CARDS.map(c=>[c.id,0]))),__LEGEND_COLLECTION_STEP__:String(LEGEND_COLLECTION_STEP),__LEGEND_GAMES_STEP__:String(LEGEND_GAMES_STEP),
-  __FRAMES__:json([...GEAR.filter(g=>g.kind==='frame').map(g=>g.id),'frame-bun']),
+  __FRAMES__:json([...GEAR.filter(g=>g.kind==='frame').map(g=>g.id),...CHECKPOINT_FRAMES.map(f=>f.id)]),
   __THEMES__:json(GEAR.filter(g=>g.kind==='theme').map(g=>g.id)),
   __EXITS__:json(GEAR.filter(g=>g.kind==='exit').map(g=>g.id)),
   __SPORT_REFS__:json(roomQuestionReferences(ROOM_POOLS.sport.ids)),__PLACE_REFS__:json(roomQuestionReferences(ROOM_POOLS.places.ids)),

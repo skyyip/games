@@ -1,50 +1,53 @@
 // Pure replay engines. Only persisted, bounded inputs advance these scenes.
 const LIMITS={dimsum:256,chop:7,beat:32,dragon:48};
 const number=(seed,index,range)=>(Math.abs(Math.trunc(seed))*31+index*19+index*index*6)%range;
-export const waveTwoDuration=kind=>kind==='dragon'?8000:Object.hasOwn(LIMITS,kind)?10000:0;
-export function waveTwoEventsValid(kind,events){
+export const waveTwoDuration=(kind,edition=3)=>kind==='dragon'?(edition>=4?10000:8000):Object.hasOwn(LIMITS,kind)?10000:0;
+export function waveTwoEventsValid(kind,events,edition=3){
  if(!Object.hasOwn(LIMITS,kind)||!Array.isArray(events)||events.length>LIMITS[kind])return false;
- let previous=-1;
+ let previous=-1;const duration=waveTwoDuration(kind,edition);
  return events.every(e=>{
-  if(!e||!Number.isInteger(e.t)||e.t<0||e.t<previous||e.t>=waveTwoDuration(kind))return false;
+  if(!e||!Number.isInteger(e.t)||e.t<0||e.t<previous||e.t>=duration)return false;
   previous=e.t;
   const type={dimsum:'tray',chop:'cut',beat:'paper',dragon:'incense'}[kind];
   const payload=kind==='dimsum'?'x':kind==='chop'?null:'id';
   return e.type===type&&(!payload||(Number.isInteger(e[payload])&&e[payload]>=0&&e[payload]<=(payload==='x'?100:11)))&&Object.keys(e).every(k=>['t','type',payload].includes(k));
  });
 }
-export function waveTwoSchedule(kind,seed){
+export function waveTwoSchedule(kind,seed,edition=3){
  if(kind==='dimsum')return Array.from({length:8},(_,id)=>({id,at:1400+id*1100,x:25+number(seed,id,51)}));
  if(kind==='chop')return Array.from({length:7},(_,id)=>({id,x:25+number(seed,id,51)}));
- if(kind==='beat')return Array.from({length:12},(_,id)=>({id,start:2000+id*650,at:2350+id*650,end:2650+id*650,patron:id%3===number(seed,0,3)}));
+ if(kind==='beat'){const pad=edition>=4?340:300;return Array.from({length:12},(_,id)=>({id,start:2000+id*650-(edition>=4?60:0),at:2350+id*650,end:2350+id*650+pad,patron:id%3===number(seed,0,3)}));}
  if(kind==='dragon')return Array.from({length:12},(_,id)=>({id,x:19+(id%4)*21,y:25+Math.floor(id/4)*23}));
  return [];
 }
-export function waveTwoBlade(t){const phase=t%1000;return phase<=500?phase/5:200-phase/5;}
-export function waveTwoEvaluation(kind,seed,events=[],elapsedMs=0){
- const duration=waveTwoDuration(kind),elapsed=Math.max(0,Math.min(duration,Number.isFinite(elapsedMs)?elapsedMs:0));
- const valid=waveTwoEventsValid(kind,events),inputs=valid?events.filter(e=>e.t<=elapsed):[];
- const base={score:0,valid,elapsed,done:elapsed>=duration},schedule=waveTwoSchedule(kind,seed);
+export function waveTwoBlade(t,edition=3){if(edition>=4){const phase=t%1600;return phase<=800?phase/8:(1600-phase)/8;}const phase=t%1000;return phase<=500?phase/5:200-phase/5;}
+export function waveTwoEvaluation(kind,seed,events=[],elapsedMs=0,edition=3){
+ const duration=waveTwoDuration(kind,edition),elapsed=Math.max(0,Math.min(duration,Number.isFinite(elapsedMs)?elapsedMs:0));
+ const valid=waveTwoEventsValid(kind,events,edition),inputs=valid?events.filter(e=>e.t<=elapsed):[];
+ const base={score:0,valid,elapsed,done:elapsed>=duration},schedule=waveTwoSchedule(kind,seed,edition);
  if(kind==='dimsum'){
+  const maxOffset=edition>=4?30:24,maxBalance=edition>=4?38:22;
   let layers=0,balance=0,collapsed=false;const caught=[],missed=[];
   for(const basket of schedule.filter(o=>o.at<=elapsed)){
    const input=inputs.filter(e=>e.t<=basket.at).at(-1);
    if(!input){missed.push(basket.id);continue;}
    const tray=input.x,offset=basket.x-tray;
-   if(collapsed||Math.abs(offset)>24){missed.push(basket.id);continue;}
+   if(collapsed||Math.abs(offset)>maxOffset){missed.push(basket.id);continue;}
    balance+=offset;
-   if(Math.abs(balance)>22){collapsed=true;continue;}
+   if(Math.abs(balance)>maxBalance){collapsed=true;continue;}
    layers++;caught.push({id:basket.id,offset,balance});
   }
-  return {...base,score:valid&&!collapsed?layers:0,layers,balance,collapsed,caught,missed,tray:inputs.at(-1)?.x??50,opportunities:schedule,next:schedule.find(o=>o.at>elapsed)??null};
+  return {...base,score:valid&&(edition>=4||!collapsed)?layers:0,layers,balance,collapsed,caught,missed,tray:inputs.at(-1)?.x??50,opportunities:schedule,next:schedule.find(o=>o.at>elapsed)??null};
  }
  if(kind==='chop'){
-  const cuts=inputs.map((e,id)=>({id,t:e.t,x:waveTwoBlade(e.t),target:schedule[id].x,accurate:Math.abs(waveTwoBlade(e.t)-schedule[id].x)<=9}));
-  return {...base,score:valid?cuts.filter(c=>c.accurate).length:0,cuts,pieces:cuts.length+1,blade:waveTwoBlade(elapsed),guides:schedule,next:schedule[cuts.length]??null};
+  const tol=edition>=4?15:9;
+  const cuts=inputs.map((e,id)=>({id,t:e.t,x:waveTwoBlade(e.t,edition),target:schedule[id].x,accurate:Math.abs(waveTwoBlade(e.t,edition)-schedule[id].x)<=tol}));
+  return {...base,score:valid?cuts.filter(c=>c.accurate).length:0,cuts,pieces:cuts.length+1,blade:waveTwoBlade(elapsed,edition),guides:schedule,next:schedule[cuts.length]??null};
  }
  if(kind==='beat'){
+  const beatWin=edition>=4?320:180;
   const attempted=new Set(),hits=[];let patronHits=0;
-  for(const e of inputs){const paper=schedule[e.id];if(attempted.has(e.id)||e.t<paper.start||e.t>=paper.end)continue;attempted.add(e.id);if(paper.patron)patronHits++;else if(Math.abs(e.t-paper.at)<=180)hits.push(e.id);}
+  for(const e of inputs){const paper=schedule[e.id];if(attempted.has(e.id)||e.t<paper.start||e.t>=paper.end)continue;attempted.add(e.id);if(paper.patron)patronHits++;else if(Math.abs(e.t-paper.at)<=beatWin)hits.push(e.id);}
   return {...base,score:valid&&!patronHits?hits.length:0,papers:schedule,hits,patronHits,attempted:[...attempted],visible:schedule.filter(o=>elapsed>=o.start&&elapsed<o.end&&!attempted.has(o.id))};
  }
  if(kind==='dragon'){

@@ -1,4 +1,4 @@
-import {BUN_FRAME} from './checkpoint-bonus.js';
+import {CHECKPOINT_FRAMES} from './checkpoint-bonus.js';
 import {hkDay} from './game.js';
 import {LEGEND_CARDS,LEGEND_THEME,LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP,legendComplete} from './legend-cards.js';
 export {LEGEND_CARDS,LEGEND_THEME,legendComplete} from './legend-cards.js';
@@ -235,11 +235,11 @@ export const GEAR=Object.freeze([
  {"id":"exit-gondola","kind":"exit","name":"纜車上山抖抖","price":90000,"description":"割禾青後，纜車沿斜索上山，安全帶走本局的收穫。"}
 ]);
 const gearKindOrder={frame:0,theme:1,exit:2};
-export const DISPLAY_GEAR=Object.freeze([...GEAR,BUN_FRAME,LEGEND_THEME].sort((a,b)=>gearKindOrder[a.kind]-gearKindOrder[b.kind]||(a.price??0)-(b.price??0)));
+export const DISPLAY_GEAR=Object.freeze([...GEAR,...CHECKPOINT_FRAMES,LEGEND_THEME].sort((a,b)=>gearKindOrder[a.kind]-gearKindOrder[b.kind]||(a.price??0)-(b.price??0)));
 export const NORMAL_CARDS=Object.freeze(STANDARD_CARDS.filter(c=>!c.foil).map(c=>c.id));
 export const FOIL_CARDS=Object.freeze(STANDARD_CARDS.filter(c=>c.foil).map(c=>c.id));
 export const cardById=id=>CULTURE_CARDS.find(c=>c.id===id);
-export const gearById=id=>[...GEAR,BUN_FRAME].find(c=>c.id===id);
+export const gearById=id=>[...GEAR,...CHECKPOINT_FRAMES].find(c=>c.id===id);
 export const walletBalance=(profile,wallet)=>Math.max(0,(profile?.total??0)+(profile?.dailyRewardTotal??0)+(wallet?.bonus??0)+(wallet?.supportGift??0)-(wallet?.spent??0));
 export const unlockedPrefixes=wallet=>SERIES.filter(s=>CULTURE_CARDS.filter(c=>c.series===s.id).every(c=>(wallet?.cards?.[c.id]??0)>0));
 export function legendTickets(profile,wallet){const collected=STANDARD_CARDS.filter(c=>(wallet?.cards?.[c.id]??0)>0).length,games=profile?.games??0,earned=Math.floor(collected/LEGEND_COLLECTION_STEP)+Math.floor(games/LEGEND_GAMES_STEP);return {collected,games,earned,available:Math.max(0,earned-(wallet?.legendDraws??0))};}

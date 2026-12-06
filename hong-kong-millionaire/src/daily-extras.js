@@ -1,4 +1,5 @@
 import {festivalForDay} from './calendar-features.js';
+import {earned,insurance} from './game.js';
 export const ATTENDANCE_TARGET = 5;
 export const ATTENDANCE_PRIZE = 50000;
 export const EGG_PRIZE = 5000;
@@ -83,6 +84,14 @@ export function eggPrize(run) {
   return run.dailyRewardsEnabled && run.eggAllowed !== false && egg && run.eggChoice === egg.answer ? EGG_PRIZE : 0;
 }
 
+// 維穩免死金牌: ranked payout stays at the insurance floor; the saved half-prize
+// above that floor is credited to unranked dailyRewardTotal (normal mode only).
+export function ferryShieldPrize(run) {
+  if (run?.phase !== 'finished' || run.reason !== 'wrong' || run.doubleMode === true || !Number.isInteger(run.ferryShieldFrom)) return 0;
+  const wrongAt = Math.max(-1, ...Object.keys(run.answers ?? {}).map(Number));
+  return wrongAt >= run.ferryShieldFrom ? Math.max(0, Math.floor(earned(run.correct) / 2) - insurance(run.correct)) : 0;
+}
+
 export function dailyRewards(profile, run) {
   const attendanceStreak = profile.attendanceDay>=run.day?profile.attendanceStreak:Number.isInteger(profile.attendanceDay) && profile.attendanceDay === run.day - 1
     ? ((profile.attendanceStreak ?? 0) % ATTENDANCE_TARGET) + 1 : 1;
@@ -91,7 +100,7 @@ export function dailyRewards(profile, run) {
     attendanceStreak,
     attendanceDay: Math.max(profile.attendanceDay??-1,run.day),
     attendanceReward,
-    dailyRewardTotal: (profile.dailyRewardTotal ?? 0) + attendanceReward + eggPrize(run)
+    dailyRewardTotal: (profile.dailyRewardTotal ?? 0) + attendanceReward + eggPrize(run) + ferryShieldPrize(run)
   };
 }
 
