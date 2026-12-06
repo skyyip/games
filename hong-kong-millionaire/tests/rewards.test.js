@@ -51,8 +51,8 @@ test('room entry bounds, eight-character codes and fair shared fee',()=>{
  assert.equal(roomPlayerFee({hostUid:'a',players:['a','b','c']},'a'),10000);
  assert.equal(roomFeeReserve({}),15000);
  assert.throws(()=>roomFeeShare(5),/room-size/);
- assert.equal(roomEntry(1000),1000);assert.equal(roomEntry(500000),500000);
- for(const n of [0,999,500001,1000.5])assert.throws(()=>roomEntry(n),/invalid-entry/);
+ assert.equal(roomEntry(1000),1000);assert.equal(roomEntry(1000000),1000000);
+ for(const n of [0,999,1000001,1000.5])assert.throws(()=>roomEntry(n),/invalid-entry/);
  assert.match(roomCode(),/^[A-HJ-NP-Z2-9]{8}$/);
 });
 test('all submitted rooms can settle immediately; disconnected rooms retain a grace period',()=>{

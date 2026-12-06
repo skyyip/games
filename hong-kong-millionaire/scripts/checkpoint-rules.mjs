@@ -76,7 +76,7 @@ export function checkpointRules(){
    let score=r.get(key,0);let restore=cpRestore(o,kind,score);let paid=getAfter(cpReceipt(o.uid,dailyId(o),o.index)).data;
    return o.day<=today()&&started is timestamp&&o.get(key,null)==null&&r[key] is int&&score>=0
     &&(ed>=4
-     ?(changed.hasOnly([key,'lemonTaps','fishTimeFor','wokTimeFor','chopCash','chopBonusFrom','lionCash','lionBonusFrom','ferryShieldFrom','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key])
+     ?(changed.hasOnly([key].concat("lemonTaps,fishTimeFor,wokTimeFor,chopCash,chopBonusFrom,lionCash,lionBonusFrom,ferryShieldFrom,checkpointRestoredLife,halfFor,phoneFor,audienceFor,updatedAt".split(',')))&&changed.hasAll([key])
       &&started.toMillis()+cpDuration(kind,4)<=(o.day+1)*86400000-28800000&&score<=int(__CP_MAX__.split(',')[cpIdx(kind)])
       &&request.time>=started+duration.value(kind in ['scale','street','lion','rainbow','ferry','fencing']?0:10000,'ms')
       &&(kind!='street'||score<2||request.time<=started+duration.value(10000,'ms'))
@@ -84,7 +84,7 @@ export function checkpointRules(){
       &&r.get('wokTimeFor',-1)==(kind=='wok'&&score>=5?o.index+1:o.get('wokTimeFor',-1))
       &&r.get('lionCash',0)==o.get('lionCash',0)&&r.get('lionBonusFrom',-1)==(kind=='lion'&&score>=3?o.index+1:o.get('lionBonusFrom',-1))
       &&r.get('ferryShieldFrom',-1)==(kind=='ferry'&&score>=1?o.index+1:o.get('ferryShieldFrom',-1)))
-     :(changed.hasOnly([key,kind+'Events','fishTimeFor','chopCash','chopBonusFrom','checkpointRestoredLife','halfFor','phoneFor','audienceFor','updatedAt'])&&changed.hasAll([key,kind+'Events'])
+     :(changed.hasOnly([key,kind+'Events'].concat("fishTimeFor,chopCash,chopBonusFrom,checkpointRestoredLife,halfFor,phoneFor,audienceFor,updatedAt".split(',')))&&changed.hasAll([key,kind+'Events'])
       &&started.toMillis()+(kind=='scale'?(r[kind+'Events'].size()==1?r[kind+'Events'][0].t:6000):cpDuration(kind,ed))<=(o.day+1)*86400000-28800000
       &&request.time>=started+duration.value(kind=='scale'?0:cpDuration(kind,ed),'ms')
       &&(r[kind+'Events'].size()==0||request.time>=started+duration.value(r[kind+'Events'][r[kind+'Events'].size()-1].t,'ms'))))

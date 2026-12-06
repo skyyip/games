@@ -74,13 +74,15 @@ export function sessionAct(run,action,now=Date.now()){
 }
 export function roomWinner(room,sessions){return room.players.map((uid,order)=>({uid,order,run:sessions[uid]})).filter(p=>p.run?.phase==='finished').sort((a,b)=>b.run.correct-a.run.correct||a.run.timeMs-b.run.timeMs||a.order-b.order)[0]?.uid??'';}
 
-export const ROOM_LIMIT=4,ROOM_FEE=10000,ROOM_FEE_RESERVE=5000,ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
-export const roomFeeShare=(count,total=ROOM_FEE)=>{if(!Number.isInteger(count)||count<2||count>ROOM_LIMIT)throw Error('room-size');return Math.floor(total/count);};
-export const roomFeeTotal=room=>room.feeVersion===2?ROOM_FEE:30000;
-export const roomFeeReserve=room=>room.feeVersion===2?ROOM_FEE_RESERVE:15000;
-export const roomPlayerFee=(room,uid)=>roomFeeShare(room.players.length,roomFeeTotal(room))+(uid===room.hostUid?roomFeeTotal(room)%room.players.length:0);
+export const ROOM_LIMIT=4,ROOM_FEE=10000,ROOM_FEE_RESERVE=5000,ROOM_FEE_V3=6000,ROOM_ENTRY_MAX=1000000,ROOM_TARGET_OPTIONS=Object.freeze([2,3,4]),ROOM_DURATION=ROOM_QUESTIONS*ROOM_INTERVAL,ROOM_GRACE=30000;
+export const roomTargetValid=count=>Number.isInteger(count)&&count>=2&&count<=ROOM_LIMIT;
+export const roomTargetPlayers=room=>roomTargetValid(room?.targetPlayers)?room.targetPlayers:ROOM_LIMIT;
+export const roomFeeShare=(count,total=ROOM_FEE)=>{if(!roomTargetValid(count))throw Error('room-size');return Math.floor(total/count);};
+export const roomFeeTotal=room=>room?.feeVersion===3?ROOM_FEE_V3:room?.feeVersion===2?ROOM_FEE:30000;
+export const roomFeeReserve=room=>room?.feeVersion===3?roomFeeShare(roomTargetPlayers(room),ROOM_FEE_V3):room?.feeVersion===2?ROOM_FEE_RESERVE:15000;
+export const roomPlayerFee=(room,uid)=>room?.feeVersion===3?roomFeeShare(roomTargetPlayers(room),ROOM_FEE_V3):roomFeeShare(room.players.length,roomFeeTotal(room))+(uid===room.hostUid?roomFeeTotal(room)%room.players.length:0);
 export const roomComplete=room=>room.players.every(uid=>room.scores[uid]?.finished);
 export const roomDeadline=room=>room.startedAt+(room.mode==='async'?ROOM_ASYNC_WINDOW:ROOM_DURATION+ROOM_GRACE);
 export const roomCanFinish=(room,now=Date.now())=>room.status==='playing'&&(roomComplete(room)||now>=roomDeadline(room));
 export function roomCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(8);crypto.getRandomValues(a);return Array.from(a,n=>chars[n%chars.length]).join('');}
-export function roomEntry(value){if(!Number.isInteger(value)||value<1000||value>500000)throw Error('invalid-entry');return value;}
+export function roomEntry(value){if(!Number.isInteger(value)||value<1000||value>ROOM_ENTRY_MAX)throw Error('invalid-entry');return value;}

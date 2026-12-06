@@ -189,3 +189,18 @@ button.close-button>.hk-icon{display:block;flex:none;margin:0;transform:none}
 /* Checkpoint collectibles do not participate in the tradable culture-card grid. */
 .checkpoint-collectible{display:grid;gap:8px;width:min(100%,240px);text-align:left;padding:12px}.checkpoint-collectible-face{margin:0;aspect-ratio:3/4;background:#fff1d5;overflow:hidden;border-radius:8px}.checkpoint-collectible-face img{display:block;width:100%;height:100%;object-fit:contain}.checkpoint-collectible-face.locked img{filter:grayscale(1);opacity:.45}.checkpoint-collectible small{display:block;line-height:1.6}.checkpoint-collectibles .checkpoint-collectible:disabled{opacity:1;cursor:default}.checkpoint-collectibles{padding-block:8px}
 .chop-answer-reward{padding:10px 12px;border:2px solid #94712f;border-radius:8px;color:#294d38;background:#fff0ad;font-weight:700;line-height:1.6}
+
+.open-rooms-panel{padding:15px;border:1px solid #a4ae93;border-radius:10px;background:#fff9e9;margin:4px 0 14px;display:grid;gap:10px}
+.open-rooms-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.open-rooms-head h3{margin:0;font-size:18px}
+.open-rooms-head button{width:auto;min-height:38px;padding:6px 12px;font-size:13px;flex:none}
+.open-room-list{display:grid;gap:10px}
+.open-room-card{display:grid;gap:5px;width:100%;padding:12px 14px;border:2px solid #7f9975;border-radius:10px;background:#fffef6;color:#263e33;text-align:left;cursor:pointer}
+.open-room-card:hover:not(:disabled){background:#eef5e4}
+.open-room-top,.open-room-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.open-room-top strong{font-size:16px;color:#254935}
+.open-room-seats{padding:2px 8px;border-radius:999px;background:#e1ecd4;color:#2b5339;font-size:12px;font-weight:700}
+.open-room-meta{font-size:12px;color:#52634f}
+.open-room-cost{display:grid;gap:2px}
+.open-room-cost b{font-size:13.5px;color:#943e2e}
+.open-room-cost small{font-size:12px;color:#52634f}

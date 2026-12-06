@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {
+  ROOM_FEE_V3,
+  ROOM_ENTRY_MAX,
+  ROOM_TARGET_OPTIONS,
+  roomTargetPlayers,
+  roomTargetValid,
+  roomFeeTotal,
+  roomFeeReserve,
+  roomPlayerFee,
+  roomEntry
+} from '../src/session-engine.js';
+import {createRoom, joinRoom, openRooms} from '../src/features-cloud.js';
+
+function fakeRoomCloud(initialBalances = {host: 2000000, p2: 2000000, p3: 2000000}) {
+  const docs = new Map();
+  let now = Date.UTC(2026, 11, 6, 4, 0, 0);
+  for (const [uid, total] of Object.entries(initialBalances)) {
+    docs.set(`hkm_players/${uid}`, {uid, displayName: `街坊_${uid}`, total, dailyRewardTotal: 0});
+    docs.set(`hkm_wallets/${uid}`, {uid, spent: 0, bonus: 0, supportGift: 0, revision: 0, owned: [], cards: {}, activeSession: '', activeKind: '', activeRoom: ''});
+  }
+  const snap = path => ({
+    exists: () => docs.has(path),
+    data: () => structuredClone(docs.get(path))
+  });
+  const applyPatch = (base, patch) => {
+    const out = structuredClone(base ?? {});
+    for (const [k, v] of Object.entries(patch)) {
+      if (k.includes('.')) {
+        const [head, rest] = k.split('.');
+        out[head] = {...(out[head] ?? {}), [rest]: v};
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+  const c = {
+    db: {},
+    doc: (_db, ...parts) => parts.join('/'),
+    collection: (_db, name) => name,
+    where: (field, op, value) => ({kind: 'where', field, op, value}),
+    orderBy: (field, dir = 'asc') => ({kind: 'orderBy', field, dir}),
+    limit: n => ({kind: 'limit', n}),
+    query: (col, ...clauses) => ({col, clauses}),
+    serverTimestamp: () => now,
+    getDocFromServer: async path => snap(path),
+    getDoc: async path => snap(path),
+    getDocs: async q => {
+      let rows = [...docs.entries()]
+        .filter(([k]) => k.startsWith(q.col + '/') && k.split('/').length === 2)
+        .map(([, v]) => structuredClone(v));
+      for (const cl of q.clauses) {
+        if (cl.kind === 'where' && cl.op === '==') rows = rows.filter(r => r[cl.field] === cl.value);
+        if (cl.kind === 'orderBy') rows.sort((a, b) => cl.dir === 'desc' ? (b[cl.field] ?? 0) - (a[cl.field] ?? 0) : (a[cl.field] ?? 0) - (b[cl.field] ?? 0));
+        if (cl.kind === 'limit') rows = rows.slice(0, cl.n);
+      }
+      return {docs: rows.map(r => ({data: () => r}))};
+    },
+    runTransaction: async (_db, fn) => {
+      const writes = [];
+      const t = {
+        get: async path => snap(path),
+        set: (path, data) => writes.push(['set', path, data]),
+        update: (path, patch) => writes.push(['update', path, patch])
+      };
+      await fn(t);
+      for (const [op, path, data] of writes) {
+        docs.set(path, op === 'set' ? structuredClone(data) : applyPatch(docs.get(path), data));
+      }
+    }
+  };
+  return {c, docs, setNow: v => { now = v; }, getNow: () => now};
+}
+
+test('feeVersion 3 splits $6,000 cleanly across 2/3/4 players and allows entryFee up to $1,000,000', () => {
+  assert.equal(ROOM_FEE_V3, 6000);
+  assert.equal(ROOM_ENTRY_MAX, 1000000);
+  assert.deepEqual(ROOM_TARGET_OPTIONS, [2, 3, 4]);
+  assert.equal(roomEntry(1000), 1000);
+  assert.equal(roomEntry(1000000), 1000000);
+  assert.throws(() => roomEntry(1000001), /invalid-entry/);
+  assert.equal(roomTargetValid(2), true);
+  assert.equal(roomTargetValid(4), true);
+  assert.equal(roomTargetValid(1), false);
+  assert.equal(roomTargetValid(5), false);
+  for (const [target, expectedShare] of [[2, 3000], [3, 2000], [4, 1500]]) {
+    const room = {feeVersion: 3, targetPlayers: target, hostUid: 'host', players: ['host']};
+    assert.equal(roomTargetPlayers(room), target);
+    assert.equal(roomFeeTotal(room), 6000);
+    assert.equal(roomFeeReserve(room), expectedShare);
+    assert.equal(roomPlayerFee(room, 'host'), expectedShare);
+    assert.equal(roomPlayerFee(room, 'p2'), expectedShare);
+  }
+  // Legacy feeVersion 2 preserved
+  assert.equal(roomFeeTotal({feeVersion: 2}), 10000);
+  assert.equal(roomFeeReserve({feeVersion: 2}), 5000);
+  assert.equal(roomTargetPlayers({feeVersion: 2}), 4);
+});
+
+test('createRoom + joinRoom auto-starts atomically on reaching targetPlayers and openRooms filters expired/full rooms', async () => {
+  const {c, docs, setNow, getNow} = fakeRoomCloud();
+  const code = await createRoom(c, 'host', {topic: 'food', entryFee: 10000, targetPlayers: 3, code: 'AB23CD45'});
+  const afterCreate = docs.get(`hkm_rooms/${code}`);
+  assert.equal(afterCreate.feeVersion, 3);
+  assert.equal(afterCreate.targetPlayers, 3);
+  assert.equal(afterCreate.feeShare, 2000);
+  assert.equal(afterCreate.status, 'lobby');
+  assert.equal(afterCreate.rebates.host, true);
+  assert.equal(docs.get('hkm_wallets/host').spent, 12000);
+
+  // Visible in openRooms while waiting
+  const visible1 = await openRooms(c, 'p2', getNow());
+  assert.equal(visible1.length, 1);
+  assert.equal(visible1[0].id, code);
+
+  // Expired rooms (> 1 hour) are filtered out
+  assert.equal((await openRooms(c, 'p2', getNow() + 3600000)).length, 0);
+
+  // Player 2 joins -> still lobby (2/3)
+  setNow(getNow() + 5000);
+  const afterP2 = await joinRoom(c, 'p2', code);
+  assert.equal(afterP2.status, 'lobby');
+  assert.equal(afterP2.players.length, 2);
+  assert.equal(afterP2.pool, 20000);
+  assert.equal(docs.get('hkm_wallets/p2').spent, 12000);
+
+  // Player 3 joins -> reaches targetPlayers (3/3), auto-starts atomically!
+  setNow(getNow() + 5000);
+  const afterP3 = await joinRoom(c, 'p3', code);
+  assert.equal(afterP3.status, 'playing');
+  assert.equal(afterP3.players.length, 3);
+  assert.equal(afterP3.pool, 30000);
+  assert.equal(afterP3.startedAt, getNow());
+  assert.equal(afterP3.feeShare, 2000);
+  assert.equal(docs.get('hkm_wallets/p3').spent, 12000);
+
+  // No longer in openRooms once playing
+  assert.equal((await openRooms(c, 'host', getNow())).length, 0);
+});
+
+test('Firestore rules and indexes support public lobby listing, feeVersion 3 auto-start, and $1M entry cap', () => {
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  const indexes = JSON.parse(readFileSync(new URL('../firestore.indexes.json', import.meta.url), 'utf8'));
+  assert.ok(rules.includes('targetPlayers'), 'rules must validate targetPlayers');
+  assert.ok(rules.includes('1000000'), 'rules must allow entryFee up to 1000000');
+  assert.ok(rules.includes("resource.data.status=='lobby'") || rules.includes("resource.data.status == 'lobby'"), 'rules must allow listing lobby rooms');
+  assert.ok(rules.includes('6000'), 'rules must include v3 6000 room fee');
+  const hasLobbyIndex = indexes.indexes.some(idx =>
+    idx.collectionGroup === 'hkm_rooms' &&
+    idx.fields.length === 2 &&
+    idx.fields[0].fieldPath === 'status' &&
+    idx.fields[1].fieldPath === 'createdAt'
+  );
+  assert.ok(hasLobbyIndex, 'firestore.indexes.json must index hkm_rooms(status, createdAt)');
+});

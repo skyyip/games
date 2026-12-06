@@ -312,3 +312,6 @@ body.show-gentle #double-dialog[open]{animation:none}
 @media(max-width:360px){.is-playing .lifelines b{font-size:12.075px}.arcade-finished .arcade-header h2{font-size:22px}}
 @media(max-height:500px) and (min-width:701px){.is-playing .lifelines b{font-size:12.075px}}
 @media(max-height:500px) and (min-width:701px) and (pointer:fine){.is-playing .lifelines span{font-size:12.075px}}
+.hero-copy>#lobby-status{margin-top:8px}
+.hero-copy>#lobby-status:empty{margin:0}
+.lobby-rewards{margin-top:6px}

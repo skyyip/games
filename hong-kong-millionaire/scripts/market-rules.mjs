@@ -40,7 +40,7 @@ export function marketRules(){return String.raw`
   function mkListingCreate(l,id){
    let w=getAfter(rwPath(request.auth.uid)).data;
    return mkId(id)&&l.keys().hasOnly(['sellerUid','sellerName','cardId','price','status','createdAt','updatedAt'])&&l.sellerUid==request.auth.uid&&l.sellerName==get(player(request.auth.uid)).data.displayName
-    &&l.cardId in __MARKET_IDS__&&mkPrice(l.price)&&l.status=='active'&&l.createdAt==request.time&&l.updatedAt==request.time&&w.op=='market-list'&&w.item==id&&w.receipt==id&&w.revision==get(rwPath(request.auth.uid)).data.revision+1;
+    &&(l.cardId in rwStdZero()||l.cardId in rwLegZero())&&mkPrice(l.price)&&l.status=='active'&&l.createdAt==request.time&&l.updatedAt==request.time&&w.op=='market-list'&&w.item==id&&w.receipt==id&&w.revision==get(rwPath(request.auth.uid)).data.revision+1;
   }
   function mkListingUpdate(l,o,id){
    return l.updatedAt==request.time&&(o.status=='sold'?(request.auth.uid==o.sellerUid&&l.status=='archived'&&l.diff(o).affectedKeys().hasOnly(['status','updatedAt','removedAt'])&&l.removedAt==request.time):o.status=='active'&&(
@@ -72,4 +72,4 @@ export function marketRules(){return String.raw`
    allow list:if signedPlayer()&&resource.data.sellerUid==request.auth.uid&&request.query.limit!=null&&request.query.limit<=24;
    allow create:if signedPlayer()&&mkTradeCreate(request.resource.data,id);allow update,delete:if false;
   }
-`.replace('__MARKET_IDS__',JSON.stringify(CULTURE_CARDS.map(c=>c.id)));}
+`;}

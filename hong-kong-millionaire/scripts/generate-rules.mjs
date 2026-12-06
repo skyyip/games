@@ -113,7 +113,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function featuredDailyQuestion(r) {
    // Select historical data before resolving the question to avoid expanding the resolver once per edition.
    let edition=r.get('dailyFeatureEdition',1);
-   let plan=${json(featurePlans)}.split(';')[edition in ${json(featureEditions)}?int(edition)-1:0].split(',');
+   let plan=${json(featurePlans)}.split(';')[edition is int&&edition>=1&&edition<=${featureEditions.length}?edition-1:0].split(',');
    let banks=${json(featureBankRows.join('|'))}.split('[|]');
    return featuredQuestion(r,banks[int(plan[0])],banks[int(plan[1])],banks[int(plan[2])],[banks[int(plan[3])],banks[int(plan[4])],banks[int(plan[5])],banks[int(plan[6])]],banks[int(plan[7])],[banks[int(plan[8])],banks[int(plan[9])]]);
   }
@@ -155,7 +155,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition','checkpointEdition','dailyRound','firstSeen','eggAllowed'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,${EGG_EDITION}]))
-    && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition in ${json(featureEditions.slice(1))}))
+    && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition>=2 && r.dailyFeatureEdition<=${featureEditions.length}))
     && r.get('checkpointEdition',1) in [1,2,3,4] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
@@ -353,7 +353,7 @@ ${rewardRules()}
 // Keep collection-only helpers out of scopes inherited by unrelated collections.
 // Each group is closed over its callers; shared helpers remain at the document root.
 const collectionHelpers={
- "/hkm_players/{uid}":["attendanceStreak","checkInCredit","checkInProfile","extraRewards","ferryShield","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
+ "/hkm_players/{uid}":["activeDailyId","attendanceStreak","checkInCredit","checkInLink","checkInPath","checkInProfile","checkInSource","extraRewards","ferryShield","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
  "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","featureRow","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
@@ -361,10 +361,11 @@ const collectionHelpers={
  "/hkm_seasons/{id}":["seasonValid"],
  "/hkm_market_listings/{id}":["mkListingCreate","mkListingUpdate","mkPrice"],
  "/hkm_market_trades/{id}":["mkTradeCreate"],
- "/hkm_wallets/{uid}":["cpAnswerLinked","cpAnswerWallet","cpLegacyOwned","cpUnlock","cpWallet","mkReceipt","mkReceiptLink","mkSale","mkWalletBuy","mkWalletCancel","mkWalletList","rsPath","rwActivePath","rwAvailable","rwBuy","rwChanged","rwCreate","rwDraw","rwDrawMix","rwDrawSlot","rwLegend","rwReceipt","rwReceiptPath","rwRetire","rwRetryPrice","rwRoomCredit","rwRoomDebit","rwSettle","rwShop","rwStart","rwSupportGift","rwUpdate","rwWeekendPrice"],
+ "/hkm_wallets/{uid}":["cpAnswerLinked","cpAnswerWallet","cpLegacyOwned","cpUnlock","cpWallet","mkReceipt","mkReceiptLink","mkResult","mkSale","mkWalletBuy","mkWalletCancel","mkWalletList","rsPath","rwActivePath","rwAvailable","rwBuy","rwChanged","rwCreate","rwDraw","rwDrawMix","rwDrawSlot","rwLegend","rwReceipt","rwReceiptPath","rwRetire","rwRetryPrice","rwRoomCredit","rwRoomDebit","rwSettle","rwShop","rwStart","rwSupportGift","rwUpdate","rwWeekendPrice"],
  "/chopAnswerReceipts/{id}":["cpAnswerReceiptCreate"],
  "/checkpointReceipts/{id}":["cpBun","cpEvent","cpEvidence","cpFish","cpReceiptCreate","cpScale","cpTram","cpWaveTwo"],
  "/marketReceipts/{id}":["mkReceiptCreate"],
+ "/receipts/{id}":["rwReceiptCreate"],
  "/hkm_rooms/{id}":["rrAll","rrBeats","rrCreate","rrDebit","rrEmpty","rrJoin","rrNone","rrPayment","rrReport","rrUpdate","rrWinner"],
 };
 for(const [scope,names] of Object.entries(collectionHelpers)){
