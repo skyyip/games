@@ -611,25 +611,26 @@ button:focus-visible { outline: 3px solid #245cda; outline-offset: 3px; }
   right: 0;
   display: grid;
   gap: 8px;
-  width: min(232px, calc(100vw - 32px));
+  width: min(255px, calc(100vw - 32px));
   padding: 11px;
   border: 2px solid var(--ink);
   background: var(--paper);
   box-shadow: 5px 5px 0 var(--ink);
 }
-.action-menu-panel .secondary-btn {
+.action-menu-panel .secondary-btn,
+.action-menu-panel a {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  font-size: 14.3px;
+  min-height: 48px;
+  padding: 11px 13px;
+  font-size: 15.73px;
   text-align: left;
   box-shadow: 2px 2px 0 var(--ink);
 }
-.action-menu-panel .sound-menu-btn .sound-icon { width: 19px; height: 19px; }
+.action-menu-panel .sound-menu-btn .sound-icon { width: 21px; height: 21px; }
 .action-menu-panel .sound-menu-btn.is-muted { opacity: .65; }
 @media (max-width: 420px) {
   .top-actions { gap: 7px; }
@@ -1253,7 +1254,7 @@ dialog:has(.leaderboard-faction-tabs) {
 .auth-actions button,.auth-wide{font-size:14.3px}
 .auth-divider{font-size:12.1px}
 .auth-feedback{font-size:13.2px}
-.top-actions .action-menu-panel #authBtn{padding:10px 12px;font-size:14.3px}
+.top-actions .action-menu-panel #authBtn{padding:11px 13px;font-size:15.73px}
 .score-intro{font-size:13.2px!important}
 .score-main strong{font-size:15.4px}.score-main small{font-size:11px}
 .score-metrics small{font-size:9.9px}.score-metrics b{font-size:14.3px}
@@ -1268,10 +1269,10 @@ dialog:has(.leaderboard-faction-tabs) {
 @media(max-width:380px){.collection-tabs button{font-size:14.3px}.collection-filters select{font-size:15.4px}}
 @media(max-width:760px){
   .faction-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .faction-card{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:72px;padding:10px 12px}
+  .faction-card{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:72px;padding:10px 12px;text-align:left}
   .faction-card:last-child{grid-column:1/-1;min-height:72px}
   .faction-card .faction-emoji{width:40px;height:40px;margin:0;flex:none}
-  .faction-card b{font-size:14.5px;line-height:1.25;margin:0}
+  .faction-card b{font-size:16.7px;line-height:1.25;margin:0;text-align:left}
 }
 .start-auth-hint{margin:-14px 0 8px;text-align:center;font-size:13px;font-weight:700;color:#5b554d}
 .start-auth-hint[hidden]{display:none!important}
@@ -1282,3 +1283,5 @@ dialog:has(.leaderboard-faction-tabs) {
 .support-cta-btn span{font-size:1em;margin-left:0}
 .result-actions button{font-size:15.75px}
 @media(max-width:600px){.result-actions button{font-size:14.7px}}
+#startBtn{font-size:17.25px}
+#startBtn span{font-size:25.3px}
