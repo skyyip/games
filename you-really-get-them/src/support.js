@@ -1,7 +1,5 @@
-// No-backend Stripe Payment Link configuration for voluntary supporter tips.
-// Currently points to the Games sandbox (test mode) Payment Link.
-// Replace SUPPORT_TIP_URL with your Live Payment Link URL when going live.
-export const SUPPORT_TIP_URL = 'https://buy.stripe.com/test_14A9AT8KZ79JbJ76KL48000';
+// No-backend Stripe Payment Link configuration for voluntary supporter tips (Live mode).
+export const SUPPORT_TIP_URL = 'https://buy.stripe.com/dRm9AU8Ak2Tw0ge3t6asg01';
 
 export function buildSupportUrl({ uid = '', email = '', baseUrl = SUPPORT_TIP_URL } = {}) {
   const url = new URL(baseUrl);
