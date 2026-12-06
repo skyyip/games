@@ -49,7 +49,7 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    const follow=event=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches){reset();return;}const r=box.getBoundingClientRect(),x=Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(event.clientY-r.top)/r.height));box.style.setProperty('--holo-x',x*100+'%');box.style.setProperty('--holo-y',y*100+'%');box.style.setProperty('--holo-strength','.55');};
    box.onpointermove=box.onpointerdown=follow;box.onpointerleave=box.onpointercancel=reset;box.onpointerup=event=>{if(event.pointerType!=='mouse')reset();};
   }return box;}
- function checkpointCardFace(c,owned){const face=el('figure','','checkpoint-collectible-face'+(owned?'':' locked')),image=new Image();image.src=ART[c.art];image.alt=c.name+'原創插畫';image.loading='lazy';face.append(image);return face;}
+ function checkpointCardFace(c,owned){const face=el('div','','checkpoint-collectible-face'+(owned?'':' locked')),image=new Image();image.src=ART[c.art];image.alt=c.name+'原創插畫';image.width=600;image.height=600;image.decoding='async';face.append(image);return face;}
  function showCheckpointCard(c){
   reveal.classList.remove('legend-first-reveal');
   reveal.querySelector('.card-done').textContent='收到，繼續收藏';reveal.querySelector('#culture-card-face').replaceChildren(checkpointCardFace(c,true));reveal.querySelector('#culture-card-title').textContent=c.name;
@@ -91,8 +91,8 @@ export function installCollection({cloud,getUser,getProfile,login,onChange=()=>{
    const tickets=legendTickets(state.profile,w),secret=tile('香港傳說・隱藏典藏'),heading=el('div','','legend-ticket-heading');secret.classList.add('legend-draw-panel');heading.append(el('strong','典藏券 '+tickets.available+' 張','legend-ticket-count'),button('揭開典藏 · 1 券',()=>request({type:'legend'},'揭開隱藏典藏？'),tickets.available<1));secret.append(heading);
    const milestones=el('div','','legend-milestones');for(const [name,value,step]of [['收藏',tickets.collected,LEGEND_COLLECTION_STEP],['每日挑戰',tickets.games,LEGEND_GAMES_STEP]]){const item=el('div'),meter=el('progress'),complete=name==='收藏'&&value===STANDARD_CARDS.length;meter.max=step;meter.value=complete?step:value%step;meter.setAttribute('aria-label',complete?'文化卡及閃卡收藏里程碑已完成':name+'下一張典藏券進度');item.append(el('span',complete?'文化卡／閃卡已集齊':name+' '+(value%step)+'／'+step),meter);milestones.append(item);}secret.append(milestones,el('p','每收藏 '+LEGEND_COLLECTION_STEP+' 款文化卡／閃卡或完成 '+LEGEND_GAMES_STEP+' 次每日挑戰，得 1 券。首輪 20 款不重複。','quiet'));list.append(secret);
   }else if(tab==='cards'){
-   list.append(el('p','集齊每類全部卡片，解鎖相應收集稱號','quiet'),filters('cards',SERIES,cardFilter));list.querySelector('.card-filters').scrollLeft=filterScroll;
-   if(cardFilter==='all'){
+   list.append(el('p','集齊每類全部卡片，解鎖相應收集稱號','quiet'),filters('cards',[{id:'checkpoint',name:'快閃限定圖鑑'},...SERIES],cardFilter));list.querySelector('.card-filters').scrollLeft=filterScroll;
+   if(cardFilter==='all'||cardFilter==='checkpoint'){
     const section=el('section','','card-series checkpoint-collectibles'),grid=el('div','','culture-grid');section.dataset.series='checkpoint';const have=CHECKPOINT_CARDS.filter(c=>w.owned.includes(c.id));section.append(el('h3','快閃限定圖鑑 · '+have.length+'／'+CHECKPOINT_CARDS.length));
     for(const c of CHECKPOINT_CARDS){const owned=w.owned.includes(c.id),card=button('',()=>showCheckpointCard(c),!owned);card.className='culture-tile checkpoint-collectible'+(owned?' owned':' locked');card.dataset.checkpointCard=c.id;card.append(checkpointCardFace(c,owned),el('b',c.name),el('small',owned?'已收藏 · 永久保留 · 不可交易':c.unlockHint+'解鎖'));grid.append(card);}
     section.append(grid);list.append(section);
