@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <style>
+      .ink { stroke: #2C1E18; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+      .ink-thin { stroke: #2C1E18; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+      .skin { fill: #FAD6B8; }
+      .hair { fill: #3E2A20; }
+      .blush { fill: #F29C8E; opacity: 0.65; }
+      .sweat { fill: #B7E4F9; stroke: #2C1E18; stroke-width: 2.8; }
+      .spark { fill: #F4C95D; stroke: #2C1E18; stroke-width: 2.4; }
+    </style>
+    <clipPath id="q0"><rect x="0" y="0" width="596" height="596"/></clipPath>
+    <clipPath id="q1"><rect x="604" y="0" width="596" height="596"/></clipPath>
+    <clipPath id="q2"><rect x="0" y="604" width="596" height="596"/></clipPath>
+    <clipPath id="q3"><rect x="604" y="604" width="596" height="596"/></clipPath>
+  </defs>
+  <rect width="1200" height="1200" fill="#2C1E18"/>
+  <g clip-path="url(#q0)"><g transform="translate(0,0)"><rect width="596" height="250" fill="#BEE6FA"/><circle cx="485" cy="85" r="44" fill="#FCE08B" class="ink-thin"/><rect y="250" width="596" height="135" fill="#6FAFD6" class="ink-thin"/><rect y="385" width="596" height="211" fill="#F2D7A4" class="ink"/><rect x="45" y="185" width="215" height="165" rx="18" fill="#FFFFFF" class="ink"/><rect x="75" y="215" width="125" height="68" rx="6" fill="#FCE08B" class="ink-thin"/><g transform="translate(335,315) scale(0.84)">
+    <path d="M-58 -25 Q-68 75 -44 125 L44 125 Q68 75 58 -25 Q0 -88 -58 -25 Z" fill="#4A2F24" class="ink"/>
+    <path d="M-54 68 Q0 46 54 68 L64 195 L-64 195 Z" fill="#F5C2D1" class="ink"/>
+    <rect x="-14" y="34" width="28" height="32" rx="9" class="skin ink"/>
+    <ellipse cx="0" cy="-6" rx="52" ry="52" class="skin ink"/>
+    <path d="M-54 -14 Q-52 -66 0 -68 Q52 -66 54 -14 Q32 -36 16 -24 Q0 -44 -16 -24 Q-32 -36 -54 -14 Z" fill="#4A2F24" class="ink"/>
+    <ellipse cx="-26" cy="14" rx="10" ry="6" class="blush"/><ellipse cx="26" cy="14" rx="10" ry="6" class="blush"/><path d="M-28 -8 Q-18 -18 -8 -8" fill="none" class="ink"/><path d="M8 -8 Q18 -18 28 -8" fill="none" class="ink"/><path d="M-14 14 Q0 28 14 14" fill="none" class="ink"/>
+    
+  </g><g transform="translate(455,310) scale(0.86)">
+    <path d="M-58 66 Q0 44 58 66 L68 200 L-68 200 Z" fill="#81B29A" class="ink"/>
+    
+    <rect x="-15" y="34" width="30" height="32" rx="9" class="skin ink"/>
+    <ellipse cx="0" cy="-6" rx="54" ry="54" class="skin ink"/>
+    <circle cx="-54" cy="-2" r="10" class="skin ink"/><circle cx="54" cy="-2" r="10" class="skin ink"/>
+    <path d="M-56 -12 Q-60 -70 0 -74 Q60 -70 58 -10 Q42 -36 26 -24 Q10 -48 -6 -26 Q-24 -50 -40 -22 Z" fill="#3E2A20" class="ink"/>
+    <ellipse cx="-26" cy="14" rx="10" ry="6" class="blush"/><ellipse cx="26" cy="14" rx="10" ry="6" class="blush"/><path d="M-28 -8 Q-18 -18 -8 -8" fill="none" class="ink"/><path d="M8 -8 Q18 -18 28 -8" fill="none" class="ink"/><path d="M-14 14 Q0 28 14 14" fill="none" class="ink"/>
+  </g></g></g>
+  <g clip-path="url(#q1)"><g transform="translate(604,0)"><rect width="596" height="410" fill="#2A3656"/><circle cx="95" cy="70" r="3" fill="#FFF7D6"/><circle cx="235" cy="50" r="3.5" fill="#FFF7D6"/><circle cx="470" cy="65" r="3.5" fill="#FFF7D6"/><rect y="410" width="596" height="186" fill="#3B4258" class="ink"/><path d="M25 85 Q298 145 571 85" fill="none" stroke="#FCE08B" stroke-width="5"/><circle cx="115" cy="110" r="8" fill="#FCE08B"/><circle cx="215" cy="110" r="8" fill="#FCE08B"/><circle cx="315" cy="110" r="8" fill="#FCE08B"/><circle cx="415" cy="110" r="8" fill="#FCE08B"/><circle cx="505" cy="110" r="8" fill="#FCE08B"/><rect x="95" y="185" width="406" height="125" rx="8" fill="#A67449" class="ink"/><rect x="145" y="210" width="42" height="58" rx="4" fill="#FFF7EA" class="ink-thin"/><rect x="235" y="210" width="42" height="58" rx="4" fill="#FFF7EA" class="ink-thin"/><rect x="345" y="210" width="42" height="58" rx="4" fill="#FFF7EA" class="ink-thin"/><rect x="435" y="210" width="42" height="58" rx="4" fill="#FFF7EA" class="ink-thin"/><g transform="translate(225,355) scale(0.84)">
+    <path d="M-58 -25 Q-68 75 -44 125 L44 125 Q68 75 58 -25 Q0 -88 -58 -25 Z" fill="#4A2F24" class="ink"/>
+    <path d="M-54 68 Q0 46 54 68 L64 195 L-64 195 Z" fill="#F5A6B8" class="ink"/>
+    <rect x="-14" y="34" width="28" height="32" rx="9" class="skin ink"/>
+    <ellipse cx="0" cy="-6" rx="52" ry="52" class="skin ink"/>
+    <path d="M-54 -14 Q-52 -66 0 -68 Q52 -66 54 -14 Q32 -36 16 -24 Q0 -44 -16 -24 Q-32 -36 -54 -14 Z" fill="#4A2F24" class="ink"/>
+    <ellipse cx="-26" cy="14" rx="10" ry="6" class="blush"/><ellipse cx="26" cy="14" rx="10" ry="6" class="blush"/><path d="M-28 -8 Q-18 -18 -8 -8" fill="none" class="ink"/><path d="M8 -8 Q18 -18 28 -8" fill="none" class="ink"/><path d="M-14 14 Q0 28 14 14" fill="none" class="ink"/>
+    
+  </g><g transform="translate(370,350) scale(0.86)">
+    <path d="M-58 66 Q0 44 58 66 L68 200 L-68 200 Z" fill="#6F8CA3" class="ink"/>
+    
+    <rect x="-15" y="34" width="30" height="32" rx="9" class="skin ink"/>
+    <ellipse cx="0" cy="-6" rx="54" ry="54" class="skin ink"/>
+    <circle cx="-54" cy="-2" r="10" class="skin ink"/><circle cx="54" cy="-2" r="10" class="skin ink"/>
+    <path d="M-56 -12 Q-60 -70 0 -74 Q60 -70 58 -10 Q42 -36 26 -24 Q10 -48 -6 -26 Q-24 -50 -40 -22 Z" fill="#3E2A20" class="ink"/>
+    <ellipse cx="-26" cy="14" rx="10" ry="6" class="blush"/><ellipse cx="26" cy="14" rx="10" ry="6" class="blush"/><path d="M-28 -8 Q-18 -18 -8 -8" fill="none" class="ink"/><path d="M8 -8 Q18 -18 28 -8" fill="none" class="ink"/><path d="M-14 14 Q0 28 14 14" fill="none" class="ink"/>
+  </g></g></g>
+  <g clip-path="url(#q2)"><g transform="translate(0,604)"><rect width="596" height="410" fill="#FDF3DF"/><rect y="410" width="596" height="186" fill="#E6B980"/><line x1="0" y1="410" x2="596" y2="410" class="ink"/><path d="M298 274 L304 292 L322 298 L304 304 L298 322 L292 304 L274 298 L292 292 Z" class="spark"/></g></g>
+  <g clip-path="url(#q3)"><g transform="translate(604,604)"><rect width="596" height="410" fill="#FDF3DF"/><rect y="410" width="596" height="186" fill="#E6B980"/><line x1="0" y1="410" x2="596" y2="410" class="ink"/><path d="M298 318 C262 290 270 262 298 284 C326 262 334 290 298 318 Z" fill="#F28B82" class="ink-thin"/></g></g>
+  <line x1="600" y1="0" x2="600" y2="1200" stroke="#2C1E18" stroke-width="8"/>
+  <line x1="0" y1="600" x2="1200" y2="600" stroke="#2C1E18" stroke-width="8"/>
+</svg>

@@ -1285,3 +1285,8 @@ dialog:has(.leaderboard-faction-tabs) {
 @media(max-width:600px){.result-actions button{font-size:14.7px}}
 #startBtn{font-size:17.25px}
 #startBtn span{font-size:25.3px}
+.timer-alert{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;display:inline-flex;align-items:center;gap:8px;max-width:min(92vw,360px);padding:11px 18px;border:3px solid var(--ink);background:#ff5252;color:#fffdf8;font-size:16px;font-weight:950;letter-spacing:.02em;box-shadow:5px 5px 0 var(--ink);pointer-events:none;animation:timer-alert-pop .22s ease-out}
+.timer-alert[hidden]{display:none!important}
+.timer-alert-icon{font-size:1.2em;line-height:1;flex:none}
+@keyframes timer-alert-pop{from{opacity:0;transform:translate(-50%,-12px) scale(.94)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.timer-alert{animation:none}}

@@ -42,7 +42,8 @@ test('all faction metadata is present', () => {
 test('reading-the-room mode has the expanded faction scenarios', () => {
   assert.deepEqual(Object.keys(AIR_BANK), ['women', 'men', 'dog', 'cat', 'duo']);
   for (const [id, questions] of Object.entries(AIR_BANK)) {
-    assert.equal(questions.length, id === 'duo' ? 5 : 53, id);
+    const expectedAir = { women: 66, men: 66, dog: 65, cat: 65, duo: 5 };
+    assert.equal(questions.length, expectedAir[id], id);
     for (const q of questions) {
       assert.equal(q.opts.length, 4);
       assert.equal(q.profiles.length, 4);
@@ -58,7 +59,8 @@ test('reading-the-room mode has the expanded faction scenarios', () => {
 test('mixed survival mode has the expanded faction scenarios', () => {
   assert.deepEqual(Object.keys(MIXED_BANK), ['women', 'men', 'dog', 'cat', 'duo']);
   for (const [id, questions] of Object.entries(MIXED_BANK)) {
-    assert.equal(questions.length, id === 'duo' ? 4 : 52, id);
+    const expectedMixed = { women: 64, men: 64, dog: 65, cat: 65, duo: 4 };
+    assert.equal(questions.length, expectedMixed[id], id);
     for (const q of questions) {
       assert.equal(q.opts.length, 4);
       assert.equal(q.profiles.length, 4);
@@ -75,8 +77,10 @@ test('every faction run uses the 5 + 4 + 3 twelve-question mix', () => {
   for (const id of Object.keys(BANK)) {
     assert.ok(BANK[id].length >= 5, id);
     assert.equal(5 + 4 + 3, 12, id);
-    assert.equal(AIR_BANK[id].length, id === 'duo' ? 5 : 53, id);
-    assert.equal(MIXED_BANK[id].length, id === 'duo' ? 4 : 52, id);
+    const expectedAir = { women: 66, men: 66, dog: 65, cat: 65, duo: 5 };
+    const expectedMixed = { women: 64, men: 64, dog: 65, cat: 65, duo: 4 };
+    assert.equal(AIR_BANK[id].length, expectedAir[id], id);
+    assert.equal(MIXED_BANK[id].length, expectedMixed[id], id);
   }
 });
 
@@ -185,7 +189,7 @@ test('authentication messages and offline cache include the current login flow',
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(app, /auth\/unauthorized-domain/);
   assert.match(app, /auth\/popup-closed-by-user/);
-  assert.match(sw, /you-really-get-them-v82/);
+  assert.match(sw, /you-really-get-them-v84/);
   assert.match(sw, /\.\/src\/firebase\/cloud\.js/);
   assert.match(sw, /requestUrl\.origin!==self\.location\.origin/);
 });
@@ -266,7 +270,7 @@ test('mobile responsive guardrails keep the home headline readable and header co
   assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.hero-copy h1 \{[\s\S]*?font-size: clamp\(18px, 5\.4vw, 24px\)/);
   assert.match(css, /@media \(max-width: 420px\)[\s\S]*?\.brand > span:last-child[\s\S]*?text-overflow: ellipsis/);
   assert.match(css, /@media \(max-width: 360px\)[\s\S]*?\.brand > span:last-child \{ display: none; \}/);
-  assert.match(sw, /you-really-get-them-v82/);
+  assert.match(sw, /you-really-get-them-v84/);
 });
 
 
@@ -277,7 +281,7 @@ test('game performance uses linear Fisher-Yates shuffle after the removed intera
   assert.match(app, /function shuffle\(a\)\{const out=\[\.\.\.a\];for\(let i=out\.length-1;i>0;i--\)/);
   assert.doesNotMatch(app, /function shuffle\(a\)\{return \[\.\.\.a\]\.sort\(\(\)=>Math\.random\(\)-\.5\)/);
   assert.doesNotMatch(app, /setupScratch|scratch-pad|scratchMeter|刮開怒氣黑霧/);
-  assert.match(sw, /you-really-get-them-v82/);
+  assert.match(sw, /you-really-get-them-v84/);
 });
 
 
@@ -303,11 +307,13 @@ test('all shipped image assets are included in the versioned offline cache', asy
   assert.ok(sw.includes("'./src/picture-questions.js'"));
   assert.ok(sw.includes("'./src/picture-questions-pack.js'"));
   assert.ok(sw.includes("'./src/picture-questions-pack-2.js'"));
+  assert.ok(sw.includes("'./src/picture-questions-pack-3.js'"));
   assert.ok(sw.includes("'./src/question-bag.js'"));
   assert.ok(sw.includes("'./src/support.js'"));
   assert.ok(sw.includes("'./src/questions-expansion-160.js'"));
   assert.ok(sw.includes("'./src/questions-expansion-240.js'"));
-  for (let i = 0; i < 25; i++) {
+  assert.ok(sw.includes("'./src/questions-expansion-200.js'"));
+  for (let i = 0; i < 38; i++) {
     const ext = i === 3 || i >= 10 ? 'svg' : 'jpg';
     const rel = `./assets/illustrations/picture-stories-pack-${i}.${ext}`;
     assert.ok(sw.includes(`'${rel}'`), `pack-${i}`);
@@ -316,7 +322,7 @@ test('all shipped image assets are included in the versioned offline cache', asy
   assert.match(css, /collection-polaroids\.webp/);
   assert.ok(sw.includes("'./src/gacha.js'"));
   assert.ok(sw.includes("'./assets/illustrations/gacha-polaroids.webp'"));
-  assert.match(sw, /you-really-get-them-v82/);
+  assert.match(sw, /you-really-get-them-v84/);
   assert.match(html, /\.\/assets\/(?:icons|illustrations)\//);
 });
 
@@ -376,4 +382,7 @@ test('comedy overhaul UI containers and offline precache entries are wired', asy
   assert.match(app, /請我喝杯咖啡/);
   assert.match(html, /id="startAuthHint"/);
   assert.match(html, /請我喝杯咖啡/);
+  assert.match(html, /id="timerAlert"[^>]*role="alert"/);
+  assert.match(css, /\.timer-alert\{/);
+  assert.match(app, /if\(!tenSecWarned&&timer<=10\.05&&timer>0\)\{tenSecWarned=true;showTimerAlert\(\)\}/);
 });

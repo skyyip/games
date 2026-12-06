@@ -7,27 +7,27 @@ import { loadSave, save, setSaveScope } from '../src/storage.js';
 
 const identityShuffle = (items) => [...items];
 
-test('questionKey produces unique stable keys across all 1327 questions without collisions', () => {
+test('questionKey produces unique stable keys across all 1527 questions without collisions', () => {
   const all = [BANK, AIR_BANK, MIXED_BANK, PICTURE_BANK].flatMap((b) => Object.values(b).flat());
   const keys = all.map(questionKey);
-  assert.equal(keys.length, 1327);
-  assert.equal(new Set(keys).size, 1327);
+  assert.equal(keys.length, 1527);
+  assert.equal(new Set(keys).size, 1527);
   for (const q of PICTURE_BANK.women) {
     assert.equal(questionKey(q), `p:${q.picture.art}`);
   }
 });
 
 test('consecutive runs draw zero duplicates until an entire pool is exhausted, with clean wrap-around', () => {
-  const pool = PICTURE_BANK.women; // 24 questions -> 12 full runs of 2
+  const pool = PICTURE_BANK.women; // 34 questions -> 17 full runs of 2
   let seen = [];
   const drawnAll = [];
-  for (let run = 0; run < 12; run++) {
+  for (let run = 0; run < 17; run++) {
     const res = drawFromBag(pool, 2, seen, { shuffleFn: identityShuffle });
     assert.equal(res.picked.length, 2);
     drawnAll.push(...res.picked.map(questionKey));
     seen = res.nextSeen;
   }
-  assert.equal(new Set(drawnAll).size, 24);
+  assert.equal(new Set(drawnAll).size, 34);
 
   // Wrap-around on an uneven pool (5 items, drawing 3 per run):
   const small = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5'].map((text) => ({ text }));

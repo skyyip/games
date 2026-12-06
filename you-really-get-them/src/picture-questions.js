@@ -1,6 +1,7 @@
 import {EXTRA_PICTURE_BANK} from './picture-questions-pack.js';
 import {EXTRA_PICTURE_BANK_2} from './picture-questions-pack-2.js';
-// Original art IDs 0–8 retain the 3×3 atlas; IDs 9–18 use the everyday 4×3 atlas; IDs 19–118 use 2×2 pack-0..pack-24 atlases.
+import {EXTRA_PICTURE_BANK_3} from './picture-questions-pack-3.js';
+// Original art IDs 0–8 retain the 3×3 atlas; IDs 9–18 use the everyday 4×3 atlas; IDs 19–168 use 2×2 pack-0..pack-37 atlases.
 export const PICTURE_BANK={
  women:[
   {"clue":"你打機遲到30分鐘，她露出圖中的微笑說「沒關係，你玩得開心就好」","text":"你打機遲到30分鐘，她露出圖中的微笑說「沒關係，你玩得開心就好」。此刻怎麼做先不用幫求生欲急救？","opts":["先買她愛吃的，等氣氛轉好再談","承認遲到並道歉，先聽她想怎樣安排","先說明剛才那局有多關鍵，請她體諒","先保證下次準時，這次先繼續約會"],"correct":1,"why":"笑容不能換算真正的存活率。先處理遲到的具體事，聽她想法；嘴角不是你的遊戲血量條。","tag":"圖片情境題","picture":{"art":0,"title":"女人的微笑","alt":"她坐在茶餐廳，嘴角微微上揚、雙手交叉；畫面邊緣有遊戲手掣，牆上有時鐘。"}},
@@ -37,4 +38,7 @@ for(const faction of Object.keys(EXTRA_PICTURE_BANK)){
 }
 for(const faction of Object.keys(EXTRA_PICTURE_BANK_2)){
   PICTURE_BANK[faction].push(...EXTRA_PICTURE_BANK_2[faction]);
+}
+for(const faction of Object.keys(EXTRA_PICTURE_BANK_3)){
+  PICTURE_BANK[faction].push(...EXTRA_PICTURE_BANK_3[faction]);
 }
