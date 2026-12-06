@@ -573,7 +573,7 @@ button:focus-visible { outline: 3px solid #245cda; outline-offset: 3px; }
   background: #fffdf8;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: 14.3px;
   cursor: pointer;
 }
 .leaderboard-faction-tab.active {
@@ -598,7 +598,7 @@ button:focus-visible { outline: 3px solid #245cda; outline-offset: 3px; }
   box-shadow: 3px 3px 0 var(--ink);
   cursor: pointer;
   list-style: none;
-  font-size: 13px;
+  font-size: 14.3px;
   font-weight: 900;
   user-select: none;
 }
@@ -1067,8 +1067,7 @@ dialog:has(.leaderboard-faction-tabs) {
 .gacha-capsule span{position:absolute;left:0;width:34px;height:17px;border:2px solid var(--ink);background:#bda4ff;border-radius:20px 20px 0 0}
 .gacha-capsule span+span{top:15px;background:#fff5cd;border-radius:0 0 20px 20px}
 .machine-feet{position:absolute;bottom:-10px;left:13px;right:13px;height:8px;border-left:17px solid var(--ink);border-right:17px solid var(--ink)}
-.gacha-status{grid-column:1/-1;margin:4px 0 0;min-height:48px;padding:12px;border:2px dashed var(--ink);background:#fffefa;font-size:14px;line-height:1.65}
-.gacha-status:empty{display:none}
+.gacha-status{grid-column:1/-1;margin:8px 0 0;min-height:24px;padding:2px 8px;border:0;background:transparent;font-size:13px;font-weight:700;line-height:1.4;text-align:center}
 .is-drawing{animation:machine-rattle .12s linear 6}
 .is-drawing .capsule-globe i{animation:capsule-hop .3s ease-in-out 3 alternate}
 .is-drawing .gacha-capsule{animation:capsule-drop 1.2s ease-out both}
@@ -1185,7 +1184,7 @@ dialog:has(.leaderboard-faction-tabs) {
 
 /* Collection: scan the art first; open one card for the details and action. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
-.gacha-drawer{border:3px solid var(--ink);background:#ffe853;margin:10px 0 18px;box-shadow:4px 4px 0 var(--ink)}.gacha-drawer>summary{display:flex;align-items:center;gap:14px;padding:15px;cursor:pointer;min-height:54px;font-weight:900;list-style:none}.gacha-drawer>summary::-webkit-details-marker{display:none}.gacha-drawer>summary>b{margin-left:auto;padding:4px 10px;border:2px solid var(--ink);background:#fffefa;color:#b71c1c;box-shadow:2px 2px 0 var(--ink);font:900 19.2px/1.2 'DM Mono',monospace;white-space:nowrap}.gacha-drawer>summary::after{content:'＋';font-size:21px}.gacha-drawer[open]>summary::after{content:'−'}#gachaShopDetails .gacha-shop{display:block;border:0;border-top:3px solid var(--ink);box-shadow:none;margin:0;padding:16px;background:#fff9e6}#gachaShopDetails .gacha-machine{width:min(100%,238px);margin:auto}#gachaShopDetails .gacha-status:empty{display:none}
+.gacha-drawer{border:3px solid var(--ink);background:#ffe853;margin:10px 0 18px;box-shadow:4px 4px 0 var(--ink)}.gacha-drawer>summary{display:flex;align-items:center;gap:14px;padding:15px;cursor:pointer;min-height:54px;font-weight:900;list-style:none}.gacha-drawer>summary::-webkit-details-marker{display:none}.gacha-drawer>summary>b{margin-left:auto;padding:4px 10px;border:2px solid var(--ink);background:#fffefa;color:#b71c1c;box-shadow:2px 2px 0 var(--ink);font:900 19.2px/1.2 'DM Mono',monospace;white-space:nowrap}.gacha-drawer>summary::after{content:'＋';font-size:21px}.gacha-drawer[open]>summary::after{content:'−'}#gachaShopDetails .gacha-shop{display:block;border:0;border-top:3px solid var(--ink);box-shadow:none;margin:0;padding:16px;background:#fff9e6;overflow:hidden;contain:layout paint}#gachaShopDetails .gacha-machine{width:min(100%,238px);margin:auto}#gachaShopDetails .gacha-status{margin:10px 0 0;min-height:24px}
 .collection-screen p:empty{display:none}
 .collection-tools{position:sticky;top:0;z-index:6;padding:12px 0;background:var(--paper);border-bottom:2px solid var(--ink)}.collection-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}.collection-tabs button{min-height:44px;padding:9px 4px;border:2px solid var(--ink);font:900 14px inherit;background:#fff;cursor:pointer}.collection-tabs button[aria-pressed=true]{background:var(--ink);color:#fff}.collection-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.collection-filters select{min-width:0;max-width:100%;min-height:44px;padding:10px;border:2px solid var(--ink);background:#fff;color:var(--ink);font:inherit;font-size:14px;border-radius:0}.collection-summary{margin:14px 0 18px}.collection-empty{text-align:center;padding:40px 12px}.collection-empty[hidden]{display:none}
 .collection-screen .collection-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:start;gap:20px 18px}.collection-screen .collect-card{position:relative;min-width:0;width:100%;padding:6px 4px;border:0;box-shadow:none;background:transparent;text-align:center;cursor:pointer;font:inherit;filter:none;opacity:1;animation:none}.collection-screen .collect-card .flash-card-polaroid{margin:0;width:100%;transform:none}.collection-screen .collect-card .rarity{position:absolute;top:13px;right:11px;z-index:4;padding:3px 6px;border:2px solid var(--ink);font:900 11px monospace}.collection-screen .collect-card figcaption{min-height:2.9em;display:flex;align-items:center;justify-content:center;padding-top:8px}.collection-screen .collect-card.locked .flash-card-art{filter:grayscale(1);opacity:.5}.collection-screen .collect-card.locked figcaption{color:#4e4b47}.equipped-badge{display:block;padding:6px 8px;border:2px solid var(--ink);background:#ffe853;color:var(--ink);font-size:12px;font-weight:900;margin:8px 0 0}.collection-screen .collect-card.is-equipped{background:#ffe853;border-radius:4px;box-shadow:4px 4px 0 var(--ink)}.collect-card.is-equipped .flash-card-polaroid{outline:3px solid var(--ink);outline-offset:0}.collect-card:focus-visible,.collection-tabs button:focus-visible,.gacha-drawer>summary:focus-visible{outline:3px solid #165bdb;outline-offset:4px}.collection-screen .collection-faction-heading{box-shadow:none;padding:10px 12px;margin-bottom:14px}.collection-screen .collection-faction-heading h3{font-size:18px}
@@ -1269,11 +1268,10 @@ dialog:has(.leaderboard-faction-tabs) {
 @media(max-width:380px){.collection-tabs button{font-size:14.3px}.collection-filters select{font-size:15.4px}}
 @media(max-width:760px){
   .faction-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .faction-card{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:2px;align-items:center;min-height:72px;padding:10px}
+  .faction-card{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:72px;padding:10px 12px}
   .faction-card:last-child{grid-column:1/-1;min-height:72px}
-  .faction-card .faction-emoji{grid-column:1;grid-row:1/3;width:40px;height:40px;margin:0}
-  .faction-card b{grid-column:2;grid-row:1;align-self:end;font-size:14.5px;line-height:1.25}
-  .faction-card small{grid-column:2;grid-row:2;align-self:start;font-size:11px;line-height:1.3}
+  .faction-card .faction-emoji{width:40px;height:40px;margin:0;flex:none}
+  .faction-card b{font-size:14.5px;line-height:1.25;margin:0}
 }
 .start-auth-hint{margin:-14px 0 8px;text-align:center;font-size:13px;font-weight:700;color:#5b554d}
 .start-auth-hint[hidden]{display:none!important}
@@ -1282,3 +1280,5 @@ dialog:has(.leaderboard-faction-tabs) {
 .support-menu-btn .support-icon,.support-result-btn .support-icon,.support-cta-btn .support-icon{font-size:1.15em;line-height:1;flex:none}
 .support-cta-btn{display:flex;width:77%;margin:6px auto 0;padding:11px 15.4px;font-size:15.4px;gap:12px}
 .support-cta-btn span{font-size:1em;margin-left:0}
+.result-actions button{font-size:15.75px}
+@media(max-width:600px){.result-actions button{font-size:14.7px}}

@@ -23,7 +23,7 @@ export function checkpointEventsValid(kind, events, edition = 3) {
 }
 function number(seed, index, range) { return ((Math.abs(Math.trunc(seed)) * 31 + index * 19 + index * index * 6) % range); }
 function needle(t, edition = 3) {
-  if (edition >= 4) { const phase = t % 9000; return phase <= 4500 ? -90 + phase * .04 : 270 - phase * .04; }
+  if (edition >= 4) { const phase = t % 7500; return phase <= 3750 ? -90 + phase * .048 : 270 - phase * .048; }
   const phase = t % 6000; return phase <= 3000 ? -90 + phase * .06 : 270 - phase * .06;
 }
 export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0, edition = 3) {
@@ -35,7 +35,7 @@ export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0, edi
   const inputs = valid ? events.filter(e => e.t <= elapsed) : [];
   const base = {score:0,valid,elapsed,done:elapsed >= duration};
   if (kind === 'bun') {
-    const step = edition >= 4 ? 2 : 1, lockMs = edition >= 4 ? 550 : 1000, warnMs = edition >= 4 ? 1200 : 750;
+    const step = edition >= 4 ? 2 : 1, lockMs = edition >= 4 ? 750 : 1000, warnMs = edition >= 4 ? 950 : 750;
     const obstacles = [2500,5000,7500].map((at,i) => ({at,lane:number(seed,i,3)}));
     const timeline = [...inputs,...obstacles.filter(o => o.at <= elapsed).map(o => ({t:o.at,type:'obstacle',lane:o.lane}))].sort((a,b) => a.t-b.t || (Number(b.type === 'obstacle') - Number(a.type === 'obstacle')));
     let lane=1,height=0,maxHeight=0,lockedUntil=0,lastClimb=-100;
@@ -51,7 +51,7 @@ export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0, edi
     return {...base,score:valid?score:0,lane,height,maxHeight,tiers,locked:elapsed<lockedUntil,obstacles,warning:obstacles.find(o => elapsed>=o.at-warnMs && elapsed<o.at)??null};
   }
   if (kind === 'tram') {
-    const departures = [3000,6000,9000].map((at,i)=>({at,lane:number(seed,i,2)}));
+    const departures = (edition >= 4 ? [2600,5200,7800] : [3000,6000,9000]).map((at,i)=>({at,lane:number(seed,i,2)}));
     let lane=0,score=0;
     for(const departure of departures.filter(d=>d.at<=elapsed)) {
       lane=inputs.filter(e=>e.t<departure.at).at(-1)?.lane??0;
@@ -61,7 +61,7 @@ export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0, edi
     return {...base,score:valid?score:0,lane,departures,next:departures.find(d=>d.at>elapsed)??null,departed:departures.filter(d=>d.at<=elapsed).length};
   }
   if (kind === 'fish') {
-    const windowMs = edition >= 4 ? 1500 : 1200, lockMs = edition >= 4 ? 500 : 1000;
+    const windowMs = edition >= 4 ? 1300 : 1200, lockMs = edition >= 4 ? 700 : 1000;
     const opportunities=Array.from({length:20},(_,id)=>({id,start:Math.floor(id/2)*900,end:Math.floor(id/2)*900+windowMs,slot:(Math.floor(id/2)*2+id%2+number(seed,0,6))%6,hazard:id%5===4}));
     const picked=new Set();let score=0,lockedUntil=0;
     for(const e of inputs) {
@@ -77,7 +77,7 @@ export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0, edi
     const targetAngle=-45+number(seed,0,91);
     const stop=inputs[0];const angle=needle(stop?.t??elapsed, edition);
     const diff=Math.abs(angle-targetAngle);
-    const score=!valid||!stop?0:edition>=4?(diff<=8?2:diff<=18?1:0):(diff<=12?1:0);
+    const score=!valid||!stop?0:edition>=4?(diff<=6?2:diff<=15?1:0):(diff<=12?1:0);
     return {...base,score,targetAngle,angle,stopped:!!stop,done:base.done||!!stop};
   }
   return {...base,valid:false};

@@ -26,12 +26,12 @@ export function waveThreeSchedule(kind, seed) {
     return {cx: 50 + shift, cy: 52 + (-4 + number(seed, 1, 9))};
   }
   if (kind === 'ferry') return {wind: -18 + number(seed, 0, 37), bollard: -12 + number(seed, 1, 25)};
-  if (kind === 'wok') return {minHeat: 35, maxHeat: 82, startHeat: 45};
+  if (kind === 'wok') return {minHeat: 40, maxHeat: 78, startHeat: 45};
   if (kind === 'fencing') return {cues: [1800 + number(seed, 0, 1401), 4800 + number(seed, 1, 1601)]};
   return {};
 }
 
-export const ferrySway = elapsedMs => Math.round(Math.sin(elapsedMs / 650) * 10);
+export const ferrySway = elapsedMs => Math.round(Math.sin(elapsedMs / 540) * 12);
 
 export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
   const duration = waveThreeDuration(kind);
@@ -47,10 +47,10 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
     for (const e of inputs) {
       if (pole >= 4 || e.t < lockedUntil) continue;
       const target = schedule.poles[pole].power;
-      const ok = Math.abs(e.power - target) <= 16;
+      const ok = Math.abs(e.power - target) <= 13;
       jumps.push({t: e.t, power: e.power, target, ok, pole});
       if (ok) pole++;
-      else { slips++; lockedUntil = e.t + 450; }
+      else { slips++; lockedUntil = e.t + 600; }
     }
     return {...base, score: valid ? pole : 0, pole, poles: schedule.poles, nextPole: schedule.poles[pole] ?? null, locked: elapsed < lockedUntil, slips, jumps, done: base.done || pole >= 4};
   }
@@ -58,7 +58,7 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
   if (kind === 'rainbow') {
     const tosses = inputs.map(e => {
       const dist = Math.hypot(e.x - schedule.cx, e.power - schedule.cy);
-      const tier = dist <= 11 ? 3 : dist >= 15 && dist <= 26 ? 2 : dist >= 30 && dist <= 46 ? 1 : 0;
+      const tier = dist <= 9 ? 3 : dist >= 15 && dist <= 24 ? 2 : dist >= 30 && dist <= 43 ? 1 : 0;
       const zone = tier === 3 ? 'red' : tier === 2 ? 'yellow' : tier === 1 ? 'green' : 'line';
       return {t: e.t, x: e.x, y: e.power, dist: Math.round(dist * 10) / 10, tier, zone};
     });
@@ -73,7 +73,7 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
       if (moored > 0 || throws.length >= 3) break;
       const sway = ferrySway(e.t);
       const landing = e.angle + schedule.wind + sway;
-      const hit = Math.abs(landing - schedule.bollard) <= 14;
+      const hit = Math.abs(landing - schedule.bollard) <= 11;
       throws.push({t: e.t, angle: e.angle, landing, hit});
       if (hit) moored = throws.length === 1 ? 2 : 1;
     }
@@ -89,17 +89,17 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
         const ev = inputs[pointer++];
         if (ev.t >= start && ev.t >= ventUntil) {
           heat += 9;
-          if (heat > 88) { heat = 72; ventUntil = end + 300; spills++; }
+          if (heat > 88) { heat = 72; ventUntil = end + 400; spills++; }
         }
       }
-      heat = Math.max(0, heat - 2.2);
+      heat = Math.max(0, heat - 2.35);
       if (heat >= schedule.minHeat && heat <= schedule.maxHeat) goldenSteps++;
     }
     while (pointer < inputs.length) {
       const ev = inputs[pointer++];
       if (ev.t >= ventUntil) {
         heat += 9;
-        if (heat > 88) { heat = 72; ventUntil = ev.t + 300; spills++; }
+        if (heat > 88) { heat = 72; ventUntil = ev.t + 400; spills++; }
       }
     }
     const goldenMs = goldenSteps * 100;
@@ -110,8 +110,8 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
     const [cue1, cue2] = schedule.cues;
     let score = 0, bout = 0, status = 'waiting', reactionMs = null;
     const judge = (ev, cue) => ev.t < cue ? {score: 0, status: 'early', reactionMs: ev.t - cue}
-      : ev.t <= cue + 350 ? {score: 2, status: 'golden', reactionMs: ev.t - cue}
-      : ev.t <= cue + 450 ? {score: 1, status: 'hit', reactionMs: ev.t - cue}
+      : ev.t <= cue + 300 ? {score: 2, status: 'golden', reactionMs: ev.t - cue}
+      : ev.t <= cue + 400 ? {score: 1, status: 'hit', reactionMs: ev.t - cue}
       : {score: 0, status: 'late', reactionMs: ev.t - cue};
     const first = inputs[0];
     if (first && first.t <= cue2 - 500) {
@@ -123,7 +123,7 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
         const r2 = judge(second, cue2);
         return {...base, score: valid ? r2.score : 0, bout: 1, cues: schedule.cues, cueActive: false, status: r2.status, reactionMs: r2.reactionMs, done: true};
       }
-    } else if (elapsed > cue1 + 450) {
+    } else if (elapsed > cue1 + 400) {
       bout = 1; status = 'missed-1';
       const lateOrSecond = inputs.find(e => e.t > cue2 - 500);
       if (lateOrSecond) {
@@ -132,10 +132,10 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0) {
       }
     }
     const activeCue = schedule.cues[bout];
-    const cueActive = elapsed >= activeCue && elapsed <= activeCue + 450;
+    const cueActive = elapsed >= activeCue && elapsed <= activeCue + 400;
     if (cueActive) status = 'open';
-    else if (bout === 1 && elapsed > cue2 + 450) status = 'late';
-    return {...base, score: valid ? score : 0, bout, cues: schedule.cues, cueActive, status, reactionMs, done: base.done || (bout === 1 && elapsed > cue2 + 450)};
+    else if (bout === 1 && elapsed > cue2 + 400) status = 'late';
+    return {...base, score: valid ? score : 0, bout, cues: schedule.cues, cueActive, status, reactionMs, done: base.done || (bout === 1 && elapsed > cue2 + 400)};
   }
 
   return {...base, valid: false};

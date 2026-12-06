@@ -18,15 +18,15 @@ test('all five Wave 3 games have bounded durations, deterministic schedules and 
   }
 });
 
-test('lion clears up to four poles with +-16 power tolerance and recovers on the same pole after 450ms miss', () => {
+test('lion clears up to four poles with +-13 power tolerance and recovers on the same pole after 600ms miss', () => {
   const poles = waveThreeSchedule('lion', 7).poles;
   assert.equal(poles.length, 4);
   const missAndWin = [
-    {t: 400, type: 'jump', power: 0}, // Miss pole 0 -> locked until 850ms
+    {t: 400, type: 'jump', power: 0}, // Miss pole 0 -> locked until 1000ms
     {t: 600, type: 'jump', power: poles[0].power}, // Ignored during recovery
-    {t: 900, type: 'jump', power: poles[0].power},
-    {t: 1800, type: 'jump', power: poles[1].power + 14},
-    {t: 2700, type: 'jump', power: poles[2].power - 15},
+    {t: 1100, type: 'jump', power: poles[0].power},
+    {t: 1800, type: 'jump', power: poles[1].power + 11},
+    {t: 2700, type: 'jump', power: poles[2].power - 12},
     {t: 3600, type: 'jump', power: poles[3].power}
   ];
   const mid = checkpointEvaluation('lion', 7, missAndWin.slice(0, 4), 10000, 4);
@@ -52,7 +52,7 @@ test('rainbow evaluates three token tosses across red/yellow/outer clean zones a
 
 test('ferry awards score 2 on first-throw mooring and score 1 on second/third throw after wind and sway', () => {
   const s = waveThreeSchedule('ferry', 11);
-  const aimAt = t => Math.max(-45, Math.min(45, s.bollard - s.wind - Math.round(Math.sin(t / 650) * 10)));
+  const aimAt = t => Math.max(-45, Math.min(45, s.bollard - s.wind - Math.round(Math.sin(t / 540) * 12)));
   const firstHit = checkpointEvaluation('ferry', 11, [{t: 1300, type: 'throw', angle: aimAt(1300)}], 10000, 4);
   assert.equal(firstHit.score, 2);
   assert.equal(firstHit.done, true);
@@ -65,8 +65,8 @@ test('ferry awards score 2 on first-throw mooring and score 1 on second/third th
 });
 
 test('wok accumulates golden-zone seconds with steady tossing and vents safely on overheat spam', () => {
-  // Steady toss every 400ms keeps heat around ~60 (inside 35..82) across the full 10s
-  const steady = Array.from({length: 24}, (_, i) => ({t: 200 + i * 400, type: 'toss'}));
+  // Steady toss every 380ms keeps heat inside 40..78 across the full 10s
+  const steady = Array.from({length: 25}, (_, i) => ({t: 200 + i * 380, type: 'toss'}));
   const great = checkpointEvaluation('wok', 5, steady, 10000, 4);
   assert(great.score >= 7, `expected >=7s golden wok-hei, got ${great.score}`);
   // Rapid overheat spam vents back to 72 without throwing or crashing
@@ -76,16 +76,16 @@ test('wok accumulates golden-zone seconds with steady tossing and vents safely o
   assert(vented.spills >= 1);
 });
 
-test('fencing allows a second bout after a false start and distinguishes <=350ms golden strike from <=450ms hit', () => {
+test('fencing allows a second bout after a false start and distinguishes <=300ms golden strike from <=400ms hit', () => {
   const {cues} = waveThreeSchedule('fencing', 23);
-  const golden = checkpointEvaluation('fencing', 23, [{t: cues[0] + 280, type: 'lunge'}], 8000, 4);
+  const golden = checkpointEvaluation('fencing', 23, [{t: cues[0] + 260, type: 'lunge'}], 8000, 4);
   assert.equal(golden.score, 2);
   assert.equal(golden.done, true);
-  const standard = checkpointEvaluation('fencing', 23, [{t: cues[0] + 410, type: 'lunge'}], 8000, 4);
+  const standard = checkpointEvaluation('fencing', 23, [{t: cues[0] + 360, type: 'lunge'}], 8000, 4);
   assert.equal(standard.score, 1);
   const recovered = checkpointEvaluation('fencing', 23, [
     {t: cues[0] - 300, type: 'lunge'}, // False start on Bout 1
-    {t: cues[1] + 310, type: 'lunge'}  // Golden strike on Bout 2
+    {t: cues[1] + 280, type: 'lunge'}  // Golden strike on Bout 2
   ], 8000, 4);
   assert.equal(recovered.score, 2);
 });
@@ -98,11 +98,11 @@ test('Edition 4 rebalances existing games for fun while keeping Edition 3 behavi
 
   // Scale: ed 4 widens win to +-18 deg and adds score 2 within +-8 deg; ed 3 stays 0/1 within +-12 deg
   const target3 = checkpointEvaluation('scale', 9, [], 0, 3).targetAngle;
-  // In ed 4: needle(t, 4) = -90 + t * 0.04 for t <= 4500 => exact target at t = Math.round((target3 + 90) / 0.04)
-  const exactT4 = Math.round((target3 + 90) / 0.04);
-  const offset15T4 = Math.min(4499, Math.max(0, Math.round((target3 + 15 + 90) / 0.04)));
+  // In ed 4: needle(t, 4) = -90 + t * 0.048 for t <= 3750 => exact target at t = Math.round((target3 + 90) / 0.048)
+  const exactT4 = Math.round((target3 + 90) / 0.048);
+  const offset12T4 = Math.min(3749, Math.max(0, Math.round((target3 + 12 + 90) / 0.048)));
   assert.equal(checkpointEvaluation('scale', 9, [{t: exactT4, type: 'stop'}], 6000, 4).score, 2);
-  assert.equal(checkpointEvaluation('scale', 9, [{t: offset15T4, type: 'stop'}], 6000, 4).score, 1);
+  assert.equal(checkpointEvaluation('scale', 9, [{t: offset12T4, type: 'stop'}], 6000, 4).score, 1);
 
   // Dimsum: tipping in ed 3 zeroes score; in ed 4 preserves already-caught layers
   const baskets = checkpointEvaluation('dimsum', 4, [], 0, 4).opportunities;
@@ -117,7 +117,7 @@ test('Edition 4 rebalances existing games for fun while keeping Edition 3 behavi
   // Chop & Dragon: slower blade + wider tolerance in ed 4; 10s dragon duration in ed 4
   assert.notEqual(waveTwoBlade(400, 3), waveTwoBlade(400, 4));
   assert.equal(checkpointDuration('dragon', 3), 8000);
-  assert.equal(checkpointDuration('dragon', 4), 10000);
+  assert.equal(checkpointDuration('dragon', 4), 8800);
 });
 
 test('fencing late bout-1 lunge recovers into bout 2 instead of failing early against cue 2', () => {

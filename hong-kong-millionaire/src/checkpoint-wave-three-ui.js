@@ -122,7 +122,7 @@ export function drawWaveThree(stage, s, attempt, ctx) {
     const here = s.pole === 0 ? {x: 28, y: 176 - 14} : {x: xs[s.pole - 1], y: 176 - s.poles[s.pole - 1].height * 1.4 - 22}, end = s.pole >= 4;
     el(stage, '.checkpoint-lion').setAttribute('transform', `translate(${end ? 292 : here.x} ${end ? 52 : here.y}) ${s.locked ? 'rotate(18)' : ''}`);
     const band = el(stage, '.checkpoint-power-band'), target = s.nextPole?.power ?? 50;
-    band.style.left = clamp(target - 16, 0, 100) + '%'; band.style.width = (Math.min(100, target + 16) - Math.max(0, target - 16)) + '%';
+    band.style.left = clamp(target - 13, 0, 100) + '%'; band.style.width = (Math.min(100, target + 13) - Math.max(0, target - 13)) + '%';
     const live = attempt.charge == null ? 0 : clamp(Math.round((ctx.elapsed() - attempt.charge) / 12), 0, 100);
     el(stage, '.checkpoint-power-fill').style.width = live + '%';
     return `已跳 ${s.pole}／4 樁${s.locked ? ' · 跌落樁底，稍等再跳' : end ? ' · 採青成功！' : ' · 力度對準綠色範圍放手'}`;
@@ -131,10 +131,10 @@ export function drawWaveThree(stage, s, attempt, ctx) {
     const board = el(stage, '.checkpoint-rainbow-board');
     if (!board.childElementCount) {
       const {cx, cy} = s.board;
-      setSvg(board, 'circle', {cx, cy, r: 47, fill: '#111'}); setSvg(board, 'circle', {cx, cy, r: 46, fill: '#3fae5a'});
-      setSvg(board, 'circle', {cx, cy, r: 38, fill: 'none', stroke: '#2a7de1', 'stroke-width': 15, 'stroke-dasharray': '12 12'});
-      setSvg(board, 'circle', {cx, cy, r: 30, fill: '#111'}); setSvg(board, 'circle', {cx, cy, r: 26, fill: '#f6d948'});
-      setSvg(board, 'circle', {cx, cy, r: 15, fill: '#111'}); setSvg(board, 'circle', {cx, cy, r: 11, fill: '#e63946'});
+      setSvg(board, 'circle', {cx, cy, r: 44, fill: '#111'}); setSvg(board, 'circle', {cx, cy, r: 43, fill: '#3fae5a'});
+      setSvg(board, 'circle', {cx, cy, r: 36, fill: 'none', stroke: '#2a7de1', 'stroke-width': 13, 'stroke-dasharray': '12 12'});
+      setSvg(board, 'circle', {cx, cy, r: 30, fill: '#111'}); setSvg(board, 'circle', {cx, cy, r: 24, fill: '#f6d948'});
+      setSvg(board, 'circle', {cx, cy, r: 15, fill: '#111'}); setSvg(board, 'circle', {cx, cy, r: 9, fill: '#e63946'});
     }
     const tokens = el(stage, '.checkpoint-rainbow-tokens');
     tokens.replaceChildren(); for (const t of s.tosses) setSvg(tokens, 'circle', {cx: t.x, cy: t.y, r: 3, fill: t.tier ? '#fff' : '#888', stroke: '#000', 'stroke-width': 1});
@@ -144,7 +144,7 @@ export function drawWaveThree(stage, s, attempt, ctx) {
   }
   if (kind === 'ferry') {
     const wind = s.wind, landing = attempt.aim + wind + s.sway, pct = v => clamp((v + 60) / 120 * 100, 0, 100);
-    const band = el(stage, '.checkpoint-ferry-band'); band.style.left = pct(s.bollard - 14) + '%'; band.style.width = (pct(s.bollard + 14) - pct(s.bollard - 14)) + '%';
+    const band = el(stage, '.checkpoint-ferry-band'); band.style.left = pct(s.bollard - 11) + '%'; band.style.width = (pct(s.bollard + 11) - pct(s.bollard - 11)) + '%';
     el(stage, '.checkpoint-ferry-marker').style.left = pct(landing) + '%';
     el(stage, '.checkpoint-ferry-boat').setAttribute('transform', `translate(0 ${s.sway / 3}) rotate(${s.sway / 4} 90 90)`);
     el(stage, '.checkpoint-bollard').setAttribute('transform', `translate(${255 + s.bollard * 1.1} 92)`);

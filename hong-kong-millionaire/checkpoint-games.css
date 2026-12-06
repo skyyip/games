@@ -8,6 +8,7 @@
 .bonus-screen-inner > #bonus-play { flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; justify-content:center; }
 .bonus-screen-inner > #bonus-play[hidden] { display:none; }
 body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
+#bonus-skip.is-done { font-size: 1.15em; }
 #checkpoint-game { color:#28382f; margin:8px 0; outline-offset:3px; user-select:none; }
 #checkpoint-game[hidden] { display:none; }
 #checkpoint-game button { min-height:48px; padding:9px 10px; border:2px solid #334a3b; border-radius:7px; background:#fff7dc; color:#263e33; font:inherit; font-weight:700; touch-action:manipulation; cursor:pointer; }

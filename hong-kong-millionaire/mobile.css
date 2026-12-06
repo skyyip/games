@@ -130,7 +130,7 @@
 #reveal .reveal-actions>button{margin:0}
 #next-question{font-size:calc(var(--reveal-action-size) * 1.265)}
 #reveal.has-bonus-offer #next-question,#egg-options button{font-size:calc(var(--reveal-action-size) * 1.1)}
-#reveal.has-bonus-offer #bonus-open{font-size:calc(var(--reveal-action-size) * 1.21)}
+#reveal.has-bonus-offer #bonus-open{font-size:calc(var(--reveal-action-size) * 1.331)}
 #egg-prompt{font-size:calc(var(--egg-prompt-size) * 1.1);font-weight:700}
 
 @media(width > 700px) and (pointer:fine),(width > 1024px){
