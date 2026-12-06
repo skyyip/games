@@ -1203,3 +1203,36 @@ dialog:has(.leaderboard-faction-tabs) {
 .outing-card-art{background-image:url('./assets/illustrations/outing-polaroids.webp');background-size:400% 400%}
 
 .homecoming-card-art{background-image:url('./assets/illustrations/homecoming-polaroids.webp');background-size:400% 400%}
+
+/* Comedy overhaul mechanics: atmosphere meter, double-check trap, subtext X-ray chat. */
+.vibe-badge{margin-left:auto;padding:2px 8px;border:2px solid var(--ink);background:#80d77c;color:var(--ink);font-size:11px;font-weight:900;line-height:1.4;white-space:nowrap}
+.vibe-badge[data-tier="cool"]{background:#ffe853}
+.vibe-badge[data-tier="warning"]{background:#ff9f43}
+.vibe-badge[data-tier="critical"]{background:#ef5350;color:#fff}
+.vibe-badge[data-tier="dead"]{background:#7c1420;color:#fff}
+.vibe-toast{margin:8px 0 0;padding:8px 12px;border:2px solid var(--ink);background:#fff3a0;color:var(--ink);font-size:13px;font-weight:800;line-height:1.5;box-shadow:3px 3px 0 var(--ink);animation:vibe-pop .25s ease-out both}
+.answers[hidden],.vibe-toast[hidden],.subtext-panel[hidden],.trap-panel[hidden],.duo-mode .vibe-badge,.duo-mode .vibe-toast{display:none}
+.subtext-panel{margin:14px 0;padding:14px;border:3px solid var(--ink);background:#eef6ff;text-align:left;box-shadow:4px 4px 0 var(--ink)}
+.subtext-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;margin-bottom:8px}
+.subtext-head strong{font-size:14px}
+.subtext-bubble{padding:11px 13px;border:2px solid var(--ink);background:#fff;box-shadow:3px 3px 0 var(--ink);font-size:15px;font-weight:800;line-height:1.6;margin-bottom:12px}
+.subtext-prompt{margin:0 0 8px;font-size:12px;font-weight:900}
+.subtext-reads{display:grid;gap:8px}
+.subtext-read-btn{width:100%;min-height:44px;text-align:left;justify-content:flex-start;padding:10px 12px;white-space:normal;line-height:1.5}
+.subtext-read-btn.is-picked{background:#ffe853}
+.subtext-read-btn.is-real{background:#a8ef9b}
+.subtext-xray{margin-top:12px;padding:10px 12px;border:2px dashed var(--ink);background:#fff8d6;font-size:13px;line-height:1.65}
+.subtext-xray[hidden]{display:none}
+.subtext-xray strong{display:block;margin-bottom:4px}
+.subtext-xray p{margin:0 0 6px}
+.subtext-xray small{font-weight:900}
+.trap-panel{margin:14px 0;padding:14px;border:3px solid var(--ink);background:#ffe0e0;text-align:left;box-shadow:5px 5px 0 var(--ink);animation:vibe-pop .2s ease-out both}
+.trap-line{margin:0 0 10px;font-size:15px;font-weight:900;line-height:1.6}
+.trap-bar-wrap{height:8px;border:2px solid var(--ink);background:#fff;margin-bottom:12px;overflow:hidden}
+.trap-bar{height:100%;background:#ef5350;transition:width .1s linear}
+.trap-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.trap-actions button{min-height:44px;justify-content:center;padding:10px;white-space:normal}
+.answer-btn.trap-pending{background:#ffe853;box-shadow:inset 4px 0 0 var(--ink)}
+@keyframes vibe-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:480px){.trap-actions{grid-template-columns:1fr}.vibe-badge{font-size:10px;padding:2px 6px}}
+@media(prefers-reduced-motion:reduce){.vibe-toast,.trap-panel,.trap-bar{animation:none;transition:none}}

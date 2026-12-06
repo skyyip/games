@@ -21,9 +21,9 @@ test('reviewed copy retains existing option/scoring pairs, question order and il
 });
 test('sixty additional playable scenarios expand all five factions without duplicates',()=>{
  const all=Object.values(banks).flatMap(bank=>Object.values(bank).flat());
- assert.equal(all.length,827);assert.equal(new Set(all.map(q=>q.text)).size,827);
+ assert.equal(all.length,927);assert.equal(new Set(all.map(q=>q.text)).size,927);
  for(const faction of ['women','men','dog','cat','duo']){
-  assert.equal(BANK[faction].length,faction==='duo'?155:114);
+  assert.equal(BANK[faction].length,faction==='duo'?175:126);
   const added=Object.values(banks).flatMap(bank=>bank[faction]).filter(q=>q.tag==='城市加場');assert.equal(added.length,12,faction);
  }
  assert.equal(all.filter(q=>q.tag==='城市加場').length,60);
@@ -51,7 +51,25 @@ test('normal question answers balance all four positions without a consistently 
   const best=q.correct??q.profiles.map(p=>p.reduce((a,b)=>a+b,0)).reduce((b,v,i,a)=>v>a[b]?i:b,0);
   counts[best]++;total++;if(q.opts[best].length>Math.max(...q.opts.filter((_,i)=>i!==best).map(o=>o.length)))longest++;
  }
- assert.deepEqual(counts,[165,165,165,165]);assert(longest/total<.35);
+ assert.deepEqual(counts,[185,185,185,185]);assert(longest/total<.35);
+});
+
+test('high-blood-pressure comedy pack adds twenty deceptive questions per faction',()=>{
+ let packTotal=0,packLongest=0;
+ for(const faction of ['women','men','dog','cat','duo']){
+  const rows=Object.values(banks).flatMap(bank=>bank[faction]).filter(q=>q.tag==='高血壓新番');
+  assert.equal(rows.length,20,faction);
+  if(faction!=='duo'){
+   assert.equal(rows.filter(q=>!q.profiles).length,12,faction);
+   assert.equal(rows.filter(q=>q.profiles).length,8,faction);
+   for(const q of rows){
+    packTotal++;
+    const best=q.correct??q.profiles.map(p=>p.reduce((a,b)=>a+b,0)).reduce((b,v,i,a)=>v>a[b]?i:b,0);
+    if(q.opts[best].length>Math.max(...q.opts.filter((_,i)=>i!==best).map(o=>o.length)))packLongest++;
+   }
+  }
+ }
+ assert(packLongest/packTotal<.35,`packLongest=${packLongest}/${packTotal}`);
 });
 
 test('night expansion gives each faction twelve distinctive contextual prompts',()=>{
