@@ -1280,5 +1280,5 @@ dialog:has(.leaderboard-faction-tabs) {
 .support-menu-btn,.support-result-btn,.support-cta-btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(135deg,#ffe082,#ffb74d)!important;border:3px solid var(--ink)!important;color:var(--ink)!important;font-weight:900!important;box-shadow:4px 4px 0 var(--ink)!important;text-decoration:none}
 .action-menu-panel .support-menu-btn{justify-content:flex-start;gap:14px;box-shadow:3px 3px 0 var(--ink)!important}
 .support-menu-btn .support-icon,.support-result-btn .support-icon,.support-cta-btn .support-icon{font-size:1.15em;line-height:1;flex:none}
-.support-cta-btn{display:flex;width:70%;margin:6px auto 0;padding:10px 14px;font-size:14px;gap:12px}
+.support-cta-btn{display:flex;width:77%;margin:6px auto 0;padding:11px 15.4px;font-size:15.4px;gap:12px}
 .support-cta-btn span{font-size:1em;margin-left:0}
