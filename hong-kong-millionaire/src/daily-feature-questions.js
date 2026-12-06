@@ -1,3 +1,4 @@
+import {HK_VISUAL_EXPANSION_2026} from './hk-visual-expansion-2026.js';
 import {CITY_DETAIL_VISUALS} from './city-detail-visuals.js';
 import {DAILY_VISUAL_EXPANSION} from './daily-visual-expansion.js';
 import {STREET_VISUAL_QUESTIONS} from './street-visual-questions.js';
@@ -859,7 +860,8 @@ const editionSixteen={...editionFifteen,photos:[...editionFifteen.photos.filter(
 const editionSeventeen={...editionSixteen,photos:[...editionSixteen.photos.filter(q=>!isRarePhoto(q)),...STREET_VISUAL_QUESTIONS.filter(q=>!isRarePhoto(q)),...editionSixteen.photos.filter(isRarePhoto),...STREET_VISUAL_QUESTIONS.filter(isRarePhoto)]};
 const editionEighteen={...editionSeventeen,photos:[...editionSeventeen.photos.filter(q=>!isRarePhoto(q)),...DAILY_VISUAL_EXPANSION.filter(q=>!isRarePhoto(q)),...editionSeventeen.photos.filter(isRarePhoto),...DAILY_VISUAL_EXPANSION.filter(isRarePhoto)]};
 const editionNineteen={...editionEighteen,photos:[...editionEighteen.photos.filter(q=>!isRarePhoto(q)),...CITY_DETAIL_VISUALS.filter(q=>!isRarePhoto(q)),...editionEighteen.photos.filter(isRarePhoto),...CITY_DETAIL_VISUALS.filter(isRarePhoto)]};
-export const DAILY_FEATURE_EDITION=19;
+const editionTwenty={...editionNineteen,photos:[...editionNineteen.photos.filter(q=>!isRarePhoto(q)),...HK_VISUAL_EXPANSION_2026.filter(q=>!isRarePhoto(q)),...editionNineteen.photos.filter(isRarePhoto),...HK_VISUAL_EXPANSION_2026.filter(isRarePhoto)]};
+export const DAILY_FEATURE_EDITION=20;
 // A round uses the same edition for all 15 questions, including after resuming.
 export const DAILY_FEATURE_BANKS={
  1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
@@ -880,7 +882,8 @@ export const DAILY_FEATURE_BANKS={
  16:editionSixteen,
  17:editionSeventeen,
  18:editionEighteen,
- 19:editionNineteen
+ 19:editionNineteen,
+ 20:editionTwenty
 };
 const current=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION];
 export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro,...(current.reasoning??[]),...(DAILY_FEATURE_EDITION>=14?FESTIVALS.map(f=>f.question):[])];
@@ -890,7 +893,7 @@ export function dailyFeatureQuestion(day,index,edition=1){
  if(edition>=9){
   const rotationDay=edition>=14?day-Math.floor(day/5):day;
   const seed=(rotationDay*48271+1013904223)%2147483647;
-  const rareCount=edition>=19?40:edition>=18?29:edition>=17?18:edition>=16?12:edition>=15?6:3;
+  const rareCount=edition>=20?52:edition>=19?40:edition>=18?29:edition>=17?18:edition>=16?12:edition>=15?6:3;
   const slot=edition>=14&&day%5===0?photos.length-rareCount+Math.floor(day/5)%rareCount:seed%(edition>=15?photos.length-rareCount:photos.length),photo=photos[slot];
   if(index===photo.index)return photo;
   if(edition>=12||seed%2===1){

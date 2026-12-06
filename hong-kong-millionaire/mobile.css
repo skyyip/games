@@ -228,9 +228,9 @@ body.show-gentle .is-double #ten-second-alert:not([hidden]){animation:none}
 #double-copy{font-size:15.4px}
 .double-actions>button{font-size:16.1px}
 #retry-sync{font-size:16.1px}
-#arcade-retry{font-size:13.8px}
+#arcade-lobby,#arcade-retry{font-size:13.5px}
 @media(max-width:700px){#double-title{font-size:21.25px}}
-@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing #arcade-retry{font-size:13.5px}}
+@media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing #arcade-lobby,.arcade-playing #arcade-retry{font-size:13px}}
 
 #double-dialog[open]{animation:double-offer-surprise .75s cubic-bezier(.2,.8,.3,1);transform-origin:50% 60%}
 @keyframes double-offer-surprise{
@@ -266,9 +266,8 @@ body.show-gentle #double-dialog[open]{animation:none}
 #arcade-dialog .ticket-buy-button{font-size:15.4px}
 #result-reason.double-failure{font-size:15.4px}
 #arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) :is(.primary,.outline){font-size:15.4px}
-#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) .room-code-panel button,
-#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) #arcade-lobby{font-size:13.2px}
-#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) #arcade-retry{font-size:15.18px}
+#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) .room-code-panel button{font-size:13.2px}
+#arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) :is(#arcade-lobby,#arcade-retry){font-size:13.8px}
 #arcade-dialog:is([data-view=create],[data-view=room],[data-view=history]) .close-button{font-size:28.6px}
 
 /* A finished arcade round keeps its hierarchy while enlarging every text style. */
@@ -282,9 +281,8 @@ body.show-gentle #double-dialog[open]{animation:none}
 .arcade-finished :is(.primary,.outline){font-size:15.4px}
 .arcade-finished :is(.quiet,.learning-sample,small){font-size:13.2px}
 .arcade-finished .status{font-size:14.3px}
-.arcade-finished .arcade-toolbar button{font-size:13.2px}
+.arcade-finished .arcade-toolbar :is(#arcade-lobby,#arcade-retry){font-size:13.8px}
 .arcade-finished .close-button{font-size:28.6px}
-.arcade-finished #arcade-retry{font-size:15.18px}
 
 /* Distinct, high-contrast lifelines; disabled controls retain their used state. */
 .lifelines>button:not(:disabled),.arcade-lives>button:not(:disabled){

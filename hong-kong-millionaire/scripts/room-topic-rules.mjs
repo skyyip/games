@@ -6,16 +6,16 @@ import {ROOM_PROGRESSION} from '../src/session-engine.js';
 const groupOffsets=QUESTION_PROGRESSION.groups.map((_,i)=>QUESTION_PROGRESSION.groups.slice(0,i).reduce((sum,g)=>sum+g.ids.length,0));
 const regularIds=QUESTION_PROGRESSION.groups.flatMap(group=>group.ids);
 const references=new Map(regularIds.map((id,i)=>[id,i]));
-export const roomQuestionReferences=ids=>ids.map(id=>references.get(id)).join(',');
-export function additionalRoomRules(){
- const extra=[],pools=[],plans={};
+export function additionalRoomRules(featurePairSlots){
+ const pools=[],plans={};
  for(const [topic,plan] of Object.entries(ROOM_PROGRESSION)){
   if(topic==='all')continue;
   const groups=plan.groups.map(group=>{
    const rows=group.ids.map(id=>{
     if(references.has(id))return references.get(id);
-    const q=questionById(id);let slot=extra.indexOf(id+':'+q.answer);
-    if(slot<0){slot=extra.length;extra.push(id+':'+q.answer);}return regularIds.length+slot;
+    const q=questionById(id),slot=featurePairSlots.get(id+':'+q.answer);
+    if(slot==null)throw Error('Missing feature pair slot for '+id);
+    return regularIds.length+slot;
    }).join(',');
    let slot=pools.indexOf(rows);if(slot<0){slot=pools.length;pools.push(rows);}return slot;
   });
@@ -24,8 +24,8 @@ export function additionalRoomRules(){
  return `
   function additionalRoomPair(ref){
    let group=${groupOffsets.slice(1).map((offset,i)=>'ref<'+offset+'?'+i).join(':')+':'+(groupOffsets.length-1)};
-   let pair=(ref>=${regularIds.length}?${JSON.stringify(extra.join(','))}.split(',')[ref-${regularIds.length}]:progressionRows(group)[ref-${JSON.stringify(groupOffsets)}[group]]).split(':');
-   return [pair[0],int(pair[1])];
+   let pair=ref>=${regularIds.length}?['','0']:progressionRows(group)[ref-${JSON.stringify(groupOffsets)}[group]].split(':');
+   return ref>=${regularIds.length}?featureRow(ref-${regularIds.length}):[pair[0],int(pair[1])];
   }
   function additionalRoomQuestion(r,topic){
    let plan=${JSON.stringify(plans)}[topic].split(';');

@@ -13,7 +13,7 @@ const art=Object.fromEntries(Object.entries(manifest.assets).filter(([name])=>na
 const entry=fileURLToPath(new URL('../src/app.js',import.meta.url));
 const bundle=await build({entryPoints:[entry],bundle:true,write:false,format:'esm',logLevel:'silent',plugins:[{name:'daily-observation',setup(b){
  b.onLoad({filter:/\/src\/app\.js$/},async args=>args.path===entry?{contents:(await readFile(args.path,'utf8'))+'\nglobalThis.__qaCloud=cloud;',loader:'js'}:undefined);
- b.onLoad({filter:/\/src\/(?:daily-feature-questions|visual-variation-questions|street-visual-questions|daily-visual-expansion|city-detail-visuals)\.js$/},async args=>({contents:(await readFile(args.path,'utf8')).replace(/\.\/assets\/([^'"]+)/g,(_,name)=>art[name]??('./assets/'+name)),loader:'js'}));
+ b.onLoad({filter:/\/src\/(?:daily-feature-questions|visual-variation-questions|street-visual-questions|daily-visual-expansion|city-detail-visuals|hk-visual-expansion-2026)\.js$/},async args=>({contents:(await readFile(args.path,'utf8')).replace(/\.\/assets\/([^'"]+)/g,(_,name)=>art[name]??('./assets/'+name)),loader:'js'}));
  b.onLoad({filter:/\/src\/art\.js$/},()=>({contents:'export const ART='+JSON.stringify(art),loader:'js'}));
 }}]});
 const browser=await chromium.launch({headless:true}),errors=[];let checks=0;
@@ -44,8 +44,8 @@ async function answer(page,id){
  await page.locator('#options [data-choice="'+q.answer+'"]').click();await page.locator('#confirm-answer').click();
  await page.waitForFunction(()=>!document.querySelector('#next-question').hidden&&!document.querySelector('#next-question').disabled||!document.querySelector('#result-screen').hidden);
  check((await page.locator('#game-status').textContent()).includes('permission-denied'),false);
- if(run.index===eggQuestion(run.day,6)?.index&&run.eggAllowed!==false){
-  await page.locator('#egg-options button').nth(eggQuestion(run.day,6).answer).click();
+ if(run.index===eggQuestion(run.day,run.eggEdition)?.index&&run.eggAllowed!==false){
+  await page.locator('#egg-options button').nth(eggQuestion(run.day,run.eggEdition).answer).click();
   await page.waitForFunction(()=>!document.querySelector('#next-question').disabled);
  }
 }

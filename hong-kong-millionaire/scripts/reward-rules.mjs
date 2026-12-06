@@ -3,13 +3,13 @@ import {marketRules} from './market-rules.mjs';
 import {STARTER_FUNDS,SUPPORT_GIFT,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARDS,NORMAL_CARDS,FOIL_CARDS,DRAW_PRICE,GOLD_PRICE,DRAW_SLOTS,DRAW_COLUMNS,DRAW_ROWS,NORMAL_WEIGHT,FOIL_WEIGHT,GOLD_STRIDE,WEEKEND_PASS_PRICE,WEEKEND_LIMIT,WEEKEND_REWARD_PER_ANSWER,WEEKEND_LATE_REWARD,RETRY_PRICE} from '../src/economy.js';
 import {CHECKPOINT_FRAMES} from '../src/checkpoint-bonus.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
-import {additionalRoomRules,roomQuestionReferences} from './room-topic-rules.mjs';
-import {TOPICS,ROOM_POOLS,ROOM_PROGRESSION,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
-import {QUESTION_PLANS,BANK_VERSION} from '../src/game.js';
+import {additionalRoomRules} from './room-topic-rules.mjs';
+import {TOPICS,ROOM_PROGRESSION,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
+import {BANK_VERSION} from '../src/game.js';
 const json=JSON.stringify;
 // Card order is significant; CSV retains it without a literal expression per card.
 const packedIds=ids=>{if(ids.some(id=>id.includes(',')))throw Error('Packed card IDs cannot contain commas');return json(ids.join(','))+".split(',')";};
-export function rewardRules(){
+export function rewardRules(featurePairSlots){
  const prefixes=CULTURE_CARDS.reduce((out,c)=>{(out[c.series]??=[]).push(c.id);return out;},{});
  const stdSeries=Object.entries(prefixes).filter(([id])=>id!=='legend');
  const seriesIdx='{'+stdSeries.map(([id],i)=>`'${id}':${i}`).join(',')+'}';
@@ -19,7 +19,7 @@ export function rewardRules(){
   __STARTER_FUNDS__:String(STARTER_FUNDS),
   __SUPPORT_GIFT__:String(SUPPORT_GIFT),
   __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_LATE_RATE__:String(WEEKEND_LATE_REWARD),
-  __RETRY_DAYSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.dayStep)),__RETRY_SLOTSTEP__:json(QUESTION_PLANS[BANK_VERSION].map(p=>p.slotStep)),__DRAW_PRICE__:String(DRAW_PRICE),__GOLD_PRICE__:String(GOLD_PRICE),__DRAW_SLOTS__:String(DRAW_SLOTS),__GOLD_STRIDE__:String(GOLD_STRIDE),__NORMAL_SLOTS__:String(NORMAL_CARDS.length*NORMAL_WEIGHT),__NORMAL_WEIGHT__:String(NORMAL_WEIGHT),__FOIL_WEIGHT__:String(FOIL_WEIGHT),__DRAW_COLUMNS__:String(DRAW_COLUMNS),__DRAW_ROWS__:String(DRAW_ROWS),__FOIL_COUNT__:String(FOIL_CARDS.length),__PASS_PRICE__:String(WEEKEND_PASS_PRICE),__PASS_LIMIT__:String(WEEKEND_LIMIT),__RETRY_UNIT__:String(RETRY_PRICE/10),
+  __DRAW_PRICE__:String(DRAW_PRICE),__GOLD_PRICE__:String(GOLD_PRICE),__DRAW_SLOTS__:String(DRAW_SLOTS),__GOLD_STRIDE__:String(GOLD_STRIDE),__NORMAL_SLOTS__:String(NORMAL_CARDS.length*NORMAL_WEIGHT),__NORMAL_WEIGHT__:String(NORMAL_WEIGHT),__FOIL_WEIGHT__:String(FOIL_WEIGHT),__DRAW_COLUMNS__:String(DRAW_COLUMNS),__DRAW_ROWS__:String(DRAW_ROWS),__FOIL_COUNT__:String(FOIL_CARDS.length),__PASS_PRICE__:String(WEEKEND_PASS_PRICE),__PASS_LIMIT__:String(WEEKEND_LIMIT),__RETRY_UNIT__:String(RETRY_PRICE/10),
   __GEAR_PRICE__:json(Object.fromEntries(GEAR.map(g=>[g.id,g.price]))),
   __COMMON__:packedIds(NORMAL_CARDS),__FOIL__:packedIds(FOIL_CARDS),
   __SERIES_IDX__:seriesIdx,__SERIES_PACKED__:seriesPacked,
@@ -28,11 +28,9 @@ export function rewardRules(){
   __FRAMES__:json([...GEAR.filter(g=>g.kind==='frame').map(g=>g.id),...CHECKPOINT_FRAMES.map(f=>f.id)]),
   __THEMES__:json(GEAR.filter(g=>g.kind==='theme').map(g=>g.id)),
   __EXITS__:json(GEAR.filter(g=>g.kind==='exit').map(g=>g.id)),
-  __SPORT_REFS__:json(roomQuestionReferences(ROOM_POOLS.sport.ids)),__PLACE_REFS__:json(roomQuestionReferences(ROOM_POOLS.places.ids)),
-  __SPORT_STRIDE__:String(ROOM_POOLS.sport.stride),__PLACE_STRIDE__:String(ROOM_POOLS.places.stride),
   __ASYNC_SECONDS__:String(ROOM_ASYNC_WINDOW/1000),__BANK__:BANK_VERSION,__ROOM_INTERVAL__:String(ROOM_INTERVAL),__ROOM_DURATION__:String(ROOM_DURATION/1000),__ROOM_DEADLINE__:String((ROOM_DURATION+ROOM_GRACE)/1000)
  };
- let body=marketRules()+Object.entries(ROOM_PROGRESSION).filter(([topic])=>topic==='all').map(([topic,plan])=>progressionRules('orderedRoom_'+topic,plan)).join('\n')+additionalRoomRules()+String.raw`
+ let body=marketRules()+Object.entries(ROOM_PROGRESSION).filter(([topic])=>topic==='all').map(([topic,plan])=>progressionRules('orderedRoom_'+topic,plan)).join('\n')+additionalRoomRules(featurePairSlots)+String.raw`
   // Spendable funds are independent of the immutable pure-daily prize totals.
   function rwPath(uid){return /databases/$(database)/documents/hkm_wallets/$(uid);}
   function rrPath(id){return /databases/$(database)/documents/hkm_rooms/$(id);}
@@ -161,25 +159,14 @@ export function rewardRules(){
     &&rwOwned(getAfter(rwPath(uid)).data)&&request.resource.data.frame==getAfter(rwPath(uid)).data.frame&&request.resource.data.theme==getAfter(rwPath(uid)).data.theme&&request.resource.data.prefix==getAfter(rwPath(uid)).data.prefix;
   }
 
-  function rsRoomQuestion(seed,index,topic){
-   let refs=(topic=='sport'?__SPORT_REFS__:__PLACE_REFS__).split(',');let stride=topic=='sport'?__SPORT_STRIDE__:__PLACE_STRIDE__;
-   return additionalRoomPair(int(refs[(seed*17+index*stride)%refs.size()]));
-  }
-  function rsRetryQuestion(r){
-   let tier=int(r.index / 5);let refs=legacyPool(tier);
-   let offset=5+(r.seed%int((refs.size()-5) / 5))*5;
-   let slot=(r.day*__RETRY_DAYSTEP__[tier]+(offset+r.index%5)*__RETRY_SLOTSTEP__[tier]+tier*11)%refs.size();return bankQuestion(int(refs[slot]));
-  }
   function rsQuestion(r){
-   return r.get('questionOrderEdition',1)>=2?(r.kind=='room'?(r.get('questionOrderEdition',1)>=3&&r.index in [3,7]?additionalRoomQuestion(r,'photos'):r.topic=='all'?orderedRoom_all(r.seed,r.index,-1):additionalRoomQuestion(r,r.topic)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1)):
-    r.kind=='room'?(r.topic=='all'?question(r.seed,r.index<3?r.index:r.index<7?r.index+2:r.index+3):rsRoomQuestion(r.seed,r.index,r.topic))
-    :r.kind=='retry'?rsRetryQuestion(r):question(r.seed,r.index);
+   return r.kind=='room'?(r.get('questionOrderEdition',1)>=3&&r.index in [3,7]?additionalRoomQuestion(r,'photos'):r.topic=='all'?orderedRoom_all(r.seed,r.index,-1):additionalRoomQuestion(r,r.topic)):orderedQuestion(r.kind=='retry'?r.day:r.seed,r.index,r.kind=='retry'?r.seed:-1);
   }
   function rsTimely(r){return (r.get('roomMode','live')!='async'||request.time<r.deadlineAt)&&(r.kind=='room'||r.day==today())&&request.time>=r.questionAt&&request.time<=r.questionAt+duration.value(cap()+2000,'ms');}
   function rsCreate(r,uid,id,roomId){
    let w=getAfter(rwPath(uid)).data;
    return r.keys().hasOnly(['id','uid','kind','seed','topic','room','bankVersion','day','count','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','outcome','choice','halfFor','phoneFor','audienceFor','answers','seen','payout','credit','credited','reason','updatedAt','roomMode','deadlineAt','questionOrderEdition'])
-    &&r.get('questionOrderEdition',1) in [1,2,3]&&r.id==id&&r.id is string&&r.id.size()<=100&&r.uid==uid&&r.bankVersion=='__BANK__'&&r.seed is int&&r.seed>=0&&r.seed<=1000000000&&r.day is int&&(roomId!=''?r.day==int((get(rrPath(roomId)).data.startedAt.toMillis()+28800000) / 86400000):r.day==today())
+    &&r.get('questionOrderEdition',1) in [2,3]&&r.id==id&&r.id is string&&r.id.size()<=100&&r.uid==uid&&r.bankVersion=='__BANK__'&&r.seed is int&&r.seed>=0&&r.seed<=1000000000&&r.day is int&&(roomId!=''?r.day==int((get(rrPath(roomId)).data.startedAt.toMillis()+28800000) / 86400000):r.day==today())
     &&r.count is int&&r.phase=='playing'&&r.index is int&&r.index==0&&r.correct is int&&r.correct==0&&r.timeMs is int&&r.timeMs==0&&r.startedAt==request.time&&r.updatedAt==request.time
     &&r.answerAt==null&&r.endedAt==null&&r.outcome==''&&r.choice is int&&r.choice==-1&&r.halfFor is int&&r.halfFor==-1&&r.phoneFor is int&&r.phoneFor==-1&&r.audienceFor is int&&r.audienceFor==-1
     &&r.answers=={}&&r.seen==[]&&r.payout is int&&r.payout==0&&r.credit is int&&r.credit==0&&r.credited==false&&r.reason==''
@@ -238,7 +225,7 @@ export function rewardRules(){
     &&v.rebates.size()==1&&v.rebates.keys().hasOnly([uid])&&v.refunds.size()==1&&v.refunds.keys().hasOnly([uid])&&v.refunds[uid]==false
     &&v.entryFee is int&&v.entryFee>=1000&&v.entryFee<=1000000&&v.pool==v.entryFee
     &&(v.feeVersion==3?(v.targetPlayers is int&&v.targetPlayers in [2,3,4]&&v.feeShare==int(6000 / v.targetPlayers)&&v.rebates[uid]==true):(v.feeVersion==2&&!('targetPlayers' in v)&&v.feeShare==0&&v.rebates[uid]==false))
-    &&v.get('questionOrderEdition',1) in [1,2,3]&&v.mode=='async'&&v.topic in __ROOM_TOPICS__&&(v.topic in ['all','sport','places']||v.get('questionOrderEdition',1)>=2)&&v.seed is int&&v.seed>=0&&v.seed<=1000000000
+    &&v.get('questionOrderEdition',1) in [2,3]&&v.mode=='async'&&v.topic in __ROOM_TOPICS__&&v.seed is int&&v.seed>=0&&v.seed<=1000000000
     &&v.status=='lobby'&&v.winner==''&&v.winnerOrder==-1&&v.paidTo==''&&v.createdAt==request.time&&v.startedAt==null&&v.updatedAt==request.time
     &&rrDebit(uid,id,v.entryFee+rrReserve(v),'create-room');
   }

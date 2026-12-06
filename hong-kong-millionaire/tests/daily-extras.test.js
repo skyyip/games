@@ -2,7 +2,7 @@ import {festivalForDay} from '../src/calendar-features.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {act, insurance, newRun, questionFor} from '../src/game.js';
-import {ATTENDANCE_PRIZE, EGG_EDITION, EGG_PRIZE, EGG_START_DAY, HARD_EGG_QUESTIONS, dailyRewards, eggPrize, eggQuestion, exitQuote, offeredEgg} from '../src/daily-extras.js';
+import {ATTENDANCE_PRIZE, EGG_EDITION, EGG_PRIZE, EGG_START_DAY, HARD_EGG_QUESTIONS, HK_2026_EGG_QUESTIONS, dailyRewards, eggPrize, eggQuestion, exitQuote, offeredEgg} from '../src/daily-extras.js';
 import {walletBalance} from '../src/economy.js';
 
 test('full attendance pays every five consecutive settled Hong Kong days and gaps restart the count',()=>{
@@ -59,11 +59,11 @@ test('exit copy covers lockouts and voluntary exits without adding a financial c
 });
 
 test('current edition schedules exactly one rotating egg every day, with four choices and independent prize',()=>{
- assert.equal(HARD_EGG_QUESTIONS.length,45);
- assert.equal(new Set(HARD_EGG_QUESTIONS.map(q=>q.question)).size,45);
+ assert.equal(HK_2026_EGG_QUESTIONS.length,51);
+ assert.equal(new Set(HK_2026_EGG_QUESTIONS.map(q=>q.question)).size,51);
  for(let offset=0;offset<84;offset++){
   const day=EGG_START_DAY+offset,q=eggQuestion(day,EGG_EDITION);
-  assert.equal(q,festivalForDay(day)?.egg??HARD_EGG_QUESTIONS[offset%45]);
+  assert.equal(q,festivalForDay(day)?.egg??HK_2026_EGG_QUESTIONS[offset%51]);
   assert.equal(new Set(q.options).size,4);
   assert.equal(eggPrize({day,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:q.answer}),EGG_PRIZE);
   assert.equal(eggPrize({day,dailyRewardsEnabled:true,eggEdition:EGG_EDITION,eggChoice:(q.answer+1)%4}),0);

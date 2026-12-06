@@ -40,5 +40,5 @@ test('season weighting grows modestly without locking the daily round; twin ques
   if(dailyFeatureQuestion(d,7,DAILY_FEATURE_EDITION))current++;
  }
  assert(current>baseline*1.7);assert(current/days<.6);assert(twins>30&&twins<50);
- assert.equal(DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos.filter(q=>q.category.includes('雙胞胎')).length,21);
+ assert.equal(DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos.filter(q=>q.category.includes('雙胞胎')).length,27);
 });

@@ -13,7 +13,7 @@ const bundle=await build({entryPoints:[fileURLToPath(new URL('../src/app.js',imp
  b.onResolve({filter:/^\.\/cloud\.js$/},args=>args.importer.endsWith('/src/app.js')?{path:'fixture',namespace:'room'}:undefined);
  b.onLoad({filter:/.*/,namespace:'room'},()=>({contents:adapter+"\nexport const learningHistory=()=>Promise.resolve({runs:[],partial:false});",loader:'js'}));
  b.onLoad({filter:/\/src\/art\.js$/},()=>({contents:'export const ART='+JSON.stringify(art),loader:'js'}));
- b.onLoad({filter:/\/src\/(?:daily-feature-questions|visual-variation-questions|street-visual-questions|daily-visual-expansion)\.js$/},async args=>({contents:(await readFile(args.path,'utf8')).replace(/\.\/assets\/([^'\"]+)/g,(_,name)=>art[name]??('./assets/'+name)),loader:'js'}));
+ b.onLoad({filter:/\/src\/(?:daily-feature-questions|visual-variation-questions|street-visual-questions|daily-visual-expansion|city-detail-visuals|hk-visual-expansion-2026)\.js$/},async args=>({contents:(await readFile(args.path,'utf8')).replace(/\.\/assets\/([^'\"]+)/g,(_,name)=>art[name]??('./assets/'+name)),loader:'js'}));
 }}]});
 const qa=new RoomFixture(),browser=await chromium.launch({headless:true}),errors=[];let checks=0;
 async function open(uid,skew=0){

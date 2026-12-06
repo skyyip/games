@@ -1,22 +1,19 @@
 import {checkpointRules} from './checkpoint-rules.mjs';
 import {FESTIVALS,FESTIVAL_WINDOWS} from '../src/calendar-features.js';
-import {progressionRules,progressionBankRules,regularReferences} from './progression-rules.mjs';
+import {progressionRules,progressionBankRules} from './progression-rules.mjs';
 import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
-import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,EGG_QUESTIONS,EXPANDED_EGG_QUESTIONS,DAILY_EGG_QUESTIONS,EXPANDED_DAILY_EGG_QUESTIONS,HARD_EGG_QUESTIONS} from '../src/daily-extras.js';
+import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,HARD_EGG_QUESTIONS,HK_2026_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {CHECK_IN_PRIZE} from '../src/attendance.js';
 import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
-import {PRIZES,BANK_VERSION,QUESTION_PLANS,QUESTION_PROGRESSION,QUESTION_MS} from '../src/game.js';
+import {PRIZES,BANK_VERSION,QUESTION_PROGRESSION,QUESTION_MS} from '../src/game.js';
 import {LEMON_RULES,STREET_WIN} from '../src/checkpoint-bonus.js';
 import {COLLECTIONS as C} from '../src/schema.js';
-const pools=QUESTION_PLANS[BANK_VERSION],json=JSON.stringify;
-const choose=values=>`tier == 0 ? ${values[0]} : tier == 1 ? ${values[1]} : ${values[2]}`;
-const slots=choose(pools.map((p,i)=>`(day*${p.dayStep}+(index%5)*${p.slotStep}+${i*11})%${p.ids.length}`));
+const json=JSON.stringify;
 const eggBank=questions=>json(questions.map(egg=>egg.index+':'+egg.answer).join(','));
 const lemonVersions=json(Object.keys(LEMON_RULES).map(Number).filter(v=>v<4));
 const lemonField=key=>json([0,...Object.values(LEMON_RULES).map(rule=>rule[key])]);
-const legacyRefs=choose(pools.map(p=>json(regularReferences(p.ids))));
 const featurePairs=rows=>rows.map(q=>[q.id,q.answer]);
 const featurePairRows=[],featurePairSlots=new Map(),featureBankRows=[],featureBankSlots=new Map();
 const intern=(rows,slots,value)=>{if(!slots.has(value)){slots.set(value,rows.length);rows.push(value);}return slots.get(value);};
@@ -28,14 +25,15 @@ const featurePlan=(edition)=>{
  return [photos.map(q=>q.index).join(','),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}).join(','),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]];
 };
 const featureEditions=Object.keys(DAILY_FEATURE_BANKS).map(Number);
-// Packed tables retain each historical ordering while sharing repeated rows.
+// Packed tables retain active editions (>=19) while sharing repeated rows.
 if(featureEditions.some((edition,index)=>edition!==index+1))throw Error('Featured editions must remain contiguous');
-const featurePlans=featureEditions.map(edition=>{
+const activeFeatureEditions=featureEditions.filter(edition=>edition>=19);
+const featurePlans=activeFeatureEditions.map(edition=>{
  const [indexes,photos,colloquial,seasons,micro,extras]=featurePlan(edition);
  return [indexes,photos,colloquial,...seasons,micro,...extras].map(value=>intern(featureBankRows,featureBankSlots,value)).join(',');
 }).join(';');
 // Round two advances within the same subject bank and photo difficulty slot.
-const nextFeaturePlans=featureEditions.filter(edition=>edition>=19).map(edition=>{
+const nextFeaturePlans=activeFeatureEditions.map(edition=>{
  const nextFeature=new Map(),bank=DAILY_FEATURE_BANKS[edition];
  for(const rows of [bank.photos,bank.colloquial,...bank.seasons,bank.micro,bank.reasoning]){
   for(const q of rows){const peers=q.choiceImages?rows.filter(row=>row.index===q.index):rows;const next=peers[(peers.indexOf(q)+1)%peers.length];nextFeature.set(q.id+':'+q.answer,next.id+':'+next.answer);}
@@ -58,17 +56,10 @@ service cloud.firestore {
   function result(uid,day) { let id=uid+'_'+string(day); return /databases/$(database)/documents/${C.results}/$(id); }
   function rank(uid) { return /databases/$(database)/documents/${C.rankings}/$(uid); }
   function season(uid,s) { let id=uid+'_'+s; return /databases/$(database)/documents/${C.seasons}/$(id); }
-  // Packed strings keep large pools below the expression budget when resolving daily questions.
-  function legacyPool(tier){return (${legacyRefs}).split(',');}
-  function question(day,index) {
-   let tier=int(index / 5);
-   let slot=${slots};
-   return bankQuestion(int(legacyPool(tier)[slot]));
-  }
 ${progressionBankRules()}
 ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function regularDailyQuestion(r) {
-   return r.get('dailyRound',1)==2?secondOrderedQuestion(r):r.get('questionOrderEdition',1)>=2?orderedQuestion(r.day,r.index,-1):question(r.day,r.index);
+   return r.get('dailyRound',1)==2?secondOrderedQuestion(r):orderedQuestion(r.day,r.index,-1);
   }
   function secondBlockClear(rows,base,step,count,seed,seen){
    return !(rows[(base+(seed+1)*count*step)%rows.size()].split(':')[0] in seen)
@@ -85,7 +76,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   }
   function featureRow(row){let pair=${json(featurePairRows.join(','))}.split(',')[row].split(':');return [pair[0],int(pair[1])];}
   function secondFeaturePair(r,row){
-   let next=${json(nextFeaturePlans)}.split('[|]')[r.dailyFeatureEdition-19].split(',');let first=int(next[row]);
+   let next=${json(nextFeaturePlans)}.split('[|]')[r.dailyFeatureEdition>=20?1:0].split(',');let first=int(next[row]);
    return featureRow(featureRow(first)[0] in r.firstSeen?int(next[first]):first);
   }
   function featurePair(r,bank,slot){let row=int(bank.split(',')[slot]);return r.get('dailyRound',1)==2?secondFeaturePair(r,row):featureRow(row);}
@@ -97,7 +88,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    let rotationDay=edition>=14?r.day-int(r.day / 5):r.day;
    let seed=(rotationDay*48271+1013904223)%2147483647;
    let dailyPhoto=edition>=6;
-   let rareCount=edition>=19?40:edition>=18?29:edition>=17?18:edition>=16?12:edition>=15?6:3;
+   let rareCount=edition>=20?52:40;
    let photoSlot=edition>=14&&r.day%5==0?indexes.size()-rareCount+int(r.day / 5)%rareCount:edition>=9?seed%(edition>=15?indexes.size()-rareCount:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
    let date=r.startedAt+duration.value(8,'h');
    let seasonal=seasons[int((date.month()%12) / 3)];
@@ -113,7 +104,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function featuredDailyQuestion(r) {
    // Select historical data before resolving the question to avoid expanding the resolver once per edition.
    let edition=r.get('dailyFeatureEdition',1);
-   let plan=${json(featurePlans)}.split(';')[edition is int&&edition>=1&&edition<=${featureEditions.length}?edition-1:0].split(',');
+   let plan=${json(featurePlans)}.split(';')[edition>=20?1:0].split(',');
    let banks=${json(featureBankRows.join('|'))}.split('[|]');
    return featuredQuestion(r,banks[int(plan[0])],banks[int(plan[1])],banks[int(plan[2])],[banks[int(plan[3])],banks[int(plan[4])],banks[int(plan[5])],banks[int(plan[6])]],banks[int(plan[7])],[banks[int(plan[8])],banks[int(plan[9])]]);
   }
@@ -154,9 +145,9 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function start(r,uid,day) {
    return r.keys().hasOnly(['version','bankVersion','uid','day','season','phase','index','correct','timeMs','startedAt','questionAt','answerAt','endedAt','updatedAt','outcome','choice','halfFor','phoneFor','audienceFor','audienceHadHalf','answers','seen','payout','reason','dailyRewardsEnabled','eggEdition','dailyFeatures','dailyFeatureEdition','questionOrderEdition','checkpointEdition','dailyRound','firstSeen','eggAllowed'])
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
-    && r.get('eggEdition',1) is int && (r.get('eggEdition',1)==1 || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition in [2,3,4,5,${EGG_EDITION}]))
-    && r.get('dailyFeatureEdition',1) is int && (r.get('dailyFeatureEdition',1)==1 || (r.get('dailyFeatures',false) && r.dailyFeatureEdition>=2 && r.dailyFeatureEdition<=${featureEditions.length}))
-    && r.get('checkpointEdition',1) in [1,2,3,4] && r.get('questionOrderEdition',1) in [1,2] && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
+    && (!('eggEdition' in r) || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition>=6 && r.eggEdition<=${EGG_EDITION}))
+    && (r.get('dailyFeatures',false) ? (r.get('dailyFeatureEdition',0) is int && r.dailyFeatureEdition>=19 && r.dailyFeatureEdition<=${featureEditions.length}) : !('dailyFeatureEdition' in r))
+    && r.get('checkpointEdition',1) in [1,2,3,4] && r.get('questionOrderEdition',1)==2 && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -192,7 +183,7 @@ ${checkpointRules()}
    );
   }
   function scheduledEgg(r) {
-   let bank=r.get('eggEdition',1)>=5?${eggBank(HARD_EGG_QUESTIONS)}:r.get('eggEdition',1)==4?${eggBank(EXPANDED_DAILY_EGG_QUESTIONS)}:r.get('eggEdition',1)==3?${eggBank(DAILY_EGG_QUESTIONS)}:r.get('eggEdition',1)==2?${eggBank(EXPANDED_EGG_QUESTIONS)}:${eggBank(EGG_QUESTIONS)};
+   let bank=r.get('eggEdition',1)>=7?${eggBank(HK_2026_EGG_QUESTIONS)}:${eggBank(HARD_EGG_QUESTIONS)};
    let interval=r.get('eggEdition',1)>=3?${EGG_INTERVAL}:2;
    let rows=bank.split(',');
    let pair=(r.get('eggEdition',1)>=6&&festivalIndex(r.day)>=0?${eggBank(FESTIVALS.map(f=>f.egg))}.split(',')[festivalIndex(r.day)]:rows[int((r.day-${EGG_START_DAY}) / interval)%rows.size()]).split(':');
@@ -345,7 +336,7 @@ ${checkpointRules()}
    allow create: if seasonValid(request.resource.data,id,{'total':0,'games':0,'bestPrize':0});
    allow update: if seasonValid(request.resource.data,id,resource.data);
   }
-${rewardRules()}
+${rewardRules(featurePairSlots)}
   match /{document=**} { allow read,write: if false; }
  }
 }
@@ -355,7 +346,7 @@ ${rewardRules()}
 const collectionHelpers={
  "/hkm_players/{uid}":["activeDailyId","attendanceStreak","checkInCredit","checkInLink","checkInPath","checkInProfile","checkInSource","extraRewards","ferryShield","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
- "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","featureRow","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
  "/hkm_rankings/{uid}":["rankValid"],
  "/hkm_seasons/{id}":["seasonValid"],

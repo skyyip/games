@@ -5,7 +5,7 @@ export const ATTENDANCE_PRIZE = 50000;
 export const EGG_PRIZE = 5000;
 export const EGG_INTERVAL = 1;
 export const EGG_START_DAY = Date.UTC(2026,10,29) / 86400000;
-export const EGG_EDITION = 6;
+export const EGG_EDITION = 7;
 
 export const EGG_QUESTIONS = [
   {index:2, question:'茶餐廳水吧叫「飛砂走奶」，杯咖啡要點沖？', options:['多糖多奶','走糖走奶','走冰走奶','走糖加奶'], answer:1, explanation:'「砂」指砂糖，「奶」就係奶。飛砂走奶即係咖啡唔加糖、唔加奶。'},
@@ -65,10 +65,18 @@ export const HARD_EGG_QUESTIONS=[...EXPANDED_DAILY_EGG_QUESTIONS,
 {"index": 11, "question": "一張菜單寫「每位茶芥 $12，另加一服務費」。四人茶芥連一成服務費共幾多？", "options": ["$48", "$49.20", "$52.80", "$60"], "answer": 2, "explanation": "四人茶芥為 12×4=$48；一成服務費 $4.80，所以合共 $52.80。此題假設只計茶芥並按菜單加一。"},
 {"index": 11, "question": "廣告寫「低至五折」，邊項可以單憑字面肯定？", "options": ["所有貨品都係五折", "所有貨品都平五成以上", "最貴貨品一定五折", "部分指定貨品最低可售原價五成"], "answer": 3, "explanation": "「低至」描述最低可達水平，唔等於所有貨品都適用。實際仍要看指定貨品及條款。"}];
 
+export const HK_2026_EGG_QUESTIONS=[...HARD_EGG_QUESTIONS,
+{"index": 2, "question": "啟德體育園主場館外牆嘅標誌性設計，採用邊款色彩效果？", "options": ["隨光線角度變化嘅幻彩紫藍色", "全紅磚仿唐樓牆面", "全透明純玻璃無遮蓋頂", "純黑白斑馬直間"], "answer": 0, "explanation": "啟德體育園主場館以「東方之珠」為靈感，外牆鋁板在不同日照角度下會呈現紫藍漸變色澤。"},
+{"index": 6, "question": "西九文化區內專門展示當代視覺文化嘅大型博物館叫咩名？", "options": ["香港歷史博物館", "M+", "香港科學館", "茶具文物館"], "answer": 1, "explanation": "M+ 位於西九文化區海旁，是亞洲首間全球性當代視覺文化博物館。"},
+{"index": 11, "question": "香港劍擊代表隊喺奧運個人花劍同重劍奪金，其中「劍神」張家朗出戰邊個劍種？", "options": ["佩劍", "重劍", "花劍", "雙手劍"], "answer": 2, "explanation": "張家朗在東京奧運及巴黎奧運男子個人花劍項目連續奪金。"},
+{"index": 2, "question": "香港大牌檔常見「鑊氣」兩個字，通常係形容小炒邊種特色？", "options": ["炒菜完全唔開火", "用冰塊鎮住碟菜", "碟菜必須放涼先食", "猛火快炒帶出焦香熱辣口感"], "answer": 3, "explanation": "「鑊氣」形容猛火快炒出爐時帶住熱氣與微焦香氣，係港式小炒常見追求。"},
+{"index": 6, "question": "去香港傳統街市買海鮮，檔主話「包蒸」定「清蒸」通常要問清楚；如果叫魚販「打鱗」，佢會幫你做乜？", "options": ["刮走魚身魚鱗", "將條魚切塊油炸", "幫條魚加冰塊", "量度條魚長度"], "answer": 0, "explanation": "「打鱗」係刮去魚身鱗片，方便返屋企直接清洗烹煮。"},
+{"index": 11, "question": "港鐵東鐵綫延伸過海後，喺港島區增設嘅全新車站叫咩名？", "options": ["堅尼地城站", "會展站", "黃竹坑站", "香港大學站"], "answer": 1, "explanation": "東鐵綫過海段於 2022 年通車，於灣仔北新增會展站並以金鐘站為終點。"}];
+
 export function eggQuestion(day, edition=1) {
   const days = day - EGG_START_DAY;
   if(edition>=6&&days>=0&&festivalForDay(day))return festivalForDay(day).egg;
-  const questions=edition>=5?HARD_EGG_QUESTIONS:edition===4?EXPANDED_DAILY_EGG_QUESTIONS:edition===3?DAILY_EGG_QUESTIONS:edition===2?EXPANDED_EGG_QUESTIONS:EGG_QUESTIONS;
+  const questions=edition>=7?HK_2026_EGG_QUESTIONS:edition>=5?HARD_EGG_QUESTIONS:edition===4?EXPANDED_DAILY_EGG_QUESTIONS:edition===3?DAILY_EGG_QUESTIONS:edition===2?EXPANDED_EGG_QUESTIONS:EGG_QUESTIONS;
   const interval=edition>=3?EGG_INTERVAL:2;
   return days >= 0 && days % interval === 0 ? questions[days / interval % questions.length] : null;
 }

@@ -9,11 +9,6 @@ export function progressionBankRules(){
  const banks=sharedGroups.map(group=>group.ids.map(id=>id+':'+answers.get(id)).join(',')).join('|');
  return `
   function progressionRows(group){return ${JSON.stringify(banks)}.split('[|]')[group].split(',');}
-  function bankQuestion(ref){
-   let group=${offsets.slice(1).map((n,i)=>'ref<'+n+'?'+i).join(':')+':'+(offsets.length-1)};
-   let pair=progressionRows(group)[ref-${JSON.stringify(offsets)}[group]].split(':');
-   return [pair[0],int(pair[1])];
-  }
 `;
 }
 export function progressionRules(name,plan){
