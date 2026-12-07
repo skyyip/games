@@ -17,7 +17,7 @@ export function installAttendance({cloud,getUser,onChange}){
    const receipt=result.receipt,sameSource=receipt?.kind===source.kind&&receipt?.runId===String(source.id||source.day),seenKey='sky.hkm.attendance.seen.'+uid+':'+receipt?.day;
    if(!receipt||!sameSource||shown.has(seenKey))return;
    try{if(localStorage.getItem(seenKey))return;localStorage.setItem(seenKey,'1');}catch{}
-   shown.add(seenKey);dialog.querySelector('#attendance-extra').textContent=receipt.attendanceReward?'連續五天全勤獎另加 $50,000！':'';openModal(dialog);
+   shown.add(seenKey);dialog.querySelector('#attendance-extra').textContent=receipt.attendanceReward?'連續五天全勤獎另加 $50,000！連續登入天數已重置，下次報到重新計算。':'';openModal(dialog);
   }catch(error){if(getUser()?.uid===uid){if(error?.message==='attendance-not-ready'){retry=null;notice.hidden=true;}else{retry=()=>finish(run);(document.querySelector('#arcade-dialog[open]')??document.body).append(notice);notice.hidden=false;}}}
   finally{pending.delete(key);}
  }

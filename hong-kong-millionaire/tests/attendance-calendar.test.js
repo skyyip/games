@@ -5,16 +5,16 @@ import {dailyRewards,eggQuestion,EGG_EDITION,EGG_START_DAY,exitQuote} from '../s
 import {FESTIVALS,festivalForDay} from '../src/calendar-features.js';
 import {DAILY_FEATURE_EDITION,dailyFeatureQuestion,DAILY_FEATURE_BANKS} from '../src/daily-feature-questions.js';
 const day=s=>Date.parse(s+'T00:00:00Z')/86400000;
-test('any mode advances a shared consecutive-day streak, while a daily settlement cannot count that day twice',()=>{
+test('any mode advances a shared consecutive-day streak, resets every 5 days, while a daily settlement cannot count that day twice',()=>{
  let p={dailyRewardTotal:0};
- for(let i=0;i<6;i++){
+ for(let i=0;i<11;i++){
   p={...p,...checkInRewards(p,day('2026-11-20')+i)};
   assert.equal(p.attendanceStreak,i%5+1);
-  assert.equal(p.attendanceReward,i===4?50000:0);
+  assert.equal(p.attendanceReward,i%5===4?50000:0);
   const daily=dailyRewards(p,{day:p.attendanceDay});
   assert.equal(daily.attendanceStreak,p.attendanceStreak);assert.equal(daily.attendanceReward,0);assert.equal(daily.dailyRewardTotal,p.dailyRewardTotal);
  }
- assert.equal(p.dailyRewardTotal,6*CHECK_IN_PRIZE+50000);
+ assert.equal(p.dailyRewardTotal,11*CHECK_IN_PRIZE+100000);
  assert.equal(checkInRewards(p,p.attendanceDay+2).attendanceStreak,1);
  const old=dailyRewards(p,{day:p.attendanceDay-3});assert.equal(old.attendanceDay,p.attendanceDay);assert.equal(old.attendanceReward,0);
 });

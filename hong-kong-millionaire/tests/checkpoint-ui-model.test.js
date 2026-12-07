@@ -54,7 +54,10 @@ test('page exposes 12-game rules copy, resized buttons, and removes ferry shield
   assert.ok(app.includes('bonus-fencing-time'));
   assert.ok(mobile.includes('#next-question{font-size:calc(var(--reveal-action-size) * 1.20175)}'));
   assert.ok(mobile.includes('#reveal.has-bonus-offer #next-question{font-size:calc(var(--reveal-action-size) * 1.045)}'));
+  assert.ok(mobile.includes('#arcade-dialog.arcade-finished .learning-radar{font-size:15px}'));
+  assert.ok(mobile.includes('#arcade-dialog.arcade-finished .learning-radar h3{font-size:19px}'));
   assert.ok(cpCss.includes('#bonus-start, .bonus-screen-inner > #bonus-skip { font-size: 15.4px; }'));
+  assert.ok(app.includes('已完成本期 5 天，每 5 天重置重新計算'));
 });
 
 test('reconcile handles Edition 4+ streetScore, stage cleans listeners with AbortController, and luck card survives restore text', () => {

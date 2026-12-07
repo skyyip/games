@@ -284,6 +284,12 @@ body.show-gentle #double-dialog[open]{animation:none}
 .arcade-finished .status{font-size:14.3px}
 .arcade-finished .arcade-toolbar :is(#arcade-lobby,#arcade-retry){font-size:13.8px}
 .arcade-finished .close-button{font-size:28.6px}
+#arcade-dialog.arcade-finished .learning-radar{font-size:15px}
+#arcade-dialog.arcade-finished .learning-radar h3{font-size:19px}
+#arcade-dialog.arcade-finished .learning-radar p{font-size:15px}
+#arcade-dialog.arcade-finished .learning-radar :is(.learning-sample,.quiet){font-size:12px}
+#arcade-dialog.arcade-finished .learning-radar small{font-size:smaller}
+#arcade-dialog.arcade-finished .learning-radar :is(.primary,.outline){font-size:14px}
 
 /* Distinct, high-contrast lifelines; disabled controls retain their used state. */
 .lifelines>button:not(:disabled),.arcade-lives>button:not(:disabled){

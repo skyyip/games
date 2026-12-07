@@ -66,10 +66,10 @@ function renderLobby(){
  put('lobby-status',!user?'保存成績、收藏香港故事，挑戰街坊排行榜。':'');
 }
 function renderAttendanceProgress(day=hkDay()){
- const attendance=profile?.attendanceDay===day?profile.attendanceStreak:
-   profile?.attendanceDay===day-1?(profile.attendanceStreak??0)%ATTENDANCE_TARGET:0;
+ const streak=profile?.attendanceStreak??0,doneToday=profile?.attendanceDay===day,completedCycle=doneToday&&streak>0&&streak%ATTENDANCE_TARGET===0;
+ const attendance=doneToday||profile?.attendanceDay===day-1?streak%ATTENDANCE_TARGET:0;
  show('attendance-progress',!!user&&!!profile);
- put('attendance-progress-text','全勤進度 '+(attendance??0)+'／'+ATTENDANCE_TARGET+' 天 · 全勤獎 '+money(ATTENDANCE_PRIZE));
+ put('attendance-progress-text','全勤進度 '+attendance+'／'+ATTENDANCE_TARGET+' 天'+(completedCycle?'（已完成本期 5 天，每 5 天重置重新計算）':'（每 5 天重置）')+' · 全勤獎 '+money(ATTENDANCE_PRIZE));
 }
 function renderVisual(){
  if(!run)return;
