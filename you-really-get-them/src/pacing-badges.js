@@ -1,62 +1,12 @@
 // Pure logic & authored data for:
 // 1. Three-Act Shuraba pacing + Q12 Boss round
 // 2. Live faction countdown nag bubbles
-// 3. Optional pre-run challenge modifiers
-// 4. 5-second Reflex Ambushes (Act 1->2 & Act 2->3 intermissions)
-// 5. 15 collectible Survival Badges & 16 Relationship Endings
+// 3. 5-second Reflex Ambushes (Act 1->2 & Act 2->3 intermissions)
+// 4. 12 collectible Survival Badges & 16 Relationship Endings
 
-export const MODIFIERS = Object.freeze({
-  none: Object.freeze({
-    id: 'none',
-    icon: '🎯',
-    label: '標準求生',
-    shortLabel: '標準',
-    desc: '每題 35 秒 · 100 HP · 2 次提示',
-    timeLimit: null,
-    maxHp: 100,
-    disableHints: false
-  }),
-  speed: Object.freeze({
-    id: 'speed',
-    icon: '⚡',
-    label: '手速求生',
-    shortLabel: '手速 22s',
-    desc: '每題限時縮短為 22 秒',
-    timeLimit: 22,
-    maxHp: 100,
-    disableHints: false
-  }),
-  'no-hint': Object.freeze({
-    id: 'no-hint',
-    icon: '🚫',
-    label: '孤立無援',
-    shortLabel: '無提示',
-    desc: '本局禁用豬隊友提示',
-    timeLimit: null,
-    maxHp: 100,
-    disableHints: true
-  }),
-  fragile: Object.freeze({
-    id: 'fragile',
-    icon: '💔',
-    label: '玻璃心模式',
-    shortLabel: '開局 60 HP',
-    desc: '開局血量上限只有 60 HP',
-    timeLimit: null,
-    maxHp: 60,
-    disableHints: false
-  })
-});
-
-export function getModifier(id) {
-  return MODIFIERS[id] || MODIFIERS.none;
-}
-
-export function getActInfo(index, questionCount = 12, modifierId = 'none') {
-  const mod = getModifier(modifierId);
+export function getActInfo(index, questionCount = 12) {
   const isBoss = index === questionCount - 1;
-  const baseLimit = isBoss ? 25 : 35;
-  const timeLimit = mod.timeLimit ?? baseLimit;
+  const timeLimit = isBoss ? 25 : 35;
 
   if (index < 4) {
     return {
@@ -428,9 +378,6 @@ export const BADGES = Object.freeze([
   { id: 'speed-demon', icon: '🚀', name: '閃電求生手', desc: '單局平均作答 ≤ 6 秒且成功生還' },
   { id: 'nag-survivor', icon: '😎', name: '耳邊風大師', desc: '單局被催促至最後 5 秒達 3 次以上仍生還' },
   { id: 'reflex-master', icon: '⚡', name: '反射神經王', desc: '單局兩場 5 秒靈魂拷問全數答對' },
-  { id: 'mod-speed', icon: '🏃', name: '手速作死王', desc: '開啟「手速求生（22s）」並成功生還' },
-  { id: 'mod-no-hint', icon: '🐺', name: '真・孤狼求生', desc: '開啟「孤立無援」並成功生還' },
-  { id: 'mod-fragile', icon: '💔', name: '玻璃心不碎', desc: '開啟「玻璃心模式（60 HP）」並成功生還' },
   { id: 'all-factions', icon: '👑', name: '全棲求生大師', desc: '她／他／狗／貓四陣營皆至少生還 1 次' },
   { id: 'epic-fail', icon: '💀', name: '原地升天紀念', desc: '第 6 題結束前就歸零陣亡（搞笑紀念）' }
 ]);
@@ -459,9 +406,6 @@ export function evaluateBadges(metrics, existingBadges = {}, clearedFactions = [
     'speed-demon': Boolean(metrics.survived && times.length >= questionCount && avgTime <= 6),
     'nag-survivor': Boolean(metrics.survived && (metrics.panicNagCount || 0) >= 3),
     'reflex-master': (metrics.reflexHits || 0) >= 2,
-    'mod-speed': Boolean(metrics.survived && metrics.modifier === 'speed'),
-    'mod-no-hint': Boolean(metrics.survived && metrics.modifier === 'no-hint'),
-    'mod-fragile': Boolean(metrics.survived && metrics.modifier === 'fragile'),
     'all-factions': SOLO_FACTIONS.every(f => nextCleared.includes(f)),
     'epic-fail': Boolean(!metrics.survived && metrics.zeroHpRound !== null && metrics.zeroHpRound <= 6)
   };

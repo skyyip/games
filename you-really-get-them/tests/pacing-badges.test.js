@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODIFIERS,
-  getModifier,
   getActInfo,
   getNagThresholds,
   getNagLine,
@@ -16,35 +14,28 @@ import {
 } from '../src/pacing-badges.js';
 import { auditText } from '../scripts/audit-questions.mjs';
 
-test('getActInfo defines 3 acts with 25s Boss Q12 and speed modifier override to 22s', () => {
-  const q1 = getActInfo(0, 12, 'none');
+test('getActInfo defines 3 acts with 25s Boss Q12', () => {
+  const q1 = getActInfo(0, 12);
   assert.equal(q1.id, 'act-1');
   assert.equal(q1.timeLimit, 35);
   assert.equal(q1.isBoss, false);
   assert.equal(q1.transitionTitle, '');
 
-  const q5 = getActInfo(4, 12, 'none');
+  const q5 = getActInfo(4, 12);
   assert.equal(q5.id, 'act-2');
   assert.equal(q5.timeLimit, 35);
   assert.match(q5.transitionTitle, /第二幕/);
 
-  const q9 = getActInfo(8, 12, 'none');
+  const q9 = getActInfo(8, 12);
   assert.equal(q9.id, 'act-3');
   assert.equal(q9.timeLimit, 35);
   assert.match(q9.transitionTitle, /第三幕/);
 
-  const q12 = getActInfo(11, 12, 'none');
+  const q12 = getActInfo(11, 12);
   assert.equal(q12.id, 'act-3');
   assert.equal(q12.isBoss, true);
   assert.equal(q12.timeLimit, 25);
   assert.match(q12.transitionTitle, /BOSS/);
-
-  const q12Speed = getActInfo(11, 12, 'speed');
-  assert.equal(q12Speed.timeLimit, 22);
-  assert.equal(getActInfo(0, 12, 'speed').timeLimit, 22);
-  assert.equal(getModifier('fragile').maxHp, 60);
-  assert.equal(getModifier('no-hint').disableHints, true);
-  assert.equal(getModifier('unknown').id, 'none');
 });
 
 test('getNagThresholds avoids 10s alert collision and skips mild on short timers', () => {
@@ -58,9 +49,6 @@ test('getNagThresholds avoids 10s alert collision and skips mild on short timers
   assert.deepEqual(boss.map(t => t.tier), ['tense', 'panic']);
   assert.equal(boss[0].at, 14.05);
   assert.equal(boss[1].at, 5.05);
-
-  const speed = getNagThresholds(22);
-  assert.deepEqual(speed.map(t => t.tier), ['tense', 'panic']);
 });
 
 test('getNagLine covers all 4 solo factions and rotates without immediate repeats', () => {
@@ -95,10 +83,10 @@ test('REFLEX_AMBUSHES has 6 valid prompts per faction and pickReflexAmbush avoid
   }
 });
 
-test('evaluateBadges evaluates all 15 badges accurately including speed-demon timeout honesty and failed-run event badges', () => {
-  assert.equal(BADGES.length, 15);
+test('evaluateBadges evaluates all 12 badges accurately including speed-demon timeout honesty and failed-run event badges', () => {
+  assert.equal(BADGES.length, 12);
 
-  // Full clutch survival run with speed modifier & 2 reflex hits
+  // Full clutch survival run with 2 reflex hits
   const r1 = evaluateBadges({
     faction: 'women',
     survived: true,
@@ -111,7 +99,6 @@ test('evaluateBadges evaluates all 15 badges accurately including speed-demon ti
     act3CorrectCount: 4,
     panicNagCount: 3,
     reflexHits: 2,
-    modifier: 'speed',
     zeroHpRound: null
   }, {}, []);
 
@@ -119,7 +106,7 @@ test('evaluateBadges evaluates all 15 badges accurately including speed-demon ti
   for (const id of [
     'first-blood', 'perfect-run', 'boss-clutch', 'act3-sweep',
     'hot-streak', 'last-second', 'speed-demon', 'nag-survivor',
-    'reflex-master', 'mod-speed'
+    'reflex-master'
   ]) {
     assert.ok(unlockedIds.has(id), `expected ${id} to unlock`);
   }
@@ -139,13 +126,11 @@ test('evaluateBadges evaluates all 15 badges accurately including speed-demon ti
     act3CorrectCount: 2,
     panicNagCount: 0,
     reflexHits: 0,
-    modifier: 'fragile',
     zeroHpRound: null
   }, r1.badges, r1.clearedFactions);
   const timeoutIds = new Set(rTimeout.newlyUnlocked.map(b => b.id));
   assert.ok(!timeoutIds.has('speed-demon'));
   assert.ok(timeoutIds.has('miracle-hp'));
-  assert.ok(timeoutIds.has('mod-fragile'));
 
   // Failed run can still unlock event badges + epic-fail
   const rFail = evaluateBadges({
@@ -160,7 +145,6 @@ test('evaluateBadges evaluates all 15 badges accurately including speed-demon ti
     act3CorrectCount: 4,
     panicNagCount: 4,
     reflexHits: 2,
-    modifier: 'no-hint',
     zeroHpRound: 5
   }, {}, []);
   const failIds = new Set(rFail.newlyUnlocked.map(b => b.id));
@@ -169,7 +153,6 @@ test('evaluateBadges evaluates all 15 badges accurately including speed-demon ti
   assert.ok(failIds.has('hot-streak'));
   assert.ok(failIds.has('reflex-master'));
   assert.ok(!failIds.has('first-blood'));
-  assert.ok(!failIds.has('mod-no-hint'));
   assert.ok(!failIds.has('nag-survivor'));
 
   // All 4 factions cleared unlocks all-factions
@@ -185,12 +168,10 @@ test('evaluateBadges evaluates all 15 badges accurately including speed-demon ti
     act3CorrectCount: 2,
     panicNagCount: 0,
     reflexHits: 0,
-    modifier: 'no-hint',
     zeroHpRound: null
   }, {}, ['women', 'men', 'cat']);
   const allIds = new Set(rAll.newlyUnlocked.map(b => b.id));
   assert.ok(allIds.has('all-factions'));
-  assert.ok(allIds.has('mod-no-hint'));
 });
 
 test('ENDINGS covers 16 faction endings across S/A/B/C tiers and recordEnding tracks new unlocks', () => {
@@ -212,7 +193,6 @@ test('ENDINGS covers 16 faction endings across S/A/B/C tiers and recordEnding tr
 
 test('all new copy in pacing-badges.js passes strict Traditional Chinese audit with zero hits', () => {
   const texts = [];
-  for (const m of Object.values(MODIFIERS)) texts.push(m.label, m.shortLabel, m.desc);
   for (const f of ['women', 'men', 'dog', 'cat']) {
     for (const t of ['mild', 'tense', 'panic']) {
       for (let i = 0; i < 4; i++) texts.push(getNagLine(f, t, i));

@@ -1291,13 +1291,7 @@ dialog:has(.leaderboard-faction-tabs) {
 @keyframes timer-alert-pop{from{opacity:0;transform:translate(-50%,-12px) scale(.94)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.timer-alert{animation:none}}
 
-/* Three-Act Shuraba, Live Nag Bubbles, 5s Reflex Ambushes, Modifiers, Badges & Endings */
-.modifier-bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 10px;margin:12px 0 4px}
-.modifier-bar[hidden]{display:none!important}
-.modifier-label{font-size:12px;font-weight:900;letter-spacing:.04em;color:#5b554d}
-.modifier-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.modifier-pill{padding:6px 11px;border:2px solid var(--ink);background:#fffdf8;color:var(--ink);font-size:12.5px;font-weight:850;cursor:pointer;box-shadow:2px 2px 0 var(--ink);transition:transform .1s,background .12s}
-.modifier-pill.is-active{background:var(--yellow);transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+/* Three-Act Shuraba, Live Nag Bubbles, 5s Reflex Ambushes, Badges & Endings */
 .question-meta{flex-wrap:wrap;gap:6px}
 .act-chip{padding:2px 7px;border:1.5px solid var(--ink);background:#f3ede1;color:var(--ink);font-size:11px;font-weight:900;letter-spacing:.02em}
 #game[data-act="act-2"] .act-chip{background:#fff3c4}
