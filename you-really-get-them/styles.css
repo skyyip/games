@@ -1366,11 +1366,22 @@ dialog:has(.leaderboard-faction-tabs) {
 #gachaShopDetails .gacha-status{height:24px;min-height:24px;line-height:24px;padding:0 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .gacha-result .flash-card-polaroid figcaption{font-size:12.65px}
 @media(max-width:600px){.gacha-result .flash-card-polaroid figcaption{font-size:11.5px}}
-.detail-skill p{font-size:14.3px}
+.detail-skill p{display:inline-block;margin-top:4px;padding:6px 10px;border:2px solid var(--ink);background:#fff3b0;color:var(--ink);font-size:14.3px;font-weight:900;line-height:1.55;box-shadow:3px 3px 0 var(--ink)}
+dialog:has(.card-detail),dialog:has(.gacha-result){width:min(600px,calc(100% - 30px))}
+#modal .modal-inner:has(.gacha-result){max-width:none}
+.card-detail-art-wrap,.card-detail .flash-card-polaroid-large{max-width:312px}
+.gacha-result .flash-card-polaroid-large{width:min(100%,312px)}
+@media(max-width:600px){.card-detail-art-wrap,.card-detail .flash-card-polaroid-large{max-width:252px}.gacha-result .flash-card-polaroid-large{width:min(100%,288px)}}
 .leaderboard-head{font-size:12.1px}
 @media(max-width:520px){.leaderboard-head{font-size:10.89px}}
-dialog:has(.leaderboard-faction-tabs){height:min(82vh,680px);max-height:min(82vh,680px);overflow:hidden}
-#modal .modal-inner:has(.leaderboard-faction-tabs){height:100%;display:flex;flex-direction:column;overflow:hidden}
+dialog:has(.leaderboard-faction-tabs){width:min(720px,calc(100% - 30px));height:min(82vh,680px);max-height:min(82vh,680px);overflow:hidden}
+#modal .modal-inner:has(.leaderboard-faction-tabs){position:relative;height:100%;padding:28px;display:flex;flex-direction:column;overflow:hidden}
+#modal .modal-inner:has(.leaderboard-faction-tabs) .modal-close{position:absolute;top:24px;right:24px;float:none;z-index:2}
 #modal .modal-inner:has(.leaderboard-faction-tabs) #modalContent{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#modal .modal-inner:has(.leaderboard-faction-tabs) #modalContent h2{padding-right:36px}
 #modal .modal-inner:has(.leaderboard-faction-tabs) #leaderboardContent{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 #modal .modal-inner:has(.leaderboard-faction-tabs) .score-list.leaderboard-list{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){
+  #modal .modal-inner:has(.leaderboard-faction-tabs){padding:18px 16px}
+  #modal .modal-inner:has(.leaderboard-faction-tabs) .modal-close{top:14px;right:14px}
+}
