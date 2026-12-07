@@ -2,6 +2,8 @@ import {transitionPatch,normalizeRun} from './cloud-transition.js';
 import {readServer} from './cloud-read.js';
 import {dailyRunId} from './daily-rounds.js';
 import {CHECKPOINT_KINDS,checkpointPending,checkpointCash,checkpointFrame,checkpointCard,checkpointUnlockedItem,BUN_FRAME,CHECKPOINT_CARD} from './checkpoint-bonus.js';
+import {sessionClock} from './session-clock.js';
+const perfNow=()=>globalThis.performance?.now?.()??Date.now();
 // The deterministic day/checkpoint key makes retries and two-device claims idempotent.
 export const checkpointReceiptId=(day,index)=>`${day}_${index}`;
 export function checkpointReward(old,next,wallet,uid,stamp){
@@ -15,10 +17,11 @@ export function checkpointReward(old,next,wallet,uid,stamp){
  return {wallet:{...walletBase,owned:[...wallet.owned,...(frame?[BUN_FRAME.id]:[]),...(card?[CHECKPOINT_CARD.id]:[])]},receipt:{...base,frame,card,revision:wallet.revision+1,createdAt:stamp}};
 }
 export async function checkpointClock(c,uid,day){
- const ref=c.doc(c.db,'hkm_players',uid,'runs',String(day));
+ const ref=c.doc(c.db,'hkm_players',uid,'runs',String(day)),sent=perfNow();
  await c.updateDoc(ref,{checkpointClockAt:c.serverTimestamp(),updatedAt:c.serverTimestamp()});
  const run=normalizeRun((await readServer(c,ref)).data());
  if(!Number.isFinite(run?.checkpointClockAt))throw Error('checkpoint-clock-missing');
+ sessionClock.observe(run.checkpointClockAt,sent,perfNow());
  return run.checkpointClockAt;
 }
 export async function finishCheckpoint(c,uid,day,action,expected){

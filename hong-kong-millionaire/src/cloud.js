@@ -33,12 +33,17 @@ function syncFailure(error,stage,run=null){
  const failure=new Error(error?.message??'cloud-sync-failed');failure.code=error?.code??error?.message??'unknown';failure.stage=stage;if(run)failure.run=run;return failure;
 }
 export async function move(day,action,{expected=null}={}){
- const c=await database(),uid=uidOf(c),ref=runRef(c,uid,day);
- try{const now=action.type==='bonus-start'?await readCheckpointClock(c,uid,day):Date.now();if(action.type==='bonus-finish'&&(NEW_CHECKPOINT_KINDS.includes(action.kind)||action.edition>=4&&CHECKPOINT_KINDS.includes(action.kind))){await finishCheckpoint(c,uid,day,action,expected);}else if(action.type==='answer')await answerWithCheckpoint(c,uid,day,action,now,expected);else await c.runTransaction(c.db,async t=>{
-  const snap=await t.get(ref);if(!snap.exists())throw Error('run-missing');
-  const patch=transitionPatch(snap.data(),action,now,c.serverTimestamp,expected);if(patch)t.update(ref,patch);
+ const c=await database(),uid=uidOf(c),ref=runRef(c,uid,day),perf=()=>globalThis.performance?.now?.()??Date.now();
+ let sent=null,wrote=false;
+ try{const now=action.type==='bonus-start'?await readCheckpointClock(c,uid,day):sessionSafeNow();
+ if(action.type==='bonus-finish'&&(NEW_CHECKPOINT_KINDS.includes(action.kind)||action.edition>=4&&CHECKPOINT_KINDS.includes(action.kind))){sent=perf();await finishCheckpoint(c,uid,day,action,expected);wrote=true;}
+ else if(action.type==='answer'){sent=perf();await answerWithCheckpoint(c,uid,day,action,now,expected);wrote=true;}
+ else await c.runTransaction(c.db,async t=>{
+  wrote=false;sent=null;const snap=await t.get(ref);if(!snap.exists())throw Error('run-missing');
+  const patch=transitionPatch(snap.data(),action,now,c.serverTimestamp,expected);if(patch){sent=perf();wrote=true;t.update(ref,patch);}
  });}catch(error){throw syncFailure(error,action.type==='answer'?'answer-write':'progress-write');}
  let run;try{run=await currentRun(day,{server:true});}catch(error){throw syncFailure(error,'progress-read');}
+ if(wrote&&sent!==null&&run&&(!expected||run.phase!==expected.phase||run.index!==expected.index||action.type!=='answer'&&action.type!=='bonus-finish'||action.type==='bonus-finish'&&!checkpointPending(run)))sessionClock.observe(run.updatedAt,sent,perf());
  if(terminal(run)){try{return await settle(day);}catch(error){throw syncFailure(error,'settlement',run);}}
  return run;
 }
@@ -48,7 +53,7 @@ export async function resumeAccount(){
  if(profile.activeDay!==null){
   let old=await currentRun(activeRunId(profile),{server:true}),changed=false;
   if(checkpointPending(old))return {profile,run:old};
-  if(old?.phase==='playing'&&remaining(old)<=0){old=await move(dailyRunId(old),{type:'timeout'});changed=true;}
+  if(old?.phase==='playing'&&remaining(old,sessionSafeNow())<=0){old=await move(dailyRunId(old),{type:'timeout'});changed=true;}
   if(old?.phase==='reveal'&&(terminal(old)||old.day!==hkDay())){old=await settle(dailyRunId(old));changed=true;}
   if(changed)profile=await account();
   if(old?.day===hkDay())return {profile,run:old};

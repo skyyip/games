@@ -6,6 +6,8 @@ import {normalizeRun} from './cloud-transition.js';
 import {checkpointPending} from './checkpoint-bonus.js';
 import {attendanceUpdate} from './attendance-cloud.js';
 import {readServer} from './cloud-read.js';
+import {sessionClock} from './session-clock.js';
+const perfNow=()=>globalThis.performance?.now?.()??Date.now();
 
 const runRef=(c,uid,id)=>c.doc(c.db,'hkm_players',uid,'runs',String(id));
 export async function latestDailyRun(c,uid,day=hkDay()){
@@ -13,9 +15,9 @@ export async function latestDailyRun(c,uid,day=hkDay()){
  return normalizeRun((second.exists()?second:await readServer(c,runRef(c,uid,day))).data())??null;
 }
 export async function claimDailyRound(c,uid,day=hkDay()){
- const pRef=c.doc(c.db,'hkm_players',uid),firstRef=runRef(c,uid,day),secondRef=runRef(c,uid,day+'_2');let id;
+ const pRef=c.doc(c.db,'hkm_players',uid),firstRef=runRef(c,uid,day),secondRef=runRef(c,uid,day+'_2');let id,sent=null;
  try{await c.runTransaction(c.db,async t=>{
-  const [p,first,second]=await Promise.all([t.get(pRef),t.get(firstRef),t.get(secondRef)]);
+  sent=null;const [p,first,second]=await Promise.all([t.get(pRef),t.get(firstRef),t.get(secondRef)]);
   const profile=p.data(),old=first.data();
   if(!profile)throw Error('login-required');
   // The reservation is the run itself. Racing devices return the same run;
@@ -26,6 +28,7 @@ export async function claimDailyRound(c,uid,day=hkDay()){
   if(!first.exists()&&profile.lastSettledDay===day)throw Error('daily-used');
   const next={...newRun(day,Date.now(),uid),...(old?secondRoundFields(old):{}),dailyRewardsEnabled:true,eggEdition:EGG_EDITION,dailyFeatures:true,dailyFeatureEdition:DAILY_FEATURE_EDITION};
   id=dailyRunId(next);const stamp=c.serverTimestamp();
+  sent=perfNow();
   t.set(old?secondRef:firstRef,{...next,startedAt:stamp,questionAt:stamp,updatedAt:stamp});
   t.update(pRef,{activeDay:day,activeRunId:id,updatedAt:stamp});
  });}catch(error){
@@ -33,7 +36,9 @@ export async function claimDailyRound(c,uid,day=hkDay()){
   // Only a server-confirmed run at the exact intended ID resolves that race.
   if(!id||!(await readServer(c,runRef(c,uid,id)).catch(()=>null))?.exists())throw error;
  }
- return normalizeRun((await readServer(c,runRef(c,uid,id))).data());
+ const saved=normalizeRun((await readServer(c,runRef(c,uid,id))).data());
+ if(sent!==null&&saved)sessionClock.observe(saved.updatedAt,sent,perfNow());
+ return saved;
 }
 export async function settleDailyRound(c,uid,id,reason=null){
  const day=runDay(id),pRef=c.doc(c.db,'hkm_players',uid),rRef=runRef(c,uid,id),sRef=c.doc(c.db,'hkm_seasons',uid+'_'+seasonForDay(day));

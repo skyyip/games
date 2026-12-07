@@ -33,6 +33,7 @@ const showtime=installShowtime();
 const checkpointUI=installCheckpointBonus({getRun:()=>screen==='game'?run:null,perform,announce,advance:()=>advanceDaily(),syncClock:day=>typeof cloud.checkpointClock==='function'?timeout(cloud.checkpointClock(dailyRunId(run))):Promise.resolve(Date.now())});
 let lobbyDay=hkDay(),pendingAttempt=null,syncMessage='';
 const questionState=r=>({index:r.index,questionAt:r.questionAt,phase:r.phase});
+const serverNow=()=>cloud.sessionNow?.()??Date.now(),safeNow=()=>cloud.sessionSafeNow?.()??Date.now();
 function syncProblem(error,stage='progress-read'){const names={'answer-write':'提交答案','progress-write':'保存進度','progress-read':'核對雲端進度',settlement:'結算成績'},code=String(error?.code??'unknown').replace(/[^a-z0-9_/-]/gi,'').slice(0,70)||'unknown';syncMessage=(names[error?.stage??stage]??'同步進度')+'未完成（'+code+'）。'+cloud.errorText(error);put('game-status',syncMessage);}
 function announce(text){put('announcer',text);}
 function dialog(id){openModal($(id));}
@@ -77,7 +78,7 @@ function renderVisual(){
  if(q.choiceImages){visualKey='';blur?.cancel();blur=null;return;}
  const p=visualSpec(q),mode=run.phase==='playing'?p.mode:'original',rect=frame.getBoundingClientRect(),key=run.day+':'+run.index+':'+mode+':'+rect.width+':'+rect.height;
  if(key===visualKey)return;visualKey=key;blur?.cancel();blur=null;const text=mode==='text';show('text-visual',text);show('question-image',!text);put('mode-label',mode==='text'||run.phase==='playing'?MODE_NAMES[mode]:'完整插畫');
- if(!text){const image=$('question-image');image.src=ART[q.art];blur=paintQuestionImage(image,frame,q,{...p,mode,complete:run.phase!=='playing',key:run.uid+':'+run.day+':'+run.index},Date.now()-run.questionAt,questionLimit(run));}
+ if(!text){const image=$('question-image');image.src=ART[q.art];blur=paintQuestionImage(image,frame,q,{...p,mode,complete:run.phase!=='playing',key:run.uid+':'+run.day+':'+run.index},Math.max(0,serverNow()-run.questionAt),questionLimit(run));}
 }
 function renderAnswerSelection(){
  const playing=run.phase==='playing'&&!pending;
@@ -277,8 +278,9 @@ async function reconcile(){
   run=next;
   const attempt=pendingAttempt,same=attempt&&next.phase===attempt.expected.phase&&next.index===attempt.expected.index&&next.questionAt===attempt.expected.questionAt;
   const bonusRecorded=attempt?.action.type==='double-choice'?next.doubleMode!=null:attempt?.action.type==='bonus-finish'&&next[(next.checkpointEdition??1)>=4||(attempt.action.kind!=='lemon'&&attempt.action.kind!=='street')?`${attempt.action.kind}Score`:attempt.action.kind==='lemon'?'lemonTaps':'streetSelection']!=null;
-  if((same||attempt?.action.type==='bonus-finish')&&!bonusRecorded)next=await timeout(cloud.move(day,attempt.action,{expected:attempt.expected}));
-  else if(next.phase==='playing'&&remaining(next)<=0)next=await timeout(cloud.move(day,{type:'timeout'},{expected:questionState(next)}));
+  const expired=next.phase==='playing'&&remaining(next,safeNow())<=0;
+  if((same||attempt?.action.type==='bonus-finish')&&!bonusRecorded&&!(attempt?.action.type==='answer'&&expired))next=await timeout(cloud.move(day,attempt.action,{expected:attempt.expected}));
+  else if(expired)next=await timeout(cloud.move(day,{type:'timeout'},{expected:questionState(next)}));
   if(!current())return;if(attempt?.action.type==='bonus-finish'&&next[(next.checkpointEdition??1)>=4||(attempt.action.kind!=='lemon'&&attempt.action.kind!=='street')?`${attempt.action.kind}Score`:attempt.action.kind==='lemon'?'lemonTaps':'streetSelection']==null)throw Error('checkpoint-pending');run=next;
   if(terminal(next)){next=await timeout(cloud.settle(day));if(!current())return;run=next;}
   pending=false;pendingAttempt=null;syncMessage='';put('game-status','');
@@ -311,7 +313,7 @@ function renderTimerAlert(left){
  put('ten-second-alert','最後 '+seconds+' 秒，記得鎖定答案！');
  if($('ten-second-alert').hidden===warning)show('ten-second-alert',warning);
 }
-function tick(){checkpointUI.tick();const timeLeft=screen==='game'&&run?remaining(run):0;renderTimerAlert(timeLeft);const roomRun=arcadeUI?.visibleRun;showtime.update(roomRun??run,!!roomRun||screen==='game',roomRun?arcadeUI.visibleTimeLeft:timeLeft);if(screen==='lobby'&&!busy&&lobbyDay!==hkDay()){run=null;owner=null;pending=false;pendingAttempt=null;syncMessage='';renderLobby();renderAttendanceProgress();}if(run&&screen==='game'){const left=timeLeft,seconds=Math.ceil(left/1000);if(lastSecond!==seconds){put('timer',run.phase==='playing'?seconds:'—');lastSecond=seconds;}const urgent=seconds<=5&&run.phase==='playing';document.querySelector('.timer-box').classList.toggle('urgent',urgent);document.querySelector('.time-track').classList.toggle('urgent',urgent);$('timer-fill').style.transform='scaleX('+(run.phase==='playing'?Math.max(0,Math.min(1,left/questionLimit(run))):0)+')';if(seconds>0&&seconds<=5&&lastAnnounced!==seconds&&run.phase==='playing'){lastAnnounced=seconds;announce('剩餘'+seconds+'秒。');}if(run.phase==='playing'&&left<=0&&!busy&&!pending&&!deadlineCall){deadlineCall=true;closeRoundDialogs();perform({type:'timeout'});}else if(run.phase==='reveal'&&run.day!==hkDay()&&!checkpointPending(run)&&!busy&&!pending){perform({type:'timeout'});}}if(screen==='result'){renderDailyRoundOffer();const ms=Math.max(0,dayEnd(hkDay())-Date.now()),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;put('next-day-countdown',run?.day===hkDay()&&run.dailyRound!==2?'第1局已結算，可即刻開始第2局。':run?.day===hkDay()?`${h}小時 ${String(m).padStart(2,'0')}分 ${String(s).padStart(2,'0')}秒後，新一回開場。`:'今日新挑戰已開放，返回大堂即可開始。');}}
+function tick(){checkpointUI.tick();const timeLeft=screen==='game'&&run?Math.min(questionLimit(run),remaining(run,serverNow())):0;renderTimerAlert(timeLeft);const roomRun=arcadeUI?.visibleRun;showtime.update(roomRun??run,!!roomRun||screen==='game',roomRun?arcadeUI.visibleTimeLeft:timeLeft);if(screen==='lobby'&&!busy&&lobbyDay!==hkDay()){run=null;owner=null;pending=false;pendingAttempt=null;syncMessage='';renderLobby();renderAttendanceProgress();}if(run&&screen==='game'){const left=timeLeft,seconds=Math.ceil(left/1000);if(lastSecond!==seconds){put('timer',run.phase==='playing'?seconds:'—');lastSecond=seconds;}const urgent=seconds<=5&&run.phase==='playing';document.querySelector('.timer-box').classList.toggle('urgent',urgent);document.querySelector('.time-track').classList.toggle('urgent',urgent);$('timer-fill').style.transform='scaleX('+(run.phase==='playing'?Math.max(0,Math.min(1,left/questionLimit(run))):0)+')';if(seconds>0&&seconds<=5&&lastAnnounced!==seconds&&run.phase==='playing'){lastAnnounced=seconds;announce('剩餘'+seconds+'秒。');}if(run.phase==='playing'&&remaining(run,safeNow())<=0&&!busy&&!pending&&!deadlineCall){deadlineCall=true;closeRoundDialogs();perform({type:'timeout'});}else if(run.phase==='reveal'&&run.day!==hkDay()&&!checkpointPending(run)&&!busy&&!pending){perform({type:'timeout'});}}if(screen==='result'){renderDailyRoundOffer();const ms=Math.max(0,dayEnd(hkDay())-Date.now()),h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;put('next-day-countdown',run?.day===hkDay()&&run.dailyRound!==2?'第1局已結算，可即刻開始第2局。':run?.day===hkDay()?`${h}小時 ${String(m).padStart(2,'0')}分 ${String(s).padStart(2,'0')}秒後，新一回開場。`:'今日新挑戰已開放，返回大堂即可開始。');}}
 async function initAuth(){
  const version=++authVersion;identityVersion++;put('account-status','正在準備登入服務…');show('auth-retry',false);
  try{
@@ -478,7 +480,7 @@ for(const type of ['selectstart','contextmenu','dragstart'])document.addEventLis
  if(challengeActive()&&protectedQuestionTarget(event.target))event.preventDefault();
 },true);
 document.addEventListener('keydown',event=>{if(document.querySelector('dialog[open]'))return;if(screen==='game'&&run?.phase==='playing'&&!busy&&!pending&&/^[1-4]$/.test(event.key)){event.preventDefault();$('options').children[Number(event.key)-1]?.click();}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(blur&&run?.phase==='playing')blur.currentTime=Math.max(0,Date.now()-run.questionAt);tick();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(blur&&run?.phase==='playing')blur.currentTime=Math.max(0,serverNow()-run.questionAt);tick();}});
 new ResizeObserver(()=>{if(screen==='game'&&run){visualKey='';renderVisual();}}).observe($('visual-frame'));
 
 function rewardChanged(next){if(!next?.profile||!user||next.profile.uid!==user.uid)return;profile=next.profile;boardCache.clear();renderAccount();if(screen==='result'&&run)renderResult();}
@@ -493,7 +495,7 @@ for(const id of ['lobby-support','result-support']){const btn=$(id);if(btn)btn.o
 $('download-result-card').onclick=async()=>{try{await downloadResultCard({run,name:profile?.displayName??'香港街坊',wallet:collectionUI.wallet,badge:showtime.shareBadge(run)});put('share-status','分享卡已準備下載；不含題目及答案。');}catch{put('share-status','圖片未能產生，仍可複製成績。');}};
 
 installIcons();
-renderLadders();render();if(run?.phase==='playing'&&remaining(run)<=0)perform({type:'timeout'});initAuth();
+renderLadders();render();if(run?.phase==='playing'&&remaining(run,safeNow())<=0)perform({type:'timeout'});initAuth();
 if(consumeTippedFlag(location.search,next=>history.replaceState(null,'',next+location.hash)))dialog('support-thanks-dialog');
 else try{if(localStorage.getItem('sky.hkm.support-gift.seen.v1')!=='1'){dialog('support-gift-dialog');localStorage.setItem('sky.hkm.support-gift.seen.v1','1');}}catch{dialog('support-gift-dialog');}
 setInterval(tick,250);
