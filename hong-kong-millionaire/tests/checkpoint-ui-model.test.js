@@ -1,55 +1,63 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CHECKPOINT_KINDS, CHECKPOINT_FRAMES, CHECKPOINT_CARDS} from '../src/checkpoint-bonus.js';
+import {CHECKPOINT_KINDS, CHECKPOINT_FRAMES, CHECKPOINT_CARDS, LEMON_RULES} from '../src/checkpoint-bonus.js';
 import {CHECKPOINT_LABELS} from '../src/checkpoint-bonus-ui.js';
 import {WAVE_THREE_INTROS, EDITION_FOUR_INTROS, waveThreeSummary, editionFourSummary} from '../src/checkpoint-wave-three-ui.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('all 15 kinds have labels, Edition 4 intros and summaries', () => {
+test('all 12 active kinds have labels, Edition 5 intros and summaries (removed tram/rainbow/ferry)', () => {
+  assert.equal(CHECKPOINT_KINDS.length, 12);
+  for (const removed of ['tram', 'rainbow', 'ferry']) {
+    assert.ok(!CHECKPOINT_KINDS.includes(removed), removed);
+    assert.equal(CHECKPOINT_LABELS[removed], undefined, removed + ' label removed');
+  }
   for (const kind of CHECKPOINT_KINDS) {
     assert.ok(CHECKPOINT_LABELS[kind], kind + ' label');
     assert.ok(EDITION_FOUR_INTROS[kind]?.length > 10, kind + ' intro');
-    assert.equal(typeof editionFourSummary(kind, 0), 'string');
+    assert.equal(typeof editionFourSummary(kind, 0, 5), 'string');
   }
-  for (const kind of ['lion', 'rainbow', 'ferry', 'wok', 'fencing']) assert.ok(WAVE_THREE_INTROS[kind], kind);
+  for (const kind of ['lion', 'wok', 'fencing']) assert.ok(WAVE_THREE_INTROS[kind], kind);
+  assert.deepEqual(LEMON_RULES[5], {duration: 10000, target: 30, top: 50});
 });
 
-test('summaries report accurate score, cash, perk and collectible', () => {
+test('summaries report accurate Edition 5 score, cash, perk and collectible', () => {
   const name = id => [...CHECKPOINT_FRAMES, ...CHECKPOINT_CARDS].find(i => i.id === id).name;
-  assert.match(editionFourSummary('bun', 27), /\$5,400/);
-  assert.match(editionFourSummary('bun', 27), new RegExp(name('frame-bun')));
-  assert.match(editionFourSummary('scale', 0), /\$0/);
-  assert.match(editionFourSummary('tram', 2), /\$8,000/);
-  assert.doesNotMatch(editionFourSummary('tram', 2), new RegExp(name('card-tram-switch')));
-  assert.match(editionFourSummary('tram', 3), new RegExp(name('card-tram-switch')));
-  assert.match(editionFourSummary('lemon', 36), new RegExp(name('frame-lemon')));
-  assert.match(editionFourSummary('street', 2), new RegExp(name('card-street-sign')));
-  assert.match(waveThreeSummary('lion', 4), /\$6,000/);
-  assert.match(waveThreeSummary('lion', 4), new RegExp(name('card-lion-dance')));
-  assert.match(waveThreeSummary('lion', 2), /未能採青/);
-  assert.match(waveThreeSummary('rainbow', 2), /\$8,000/);
-  assert.match(waveThreeSummary('rainbow', 2), new RegExp(name('frame-rainbow')));
-  assert.match(waveThreeSummary('ferry', 2), /維穩免死金牌/);
-  assert.match(waveThreeSummary('ferry', 2), new RegExp(name('card-star-ferry')));
-  assert.match(waveThreeSummary('wok', 7), /\+8 秒/);
-  assert.match(waveThreeSummary('wok', 7), new RegExp(name('frame-wok')));
-  assert.match(waveThreeSummary('fencing', 1), /\+15 秒/);
-  assert.match(waveThreeSummary('fencing', 2), new RegExp(name('frame-fencing')));
-  assert.doesNotMatch(waveThreeSummary('fencing', 0), /\$8,000/);
+  assert.match(editionFourSummary('bun', 30, 5), /\$6,000/);
+  assert.match(editionFourSummary('bun', 30, 5), new RegExp(name('frame-bun')));
+  assert.doesNotMatch(editionFourSummary('bun', 27, 5), new RegExp(name('frame-bun')));
+  assert.match(editionFourSummary('scale', 0, 5), /\$0/);
+  assert.doesNotMatch(editionFourSummary('lemon', 36, 5), new RegExp(name('frame-lemon')));
+  assert.match(editionFourSummary('lemon', 30, 5), /\+5 秒/);
+  assert.match(editionFourSummary('lemon', 50, 5), new RegExp(name('frame-lemon')));
+  assert.match(editionFourSummary('street', 2, 5), new RegExp(name('card-street-sign')));
+  assert.match(waveThreeSummary('lion', 4, 5), /\$6,000/);
+  assert.match(waveThreeSummary('lion', 4, 5), new RegExp(name('card-lion-dance')));
+  assert.match(waveThreeSummary('lion', 2, 5), /未能採青/);
+  assert.match(waveThreeSummary('wok', 8, 5), /\+8 秒/);
+  assert.match(waveThreeSummary('wok', 8, 5), new RegExp(name('frame-wok')));
+  assert.doesNotMatch(waveThreeSummary('wok', 5, 5), /\+8 秒/);
+  assert.match(waveThreeSummary('fencing', 1, 5), /\+15 秒/);
+  assert.match(waveThreeSummary('fencing', 2, 5), new RegExp(name('frame-fencing')));
+  assert.doesNotMatch(waveThreeSummary('fencing', 0, 5), /\$8,000/);
 });
 
-test('page exposes the fencing reserve button, 15-game rules copy and wires it up', () => {
-  const html = read('index.html'), app = read('src/app.js');
+test('page exposes 12-game rules copy, resized buttons, and removes ferry shield & deleted assets', () => {
+  const html = read('index.html'), app = read('src/app.js'), mobile = read('mobile.css'), cpCss = read('checkpoint-games.css');
   assert.ok(html.includes('id="bonus-fencing-time"'));
-  assert.ok(html.includes('十五款輪換'));
-  assert.ok(!html.includes('十款輪換'));
+  assert.ok(html.includes('十二款輪換'));
+  assert.ok(!html.includes('十五款輪換'));
+  assert.ok(!html.includes('維穩免死金牌'));
+  assert.ok(html.includes('max="50"'));
   assert.ok(app.includes("kind:'fencing-time'"));
   assert.ok(app.includes('bonus-fencing-time'));
+  assert.ok(mobile.includes('#next-question{font-size:calc(var(--reveal-action-size) * 1.20175)}'));
+  assert.ok(mobile.includes('#reveal.has-bonus-offer #next-question{font-size:calc(var(--reveal-action-size) * 1.045)}'));
+  assert.ok(cpCss.includes('#bonus-start, .bonus-screen-inner > #bonus-skip { font-size: 15.4px; }'));
 });
 
-test('reconcile handles Edition 4 streetScore, stage cleans listeners with AbortController, and luck card survives restore text', () => {
+test('reconcile handles Edition 4+ streetScore, stage cleans listeners with AbortController, and luck card survives restore text', () => {
   const app = read('src/app.js');
   const bonusUi = read('src/checkpoint-bonus-ui.js');
   const wave3Ui = read('src/checkpoint-wave-three-ui.js');

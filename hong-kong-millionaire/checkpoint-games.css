@@ -8,6 +8,7 @@
 .bonus-screen-inner > #bonus-play { flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; justify-content:center; }
 .bonus-screen-inner > #bonus-play[hidden] { display:none; }
 body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
+.bonus-screen-inner > #bonus-start, .bonus-screen-inner > #bonus-skip { font-size: 15.4px; }
 #bonus-skip.is-done { font-size: 1.15em; }
 #checkpoint-game { color:#28382f; margin:8px 0; outline-offset:3px; user-select:none; }
 #checkpoint-game[hidden] { display:none; }
@@ -27,7 +28,6 @@ body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
 .checkpoint-obstacle { top:34px; background:#9e3425; color:white; border-color:#5b1c16; }
 .checkpoint-obstacle[hidden] { display:none; }
 .checkpoint-route { min-height:50px; display:grid; place-items:center; margin:8px 0; padding:8px; background:#fae49e; border:2px solid #815726; border-radius:6px; font-size:18px; font-weight:800; }
-.checkpoint-tracks { height:65px; font:800 48px/1 monospace; }
 .checkpoint-fish-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; border:3px solid #775338; border-radius:12px; padding:10px; background:#b26e31; }
 #checkpoint-game .checkpoint-fish-grid button { min-height:76px; font-size:14px; background:#ffe19a; padding:4px; }
 #checkpoint-game .checkpoint-fish-grid button[data-hazard='true'] { background:#f5c4ad; border-style:dashed; }
@@ -54,9 +54,6 @@ body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
 .checkpoint-obstacle { width:68px; padding:0; border:0; background:none; color:#fff; z-index:3; }
 .checkpoint-obstacle svg { display:block; width:100%; height:30px; filter:drop-shadow(1px 2px 0 #fbf0b9); }
 .checkpoint-obstacle small { display:block; width:max-content; margin:auto; padding:1px 4px; background:#923224; border-radius:3px; font-size:10px; }
-.checkpoint-tracks { height:auto; margin:4px 0 10px; line-height:0; }
-.checkpoint-tracks svg { display:block; width:100%; height:160px; }
-.checkpoint-tram-car { filter:drop-shadow(1px 2px 1px #72735e); }
 .checkpoint-fish-grid { position:relative; border:7px solid #665f50; box-shadow:0 0 0 3px #b2b1a1,inset 0 0 15px #5d321c; background:radial-gradient(ellipse at 20% 15%,#eab85b80 0 3px,transparent 4px),radial-gradient(ellipse at 76% 70%,#f7d67d80 0 5px,transparent 6px),#b56c2b; background-size:31px 38px,43px 37px,auto; }
 #checkpoint-game .checkpoint-fish-grid button { min-height:98px; border:1px solid #d7a457; border-radius:50%; background:#df943b70; color:#fff8d9; display:grid; justify-items:center; position:relative; padding:2px; }
 #checkpoint-game .checkpoint-fish-grid button:disabled { background:#b66e3280; color:#fbe2b5; border-color:#ce954e; }
@@ -74,12 +71,11 @@ body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
 .checkpoint-scale-case .checkpoint-scale { background:#fcf6e3; border:3px solid #625d50; border-radius:100px 100px 9px 9px; height:150px; margin-top:5px; }
 .checkpoint-scale-slot { display:block; font:10px/2.3 serif; color:#62533a; }
 .checkpoint-luck-card { display:block; width:min(240px,90%); margin:18px auto 10px; padding:22px 12px; text-align:center; border:2px solid #b54731; outline:5px solid #e9d4a8; background:repeating-linear-gradient(0deg,#fff5db 0 5px,#fff0cb 6px 7px); color:#973d28; font:700 18px/1.7 serif; transform:rotate(-3deg); box-shadow:3px 4px 0 #77563c44; }
-@media (max-width:360px) { .checkpoint-tower { height:170px; } .checkpoint-tracks svg { height:140px; } #checkpoint-game .checkpoint-fish-grid button { min-height:84px; } .checkpoint-ingredient { width:46px; height:50px; } }
+@media (max-width:360px) { .checkpoint-tower { height:170px; } #checkpoint-game .checkpoint-fish-grid button { min-height:84px; } .checkpoint-ingredient { width:46px; height:50px; } }
 .checkpoint-tower { cursor:pointer; }
 @media (prefers-reduced-motion:reduce) {
  .checkpoint-bun-wall { transform:none!important; }
  .checkpoint-climber { bottom:18px; }
- .checkpoint-tram-car { transform:translate(160px,100px) scale(.7); }
 }
 /* Second-wave scenes share the existing bounded modal and keyboard focus. */
 .checkpoint-dimsum-scene,.checkpoint-chop-scene,.checkpoint-dragon-scene { position:relative; overflow:hidden; border:2px solid #745b37; border-radius:12px; background:#ecddbc; }
@@ -133,14 +129,12 @@ body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
 #bonus-dialog:has(#bonus-start[hidden]):has(#checkpoint-game:is([data-checkpoint-kind="dimsum"],[data-checkpoint-kind="chop"],[data-checkpoint-kind="beat"],[data-checkpoint-kind="dragon"]):not([hidden])) #bonus-intro{display:none}
 
 /* Edition 4: Wave 3 scenes, controls and polish */
-.checkpoint-lion-scene svg, .checkpoint-rainbow-scene svg, .checkpoint-ferry-scene svg, .checkpoint-wok-scene svg, .checkpoint-fence-scene svg { display:block; width:100%; height:auto; max-height:44dvh; border-radius:12px; touch-action:none; }
+.checkpoint-lion-scene svg, .checkpoint-wok-scene svg, .checkpoint-fence-scene svg { display:block; width:100%; height:auto; max-height:44dvh; border-radius:12px; touch-action:none; }
 #checkpoint-game .checkpoint-hold { width:100%; min-height:64px; margin-top:8px; font-size:18px; background:#ffd36b; border-color:#7a4a12; user-select:none; touch-action:none; }
 #checkpoint-game .checkpoint-hold:active { background:#f4b73d; transform:translateY(1px); }
-.checkpoint-power, .checkpoint-ferry-gauge { position:relative; height:18px; margin-top:8px; border:2px solid #334a3b; border-radius:9px; background:#fff7dc; overflow:hidden; }
-.checkpoint-power-band, .checkpoint-ferry-band { position:absolute; top:0; bottom:0; background:rgba(63,174,90,.55); }
+.checkpoint-power { position:relative; height:18px; margin-top:8px; border:2px solid #334a3b; border-radius:9px; background:#fff7dc; overflow:hidden; }
+.checkpoint-power-band { position:absolute; top:0; bottom:0; background:rgba(63,174,90,.55); }
 .checkpoint-power-fill { position:absolute; left:0; top:0; bottom:0; width:0; background:#e8553f; opacity:.85; }
-.checkpoint-ferry-marker { position:absolute; top:-2px; width:8px; height:22px; margin-left:-4px; border-radius:4px; background:#c0392b; }
-.checkpoint-rainbow-scene svg { aspect-ratio:1; max-width:min(100%,44dvh); margin:0 auto; cursor:crosshair; }
 .checkpoint-heat { position:absolute; right:10px; top:10px; bottom:10px; width:20px; border:2px solid #fff4d0; border-radius:10px; background:rgba(0,0,0,.35); overflow:hidden; }
 .checkpoint-wok-scene { position:relative; }
 .checkpoint-heat-band { position:absolute; left:0; right:0; background:rgba(246,217,72,.55); }

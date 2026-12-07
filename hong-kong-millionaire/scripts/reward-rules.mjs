@@ -25,7 +25,7 @@ export function rewardRules(featurePairSlots){
   __SERIES_IDX__:seriesIdx,__SERIES_PACKED__:seriesPacked,
   __LEGEND__:packedIds(LEGEND_CARDS.map(c=>c.id)),__LEGEND_ZERO__:json(Object.fromEntries(LEGEND_CARDS.map(c=>[c.id,0]))),__LEGEND_COUNT__:String(LEGEND_CARDS.length),
   __STANDARD_ZERO__:json(Object.fromEntries(STANDARD_CARDS.map(c=>[c.id,0]))),__LEGEND_COLLECTION_STEP__:String(LEGEND_COLLECTION_STEP),__LEGEND_GAMES_STEP__:String(LEGEND_GAMES_STEP),
-  __FRAMES__:json([...GEAR.filter(g=>g.kind==='frame').map(g=>g.id),...CHECKPOINT_FRAMES.map(f=>f.id)]),
+  __FRAMES__:json([...GEAR.filter(g=>g.kind==='frame').map(g=>g.id),...CHECKPOINT_FRAMES.map(f=>f.id),'frame-rainbow']),
   __THEMES__:json(GEAR.filter(g=>g.kind==='theme').map(g=>g.id)),
   __EXITS__:json(GEAR.filter(g=>g.kind==='exit').map(g=>g.id)),
   __ASYNC_SECONDS__:String(ROOM_ASYNC_WINDOW/1000),__BANK__:BANK_VERSION,__ROOM_INTERVAL__:String(ROOM_INTERVAL),__ROOM_DURATION__:String(ROOM_DURATION/1000),__ROOM_DEADLINE__:String((ROOM_DURATION+ROOM_GRACE)/1000)

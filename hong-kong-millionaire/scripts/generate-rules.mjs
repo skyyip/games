@@ -147,7 +147,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && (!('eggEdition' in r) || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition>=6 && r.eggEdition<=${EGG_EDITION}))
     && (r.get('dailyFeatures',false) ? (r.get('dailyFeatureEdition',0) is int && r.dailyFeatureEdition>=19 && r.dailyFeatureEdition<=${featureEditions.length}) : !('dailyFeatureEdition' in r))
-    && r.get('checkpointEdition',1) in [1,2,3,4] && r.get('questionOrderEdition',1)==2 && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
+    && r.get('checkpointEdition',1) in [1,2,3,4,5] && r.get('questionOrderEdition',1)==2 && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -168,7 +168,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     || (changed.hasOnly(['audienceFor','audienceHadHalf','updatedAt']) && o.audienceFor==-1 && r.audienceFor is int && r.audienceFor==o.index && r.audienceHadHalf==(o.halfFor==o.index))
     || (changed.hasOnly(['bonusTimeFor','updatedAt']) && o.index>=5 && lemonBonus(o)>0 && o.get('bonusTimeFor',-1)==-1 && o.get('fencingTimeFor',-1)!=o.index && r.bonusTimeFor is int && r.bonusTimeFor==o.index)
     || (changed.hasOnly(['fencingTimeFor','updatedAt']) && o.index>=12 && o.get('fencingScore',0)>=1 && o.get('fencingTimeFor',-1)==-1 && o.get('bonusTimeFor',-1)!=o.index && r.fencingTimeFor is int && r.fencingTimeFor==o.index)
-    || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && (o.get('streetSelection',0)==${STREET_WIN}||o.get('streetScore',0)>=1||o.get('dimsumScore',0)>=(o.get('checkpointEdition',1)>=4?5:6)) && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
+    || (changed.hasOnly(['bonusRemoveFor','bonusRemovedChoice','updatedAt']) && o.index>=10 && (o.get('streetSelection',0)==${STREET_WIN}||o.get('streetScore',0)>=1||o.get('dimsumScore',0)>=(o.get('checkpointEdition',1)==4?5:6)) && o.get('bonusRemoveFor',-1)==-1 && o.halfFor!=o.index
      && r.bonusRemoveFor is int && r.bonusRemoveFor==o.index && r.bonusRemovedChoice is int && r.bonusRemovedChoice>=0 && r.bonusRemovedChoice<=3 && r.bonusRemovedChoice!=dailyQuestion(o)[1])
    );
   }
@@ -360,7 +360,7 @@ ${rewardRules(featurePairSlots)}
 const collectionHelpers={
  "/hkm_players/{uid}":["activeDailyId","attendanceStreak","checkInCredit","checkInExtra","checkInLink","checkInPath","checkInProfile","checkInSource","eggBonus","extraRewards","ferryHalf","ferryShield","legacyExtraRewards","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
- "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpMaxScore","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
  "/hkm_rankings/{uid}":["rankValid"],
  "/hkm_seasons/{id}":["seasonValid"],

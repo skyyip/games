@@ -1,5 +1,5 @@
 import {canonicalBunEvents,canonicalFishEvents} from '../src/checkpoint-receipt.js';
-import {CHECKPOINT_KINDS,NEW_CHECKPOINT_KINDS,CHECKPOINT_MAX_SCORE} from '../src/checkpoint-bonus.js';
+import {CHECKPOINT_KINDS,LEGACY_V4_KINDS,NEW_CHECKPOINT_KINDS,CHECKPOINT_MAX_SCORE,LEGACY_MAX_SCORE} from '../src/checkpoint-bonus.js';
 // Reward authorization is intentionally separate from client animation replay.
 // Rules enforce deterministic offers, bounded score evidence, restoration and atomic
 // immutable receipts. Client-only input is neither human attestation nor bot proof.
@@ -18,29 +18,32 @@ export function checkpointRules(){
  const beat=[0,1,2].map(p=>prefix(8,n=>{const id=Array.from({length:12},(_,i)=>i).filter(i=>i%3!==p)[n];return JSON.stringify({t:2350+id*650,type:'paper',id});}));
  const dragon=prefix(12,i=>JSON.stringify({t:i*100,type:'incense',id:i}));
  const cpKinds=JSON.stringify(CHECKPOINT_KINDS);
+ const legacyKinds=JSON.stringify(LEGACY_V4_KINDS);
  const newCpKinds=JSON.stringify(NEW_CHECKPOINT_KINDS);
- const cpIdxMap='{'+CHECKPOINT_KINDS.map((k,i)=>`'${k}':${i}`).join(',')+'}';
- const cpMaxCsv=JSON.stringify(CHECKPOINT_KINDS.map(k=>CHECKPOINT_MAX_SCORE[k]).join(','));
+ const cpIdxMap='{'+LEGACY_V4_KINDS.map((k,i)=>`'${k}':${i}`).join(',')+'}';
+ const cpMaxCsv=JSON.stringify(LEGACY_V4_KINDS.map(k=>CHECKPOINT_MAX_SCORE[k]??-1).join(','));
+ const legacyMaxCsv=JSON.stringify(LEGACY_V4_KINDS.map(k=>LEGACY_MAX_SCORE[k]).join(','));
  return String.raw`
   function cpSeed(r){return (int(r.startedAt.toMillis() / 1000)+r.day)%1000003;}
   function cpIdx(k){return __CP_IDX__.get(k,-1);}
   function cpPick(r){
-   let seed=cpSeed(r);let ed=r.get('checkpointEdition',1);let size=ed>=4?15:ed>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
-   return r.index in [4,9]?(ed>=2?__CP_KINDS__[r.index==4?first:second]:r.index==4?'lemon':'street'):'';
+   let seed=cpSeed(r);let ed=r.get('checkpointEdition',1);let size=ed>=5?12:ed>=4?15:ed>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
+   return r.index in [4,9]?(ed>=2?(ed>=5?__CP_KINDS__:__LEGACY_KINDS__)[r.index==4?first:second]:r.index==4?'lemon':'street'):'';
   }
   function cpResultKey(o,kind){return o.get('checkpointEdition',1)>=4?kind+'Score':kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score';}
   function cpUnresolved(o,kind){return kind!=''&&o.get(kind+'StartedAt',null) is timestamp&&o.get(cpResultKey(o,kind),null)==null;}
   function cpPending(o){let ed=o.get('checkpointEdition',1);let k=cpPick(o);return o.index in [4,9]&&(ed>=4?k!='':ed>=2&&k in __NEW_CP_KINDS__)&&cpUnresolved(o,k);}
   function cpClock(r,o,kind){return r.diff(o).affectedKeys().hasOnly(['checkpointClockAt','updatedAt'])&&r.checkpointClockAt==request.time&&kind!=''&&o.get(cpResultKey(o,kind),null)==null;}
   function cpReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/checkpointReceipts/$(id);}
-  function cpDuration(kind,ed){return kind=='scale'?6000:kind=='fencing'?8000:kind=='street'?12000:kind=='dragon'&&ed<4?8000:10000;}
+  function cpDuration(kind,ed){return kind=='scale'?6000:kind=='fencing'?8000:kind=='street'?(ed>=5?9000:12000):kind=='dragon'?(ed>=5?7800:ed<4?8000:10000):10000;}
+  function cpMaxScore(kind,ed){let i=cpIdx(kind);return i<0?-1:int((ed>=5?__CP_MAX__:__LEGACY_MAX__).split(',')[i]);}
   function cpCash(kind,score,ed){
    let i=cpIdx(kind);
-   return i<0?0:kind=='bun'?score*200:score>=int((ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i])?8000:0;
+   return i<0?0:kind=='bun'?score*200:score>=int((ed>=5?"999,999,0,999,10,1,6,6,7,10,999,999,999,999,1":ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i])?8000:0;
   }
-  function cpUnlock(kind,score,owned){
+  function cpUnlock(kind,score,owned,ed){
    let i=cpIdx(kind);
-   let pair=i>=0?"36:frame-lemon,2:card-street-sign,27:frame-bun,3:card-tram-switch,10:card-curry-fishball,2:frame-scale,6:card-dimsum-cage,6:card-siu-mei,7:frame-beat,11:card-fire-dragon,4:card-lion-dance,2:frame-rainbow,2:card-star-ferry,7:frame-wok,2:frame-fencing".split(',')[i].split(':'):['999',''];
+   let pair=i>=0?(ed>=5?"50:frame-lemon,2:card-street-sign,30:frame-bun,999:,12:card-curry-fishball,2:frame-scale,7:card-dimsum-cage,7:card-siu-mei,8:frame-beat,12:card-fire-dragon,4:card-lion-dance,999:,999:,8:frame-wok,2:frame-fencing":ed>=4?"36:frame-lemon,2:card-street-sign,27:frame-bun,3:card-tram-switch,10:card-curry-fishball,2:frame-scale,6:card-dimsum-cage,6:card-siu-mei,7:frame-beat,11:card-fire-dragon,4:card-lion-dance,2:frame-rainbow,2:card-star-ferry,7:frame-wok,2:frame-fencing":"999:,999:,27:frame-bun,999:,999:,999:,999:,999:,999:,12:card-fire-dragon,999:,999:,999:,999:,999:").split(',')[i].split(':'):['999',''];
    return score>=int(pair[0])&&!(pair[1] in owned)?pair[1]:'';
   }
   function cpLegacyOwned(w,o,kind,after,receipt){
@@ -51,8 +54,8 @@ export function checkpointRules(){
   function cpRestore(o,kind,score){
    let ed=o.get('checkpointEdition',1);
    let eligible=(o.halfFor>=0&&o.halfFor<=o.index?['halfFor']:[]).concat(o.phoneFor>=0&&o.phoneFor<=o.index?['phoneFor']:[]).concat(o.audienceFor>=0&&o.audienceFor<=o.index?['audienceFor']:[]);
-   let ok=ed>=4?((kind=='tram'&&score>=2)||(kind=='scale'&&score>=1)||(kind=='beat'&&score>=6)||(kind=='rainbow'&&score>=1)||(kind=='wok'&&score>=5)):((kind=='tram'&&score==3)||(kind=='scale'&&score==1)||(kind=='beat'&&score==8));
-   return o.get('checkpointRestoredLife','')==''&&ok&&eligible.size()>0?eligible[(int(cpSeed(o) / (ed>=4?210:ed>=3?90:30))+int("0,0,0,1,0,2,0,0,3,0,0,4,0,5,0".split(',')[cpIdx(kind)]))%eligible.size()]:'';
+   let ok=ed>=5?((kind=='scale'&&score>=1)||(kind=='beat'&&score>=7)||(kind=='wok'&&score>=6)):ed>=4?((kind=='tram'&&score>=2)||(kind=='scale'&&score>=1)||(kind=='beat'&&score>=6)||(kind=='rainbow'&&score>=1)||(kind=='wok'&&score>=5)):((kind=='tram'&&score==3)||(kind=='scale'&&score==1)||(kind=='beat'&&score==8));
+   return o.get('checkpointRestoredLife','')==''&&ok&&eligible.size()>0?eligible[(int(cpSeed(o) / (ed>=4?210:ed>=3?90:30))+{'tram':1,'scale':2,'beat':3,'rainbow':4,'wok':5}.get(kind,0))%eligible.size()]:'';
   }
   function cpEvent(e,kind){
    return e is map&&e.t is int&&e.t>=0&&e.t<(kind=='scale'?6000:10000)
@@ -77,20 +80,20 @@ export function checkpointRules(){
    return o.day<=today()&&started is timestamp&&o.get(key,null)==null&&r[key] is int&&score>=0
     &&(ed>=4
      ?(changed.hasOnly([key].concat("lemonTaps,fishTimeFor,wokTimeFor,chopCash,chopBonusFrom,lionCash,lionBonusFrom,ferryShieldFrom,checkpointRestoredLife,halfFor,phoneFor,audienceFor,updatedAt".split(',')))&&changed.hasAll([key])
-      &&started.toMillis()+cpDuration(kind,4)<=(o.day+1)*86400000-28800000&&score<=int(__CP_MAX__.split(',')[cpIdx(kind)])
-      &&request.time>=started+duration.value(kind in ['scale','street','lion','rainbow','ferry','fencing']?0:10000,'ms')
+      &&started.toMillis()+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&score<=cpMaxScore(kind,ed)
+      &&request.time>=started+duration.value(kind in ['scale','street','lion','rainbow','ferry','fencing']?0:kind=='dragon'?(ed>=5?7800:8800):10000,'ms')
       &&(kind!='street'||score<2||request.time<=started+duration.value(10000,'ms'))
       &&r.get('lemonTaps',-1)==(kind=='lemon'?r.lemonScore:o.get('lemonTaps',-1))
-      &&r.get('wokTimeFor',-1)==(kind=='wok'&&score>=5?o.index+1:o.get('wokTimeFor',-1))
+      &&r.get('wokTimeFor',-1)==(kind=='wok'&&score>=(ed>=5?6:5)?o.index+1:o.get('wokTimeFor',-1))
       &&r.get('lionCash',0)==o.get('lionCash',0)&&r.get('lionBonusFrom',-1)==(kind=='lion'&&score>=3?o.index+1:o.get('lionBonusFrom',-1))
-      &&r.get('ferryShieldFrom',-1)==(kind=='ferry'&&score>=1?o.index+1:o.get('ferryShieldFrom',-1)))
+      &&r.get('ferryShieldFrom',-1)==(ed<5&&kind=='ferry'&&score>=1?o.index+1:o.get('ferryShieldFrom',-1)))
      :(changed.hasOnly([key,kind+'Events'].concat("fishTimeFor,chopCash,chopBonusFrom,checkpointRestoredLife,halfFor,phoneFor,audienceFor,updatedAt".split(',')))&&changed.hasAll([key,kind+'Events'])
       &&started.toMillis()+(kind=='scale'?(r[kind+'Events'].size()==1?r[kind+'Events'][0].t:6000):cpDuration(kind,ed))<=(o.day+1)*86400000-28800000
       &&request.time>=started+duration.value(kind=='scale'?0:cpDuration(kind,ed),'ms')
       &&(r[kind+'Events'].size()==0||request.time>=started+duration.value(r[kind+'Events'][r[kind+'Events'].size()-1].t,'ms'))))
     &&r.get('chopCash',0)==o.get('chopCash',0)
-    &&r.get('chopBonusFrom',-1)==(kind=='chop'&&score>=(ed>=4?5:7)?o.index+1:o.get('chopBonusFrom',-1))
-    &&r.get('fishTimeFor',-1)==(kind=='fish'&&score>=(ed>=4?8:12)?o.index+1:o.get('fishTimeFor',-1))
+    &&r.get('chopBonusFrom',-1)==(kind=='chop'&&score>=(ed>=5?6:ed>=4?5:7)?o.index+1:o.get('chopBonusFrom',-1))
+    &&r.get('fishTimeFor',-1)==(kind=='fish'&&score>=(ed>=5?10:ed>=4?8:12)?o.index+1:o.get('fishTimeFor',-1))
     &&r.get('checkpointRestoredLife','')==(restore!=''?restore:o.get('checkpointRestoredLife',''))
     &&r.halfFor==(restore=='halfFor'?-1:o.halfFor)&&r.phoneFor==(restore=='phoneFor'?-1:o.phoneFor)&&r.audienceFor==(restore=='audienceFor'?-1:o.audienceFor)
     &&!exists(cpReceipt(o.uid,dailyId(o),o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score,ed)&&paid.createdAt==request.time;
@@ -99,11 +102,11 @@ export function checkpointRules(){
    let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();let ed=o.get('checkpointEdition',1);
    return (ed>=4?kind!='':ed>=2&&kind in __NEW_CP_KINDS__)
     &&((o.day==today()&&request.time.toMillis()+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
-      &&(ed>=4&&kind=='lemon'?(changed.hasOnly(['lemonStartedAt','lemonTargetVersion','updatedAt'])&&changed.hasAll(['lemonStartedAt','lemonTargetVersion'])&&r.lemonTargetVersion==4):(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start]))))
+      &&(ed>=4&&kind=='lemon'?(changed.hasOnly(['lemonStartedAt','lemonTargetVersion','updatedAt'])&&changed.hasAll(['lemonStartedAt','lemonTargetVersion'])&&r.lemonTargetVersion==(ed>=5?5:4)):(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start]))))
      ||cpNewResult(r,o,kind));
   }
   function cpAnswerReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/chopAnswerReceipts/$(id);}
-  function cpAnswerAmount(o){return o.get('chopScore',0)>=(o.get('checkpointEdition',1)>=4?5:7)&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000?4000:o.get('lionScore',0)>=3&&o.index>=o.get('lionBonusFrom',99)&&o.index<o.get('lionBonusFrom',99)+2&&o.get('lionCash',0)<12000?6000:0;}
+  function cpAnswerAmount(o){return o.get('chopScore',0)>=(o.get('checkpointEdition',1)>=5?6:o.get('checkpointEdition',1)>=4?5:7)&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000?4000:o.get('lionScore',0)>=3&&o.index>=o.get('lionBonusFrom',99)&&o.index<o.get('lionBonusFrom',99)+2&&o.get('lionCash',0)<12000?6000:0;}
   function cpAnswerCash(r,o){
    let amt=r.outcome=='correct'?cpAnswerAmount(o):0;
    let receipt=amt>0?getAfter(cpAnswerReceipt(o.uid,dailyId(o),o.index)).data:{};
@@ -131,7 +134,7 @@ export function checkpointRules(){
    let parts=w.item.split('_');let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
    let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;
    let receipt=getAfter(cpReceipt(uid,runId,index)).data;let kind=receipt.kind;let ed=before.get('checkpointEdition',1);
-   let unlocked=ed>=4?cpUnlock(kind,after[kind+'Score'],o.owned):'';
+   let unlocked=ed>=4?cpUnlock(kind,after[kind+'Score'],o.owned,ed):'';
    return w.item.matches('^[0-9]+(_2)?_(4|9)$')&&int(parts[0])<=today()&&before.index==index&&before.get(kind+'Score',null)==null
     &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,runId,index))
     &&rwChanged(w,o,['bonus','owned'])&&w.bonus==o.bonus+cpCash(kind,after[kind+'Score'],ed)
@@ -142,9 +145,9 @@ export function checkpointRules(){
    let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;let ed=before.get('checkpointEdition',1);
    return v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
     &&before.index==v.index&&before.get(v.kind+'Score',null)==null&&after.updatedAt==request.time
-    &&(ed>=4?(v.keys().hasOnly(['uid','day','runId','index','kind','amount','unlocked','revision','createdAt'])&&v.kind in __CP_KINDS__&&v.unlocked is string&&v.unlocked.size()<=32)
+    &&(ed>=4?(v.keys().hasOnly(['uid','day','runId','index','kind','amount','unlocked','revision','createdAt'])&&v.kind in (ed>=5?__CP_KINDS__:__LEGACY_KINDS__)&&v.unlocked is string&&v.unlocked.size()<=32)
       :(v.keys().hasOnly(['uid','day','runId','index','kind','amount','frame','card','revision','createdAt'])&&v.kind in __NEW_CP_KINDS__&&cpEvidence(after[v.kind+'Events'],v.kind,after[v.kind+'Score'],cpSeed(before))&&v.frame is bool&&v.get('card',false) is bool))
     &&v.amount==cpCash(v.kind,after[v.kind+'Score'],ed)&&v.amount is int&&v.amount>=0&&v.amount<=8000&&v.createdAt==request.time
     &&w.op=='checkpoint'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;
   }
-`.replaceAll('__CP_KINDS__',cpKinds).replaceAll('__NEW_CP_KINDS__',newCpKinds).replaceAll('__CP_IDX__',cpIdxMap).replaceAll('__CP_MAX__',cpMaxCsv).replace('__FISH_EXPECTED__',fishExpected).replace('__BUN_EXPECTED__',bunExpected).replace('__DIMSUM_EXPECTED__',dimsum).replace('__CHOP_EXPECTED__',chop).replace('__BEAT0_EXPECTED__',beat[0]).replace('__BEAT1_EXPECTED__',beat[1]).replace('__BEAT2_EXPECTED__',beat[2]).replace('__DRAGON_EXPECTED__',dragon);}
+`.replaceAll('__CP_KINDS__',cpKinds).replaceAll('__LEGACY_KINDS__',legacyKinds).replaceAll('__NEW_CP_KINDS__',newCpKinds).replaceAll('__CP_IDX__',cpIdxMap).replaceAll('__CP_MAX__',cpMaxCsv).replaceAll('__LEGACY_MAX__',legacyMaxCsv).replace('__FISH_EXPECTED__',fishExpected).replace('__BUN_EXPECTED__',bunExpected).replace('__DIMSUM_EXPECTED__',dimsum).replace('__CHOP_EXPECTED__',chop).replace('__BEAT0_EXPECTED__',beat[0]).replace('__BEAT1_EXPECTED__',beat[1]).replace('__BEAT2_EXPECTED__',beat[2]).replace('__DRAGON_EXPECTED__',dragon);}

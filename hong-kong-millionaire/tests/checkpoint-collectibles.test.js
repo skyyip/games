@@ -22,8 +22,8 @@ test('all 7 checkpoint frames have CSS, assets and reward-only metadata', () => 
   }
 });
 
-test('all 8 checkpoint cards map to existing art with story, source and unlock hint', () => {
-  assert.equal(CHECKPOINT_CARDS.length, 8);
+test('all 6 checkpoint cards map to existing art with story, source and unlock hint', () => {
+  assert.equal(CHECKPOINT_CARDS.length, 6);
   for (const c of CHECKPOINT_CARDS) {
     assert.ok(c.name && c.story && c.source && c.unlockHint && c.rewardOnly, c.id);
     assert.ok(ART[c.art], c.id);
@@ -32,6 +32,9 @@ test('all 8 checkpoint cards map to existing art with story, source and unlock h
   }
   assert.ok(!STANDARD_CARDS.some(c => CHECKPOINT_CARDS.some(k => k.id === c.id)));
   assert.ok(FOIL_CARDS.length > 0);
+  for (const removed of ['assets/checkpoint-tram-switch.jpg', 'assets/checkpoint-star-ferry.jpg', 'assets/frame-rainbow.svg']) {
+    assert.equal(existsSync(new URL(removed, root)), false, removed + ' must be removed');
+  }
 });
 
 test('collection UI renders every checkpoint card and frame hint', () => {

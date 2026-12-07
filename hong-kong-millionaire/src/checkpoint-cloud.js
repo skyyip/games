@@ -10,7 +10,7 @@ export function checkpointReward(old,next,wallet,uid,stamp){
  const amount=checkpointCash(next)-checkpointCash(old),kind=CHECKPOINT_KINDS.find(kind=>next[kind+'Score']!==old[kind+'Score']),base={uid,day:old.day,...(old.dailyRound===2?{runId:dailyRunId(old)}:{}),index:old.index,kind,amount},walletBase={bonus:wallet.bonus+amount,revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(dailyRunId(old),old.index),updatedAt:stamp};
  if((old.checkpointEdition??1)>=4){
   // Repeat wins still pay cash; an already-owned collectible is never duplicated.
-  const item=checkpointUnlockedItem(kind,next[kind+'Score'],4),unlocked=item&&!wallet.owned.includes(item)?item:'';
+  const item=checkpointUnlockedItem(kind,next[kind+'Score'],old.checkpointEdition??1),unlocked=item&&!wallet.owned.includes(item)?item:'';
   return {wallet:{...walletBase,owned:unlocked?[...wallet.owned,unlocked]:[...wallet.owned]},receipt:{...base,unlocked,revision:wallet.revision+1,createdAt:stamp}};
  }
  const frame=checkpointFrame(next)&&!wallet.owned.includes(BUN_FRAME.id),card=checkpointCard(next)&&!wallet.owned.includes(CHECKPOINT_CARD.id);
