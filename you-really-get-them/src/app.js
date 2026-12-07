@@ -660,7 +660,7 @@ async function drawGacha(){
  }else{
   let pending=original.pendingDraw;
   if(!pending){const candidate=purchaseDraw({...original,coins:saveData.coins});if(!candidate){$('gachaStatus').textContent='雲端SC不足100。';return}pending={id:operationId('draw'),cardId:candidate.card.id};original.pendingDraw=pending;if(!save(original,scope)){$('gachaStatus').textContent='未能保留抽卡流水，請允許網站儲存資料後再試。';return}}
-  drawing=true;$('gachaDraw').disabled=true;$('gachaPrice').textContent='開盲盒中…';$('gachaStatus').textContent='正在核對帳戶SC…';
+  drawing=true;$('gachaDraw').disabled=true;$('gachaPrice').textContent='開盲盒中…';
   try{
    outcome=await drawCloudWallet(pending,scope);const cached=loadSave(scope);cached.pendingDraw=null;save(cached,scope);applyCloudWallet(scope,outcome.wallet,outcome.cards);
   }catch(error){
