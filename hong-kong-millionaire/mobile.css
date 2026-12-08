@@ -124,7 +124,10 @@
 .answer-actions:not(:has(>button:not([hidden]))){display:none}
 #options .option[aria-pressed="true"]{background:#2f6048;color:#fff7dd;border-color:#224a36;box-shadow:inset 0 0 0 2px #e9c86a}
 #options .option[aria-pressed="true"] .option-letter{color:inherit}
-#options.photo-options .option[aria-pressed="true"] .option-letter{color:#17342a;background:#fff;border-color:#17342a}
+#options.photo-options .option[aria-pressed="true"],
+.arcade-options.photo-options button[aria-pressed="true"]:not(.correct,.wrong){background:#ffdd69;border-color:#805409;box-shadow:inset 0 0 0 2px #805409}
+#options.photo-options .option[aria-pressed="true"] .option-letter,
+.arcade-options.photo-options button[aria-pressed="true"]:not(.correct,.wrong) .answer-letter{background:#ffdd69;color:#3b290d;border-color:#805409}
 #reveal{--reveal-action-size:14px;--egg-prompt-size:14px}
 #reveal .reveal-actions{display:grid;gap:12px}
 #reveal .reveal-actions>button{margin:0}
@@ -178,7 +181,7 @@
 .learning-choice-image{display:block;width:100%;aspect-ratio:3/2;object-fit:contain;margin-bottom:6px}
 
 /* Daily Double or Nothing: risk stays visible during every timed question. */
-.double-mode-note{padding:10px 12px;margin:0 0 14px;border:1px solid #d3a044;border-radius:9px;background:#392717;color:#ffe3a0;font-size:13px;font-weight:700;line-height:1.6}.is-double .timer-box{border-color:#d3a044}#double-dialog{max-width:620px}#double-copy{font-size:14px;line-height:1.8}#double-copy ul{padding-left:22px}#double-copy li{margin:8px 0}.double-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.double-actions>button{flex:1;min-width:180px;margin:0}.achievement-label.double-champion{border-color:#aa751b;background:linear-gradient(125deg,#ffe59b,#e9b94e);color:#4c2b0b}
+.double-mode-note{padding:10px 12px;margin:0 0 14px;border:1px solid #d3a044;border-radius:9px;background:#392717;color:#ffe3a0;font-size:13px;font-weight:700;line-height:1.6}.is-double .timer-box{border-color:#d3a044}#double-dialog{width:min(600px, calc(100% - 28px));max-width:none}#double-copy{font-size:14px;line-height:1.8}#double-copy ul{padding-left:22px}#double-copy li{margin:8px 0}.double-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.double-actions>button{flex:1;min-width:180px;margin:0}.achievement-label.double-champion{border-color:#aa751b;background:linear-gradient(125deg,#ffe59b,#e9b94e);color:#4c2b0b}
 
 /* A pronounced final-five warning without interrupting answer input. */
 .is-double #ten-second-alert{position:fixed;z-index:40;width:min(620px,calc(100% - 48px));padding:15px 18px;border:3px solid #ffd06a;border-radius:12px;background:#852622;color:#fff6d5;font-size:clamp(17px,2.2vw,22px);font-weight:900;text-align:center;box-shadow:0 0 0 4px #e34b352b,0 0 30px #e34b3566;transform-origin:center}
@@ -225,12 +228,13 @@ body.show-gentle .is-double #ten-second-alert:not([hidden]){animation:none}
 
 /* Requested check-in, Double offer and refresh reading sizes. */
 #attendance-extra{font-size:14.4px}
-#double-title{font-size:23.8px}
+#walk-dialog > :is(.primary,.outline), #audience-dialog > .primary{font-size:15.4px}
+#double-title{font-size:21.42px}
 #double-copy{font-size:15.4px}
 .double-actions>button{font-size:16.1px}
 #retry-sync{font-size:16.1px}
 #arcade-lobby,#arcade-retry{font-size:13.5px}
-@media(max-width:700px){#double-title{font-size:21.25px}}
+@media(max-width:700px){#double-title{font-size:19.125px}}
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){.arcade-playing #arcade-lobby,.arcade-playing #arcade-retry{font-size:13px}}
 
 #double-dialog[open]{animation:double-offer-surprise .75s cubic-bezier(.2,.8,.3,1);transform-origin:50% 60%}
@@ -307,7 +311,6 @@ body.show-gentle #double-dialog[open]{animation:none}
 .arcade-options.photo-options button{position:relative;display:block;padding:5px;min-width:0}
 .arcade-options.photo-options img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:5px}
 .arcade-options.photo-options .answer-letter{position:absolute;top:8px;left:8px;padding:2px 7px;background:#fff9e9;color:#23352c;border:2px solid #23352c;border-radius:5px}
-.arcade-options.photo-options button[aria-pressed=true] .answer-letter{background:#173f34;color:#fff;border-color:#fff;box-shadow:0 0 0 2px #173f34}
 @media(max-width:700px),(max-width:1024px) and (pointer:coarse){
  #game-screen .quiz-actions{margin-top:9px}
  .is-playing .lifelines b{font-size:14.49px}

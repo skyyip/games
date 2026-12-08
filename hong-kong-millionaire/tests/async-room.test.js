@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newSession,sessionAct,sessionQuestion,sessionQid,sessionRemaining,sessionTerminal,sessionFinish,sessionReviewReady,roomCanFinish,roomDeadline,ROOM_ASYNC_WINDOW} from '../src/session-engine.js';
+import {newSession,sessionAct,sessionQuestion,sessionQid,sessionRemaining,sessionTerminal,sessionFinish,sessionReviewReady,roomCanFinish,roomDeadline} from '../src/session-engine.js';
 const NOW=Date.UTC(2026,10,22,4);
-const room={id:'AB23CD45',mode:'async',status:'playing',startedAt:NOW,players:['a','b'],scores:{a:{finished:false},b:{finished:false}}};
+const room={id:'AB23CD45',mode:'async',answerWindowHours:24,status:'playing',startedAt:NOW,players:['a','b'],scores:{a:{finished:false},b:{finished:false}}};
 const start=(uid,at)=>newSession({id:room.id,room:room.id,uid,kind:'room',seed:19,roomMode:'async',deadlineAt:roomDeadline(room)},at,NOW);
 test('players start the same questions hours apart with independent 30-second clocks',()=>{
- let a=start('a',NOW),b=start('b',NOW+6*3600000);
- assert.equal(a.questionAt,NOW);assert.equal(b.questionAt,NOW+6*3600000);
+ let a=start('a',NOW),b=start('b',NOW+18*3600000);
+ assert.equal(a.questionAt,NOW);assert.equal(b.questionAt,NOW+18*3600000);
  assert.deepEqual(Array.from({length:10},(_,i)=>sessionQid(a,i)),Array.from({length:10},(_,i)=>sessionQid(b,i)));
  assert.equal(sessionRemaining(b,b.questionAt+1000),29000);
  a=sessionAct(a,{type:'answer',choice:sessionQuestion(a).answer},NOW+500);
@@ -15,9 +15,11 @@ test('players start the same questions hours apart with independent 30-second cl
  assert.equal(b.index,0);
 });
 test('a room settles at exactly 24 hours or immediately after all submissions',()=>{
- assert.equal(roomDeadline(room),NOW+ROOM_ASYNC_WINDOW);
+ assert.equal(roomDeadline(room),NOW+24*3600000);
  assert(!roomCanFinish(room,NOW+305000));assert(!roomCanFinish(room,roomDeadline(room)-1));
  assert(roomCanFinish(room,roomDeadline(room)));
+ const {answerWindowHours,...legacyRoom}=room;
+ assert.equal(roomDeadline(legacyRoom),NOW+12*3600000);
  assert(roomCanFinish({...room,scores:{a:{finished:true},b:{finished:true}}},NOW+1000));
 });
 test('the room deadline caps a late question and ends a recovered run without restarting it',()=>{

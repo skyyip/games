@@ -3,7 +3,9 @@ import {chooseVisualMode,visualSpec} from './question-view.js';
 import {DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION} from './daily-feature-questions.js';
 import {QUESTIONS} from './questions.js';
 import {questionId,questionById,QUESTION_PLANS,QUESTION_PROGRESSION,BANK_VERSION,hkDay,dayEnd,hash,PRIZES,QUESTION_MS} from './game.js';
-export const ROOM_ASYNC_WINDOW=12*60*60*1000;
+export const ROOM_ASYNC_HOURS=24,LEGACY_ROOM_ASYNC_HOURS=12;
+export const roomAnswerHours=room=>room.answerWindowHours??LEGACY_ROOM_ASYNC_HOURS;
+export const roomAnswerWindow=room=>roomAnswerHours(room)*3600000;
 export const asyncRoom=run=>run?.roomMode==='async';
 export const ROOM_QUESTIONS=10,ROOM_REVEAL_MS=2500,ROOM_INTERVAL=QUESTION_MS+ROOM_REVEAL_MS,ROOM_ALL_PHOTO_SLOTS=Object.freeze([3,7]);
 export const TOPICS=Object.freeze([{id:'all',name:'香港綜合'},{id:'sport',name:'體育專場'},{id:'places',name:'地理與景點'},{id:'transport',name:'交通與城市規矩'},{id:'food',name:'飲食與茶記'},{id:'cantonese',name:'粵語與雙線索推理'},{id:'culture',name:'文化歷史與傳統'},{id:'nature',name:'自然郊野與天氣'},{id:'photos',name:'看圖找碴與細節辨識'}]);
@@ -86,7 +88,7 @@ export const roomFeeTotal=room=>room?.feeVersion===3?ROOM_FEE_V3:room?.feeVersio
 export const roomFeeReserve=room=>room?.feeVersion===3?roomFeeShare(roomTargetPlayers(room),ROOM_FEE_V3):room?.feeVersion===2?ROOM_FEE_RESERVE:15000;
 export const roomPlayerFee=(room,uid)=>room?.feeVersion===3?roomFeeShare(roomTargetPlayers(room),ROOM_FEE_V3):roomFeeShare(room.players.length,roomFeeTotal(room))+(uid===room.hostUid?roomFeeTotal(room)%room.players.length:0);
 export const roomComplete=room=>room.players.every(uid=>room.scores[uid]?.finished);
-export const roomDeadline=room=>room.startedAt+(room.mode==='async'?ROOM_ASYNC_WINDOW:ROOM_DURATION+ROOM_GRACE);
+export const roomDeadline=room=>room.startedAt+(room.mode==='async'?roomAnswerWindow(room):ROOM_DURATION+ROOM_GRACE);
 export const roomCanFinish=(room,now=Date.now())=>room.status==='playing'&&(roomComplete(room)||now>=roomDeadline(room));
 export function roomCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint8Array(8);crypto.getRandomValues(a);return Array.from(a,n=>chars[n%chars.length]).join('');}
 export function roomEntry(value){if(!Number.isInteger(value)||value<1000||value>ROOM_ENTRY_MAX)throw Error('invalid-entry');return value;}

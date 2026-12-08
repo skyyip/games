@@ -70,7 +70,7 @@ body.is-bonus-open { overflow:hidden; overscroll-behavior:none; }
 .checkpoint-scale-case > strong { display:block; color:#a34530; font:700 14px/1.4 serif; letter-spacing:.12em; }
 .checkpoint-scale-case .checkpoint-scale { background:#fcf6e3; border:3px solid #625d50; border-radius:100px 100px 9px 9px; height:150px; margin-top:5px; }
 .checkpoint-scale-slot { display:block; font:10px/2.3 serif; color:#62533a; }
-.checkpoint-luck-card { display:block; width:min(240px,90%); margin:18px auto 10px; padding:22px 12px; text-align:center; border:2px solid #b54731; outline:5px solid #e9d4a8; background:repeating-linear-gradient(0deg,#fff5db 0 5px,#fff0cb 6px 7px); color:#973d28; font:700 18px/1.7 serif; transform:rotate(-3deg); box-shadow:3px 4px 0 #77563c44; }
+.checkpoint-luck-card { display:block; width:min(280px, 90%); margin:18px auto 10px; padding:22px 12px; text-align:center; border:2px solid #b54731; outline:5px solid #e9d4a8; background:repeating-linear-gradient(0deg,#fff5db 0 5px,#fff0cb 6px 7px); color:#973d28; font:700 18px/1.7 serif; transform:rotate(-3deg); box-shadow:3px 4px 0 #77563c44; }
 @media (max-width:360px) { .checkpoint-tower { height:170px; } #checkpoint-game .checkpoint-fish-grid button { min-height:84px; } .checkpoint-ingredient { width:46px; height:50px; } }
 .checkpoint-tower { cursor:pointer; }
 @media (prefers-reduced-motion:reduce) {

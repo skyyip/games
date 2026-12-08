@@ -6,7 +6,7 @@ import {sessionClock} from './session-clock.js';
 import {readServer} from './cloud-read.js';
 import {COLLECTIONS} from './schema.js';
 import {emptyWallet,walletAction,walletBalance,unlockedPrefixes,weekendKey,isWeekend,practiceReward,randomSeed,WEEKEND_LIMIT,SUPPORT_GIFT} from './economy.js';
-import {newSession,sessionAct,sessionFinish,sessionTerminal,roomWinner,asyncRoom,ROOM_ASYNC_WINDOW,ROOM_INTERVAL,ROOM_FEE_RESERVE,ROOM_FEE_V3,ROOM_LIMIT,MAX_HOSTED_ROOMS,MAX_JOINED_ROOMS,activeHostedRooms,activeJoinedRooms,roomTargetPlayers,roomTargetValid,roomFeeShare,roomFeeTotal,roomFeeReserve,roomPlayerFee,roomCanFinish,roomCode,roomEntry} from './session-engine.js';
+import {newSession,sessionAct,sessionFinish,sessionTerminal,roomWinner,asyncRoom,roomAnswerWindow,ROOM_ASYNC_HOURS,ROOM_INTERVAL,ROOM_FEE_RESERVE,ROOM_FEE_V3,ROOM_LIMIT,MAX_HOSTED_ROOMS,MAX_JOINED_ROOMS,activeHostedRooms,activeJoinedRooms,roomTargetPlayers,roomTargetValid,roomFeeShare,roomFeeTotal,roomFeeReserve,roomPlayerFee,roomCanFinish,roomCode,roomEntry} from './session-engine.js';
 import {normalizeRun} from './cloud-transition.js';
 import {hkDay,QUESTION_MS} from './game.js';
 export const FEATURE_COLLECTIONS=Object.freeze({wallets:'hkm_wallets',styles:'hkm_styles',rooms:'hkm_rooms'});
@@ -92,8 +92,8 @@ export async function startSession(c,uid,{kind,room=''}){
   const r=rs?.data(),now=sessionClock.now(),day=kind==='room'?hkDay(stampNum(r?.startedAt)):hkDay(now);
   if(kind==='weekend'&&(!isWeekend(day)||old.pass!==weekendKey(day)))throw Error('weekend-pass-required');if(kind==='weekend'&&(old.passUses??0)>=WEEKEND_LIMIT)throw Error('weekend-limit');
   if(kind==='retry'&&(old.retryBoughtDay!==day||old.retryUsedDay===day))throw Error('retry-ticket-required');
-  if(kind==='room'&&(!r||r.status!=='playing'||!r.players.includes(uid)||r.mode==='async'&&sessionClock.ready&&sessionClock.lowerBound()>=stampNum(r.startedAt)+ROOM_ASYNC_WINDOW))throw Error('room-not-playing');
-  const stamp=c.serverTimestamp(),run=newSession({id,uid,kind,seed:kind==='room'?r.seed:randomSeed(),topic:kind==='room'?r.topic:'all',room,questionOrderEdition:kind==='room'?(r.questionOrderEdition??1):2,...(r?.mode==='async'?{roomMode:'async',deadlineAt:afterMs(c,r.startedAt,ROOM_ASYNC_WINDOW)}:{})},now,kind==='room'?stampNum(r.startedAt):null);run.day=day;
+  if(kind==='room'&&(!r||r.status!=='playing'||!r.players.includes(uid)||r.mode==='async'&&sessionClock.ready&&sessionClock.lowerBound()>=stampNum(r.startedAt)+roomAnswerWindow(r)))throw Error('room-not-playing');
+  const stamp=c.serverTimestamp(),run=newSession({id,uid,kind,seed:kind==='room'?r.seed:randomSeed(),topic:kind==='room'?r.topic:'all',room,questionOrderEdition:kind==='room'?(r.questionOrderEdition??1):2,...(r?.mode==='async'?{roomMode:'async',deadlineAt:afterMs(c,r.startedAt,roomAnswerWindow(r))}:{})},now,kind==='room'?stampNum(r.startedAt):null);run.day=day;
   sent=performance.now();t.set(sessionRef(c,uid,descriptor),{...run,startedAt:stamp,questionAt:kind==='room'&&r.mode!=='async'?r.startedAt:stamp,updatedAt:stamp});
   // Starting a quiz only touches the player's private session and wallet.
   // Fee rebates are claimed after the quiz is visible, outside this transaction.
@@ -135,7 +135,7 @@ export async function createRoom(c,uid,{topic='all',entryFee,targetPlayers=2,cod
  if(hosted.length>=MAX_HOSTED_ROOMS&&!hosted.some(r=>r.id===code))throw Error('room-limit-reached');
  await c.runTransaction(c.db,async t=>{const [p,w,existing]=await Promise.all([t.get(player(c,uid)),t.get(walletRef(c,uid)),t.get(ref)]);if(existing.exists()){if(existing.data().hostUid===uid)return;throw Error('room-code-used');}
   const old=w.data(),share=roomFeeShare(targetPlayers,ROOM_FEE_V3),cost=entryFee+share;if(walletBalance(p.data(),old)<cost)throw Error('insufficient-balance');const stamp=c.serverTimestamp();
-  t.set(ref,{id:code,hostUid:uid,hostName:p.data().displayName,players:[uid],names:{[uid]:p.data().displayName},topic,mode:'async',feeVersion:3,targetPlayers,questionOrderEdition:3,entryFee,pool:entryFee,feeShare:share,rebates:{[uid]:true},refunds:{[uid]:false},seed:randomSeed(),status:'lobby',scores:{[uid]:{correct:0,timeMs:0,finished:false,finishedAt:null}},winner:'',winnerOrder:-1,paidTo:'',createdAt:stamp,startedAt:null,updatedAt:stamp});
+  t.set(ref,{id:code,hostUid:uid,hostName:p.data().displayName,players:[uid],names:{[uid]:p.data().displayName},topic,mode:'async',answerWindowHours:ROOM_ASYNC_HOURS,feeVersion:3,targetPlayers,questionOrderEdition:3,entryFee,pool:entryFee,feeShare:share,rebates:{[uid]:true},refunds:{[uid]:false},seed:randomSeed(),status:'lobby',scores:{[uid]:{correct:0,timeMs:0,finished:false,finishedAt:null}},winner:'',winnerOrder:-1,paidTo:'',createdAt:stamp,startedAt:null,updatedAt:stamp});
   t.update(walletRef(c,uid),{spent:old.spent+cost,revision:old.revision+1,op:'create-room',item:code,updatedAt:stamp});
  });return code;
 }
