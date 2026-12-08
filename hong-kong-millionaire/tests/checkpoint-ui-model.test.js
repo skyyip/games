@@ -7,9 +7,9 @@ import {WAVE_THREE_INTROS, EDITION_FOUR_INTROS, waveThreeSummary, editionFourSum
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('all 12 active kinds have labels, Edition 5 intros and summaries (removed tram/rainbow/ferry)', () => {
-  assert.equal(CHECKPOINT_KINDS.length, 12);
-  for (const removed of ['tram', 'rainbow', 'ferry']) {
+test('all 11 active kinds have labels, Edition 5 intros and summaries (removed tram/rainbow/ferry/dragon)', () => {
+  assert.equal(CHECKPOINT_KINDS.length, 11);
+  for (const removed of ['tram', 'rainbow', 'ferry', 'dragon']) {
     assert.ok(!CHECKPOINT_KINDS.includes(removed), removed);
     assert.equal(CHECKPOINT_LABELS[removed], undefined, removed + ' label removed');
   }
@@ -43,15 +43,17 @@ test('summaries report accurate Edition 5 score, cash, perk and collectible', ()
   assert.doesNotMatch(waveThreeSummary('fencing', 0, 5), /\$8,000/);
 });
 
-test('page exposes 12-game rules copy, resized buttons, and removes ferry shield & deleted assets', () => {
+test('page exposes 11-game rules copy, resized buttons, and clears stale perk banner', () => {
   const html = read('index.html'), app = read('src/app.js'), mobile = read('mobile.css'), cpCss = read('checkpoint-games.css');
   assert.ok(html.includes('id="bonus-fencing-time"'));
-  assert.ok(html.includes('十二款輪換'));
+  assert.ok(html.includes('十一款輪換'));
+  assert.ok(!html.includes('十二款輪換'));
   assert.ok(!html.includes('十五款輪換'));
   assert.ok(!html.includes('維穩免死金牌'));
   assert.ok(html.includes('max="50"'));
   assert.ok(app.includes("kind:'fencing-time'"));
   assert.ok(app.includes('bonus-fencing-time'));
+  assert.ok(app.includes("put('chop-answer-reward',perkNote)"));
   assert.ok(mobile.includes('#next-question{font-size:calc(var(--reveal-action-size) * 1.20175)}'));
   assert.ok(mobile.includes('#reveal.has-bonus-offer #next-question{font-size:calc(var(--reveal-action-size) * 1.045)}'));
   assert.ok(mobile.includes('#arcade-dialog.arcade-finished .learning-radar{font-size:15px}'));

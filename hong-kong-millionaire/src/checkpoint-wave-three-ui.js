@@ -17,7 +17,6 @@ export const EDITION_FOUR_INTROS = {
   dimsum:'10 秒內移動托盤接蒸籠，接位與平衡容錯收緊；偏得太多只會停止再接，唔會清走已疊嘅層數。疊穩 6 層贏 $8,000 及一次「刪一個錯項」；7 層解鎖限定卡「茶樓竹籠點心山」。',
   chop:'10 秒內跟準切線落 7 刀，刀鋒更快、準繩範圍更窄。準確 6 刀贏 $8,000，緊接兩題每題答對另得 $4,000；7 刀全中解鎖限定卡「燒味明檔斬料」。',
   beat:'10 秒內跟住亮起嘅拍點打「小人」，拍點視窗更緊湊，避開「貴人」。打中 7 個贏 $8,000 並補回一個已用錦囊；8 個全中解鎖「鵝頸橋吉慶鑼」頭像框。',
-  dragon:'7.8 秒內為龍頭 12 個標記插香，按標記或由香束拖到標記；空白鍵可依次插香。插中 10 個贏 $8,000；12 個全滿解鎖限定卡「大坑舞火龍」。',
   ...WAVE_THREE_INTROS
 };
 
@@ -48,8 +47,7 @@ export function editionFourSummary(kind, score, ed = CHECKPOINT_EDITION) {
     scale: ['停針未命中。', '停喺外圈。', '金心！'][score] + (score >= 1 ? ' 並補回一個已用錦囊。' : ''),
     dimsum: `疊穩 ${score} 層。` + (score >= (ed >= 5 ? 6 : 5) ? ' 獲「刪一個錯項」資格。' : ''),
     chop: `準確 ${score}／7 刀。` + (score >= (ed >= 5 ? 6 : 5) ? ' 緊接兩題每題答對另得 $4,000。' : ''),
-    beat: `打中 ${score}／8 個小人。` + (score >= (ed >= 5 ? 7 : 6) ? ' 並補回一個已用錦囊。' : ''),
-    dragon: `插中 ${score}／12 個標記。`
+    beat: `打中 ${score}／8 個小人。` + (score >= (ed >= 5 ? 7 : 6) ? ' 並補回一個已用錦囊。' : '')
   }[kind] ?? '';
   return text + cashLine(kind, score, ed) + unlockLine(kind, score, ed);
 }

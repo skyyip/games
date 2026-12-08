@@ -1,5 +1,4 @@
 export const ART=Object.freeze({
- 'checkpoint-fire-dragon.webp':new URL('../assets/checkpoint-fire-dragon.webp',import.meta.url).href,
  'checkpoint-street-sign.jpg':new URL('../assets/checkpoint-street-sign.jpg',import.meta.url).href,
  'checkpoint-curry-fishball.jpg':new URL('../assets/checkpoint-curry-fishball.jpg',import.meta.url).href,
  'checkpoint-dimsum-cage.jpg':new URL('../assets/checkpoint-dimsum-cage.jpg',import.meta.url).href,

@@ -72,7 +72,7 @@ export const cardSets = [
   {prompt:'揀出 4 個港式酒樓或點心常見名稱。', cards:['蝦餃','燒賣','馬拉糕','鳳爪','雲石餃','鳳尾糕']}
 ];
 
-export const CHECKPOINT_LABELS = {lemon:'極速篤檸檬',street:'真假街牌大搜查',bun:'長洲「極速搶包山」',fish:'街頭「極速篤魚蛋」',scale:'懷舊「磅重機停針」',dimsum:'酒樓「點心疊籠仔」',chop:'燒味舖「神級斬料刀法」',beat:'鵝頸橋「打小人」',dragon:'大坑「舞火龍插香」',lion:'舞獅「梅花樁採青」',wok:'大牌檔「猛火拋鑊氣」',fencing:'劍擊場「黃金一劍反擊」'};
+export const CHECKPOINT_LABELS = {lemon:'極速篤檸檬',street:'真假街牌大搜查',bun:'長洲「極速搶包山」',fish:'街頭「極速篤魚蛋」',scale:'懷舊「磅重機停針」',dimsum:'酒樓「點心疊籠仔」',chop:'燒味舖「神級斬料刀法」',beat:'鵝頸橋「打小人」',lion:'舞獅「梅花樁採青」',wok:'大牌檔「猛火拋鑊氣」',fencing:'劍擊場「黃金一劍反擊」'};
 const games = {
   lemon:{duration:LEMON_MS,intro:`${LEMON_MS/1000} 秒內篤 ${LEMON_TARGET} 下贏 +5 秒，篤 ${LEMON_TOP_TARGET} 下贏 +10 秒。第 6 至 15 題可用一次。`},
   street:{duration:STREET_MS,intro:'10 秒內揀齊 4 張真貨，贏一次「刪一個錯項」。第 11 至 15 題可用，與 50:50 每題二揀一。'},
@@ -81,7 +81,6 @@ const games = {
   dimsum:{duration:10000,intro:'10 秒內移動托盤接住 8 個蒸籠，疊穩至少 6 層贏 $8,000 及一次「刪一個錯項」。滑動托盤、拖動滑桿或用左右方向鍵；對準中線，偏移累積會倒塌。錯項獎勵每局一次，只限第 11 至 15 題，與 50:50 每題二揀一。'},
   chop:{duration:10000,intro:'10 秒內跟準切線落 7 刀，切成 8 件。刀鋒會左右移動，每次按掣、空白鍵或 Enter 都會用掉一刀；要 7 刀全部準確，不能重試。成功贏 $8,000；緊接兩題每題答對另得 $4,000，答錯或逾時不補發，額外獎勵最多 $8,000。'},
   beat:{duration:10000,intro:'10 秒內打中 8 張「小人」紙：對準亮起拍點才按紙、空白鍵或 Enter。4 張「貴人」紙必須避開，誤打一次便失敗。成功贏 $8,000，並補回一個已用經典錦囊（每局共最多一次；沒有可補錦囊則只獲現金）。'},
-  dragon:{duration:8000,intro:'8 秒內為龍頭 12 個不同標記插香。按標記，或由香束拖到標記；鍵盤可用 Tab 揀位再按 Enter，空白鍵可依次插香。成功贏 $8,000 及永久「香港非物質文化遺產・大坑舞火龍」收藏卡；重複成功保留現金，不重複發卡。'},
   scale:{duration:6000,intro:'6 秒內按「停針」、空白鍵或 Enter 一次。指針落在目標 ±12° 範圍便贏 $8,000，並補回一個已用經典錦囊（每局最多一次；沒有可補錦囊則只獲現金）。只有一次停針機會。'}
 };
 const newGame = kind => checkpointDuration(kind)>0;
@@ -167,10 +166,6 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     }else if(kind==='beat'){
       stage.innerHTML='<div class="checkpoint-beat-scene"><div class="checkpoint-beat-counts" aria-hidden="true"></div><button type="button" data-checkpoint-action="beat-paper" class="checkpoint-paper"><svg viewBox="0 0 170 145" aria-hidden="true"><path d="M25 6H148L143 137L84 130L24 138Z" fill="#f9e4a9" stroke="#795537" stroke-width="3"/><path class="checkpoint-paper-robe" d="M47 121Q41 85 66 78H105Q133 85 123 121Z" fill="#94503a"/><circle cx="85" cy="54" r="29" fill="#dfb780" stroke="#755437" stroke-width="2"/><path d="M56 50Q52 16 86 20Q120 16 115 51L99 35L82 39L69 34Z" fill="#3f3e34"/><path class="checkpoint-paper-eyes" d="M67 49L78 53M93 53L104 49" stroke="#4b382b" stroke-width="4" stroke-linecap="round"/><path class="checkpoint-paper-mouth" d="M73 73Q85 61 99 73" fill="none" stroke="#6c3e2e" stroke-width="3"/><path d="M83 57L80 66H88" fill="none" stroke="#a5754b" stroke-width="2"/><path d="M75 92L85 111L96 92" fill="#f4da89"/></svg><strong class="checkpoint-paper-name"></strong><span class="checkpoint-paper-cue"></span></button><div class="checkpoint-beat-track"><i></i><b>拍點</b></div></div>';
       const paper=stage.querySelector('.checkpoint-paper');bindActivation(paper,()=>{if(!paper.disabled&&paper.dataset.targetId!=='')record('paper',{id:Number(paper.dataset.targetId)});});
-    }else{
-      stage.innerHTML='<div class="checkpoint-dragon-scene"><svg viewBox="0 0 320 260" role="img" aria-label="大坑火龍龍頭"><rect width="320" height="260" rx="12" fill="#223e3b"/><g fill="#d9ad61" opacity=".6"><circle cx="19" cy="20" r="2"/><circle cx="301" cy="65" r="2"/><circle cx="40" cy="235" r="2"/><circle cx="280" cy="222" r="2"/></g><path d="M72 79L34 24L83 48L112 23L124 69M248 79L286 24L237 48L208 23L196 69" fill="#b99753" stroke="#e2c67e" stroke-width="5"/><path d="M46 112Q55 50 160 58Q265 50 274 112L264 195Q225 238 160 241Q95 238 56 195Z" fill="#a5783d" stroke="#e6bc67" stroke-width="5"/><path d="M54 112Q160 77 266 112M52 136Q160 103 268 136M54 160Q160 125 266 160M63 185Q160 155 257 185M84 211Q160 184 236 211" fill="none" stroke="#d2a257" stroke-width="7"/><path d="M59 122L27 145L54 156M261 122L293 145L266 156" fill="#b04e36" stroke="#db9e51" stroke-width="4"/><ellipse cx="110" cy="122" rx="29" ry="25" fill="#fff3bc" stroke="#a34229" stroke-width="7"/><ellipse cx="210" cy="122" rx="29" ry="25" fill="#fff3bc" stroke="#a34229" stroke-width="7"/><circle cx="116" cy="124" r="12" fill="#293c34"/><circle cx="204" cy="124" r="12" fill="#293c34"/><path d="M136 158Q160 142 184 158L190 181Q160 198 130 181Z" fill="#a64b32" stroke="#e2b25d" stroke-width="4"/><path d="M81 204Q160 252 239 204M112 224L105 253M136 231L133 259M184 231L187 259M208 224L215 253" fill="none" stroke="#e0c18a" stroke-width="4"/><text x="160" y="19" text-anchor="middle" fill="#f3d99a" font-size="14" font-family="serif">大坑舞火龍 · 薪火相傳</text></svg><div class="checkpoint-incense-targets"></div></div><div class="checkpoint-incense-holder" tabindex="0" role="img" aria-label="香束：可拖到龍頭標記"><svg viewBox="0 0 80 40" aria-hidden="true"><path d="M28 38L20 7M40 38V4M52 38L60 7" stroke="#d9a85e" stroke-width="4"/><path d="M20 7L18 1M40 5V0M60 7L62 1" stroke="#ee9a5f" stroke-width="4"/><path d="M28 29H52" stroke="#a94f36" stroke-width="6"/></svg><span>拖香到標記 · 或逐個按下</span></div>';
-      const targets=stage.querySelector('.checkpoint-incense-targets');for(const target of checkpointEvaluation(kind,attempt.seed,[],0).targets){const b=button(String(target.id+1),'incense',{id:target.id});b.dataset.checkpointAction='dragon-incense';b.dataset.targetId=target.id;b.style.left=`${target.x}%`;b.style.top=`${target.y}%`;b.setAttribute('aria-label',`第 ${target.id+1} 個插香位置`);targets.append(b);}
-      const holder=stage.querySelector('.checkpoint-incense-holder');holder.addEventListener('pointerdown',e=>{if(!inTime())return;holder.setPointerCapture(e.pointerId);holder.classList.add('is-dragging');});holder.addEventListener('pointerup',e=>{if(!holder.classList.contains('is-dragging'))return;holder.classList.remove('is-dragging');const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-target-id]');if(target&&stage.contains(target))record('incense',{id:Number(target.dataset.targetId)});});holder.addEventListener('pointercancel',()=>holder.classList.remove('is-dragging'));
     }
   }
   function drawWaveTwo(s){
@@ -197,9 +192,6 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
       b.classList.toggle('is-on-beat',!!paper&&Math.abs(s.elapsed-paper.at)<=beatWin);b.querySelector('.checkpoint-paper-eyes').setAttribute('d',paper?.patron?'M67 52Q73 45 79 52M92 52Q99 45 105 52':'M67 49L78 53M93 53L104 49');b.querySelector('.checkpoint-paper-mouth').setAttribute('d',paper?.patron?'M73 67Q85 80 99 67':'M73 73Q85 61 99 73');
       stage.querySelector('.checkpoint-beat-track i').style.left=`${paper?Math.min(100,Math.max(0,(s.elapsed-paper.start)/(paper.end-paper.start)*100)):0}%`;
       stage.querySelector('.checkpoint-beat-counts').innerHTML=s.papers.map(o=>`<i class="${s.hits.includes(o.id)?'is-hit':o.end<=s.elapsed?'is-past':''}">${o.patron?'貴':'小'}</i>`).join('');progress.textContent=`小人 ${s.hits.length}／8 · 誤打貴人 ${s.patronHits}${s.patronHits?' · 今關失敗':''}`;
-    }else{
-      for(const b of stage.querySelectorAll('[data-target-id]')){const placed=s.placed.includes(Number(b.dataset.targetId));b.disabled=placed||attempt.phase!=='playing';b.classList.toggle('is-placed',placed);if(placed&&!b.querySelector('svg'))b.innerHTML='<svg viewBox="0 0 40 46" aria-hidden="true"><path d="M12 43L8 12M20 43V8M28 43L32 12" stroke="#e5bd76" stroke-width="3"/><path d="M8 12L7 6M20 8V2M32 12L33 6" stroke="#ff9a58" stroke-width="4"/><circle cx="20" cy="3" r="2" fill="#fff2b1"/></svg>';}
-      progress.textContent=`已插香 ${s.score}／12 · 每個標記只計一次`;
     }
   }
   function buildStage(){
@@ -261,8 +253,8 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     if(a.edition>=4)return editionFourSummary(a.kind,score,a.edition);
     if(a.kind==='lemon'){const seconds=lemonExtraMs(score,a.lemonVersion)/1000;return `篤咗 ${score} 下。${seconds?`獎勵 +${seconds} 秒。`:'今關未達標。'}`;}
     if(a.kind==='street')return score===STREET_WIN?'4 張真貨全部揀啱。獎勵一次「刪一個錯項」。':'今關未揀齊 4 張真貨。';
-    const target={fish:12,scale:1,dimsum:6,chop:7,beat:8,dragon:12}[a.kind],cash=a.kind==='bun'?score*200:(a.kind==='dimsum'?score>=target:score===target)?8000:0;
-    if(waveTwoDuration(a.kind))return ({dimsum:`疊穩 ${score} 層（目標 6 層）。`,chop:`準確 ${score}／7 刀。`,beat:`拍點命中 ${score}／8 張小人紙。`,dragon:`完成 ${score}／12 個插香位置。`}[a.kind])+` 本關現金 $${cash.toLocaleString('en-US')}。`;
+    const target={fish:12,scale:1,dimsum:6,chop:7,beat:8}[a.kind],cash=a.kind==='bun'?score*200:(a.kind==='dimsum'?score>=target:score===target)?8000:0;
+    if(waveTwoDuration(a.kind))return ({dimsum:`疊穩 ${score} 層（目標 6 層）。`,chop:`準確 ${score}／7 刀。`,beat:`拍點命中 ${score}／8 張小人紙。`}[a.kind])+` 本關現金 $${cash.toLocaleString('en-US')}。`;
     return (a.kind==='bun'?`得 ${score}／39 分。`:a.kind==='fish'?`夾中 ${score}／12 粒。`:score?'停針命中目標。':'停針未命中目標。')+` 本關現金 $${cash.toLocaleString('en-US')}。`;
   }
   async function finish(){
@@ -279,7 +271,6 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     if(confirmed&&!v4&&['scale','beat'].includes(a.kind)&&score==={scale:1,beat:8}[a.kind])result.textContent+=next.checkpointRestoredLife&&!a.restoredBefore?` 已補回「${{halfFor:'50:50',phoneFor:'打畀地膽',audienceFor:'問下觀眾'}[next.checkpointRestoredLife]}」。`:' 沒有可補回的錦囊；本局最多補回一次。';
     if(confirmed&&!v4&&a.kind==='dimsum'&&score>=6)result.textContent+=next.bonusRemoveFor!=null?' 本局共用的「刪一個錯項」已使用，不另增次數。':' 已獲「刪一個錯項」資格，與本局其他錯項獎勵共用一次。';
     if(confirmed&&!v4&&a.kind==='chop'&&score===7)result.textContent+=' 緊接兩題每題答對另得 $4,000；每題獎勵待答案核對後入賬。';
-    if(confirmed&&!v4&&a.kind==='dragon'&&score===12)result.textContent+=' 已記錄永久「香港非物質文化遺產・大坑舞火龍」收藏卡；重複成功不重複發卡。';
     if(confirmed&&v4&&score>=restoreNeed(a))result.textContent+=next.checkpointRestoredLife&&!a.restoredBefore?` 已補回「${LIFE_NAMES[next.checkpointRestoredLife]}」。`:' 沒有可補回的錦囊；本局最多補回一次。';
     if(confirmed&&(v4?a.kind==='scale'&&score>=1:a.kind==='scale'&&score===1)){const card=document.createElement('span');card.className='checkpoint-luck-card';card.textContent='港式好運卡 · 今日順風順水';result.append(card);}
     announce(result.textContent);skip.hidden=false;skip.disabled=false;skip.textContent=confirmed?'完成，返回答題':'關閉，稍後核對';skip.classList.toggle('is-done',!!confirmed);
@@ -310,7 +301,6 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     else if(kind==='dimsum'&&['ArrowLeft','ArrowRight'].includes(key)){event.preventDefault();record('tray',{x:Math.max(0,Math.min(100,attempt.state.tray+(key==='ArrowLeft'?-5:5)))});}
     else if(kind==='chop'&&[' ','Enter'].includes(key)){event.preventDefault();record('cut');}
     else if(kind==='beat'&&[' ','Enter'].includes(key)){event.preventDefault();const paper=attempt.state.visible[0];if(paper)record('paper',{id:paper.id});}
-    else if(kind==='dragon'&&key===' '){event.preventDefault();const target=attempt.state.targets.find(o=>!attempt.state.placed.includes(o.id));if(target)record('incense',{id:target.id});}
     else if(kind==='scale'&&[' ','Enter'].includes(key)){event.preventDefault();record('stop');}
   });
   let swipe=null;stage.addEventListener('pointerdown',e=>{suppressSwipeClick=null;if(attempt?.kind==='bun'){swipe={x:e.clientX,y:e.clientY,pointerId:e.pointerId};}});stage.addEventListener('pointerup',e=>{if(!swipe||attempt?.kind!=='bun')return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;swipe=null;if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){record('lane',{lane:Math.max(0,Math.min(2,attempt.state.lane+(dx<0?-1:1)))});suppressSwipeClick=e.pointerId;e.preventDefault();}});stage.addEventListener('pointercancel',()=>{swipe=null;suppressSwipeClick=null;});stage.addEventListener('click',e=>{if(suppressSwipeClick!==null&&e.detail>0&&(e.pointerId===undefined||e.pointerId===suppressSwipeClick)){suppressSwipeClick=null;e.preventDefault();e.stopImmediatePropagation();}},true);

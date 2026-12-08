@@ -27,7 +27,7 @@ export function checkpointRules(){
   function cpSeed(r){return (int(r.startedAt.toMillis() / 1000)+r.day)%1000003;}
   function cpIdx(k){return __CP_IDX__.get(k,-1);}
   function cpPick(r){
-   let seed=cpSeed(r);let ed=r.get('checkpointEdition',1);let size=ed>=5?12:ed>=4?15:ed>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
+   let seed=cpSeed(r);let ed=r.get('checkpointEdition',1);let size=ed>=5?11:ed>=4?15:ed>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
    return r.index in [4,9]?(ed>=2?(ed>=5?__CP_KINDS__:__LEGACY_KINDS__)[r.index==4?first:second]:r.index==4?'lemon':'street'):'';
   }
   function cpResultKey(o,kind){return o.get('checkpointEdition',1)>=4?kind+'Score':kind=='lemon'?'lemonTaps':kind=='street'?'streetSelection':kind+'Score';}
@@ -39,11 +39,11 @@ export function checkpointRules(){
   function cpMaxScore(kind,ed){let i=cpIdx(kind);return i<0?-1:int((ed>=5?__CP_MAX__:__LEGACY_MAX__).split(',')[i]);}
   function cpCash(kind,score,ed){
    let i=cpIdx(kind);
-   return i<0?0:kind=='bun'?score*200:score>=int((ed>=5?"999,999,0,999,10,1,6,6,7,10,999,999,999,999,1":ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i])?8000:0;
+   return i<0?0:kind=='bun'?score*200:score>=int((ed>=5?"999,999,0,999,10,1,6,6,7,999,999,999,999,999,1":ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i])?8000:0;
   }
   function cpUnlock(kind,score,owned,ed){
    let i=cpIdx(kind);
-   let pair=i>=0?(ed>=5?"50:frame-lemon,2:card-street-sign,30:frame-bun,999:,12:card-curry-fishball,2:frame-scale,7:card-dimsum-cage,7:card-siu-mei,8:frame-beat,12:card-fire-dragon,4:card-lion-dance,999:,999:,8:frame-wok,2:frame-fencing":ed>=4?"36:frame-lemon,2:card-street-sign,27:frame-bun,3:card-tram-switch,10:card-curry-fishball,2:frame-scale,6:card-dimsum-cage,6:card-siu-mei,7:frame-beat,11:card-fire-dragon,4:card-lion-dance,2:frame-rainbow,2:card-star-ferry,7:frame-wok,2:frame-fencing":"999:,999:,27:frame-bun,999:,999:,999:,999:,999:,999:,12:card-fire-dragon,999:,999:,999:,999:,999:").split(',')[i].split(':'):['999',''];
+   let pair=i>=0?(ed>=5?"50:frame-lemon,2:card-street-sign,30:frame-bun,999:,12:card-curry-fishball,2:frame-scale,7:card-dimsum-cage,7:card-siu-mei,8:frame-beat,999:,4:card-lion-dance,999:,999:,8:frame-wok,2:frame-fencing":ed>=4?"36:frame-lemon,2:card-street-sign,27:frame-bun,3:card-tram-switch,10:card-curry-fishball,2:frame-scale,6:card-dimsum-cage,6:card-siu-mei,7:frame-beat,11:card-fire-dragon,4:card-lion-dance,2:frame-rainbow,2:card-star-ferry,7:frame-wok,2:frame-fencing":"999:,999:,27:frame-bun,999:,999:,999:,999:,999:,999:,12:card-fire-dragon,999:,999:,999:,999:,999:").split(',')[i].split(':'):['999',''];
    return score>=int(pair[0])&&!(pair[1] in owned)?pair[1]:'';
   }
   function cpLegacyOwned(w,o,kind,after,receipt){

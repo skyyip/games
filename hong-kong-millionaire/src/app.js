@@ -11,7 +11,7 @@ import {installIcons,iconSVG} from './hk-icons.js';
 import {installCollection,prefixLabel,achievementLabel,renderPrefixedTitle} from './collection-ui.js';
 import {installArcade} from './arcade-ui.js';
 import {installCheckpointBonus, CHECKPOINT_LABELS} from './checkpoint-bonus-ui.js';
-import {checkpointRemoval, checkpointPending, checkpointBonus, offerBonus, canUseBonus, lemonExtraMs, STREET_WIN} from './checkpoint-bonus.js';
+import {answerPerkNote, checkpointRemoval, checkpointPending, checkpointBonus, offerBonus, canUseBonus, lemonExtraMs, STREET_WIN} from './checkpoint-bonus.js';
 import {installShowtime} from './showtime.js';
 import {resultBadges} from './showtime-model.js';
 import {playExit,downloadResultCard} from './reward-effects.js';
@@ -124,10 +124,9 @@ function renderOptions(){
 }
 function renderGame(){if(!run)return;const q=questionFor(run);put('round-label',dayLabel(run.day)+' · 第'+challengeNumber(run.day)+'回每日挑戰');put('question-number','第 '+(run.index+1)+'／15 題');put('category',q.category);put('question-title',questionView(q).question);$('question-value').replaceChildren(document.createTextNode('這一題，挑戰 '));const award=document.createElement('strong');award.className='question-award';award.textContent=money(run.doubleMode===true&&run.index===14?2000000:PRIZES[run.index]);$('question-value').append(award);put('current-prize',money(earned(run.correct)));$('game-screen').classList.toggle('is-double',run.doubleMode===true);show('double-mode-note',run.doubleMode===true);for(const note of document.querySelectorAll('.ladder-note'))note.textContent=run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰：第11至15題總限時減半；不設割禾青，答錯／超時歸零。':'◇ 第5、10題是保險線；答錯跌回保險線，割禾青或超時保留已累積獎金。';put('insurance-note',run.doubleMode===true?'「孖寶（Double or Nothing）」挑戰已啟用 · 答錯／超時 $0 · 不設割禾青':insurance(run.correct)?'保險線已到 '+money(insurance(run.correct)):'尚未抵達保險線');renderVisual();renderOptions();renderLadders();for(const [kind,key]of [['half','halfFor'],['phone','phoneFor'],['audience','audienceFor']]){const button=$('life-'+kind);button.disabled=busy||pending||run.phase!=='playing'||run[key]>=0||kind==='half'&&run.bonusRemoveFor===run.index;}const reveal=run.phase==='reveal'||pending;show('reveal',reveal);show('next-question',run.phase==='reveal'&&!terminal(run)&&!pending);show('retry-sync',pending);renderBonusControls();renderEgg();$('next-question').disabled=busy||!!checkpointPending(run);$('retry-sync').disabled=busy;show('walk',run.phase==='playing'&&!pending&&run.doubleMode!==true);$('walk').disabled=busy||pending||!!checkpointPending(run)||run.doubleMode===true||run.phase==='finished'||run.phase==='reveal'&&terminal(run);if(reveal){put('reveal-title',pending?'今日進度等待同步':run.outcome==='correct'?'答啱！累積 '+money(earned(run.correct)):'挑戰已完結，正在結算。');put('reveal-explanation',pending?(syncMessage||'連線未完成，進度與今日機會仍然保留。重新整理後會核對最新狀態。'):q.explanation);}tick();}
 function renderBonusControls(){
- const ed=run.checkpointEdition??1,ed4=ed>=4,ed5=ed>=5,inWindow=(score,from,min)=>!pending&&run.phase==='reveal'&&run.outcome==='correct'&&(run[score]??0)>=min&&Number.isInteger(run[from])&&run.index>=run[from]&&run.index<run[from]+2;
- const chopPaid=inWindow('chopScore','chopBonusFrom',ed5?6:ed4?5:7)&&(run.chopCash??0)>=4000,lionPaid=inWindow('lionScore','lionBonusFrom',3)&&(run.lionCash??0)>=6000;
- const perkNote=chopPaid?'斬料加碼 +$4,000 · 已加入可用餘額':lionPaid?'採青好意頭 +$6,000 · 已加入可用餘額':'';
- show('chop-answer-reward',!!perkNote);if(perkNote)put('chop-answer-reward',perkNote);
+ const ed=run.checkpointEdition??1,ed4=ed>=4;
+ const perkNote=answerPerkNote(run,pending);
+ show('chop-answer-reward',!!perkNote);put('chop-answer-reward',perkNote);
  const checkpoint=checkpointBonus(run);
  const resultKey=ed4||(checkpoint!=='lemon'&&checkpoint!=='street')?`${checkpoint}Score`:checkpoint==='lemon'?'lemonTaps':'streetSelection';
  const resume=checkpoint&&run[`${checkpoint}StartedAt`]!=null&&run[resultKey]==null?checkpoint:null;

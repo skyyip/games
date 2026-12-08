@@ -13,6 +13,7 @@ import {
   checkpointCash,
   checkpointPick,
   answerBonusPrize,
+  answerPerkNote,
   canUseBonus,
   restoredLife
 } from '../src/checkpoint-bonus.js';
@@ -23,27 +24,27 @@ import {emptyWallet, walletAction} from '../src/economy.js';
 
 const now = Date.UTC(2026, 11, 5, 4), day = hkDay(now);
 
-test('Edition 5 starts by default and covers all 132 ordered pairs across 12 games while preserving editions 1-4', () => {
+test('Edition 5 starts by default and covers all 110 ordered pairs across 11 games while preserving editions 1-4', () => {
   assert.equal(CHECKPOINT_EDITION, 5);
   assert.equal(newRun(day, now).checkpointEdition, 5);
-  assert.equal(CHECKPOINT_KINDS.length, 12);
+  assert.equal(CHECKPOINT_KINDS.length, 11);
   const pairs = new Set();
-  for (let seed = 0; seed < 132; seed++) {
+  for (let seed = 0; seed < 110; seed++) {
     const r = {day: 0, startedAt: seed * 1000, checkpointEdition: 5};
     const first = checkpointPick(r, 4), second = checkpointPick(r, 9);
     assert.notEqual(first, second);
     pairs.add(`${first}:${second}`);
   }
-  assert.equal(pairs.size, 132);
+  assert.equal(pairs.size, 110);
   const e3 = {day: 0, startedAt: 13000, checkpointEdition: 3};
   assert.equal(checkpointPick(e3, 4), ['lemon', 'street', 'bun', 'tram', 'fish', 'scale', 'dimsum', 'chop', 'beat', 'dragon'][13 % 10]);
   const e4 = {day: 0, startedAt: 11000, checkpointEdition: 4};
-  assert.ok(['tram', 'rainbow', 'ferry', ...CHECKPOINT_KINDS].includes(checkpointPick(e4, 4)));
+  assert.ok(['tram', 'dragon', 'rainbow', 'ferry', ...CHECKPOINT_KINDS].includes(checkpointPick(e4, 4)));
 });
 
-test('all 12 games map to 6 frames and 6 cards, pay accurate Edition 5 cash, and deduplicate wallet unlocks', () => {
+test('all 11 games map to 6 frames and 5 cards, pay accurate Edition 5 cash, and deduplicate wallet unlocks', () => {
   assert.equal(CHECKPOINT_FRAMES.length, 6);
-  assert.equal(CHECKPOINT_CARDS.length, 6);
+  assert.equal(CHECKPOINT_CARDS.length, 5);
   assert.deepEqual(LEMON_RULES[5], {duration: 10000, target: 30, top: 50});
   assert.deepEqual([29, 30, 49, 50].map(t => lemonExtraMs(t, 5)), [0, 5000, 5000, 10000]);
 
@@ -56,7 +57,6 @@ test('all 12 games map to 6 frames and 6 cards, pay accurate Edition 5 cash, and
     ['dimsum', 5, 0, null], ['dimsum', 6, 8000, null], ['dimsum', 7, 8000, 'card-dimsum-cage'],
     ['chop', 5, 0, null], ['chop', 6, 8000, null], ['chop', 7, 8000, 'card-siu-mei'],
     ['beat', 6, 0, null], ['beat', 7, 8000, null], ['beat', 8, 8000, 'frame-beat'],
-    ['dragon', 9, 0, null], ['dragon', 10, 8000, null], ['dragon', 12, 8000, 'card-fire-dragon'],
     ['lion', 3, 0, null], ['lion', 4, 0, 'card-lion-dance'],
     ['wok', 7, 0, null], ['wok', 8, 0, 'frame-wok'],
     ['fencing', 1, 8000, null], ['fencing', 2, 8000, 'frame-fencing']
@@ -88,6 +88,10 @@ test('lion (+6000 x2) and chop (+4000 x2) credit non-overlapping answer windows 
   const patch = transitionPatch(r2, {type: 'answer', choice: questionFor(r2).answer}, now + 800, () => 777);
   assert.equal(patch.lionCash, 6000);
   assert.equal(patch.chopCash, undefined);
+  assert.equal(answerPerkNote({...r2, ...patch, phase: 'reveal', outcome: 'correct'}), '採青好意頭 +$6,000 · 已加入可用餘額');
+  assert.equal(answerPerkNote({...r2, ...patch, index: 12, phase: 'reveal', outcome: 'correct'}), '');
+  assert.equal(answerPerkNote({...r2, ...patch, phase: 'playing', outcome: 'correct'}), '');
+  assert.equal(answerPerkNote({...r2, ...patch, phase: 'reveal', outcome: 'correct'}, true), '');
 });
 
 test('wok (+8s automatic) and fencing (+15s manual on Q13-Q15) respect mutual exclusion and Double divisor without 18s clamp', () => {
@@ -125,7 +129,7 @@ test('all 6 checkpoint reward frames equip cleanly when owned and reject direct 
   assert.equal(restoredLife({...restoreRun, wokScore: 0, beatScore: 7}, 'beat'), 'halfFor');
 });
 
-test('Edition 5 bonus-start/bonus-finish round-trips all 12 kinds without storing event arrays', async () => {
+test('Edition 5 bonus-start/bonus-finish round-trips all 11 kinds without storing event arrays', async () => {
   const {checkpointEvaluation} = await import('../src/checkpoint-games.js');
   const {checkpointBonus, checkpointPending, checkpointSeed} = await import('../src/checkpoint-bonus.js');
   const {checkpointV4Duration} = await import('../src/game.js');

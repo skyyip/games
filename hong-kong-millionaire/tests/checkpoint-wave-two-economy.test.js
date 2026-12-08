@@ -32,7 +32,8 @@ test('correct chopping answer credits persist through Double failure and never m
  const r={...newRun(day,now),index:10,correct:10,chopScore:7,chopBonusFrom:10,doubleMode:true};
  const first=act(r,{type:'answer',choice:questionFor(r).answer},now+100),second=act(first,{type:'next'},now+200),failed=act(second,{type:'answer',choice:(questionFor(second).answer+1)%4},now+300);
  assert.equal(failed.chopCash,4000);assert.equal(failed.payout,0);assert.equal(failed.reason,'wrong');assert.equal(bonus.chopAnswerPrize({...r,index:12}),0);
- assert.equal(bonus.checkpointCash({...r,dragonScore:12})+8000,24000);
+ assert.equal(bonus.checkpointCash({...r,beatScore:8})+8000,24000);
+ assert.equal(bonus.checkpointCash({...r,checkpointEdition:3,dragonScore:12})+8000,24000);
 });
 test('lost boosted-answer response confirms its original receipt after advancement',async()=>{
  const {answerWithCheckpoint}=await import('../src/checkpoint-cloud.js');

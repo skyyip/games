@@ -15,7 +15,7 @@ export const LEMON_RULES = {
 export const {duration:LEMON_MS, target:LEMON_TARGET, top:LEMON_TOP_TARGET} = LEMON_RULES[LEMON_TARGET_VERSION];
 export const STREET_WIN = 15; // The first four cards in each set are genuine.
 
-export const CHECKPOINT_KINDS=Object.freeze(['lemon','street','bun','fish','scale','dimsum','chop','beat','dragon','lion','wok','fencing']);
+export const CHECKPOINT_KINDS=Object.freeze(['lemon','street','bun','fish','scale','dimsum','chop','beat','lion','wok','fencing']);
 export const LEGACY_V4_KINDS=Object.freeze(['lemon','street','bun','tram','fish','scale','dimsum','chop','beat','dragon','lion','rainbow','ferry','wok','fencing']);
 export const NEW_CHECKPOINT_KINDS=Object.freeze(['bun','tram','fish','scale','dimsum','chop','beat','dragon']);
 export const V4_CHECKPOINT_KINDS=CHECKPOINT_KINDS;
@@ -23,8 +23,8 @@ const edition=run=>run?.checkpointEdition??1;
 // Kinds completed through finishCheckpoint + checkpointReceipts for a run's edition.
 export const receiptKinds=run=>edition(run)>=5?CHECKPOINT_KINDS:edition(run)>=4?LEGACY_V4_KINDS:NEW_CHECKPOINT_KINDS;
 // Edition 5 score bounds (lemon taps are clamped to the top target by the UI).
-export const CHECKPOINT_MAX_SCORE=Object.freeze({lemon:50,street:2,bun:39,fish:12,scale:2,dimsum:8,chop:7,beat:8,dragon:12,lion:4,wok:10,fencing:2});
-export const LEGACY_MAX_SCORE=Object.freeze({...CHECKPOINT_MAX_SCORE,lemon:36,tram:3,rainbow:3,ferry:2});
+export const CHECKPOINT_MAX_SCORE=Object.freeze({lemon:50,street:2,bun:39,fish:12,scale:2,dimsum:8,chop:7,beat:8,lion:4,wok:10,fencing:2});
+export const LEGACY_MAX_SCORE=Object.freeze({...CHECKPOINT_MAX_SCORE,lemon:36,tram:3,dragon:12,rainbow:3,ferry:2});
 export const checkpointMinDuration=(kind,ed=CHECKPOINT_EDITION)=>kind==='lemon'?LEMON_RULES[ed>=5?5:4].duration:kind==='street'?(ed>=5?STREET_V5_MS:STREET_V4_MS):0;
 
 const frame=(id,game,name,description,unlockHint)=>Object.freeze({id,kind:'frame',game,name,rewardOnly:true,description,unlockHint});
@@ -41,7 +41,6 @@ export const CHECKPOINT_FRAMES=Object.freeze([
 ]);
 export const CHECKPOINT_CARD=card('card-fire-dragon','dragon','香港非物質文化遺產・大坑舞火龍','checkpoint-fire-dragon.webp','大坑舞火龍與中秋節慶相連，社區成員以協作延續這項傳統。',ICH,'舞火龍插滿全部 12 支香枝');
 export const CHECKPOINT_CARDS=Object.freeze([
- CHECKPOINT_CARD,
  card('card-street-sign','street','街角藍白路牌','checkpoint-street-sign.jpg','藍底白字嘅街牌指住香港大街小巷，中英對照，一眼認得出係邊區。',TOURISM,'街牌搜查 6 秒內揀齊 4 張真貨'),
  card('card-curry-fishball','fish','街頭咖喱魚蛋檔','checkpoint-curry-fishball.jpg','一鑊咖喱汁滾住魚蛋，竹籤一篤，街頭小食模式即刻啟動。',TOURISM,'篤魚蛋篤中 12 粒'),
  card('card-dimsum-cage','dimsum','茶樓竹籠點心山','checkpoint-dimsum-cage.jpg','蒸籠一層疊一層，推車姐姐一聲「蝦餃燒賣」，茶樓即刻熱鬧起嚟。',TOURISM,'疊籠仔疊到 7 層或以上'),
@@ -51,7 +50,7 @@ export const CHECKPOINT_CARDS=Object.freeze([
 export const checkpointCard=run=>(run?.dragonScore??0)>=12;
 export const checkpointRemoval=run=>run?.streetSelection===STREET_WIN||(run?.streetScore??0)>=1||(run?.dimsumScore??0)>=(edition(run)>=5?6:edition(run)>=4?5:6);
 
-const V5_CASH_WIN={fish:10,scale:1,dimsum:6,chop:6,beat:7,dragon:10,fencing:1};
+const V5_CASH_WIN={fish:10,scale:1,dimsum:6,chop:6,beat:7,fencing:1};
 const V4_CASH_WIN={tram:2,fish:8,scale:1,dimsum:5,chop:5,beat:6,dragon:9,rainbow:1,fencing:1};
 const LEGACY_CASH_WIN={tram:3,fish:12,scale:1,dimsum:6,chop:7,beat:8,dragon:12};
 export function checkpointCashFor(kind,score,ed=CHECKPOINT_EDITION){
@@ -60,7 +59,7 @@ export function checkpointCashFor(kind,score,ed=CHECKPOINT_EDITION){
  const need=(ed>=5?V5_CASH_WIN:ed>=4?V4_CASH_WIN:LEGACY_CASH_WIN)[kind];
  return need!=null&&score>=need?8000:0;
 }
-const V5_UNLOCK={lemon:[50,'frame-lemon'],street:[2,'card-street-sign'],bun:[30,'frame-bun'],fish:[12,'card-curry-fishball'],scale:[2,'frame-scale'],dimsum:[7,'card-dimsum-cage'],chop:[7,'card-siu-mei'],beat:[8,'frame-beat'],dragon:[12,'card-fire-dragon'],lion:[4,'card-lion-dance'],wok:[8,'frame-wok'],fencing:[2,'frame-fencing']};
+const V5_UNLOCK={lemon:[50,'frame-lemon'],street:[2,'card-street-sign'],bun:[30,'frame-bun'],fish:[12,'card-curry-fishball'],scale:[2,'frame-scale'],dimsum:[7,'card-dimsum-cage'],chop:[7,'card-siu-mei'],beat:[8,'frame-beat'],lion:[4,'card-lion-dance'],wok:[8,'frame-wok'],fencing:[2,'frame-fencing']};
 const V4_UNLOCK={lemon:[36,'frame-lemon'],street:[2,'card-street-sign'],bun:[27,'frame-bun'],tram:[3,'card-tram-switch'],fish:[10,'card-curry-fishball'],scale:[2,'frame-scale'],dimsum:[6,'card-dimsum-cage'],chop:[6,'card-siu-mei'],beat:[7,'frame-beat'],dragon:[11,'card-fire-dragon'],lion:[4,'card-lion-dance'],rainbow:[2,'frame-rainbow'],ferry:[2,'card-star-ferry'],wok:[7,'frame-wok'],fencing:[2,'frame-fencing']};
 export function checkpointUnlockedItem(kind,score,ed=CHECKPOINT_EDITION){
  if(!Number.isInteger(score))return null;
@@ -79,13 +78,20 @@ export function answerBonusPrize(run){
  if(lionWindow(run))return {kind:'lion',amount:6000};
  return null;
 }
+export function answerPerkNote(run,pending=false){
+ if(!run||pending||run.phase!=='reveal'||run.outcome!=='correct')return '';
+ const ed=edition(run),inWin=(score,from,min)=>(run[score]??0)>=min&&Number.isInteger(run[from])&&run.index>=run[from]&&run.index<run[from]+2;
+ if(inWin('chopScore','chopBonusFrom',ed>=5?6:ed>=4?5:7)&&(run.chopCash??0)>=4000)return '斬料加碼 +$4,000 · 已加入可用餘額';
+ if(inWin('lionScore','lionBonusFrom',3)&&(run.lionCash??0)>=6000)return '採青好意頭 +$6,000 · 已加入可用餘額';
+ return '';
+}
 export function checkpointSeed(run){return (Math.floor((run.startedAt?.toMillis?.()??run.startedAt)/1000)+run.day)%1000003;}
 export function checkpointPick(run,index=run.index){
  if(index!==4&&index!==9)return null;
  const ed=edition(run);
  if(ed<2)return index===4?'lemon':'street';
  const list=ed>=5?CHECKPOINT_KINDS:ed>=4?LEGACY_V4_KINDS:['lemon','street',...NEW_CHECKPOINT_KINDS];
- const size=ed>=5?12:ed>=4?15:ed>=3?10:6,seed=checkpointSeed(run),first=seed%size,second=(first+1+Math.floor(seed/size)%(size-1))%size;
+ const size=ed>=5?11:ed>=4?15:ed>=3?10:6,seed=checkpointSeed(run),first=seed%size,second=(first+1+Math.floor(seed/size)%(size-1))%size;
  return list[index===4?first:second];
 }
 const RESTORE_OFFSET={tram:1,scale:2,beat:3,rainbow:4,wok:5};
