@@ -19,7 +19,7 @@ const featurePairRows=[],featurePairSlots=new Map(),featureBankRows=[],featureBa
 const intern=(rows,slots,value)=>{if(!slots.has(value)){slots.set(value,rows.length);rows.push(value);}return slots.get(value);};
 const featureBank=rows=>rows.map(q=>intern(featurePairRows,featurePairSlots,q.id+':'+q.answer)).join(',');
 const solsticePair=json(featurePairs([SOLSTICE_QUESTION])[0]);
-const festivalMatch=FESTIVALS.map((_,i)=>`string(day).matches('^(${Object.entries(FESTIVAL_WINDOWS).filter(([,id])=>id===i).map(([day])=>day).join('|')})$')?${i}`).join(':')+':-1';
+const festivalCsv=json(';'+Object.entries(FESTIVAL_WINDOWS).map(([day,id])=>day+':'+id).join(';')+';');
 const featurePlan=(edition)=>{
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[edition];
  return [photos.map(q=>q.index).join(','),featureBank(photos),featureBank(colloquial),seasons.map(featureBank),featureBank(micro),[photos.map((q,i)=>{for(let n=1;n<photos.length;n++){const slot=(i+n)%photos.length;if(photos[slot].index!==q.index&&(edition>=15?!photos[slot].rareVisual&&!photos[slot].category.includes('雙胞胎'):(edition<14||!photos[slot].category.includes('雙胞胎')||q.category.includes('雙胞胎'))))return slot;}throw Error('Missing different photo stage');}).join(','),featureBank(DAILY_FEATURE_BANKS[edition].reasoning??[])]];
@@ -40,6 +40,12 @@ const nextFeaturePlans=activeFeatureEditions.map(edition=>{
  }
  return featurePairRows.map(pair=>featurePairSlots.get(nextFeature.get(pair)??pair)).join(',');
 }).join('|');
+const allPhotoIndexes=[...new Set(featureEditions.flatMap(e=>DAILY_FEATURE_BANKS[e].photos.map(q=>q.index)))].sort((a,b)=>a-b);
+if(allPhotoIndexes.some(i=>[3,7,12,13].includes(i)))throw Error('Photo indexes must not overlap special featured slots');
+const photoIndexList=json(allPhotoIndexes);
+const uniformSlotStep=new Set(QUESTION_PROGRESSION.groups.map(g=>g.slotStep)).size===1?QUESTION_PROGRESSION.groups[0].slotStep:null;
+const uniformDayStep=new Set(QUESTION_PROGRESSION.groups.map(g=>g.dayStep)).size===1?QUESTION_PROGRESSION.groups[0].dayStep:null;
+if(uniformSlotStep===null||uniformDayStep===null)throw Error('Expected uniform progression steps');
 const progressionCounts=QUESTION_PROGRESSION.groups.map(group=>group.count);
 let source=`rules_version = '2';
 service cloud.firestore {
@@ -61,17 +67,17 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function regularDailyQuestion(r) {
    return r.get('dailyRound',1)==2?secondOrderedQuestion(r):orderedQuestion(r.day,r.index,-1);
   }
-  function secondBlockClear(rows,base,step,count,seed,seen){
-   return !(rows[(base+(seed+1)*count*step)%rows.size()].split(':')[0] in seen)
-    && !(rows[(base+((seed+1)*count+1)*step)%rows.size()].split(':')[0] in seen)
-    && (count==2 || !(rows[(base+((seed+1)*count+2)*step)%rows.size()].split(':')[0] in seen));
+  function secondBlockClear(rows,sz,off,count,seen){
+   return !(rows[off%sz].split(':')[0] in seen)
+    && !(rows[(off+${uniformSlotStep})%sz].split(':')[0] in seen)
+    && (count==2 || !(rows[(off+${uniformSlotStep*2})%sz].split(':')[0] in seen));
   }
   function secondOrderedQuestion(r){
-   let group=${json(QUESTION_PROGRESSION.positions)}[r.index];let rows=progressionRows(group);
-   let count=${json(progressionCounts)}[group];let step=${json(QUESTION_PROGRESSION.groups.map(g=>g.slotStep))}[group];let start=${json(QUESTION_PROGRESSION.groups.map(g=>g.start))}[group];
-   let base=(r.day*${json(QUESTION_PROGRESSION.groups.map(g=>g.dayStep))}[group]+group*11)%rows.size();
-   let seed=secondBlockClear(rows,base,step,count,0,r.firstSeen)?0:secondBlockClear(rows,base,step,count,1,r.firstSeen)?1:secondBlockClear(rows,base,step,count,2,r.firstSeen)?2:secondBlockClear(rows,base,step,count,3,r.firstSeen)?3:secondBlockClear(rows,base,step,count,4,r.firstSeen)?4:5;
-   let pair=rows[(base+(r.index-start+(seed+1)*count)*step)%rows.size()].split(':');
+   let group=${json(QUESTION_PROGRESSION.positions)}[r.index];let rows=progressionRows(group);let sz=rows.size();
+   let count=${json(progressionCounts)}[group];let start=${json(QUESTION_PROGRESSION.groups.map(g=>g.start))}[group];
+   let base=(r.day*${uniformDayStep}+group*11)%sz;let cs=count*${uniformSlotStep};let seen=r.firstSeen;
+   let seed=secondBlockClear(rows,sz,base+cs,count,seen)?0:secondBlockClear(rows,sz,base+2*cs,count,seen)?1:secondBlockClear(rows,sz,base+3*cs,count,seen)?2:secondBlockClear(rows,sz,base+4*cs,count,seen)?3:secondBlockClear(rows,sz,base+5*cs,count,seen)?4:5;
+   let pair=rows[(base+(r.index-start)*${uniformSlotStep}+(seed+1)*cs)%sz].split(':');
    return [pair[0],int(pair[1])];
   }
   function featureRow(row){let pair=${json(featurePairRows.join(','))}.split(',')[row].split(':');return [pair[0],int(pair[1])];}
@@ -80,33 +86,49 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    return featureRow(featureRow(first)[0] in r.firstSeen?int(next[first]):first);
   }
   function featurePair(r,bank,slot){let row=int(bank.split(',')[slot]);return r.get('dailyRound',1)==2?secondFeaturePair(r,row):featureRow(row);}
+  function featuredModPair(r,bank,num){let rows=bank.split(',');let row=int(rows[num%rows.size()]);return r.get('dailyRound',1)==2?secondFeaturePair(r,row):featureRow(row);}
   function fallbackFeature(r,bank){let rows=bank.split(',');let first=int(rows[0]);return featureRow(featureRow(first)[0] in r.firstSeen?int(rows[1]):first);}
-  function festivalIndex(day){return ${festivalMatch};}
-  function featuredQuestion(r,indexBank,photos,colloquial,seasons,micro,extras) {
-   let indexes=indexBank.split(',');let companions=extras[0].split(',');
+  function festivalIndex(day){let hit=${festivalCsv}.split(';'+string(day)+':');return hit.size()==2?int(hit[1].split(';')[0]):-1;}
+  function featuredPlanRow(r,slot){
    let edition=r.get('dailyFeatureEdition',1);
+   let plan=${json(featurePlans)}.split(';')[edition>=20?1:0].split(',');
+   let banks=${json(featureBankRows.join('|'))}.split('[|]');
+   return slot>=0?banks[int(plan[slot])]:[banks[int(plan[0])],banks[int(plan[1])],banks[int(plan[8])]];
+  }
+  function featuredSolsticeOrSeason(r,edition){
+   let date=r.startedAt+duration.value(8,'h');
+   let seasonal=featuredPlanRow(r,3+int((date.month()%12) / 3));
+   return date.month()==12&&date.day()>=(edition>=14?17:20)&&date.day()<=23?(r.get('dailyRound',1)==2?fallbackFeature(r,seasonal):${solsticePair}):featuredModPair(r,seasonal,int(r.day / 4));
+  }
+  function featuredIndex7(r){
+   let edition=r.get('dailyFeatureEdition',1);
+   let fest=edition>=14?festivalIndex(r.day):-1;
+   return fest>=0?(r.get('dailyRound',1)==2?fallbackFeature(r,featuredPlanRow(r,3+int(((r.startedAt+duration.value(8,'h')).month()%12) / 3))):${json(FESTIVALS.map(f=>[f.question.id,f.question.answer]))}[fest])
+    :(edition>=14?r.day%4<2:r.day%4==0)?featuredSolsticeOrSeason(r,edition)
+    :regularDailyQuestion(r);
+  }
+  function featuredPhoto(r){
+   let edition=r.get('dailyFeatureEdition',1);
+   let rows=featuredPlanRow(r,-1);
+   let indexes=rows[0].split(',');
    let rotationDay=edition>=14?r.day-int(r.day / 5):r.day;
    let seed=(rotationDay*48271+1013904223)%2147483647;
    let dailyPhoto=edition>=6;
    let rareCount=edition>=20?52:40;
    let photoSlot=edition>=14&&r.day%5==0?indexes.size()-rareCount+int(r.day / 5)%rareCount:edition>=9?seed%(edition>=15?indexes.size()-rareCount:indexes.size()):int(r.day / (dailyPhoto?1:3))%indexes.size();
-   let date=r.startedAt+duration.value(8,'h');
-   let seasonal=seasons[int((date.month()%12) / 3)];
-   return (dailyPhoto || r.day%3==2) && r.index==int(indexes[photoSlot]) ? featurePair(r,photos,photoSlot)
-    : edition>=9 && (edition>=12 || seed%2==1) && r.index==int(indexes[int(companions[photoSlot])]) ? featurePair(r,photos,int(companions[photoSlot]))
-    : edition>=13 && r.index==13 && r.day%2==0 ? featurePair(r,extras[1],int(r.day / 2)%extras[1].split(',').size())
-    : r.index==3 && r.day%2==0 ? featurePair(r,colloquial,int(r.day / 2)%colloquial.split(',').size())
-    : edition>=14 && r.index==7 && festivalIndex(r.day)>=0 ? (r.get('dailyRound',1)==2?fallbackFeature(r,seasonal):${json(FESTIVALS.map(f=>[f.question.id,f.question.answer]))}[festivalIndex(r.day)])
-    : r.index==7 && (edition>=14?r.day%4<2:r.day%4==0) ? (date.month()==12 && date.day()>=(edition>=14?17:20) && date.day()<=23 ? (r.get('dailyRound',1)==2?fallbackFeature(r,seasonal):${solsticePair}) : featurePair(r,seasonal,int(r.day / 4)%seasonal.split(',').size()))
-    : r.index==12 && r.day%3==1 ? featurePair(r,micro,int(r.day / 3)%micro.split(',').size())
-    : regularDailyQuestion(r);
+   let comp=edition>=9&&(edition>=12||seed%2==1)?int(rows[2].split(',')[photoSlot]):-1;
+   return (dailyPhoto||r.day%3==2)&&r.index==int(indexes[photoSlot])?featurePair(r,rows[1],photoSlot)
+    :comp>=0&&r.index==int(indexes[comp])?featurePair(r,rows[1],comp)
+    :regularDailyQuestion(r);
   }
   function featuredDailyQuestion(r) {
-   // Select historical data before resolving the question to avoid expanding the resolver once per edition.
-   let edition=r.get('dailyFeatureEdition',1);
-   let plan=${json(featurePlans)}.split(';')[edition>=20?1:0].split(',');
-   let banks=${json(featureBankRows.join('|'))}.split('[|]');
-   return featuredQuestion(r,banks[int(plan[0])],banks[int(plan[1])],banks[int(plan[2])],[banks[int(plan[3])],banks[int(plan[4])],banks[int(plan[5])],banks[int(plan[6])]],banks[int(plan[7])],[banks[int(plan[8])],banks[int(plan[9])]]);
+   // Route by question index first so non-feature slots skip feature tables and seasonal/festival lookups.
+   return r.index in ${photoIndexList}?featuredPhoto(r)
+    :r.index==13&&r.day%2==0&&r.get('dailyFeatureEdition',1)>=13?featuredModPair(r,featuredPlanRow(r,9),int(r.day / 2))
+    :r.index==3&&r.day%2==0?featuredModPair(r,featuredPlanRow(r,2),int(r.day / 2))
+    :r.index==7?featuredIndex7(r)
+    :r.index==12&&r.day%3==1?featuredModPair(r,featuredPlanRow(r,7),int(r.day / 3))
+    :regularDailyQuestion(r);
   }
   function dailyQuestion(r) {
    return r.get('dailyFeatures',false)?featuredDailyQuestion(r):regularDailyQuestion(r);
@@ -360,7 +382,7 @@ ${rewardRules(featurePairSlots)}
 const collectionHelpers={
  "/hkm_players/{uid}":["activeDailyId","attendanceStreak","checkInCredit","checkInExtra","checkInLink","checkInPath","checkInProfile","checkInSource","eggBonus","extraRewards","ferryHalf","ferryShield","legacyExtraRewards","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
- "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpMaxScore","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredQuestion","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpMaxScore","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredIndex7","featuredModPair","featuredPhoto","featuredPlanRow","featuredSolsticeOrSeason","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
  "/hkm_rankings/{uid}":["rankValid"],
  "/hkm_seasons/{id}":["seasonValid"],

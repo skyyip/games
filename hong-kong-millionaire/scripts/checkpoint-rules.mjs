@@ -76,7 +76,7 @@ export function checkpointRules(){
   function cpEvidence(events,kind,score,seed){return events is list&&(kind=='bun'?cpBun(events,score,seed):kind=='tram'?cpTram(events,score,seed):kind=='fish'?cpFish(events,score):kind=='scale'?cpScale(events,score,seed):cpWaveTwo(events,kind,score,seed));}
   function cpNewResult(r,o,kind){
    let ed=o.get('checkpointEdition',1);let key=kind+'Score';let started=o.get(kind+'StartedAt',null);let changed=r.diff(o).affectedKeys();
-   let score=r.get(key,0);let restore=cpRestore(o,kind,score);let paid=getAfter(cpReceipt(o.uid,dailyId(o),o.index)).data;
+   let score=r.get(key,0);let restore=cpRestore(o,kind,score);let recPath=cpReceipt(o.uid,dailyId(o),o.index);let paid=getAfter(recPath).data;
    return o.day<=today()&&started is timestamp&&o.get(key,null)==null&&r[key] is int&&score>=0
     &&(ed>=4
      ?(changed.hasOnly([key].concat("lemonTaps,fishTimeFor,wokTimeFor,chopCash,chopBonusFrom,lionCash,lionBonusFrom,ferryShieldFrom,checkpointRestoredLife,halfFor,phoneFor,audienceFor,updatedAt".split(',')))&&changed.hasAll([key])
@@ -96,7 +96,7 @@ export function checkpointRules(){
     &&r.get('fishTimeFor',-1)==(kind=='fish'&&score>=(ed>=5?10:ed>=4?8:12)?o.index+1:o.get('fishTimeFor',-1))
     &&r.get('checkpointRestoredLife','')==(restore!=''?restore:o.get('checkpointRestoredLife',''))
     &&r.halfFor==(restore=='halfFor'?-1:o.halfFor)&&r.phoneFor==(restore=='phoneFor'?-1:o.phoneFor)&&r.audienceFor==(restore=='audienceFor'?-1:o.audienceFor)
-    &&!exists(cpReceipt(o.uid,dailyId(o),o.index))&&paid.kind==kind&&paid.amount==cpCash(kind,score,ed)&&paid.createdAt==request.time;
+    &&!exists(recPath)&&paid.kind==kind&&paid.amount==cpCash(kind,score,ed)&&paid.createdAt==request.time;
   }
   function cpNew(r,o,kind){
    let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();let ed=o.get('checkpointEdition',1);
@@ -108,42 +108,42 @@ export function checkpointRules(){
   function cpAnswerReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/chopAnswerReceipts/$(id);}
   function cpAnswerAmount(o){return o.get('chopScore',0)>=(o.get('checkpointEdition',1)>=5?6:o.get('checkpointEdition',1)>=4?5:7)&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000?4000:o.get('lionScore',0)>=3&&o.index>=o.get('lionBonusFrom',99)&&o.index<o.get('lionBonusFrom',99)+2&&o.get('lionCash',0)<12000?6000:0;}
   function cpAnswerCash(r,o){
-   let amt=r.outcome=='correct'?cpAnswerAmount(o):0;
-   let receipt=amt>0?getAfter(cpAnswerReceipt(o.uid,dailyId(o),o.index)).data:{};
+   let amt=r.outcome=='correct'&&(o.get('chopBonusFrom',99)<=o.index||o.get('lionBonusFrom',99)<=o.index)?cpAnswerAmount(o):0;
+   let recPath=amt>0?cpAnswerReceipt(o.uid,dailyId(o),o.index):null;
+   let receipt=amt>0?getAfter(recPath).data:{};
    return r.get('chopCash',0)==o.get('chopCash',0)+(amt==4000?4000:0)&&r.get('lionCash',0)==o.get('lionCash',0)+(amt==6000?6000:0)
-    &&(amt==0||(!exists(cpAnswerReceipt(o.uid,dailyId(o),o.index))&&receipt.amount==amt&&receipt.createdAt==request.time));
+    &&(amt==0||(!exists(recPath)&&receipt.amount==amt&&receipt.createdAt==request.time));
   }
-  function cpAnswerLinked(before,after){
-   let amt=cpAnswerAmount(before);
+  function cpAnswerLinked(before,after,amt){
    return before.phase=='playing'&&after.phase=='reveal'&&before.index==after.index&&amt>0&&after.outcome=='correct'
     &&after.get('chopCash',0)==before.get('chopCash',0)+(amt==4000?4000:0)&&after.get('lionCash',0)==before.get('lionCash',0)+(amt==6000?6000:0)&&after.updatedAt==request.time;
   }
   function cpAnswerWallet(w,o,uid){
    let parts=w.item.split('_');let day=int(parts[0]);let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
-   let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;let receipt=getAfter(cpAnswerReceipt(uid,runId,index)).data;let amt=cpAnswerAmount(before);
-   return w.item.matches('^[0-9]+(_2)?_([0-9]|1[0-4])$')&&day==today()&&before.index==index&&cpAnswerLinked(before,after)&&!exists(cpAnswerReceipt(uid,runId,index))
+   let rPath=run(uid,runId);let before=get(rPath).data;let after=getAfter(rPath).data;let recPath=cpAnswerReceipt(uid,runId,index);let receipt=getAfter(recPath).data;let amt=cpAnswerAmount(before);
+   return w.item.matches('^[0-9]+(_2)?_([0-9]|1[0-4])$')&&day==today()&&before.index==index&&cpAnswerLinked(before,after,amt)&&!exists(recPath)
     &&rwChanged(w,o,['bonus'])&&w.bonus==o.bonus+amt&&receipt.amount==amt&&receipt.revision==w.revision&&receipt.createdAt==request.time;
   }
   function cpAnswerReceiptCreate(v,uid,id){
-   let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;let amt=cpAnswerAmount(before);
-   return v.keys().hasOnly(['uid','day','runId','index','amount','qid','revision','createdAt'])&&v.uid==uid&&v.day==today()&&v.index is int&&v.index>=0&&v.index<15&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
-    &&before.index==v.index&&cpAnswerLinked(before,after)&&v.qid==after.answers[string(v.index)].qid&&v.amount==amt&&v.createdAt==request.time
+   let runId=v.get('runId',string(v.day));let rPath=run(uid,runId);let before=get(rPath).data;let after=getAfter(rPath).data;let w=getAfter(rwPath(uid)).data;let amt=cpAnswerAmount(before);
+   return v.keys().hasOnly(['uid','day','runId','index','amount','qid','revision','createdAt'])&&v.uid==uid&&v.day==today()&&v.index is int&&v.index>=0&&v.index<15&&id==dailyId(before)+'_'+string(v.index)&&runId==dailyId(before)&&before.day==v.day
+    &&before.index==v.index&&cpAnswerLinked(before,after,amt)&&v.qid==after.answers[string(v.index)].qid&&v.amount==amt&&v.createdAt==request.time
     &&w.op=='chop-answer'&&w.item==id&&w.updatedAt==request.time&&w.revision==v.revision;
   }
   function cpWallet(w,o,uid){
-   let parts=w.item.split('_');let index=int(parts[parts.size()-1]);let runId=parts.size()==3?parts[0]+'_2':parts[0];
-   let before=get(run(uid,runId)).data;let after=getAfter(run(uid,runId)).data;
-   let receipt=getAfter(cpReceipt(uid,runId,index)).data;let kind=receipt.kind;let ed=before.get('checkpointEdition',1);
+   let parts=w.item.split('_');let runId=parts.size()==3?parts[0]+'_2':parts[0];
+   let rPath=run(uid,runId);let before=get(rPath).data;let after=getAfter(rPath).data;
+   let recPath=cpReceipt(uid,runId,parts[parts.size()-1]);let receipt=getAfter(recPath).data;let kind=receipt.kind;let ed=before.get('checkpointEdition',1);
    let unlocked=ed>=4?cpUnlock(kind,after[kind+'Score'],o.owned,ed):'';
-   return w.item.matches('^[0-9]+(_2)?_(4|9)$')&&int(parts[0])<=today()&&before.index==index&&before.get(kind+'Score',null)==null
-    &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(cpReceipt(uid,runId,index))
+   return w.item.matches('^[0-9]+(_2)?_(4|9)$')&&int(parts[0])<=today()&&before.index==int(parts[parts.size()-1])&&before.get(kind+'Score',null)==null
+    &&after.updatedAt==request.time&&after[kind+'Score'] is int&&receipt.createdAt==request.time&&!exists(recPath)
     &&rwChanged(w,o,['bonus','owned'])&&w.bonus==o.bonus+cpCash(kind,after[kind+'Score'],ed)
     &&receipt.amount==w.bonus-o.bonus&&receipt.revision==w.revision
     &&(ed>=4?(w.owned==o.owned.concat(unlocked!=''?[unlocked]:[])&&receipt.unlocked==unlocked):cpLegacyOwned(w,o,kind,after,receipt));
   }
   function cpReceiptCreate(v,uid,id){
-   let before=get(run(uid,v.get('runId',string(v.day)))).data;let after=getAfter(run(uid,v.get('runId',string(v.day)))).data;let w=getAfter(rwPath(uid)).data;let ed=before.get('checkpointEdition',1);
-   return v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==dailyId(before)+'_'+string(v.index)&&v.get('runId',string(v.day))==dailyId(before)&&before.day==v.day
+   let runId=v.get('runId',string(v.day));let rPath=run(uid,runId);let before=get(rPath).data;let after=getAfter(rPath).data;let w=getAfter(rwPath(uid)).data;let ed=before.get('checkpointEdition',1);
+   return v.uid==uid&&v.day<=today()&&v.index in [4,9]&&id==dailyId(before)+'_'+string(v.index)&&runId==dailyId(before)&&before.day==v.day
     &&before.index==v.index&&before.get(v.kind+'Score',null)==null&&after.updatedAt==request.time
     &&(ed>=4?(v.keys().hasOnly(['uid','day','runId','index','kind','amount','unlocked','revision','createdAt'])&&v.kind in (ed>=5?__CP_KINDS__:__LEGACY_KINDS__)&&v.unlocked is string&&v.unlocked.size()<=32)
       :(v.keys().hasOnly(['uid','day','runId','index','kind','amount','frame','card','revision','createdAt'])&&v.kind in __NEW_CP_KINDS__&&cpEvidence(after[v.kind+'Events'],v.kind,after[v.kind+'Score'],cpSeed(before))&&v.frame is bool&&v.get('card',false) is bool))
