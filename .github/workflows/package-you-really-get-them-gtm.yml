@@ -1,0 +1,56 @@
+name: Package You Really Get Them GTM
+on:
+  push:
+    branches: [codex/package-you-really-get-them-gtm]
+    paths: [.github/workflows/package-you-really-get-them-gtm.yml]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cb3a702d59ace430fdb0a0567d9657c97e372a2f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for project in tools hong-kong-millionaire mo-lei-tau-studio frogger-jump beat-bad-luck career-365 your-dream-career; do
+            npm ci --prefix "$project" --no-audit --no-fund
+          done
+      - run: |
+          PLAYGROUND_BASE_PATH=/games/ node tools/build-site.mjs _site
+          node tools/check-release-permissions.mjs _site
+          node tools/check-seo.mjs _site /games/
+      - working-directory: _site
+        run: |
+          zip -q -r ../games-site-cb3a702.zip .
+          unzip -tq ../games-site-cb3a702.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: games-site-cb3a702
+          path: games-site-cb3a702.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: games-site-cb3a702
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create games-site-cb3a702 games-site-cb3a702.zip \
+            --target cb3a702d59ace430fdb0a0567d9657c97e372a2f \
+            --title 'Website ZIP for You Really Get Them GTM' \
+            --notes 'Built from cb3a702. Extract the ZIP contents directly into the server’s games directory. The archive includes the production site and its Apache configuration.' \
+            --latest=false
