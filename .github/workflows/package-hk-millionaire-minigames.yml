@@ -110,10 +110,10 @@ jobs:
               const receipt=(await sdk.getDoc(sdk.doc(db,'hkm_wallets',uid,'checkpointReceipts',checkpointReceiptId(day,index)))).data();
               assert.equal(saved.fishScore,score);
               assert.equal(saved.fishTimeFor,score>=20?5:undefined);
-              assert.equal(wallet.bonus,score>=20?8000:0);
+              assert.equal(wallet.bonus-emptyWallet(uid,stamp).bonus,score>=20?8000:0);
               assert.equal(receipt.amount,score>=20?8000:0);
               assert.equal(receipt.unlocked,score===30?'card-curry-fishball':'');
-              console.log('Firestore fishband',score,'passed.');
+              console.log('Firestore fish score',score,'passed.');
             }));
           }finally{await env.cleanup();}
           JS
