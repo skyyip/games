@@ -1,0 +1,110 @@
+name: Diagnose Millionaire progress writes
+on:
+  push:
+    branches: [codex/hkm-progress-diagnostics]
+    paths: [.github/workflows/hkm-progress-diagnostics.yml]
+permissions:
+  contents: read
+jobs:
+  public-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, re, urllib.parse, urllib.request
+          origin='https://sky-playground.com/games/'
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0','Cache-Control':'no-cache'}),timeout=25) as response:
+                  return response.read().decode(),response.geturl()
+          try:
+              release, _ = get(origin+'release.json')
+              live, location = get(origin+'hong-kong-millionaire/')
+              scripts = re.findall(r'<script[^>]+src="([^"]+)"',live)
+              app = next((urllib.parse.urljoin(location,x) for x in scripts if re.search(r'/app-[^/]+\.js$',x)),None)
+              emitted=json.loads(release)
+              print('::notice::Live build '+str(emitted.get('version'))+' built '+str(emitted.get('builtAt'))+'; '+str(app))
+              if app:
+                  code,_ = get(app)
+                  print('::notice::Live mobile checkpoint update '+str('checkpoint-active' in code)+'; current street feedback '+str('正確 4 張' in code))
+              print('::notice::Live URL '+location)
+          except Exception as e:
+              print('::warning::Live website probe '+str(e))
+          PY
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: hong-kong-millionaire
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - name: Confirm full daily rounds through production transitions
+        run: |
+          cat > .ci-progress.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
+          import * as sdk from 'firebase/firestore';
+          import {claimDailyRound,settleDailyRound} from './src/daily-cloud.js';
+          import {dailyRunId} from './src/daily-rounds.js';
+          import {doubleOffer,questionFor,hkDay,newRun} from './src/game.js';
+          import {offeredEgg} from './src/daily-extras.js';
+          import {normalizeRun,transitionPatch} from './src/cloud-transition.js';
+          import {answerWithCheckpoint} from './src/checkpoint-cloud.js';
+          const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',firestore:{rules:await readFile('firestore.rules','utf8')}});
+          const uid='daily-progress';
+          const c={...sdk,db:env.authenticatedContext(uid).firestore()};
+          const rp=id=>sdk.doc(c.db,'hkm_players',uid,'runs',id);
+          const load=async id=>normalizeRun((await sdk.getDoc(rp(id))).data());
+          const move=async (id,action)=>{
+            const raw=(await sdk.getDoc(rp(id))).data();
+            const patch=transitionPatch(raw,action,Date.now(),sdk.serverTimestamp);
+            await sdk.updateDoc(rp(id),patch);
+            return load(id);
+          };
+          async function complete(round){
+            let run=await claimDailyRound(c,uid);
+            const id=dailyRunId(run);
+            for(let index=0;index<15;index++){
+              const q=questionFor(run);
+              console.log('STEP round',round,'question',index+1,q.id,'answer');
+              await answerWithCheckpoint(c,uid,id,{type:'answer',choice:q.answer},Date.now(),{index,phase:'playing',questionAt:run.questionAt});
+              run=await load(id);assert.equal(run.outcome,'correct');
+              const egg=offeredEgg(run);
+              if(egg){console.log('STEP egg',index+1);run=await move(id,{type:'egg-answer',choice:egg.answer});}
+              if(doubleOffer(run)){console.log('STEP double mode',index+1);run=await move(id,{type:'double-choice',accept:round===2});}
+              if(index<14){console.log('STEP advance',index+1);run=await move(id,{type:'next'});}
+            }
+            console.log('STEP settle',round);
+            const finished=await settleDailyRound(c,uid,id);
+            assert.equal(finished.payout,round===2?2000000:1000000);
+          }
+          try{
+            const stamp=sdk.serverTimestamp();
+            await sdk.setDoc(sdk.doc(c.db,'hkm_players',uid),{uid,displayName:'Progress QA',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:null,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});
+            await complete(1);await complete(2);
+            console.log('Both complete rounds passed');
+          }finally{await env.cleanup();}
+          JS
+          set +e
+          npx --yes firebase-tools@15.35.0 emulators:exec --project demo-hk-millionaire --only firestore "node .ci-progress.mjs" > "$RUNNER_TEMP/progress.log" 2>&1
+          status=$?
+          tail -70 "$RUNNER_TEMP/progress.log"
+          python3 - "$RUNNER_TEMP/progress.log" "$status" <<'PY'
+          import pathlib, sys, re
+          lines=pathlib.Path(sys.argv[1]).read_text(errors='replace').splitlines()
+          interesting=[re.sub(r'\x1b\[[0-9;]*m','',l) for l in lines if any(s in l for s in ['STEP ', 'passed', 'Error', 'deni', 'assert', 'evaluation'])]
+          for line in interesting[-15:]:
+              print(('::notice::' if sys.argv[2]=='0' else '::error::')+line.replace('%','%25')[:1100])
+          PY
+          exit "$status"
