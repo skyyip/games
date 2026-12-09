@@ -48,7 +48,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: npm ci --no-audit --no-fund
-      - name: Confirm full daily rounds through production transitions
+      - name: Confirm the corrected Wok settlement and Q11 progress
         run: |
           cat > .ci-progress.mjs <<'JS'
           import assert from 'node:assert/strict';
