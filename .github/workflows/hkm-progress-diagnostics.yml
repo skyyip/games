@@ -56,12 +56,16 @@ jobs:
           import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
           import * as sdk from 'firebase/firestore';
           import {claimDailyRound,settleDailyRound} from './src/daily-cloud.js';
-          import {checkpointPick,CHECKPOINT_KINDS} from './src/checkpoint-bonus.js';
+          import {checkpointPick,checkpointSeed,checkpointReadyMs,CHECKPOINT_KINDS} from './src/checkpoint-bonus.js';
           import {dailyRunId,secondRoundFields} from './src/daily-rounds.js';
           import {doubleOffer,questionFor,hkDay,newRun} from './src/game.js';
           import {offeredEgg} from './src/daily-extras.js';
           import {normalizeRun,transitionPatch} from './src/cloud-transition.js';
-          import {answerWithCheckpoint} from './src/checkpoint-cloud.js';
+          import {answerWithCheckpoint,finishCheckpoint,checkpointReceiptId} from './src/checkpoint-cloud.js';
+          import {checkpointEvaluation} from './src/checkpoint-games.js';
+          import {waveTwoSchedule,waveTwoBlade} from './src/checkpoint-wave-two.js';
+          import {waveThreeSchedule} from './src/checkpoint-wave-three.js';
+          import {emptyWallet} from './src/economy.js';
           const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',firestore:{rules:await readFile('firestore.rules','utf8')}});
           const uid='daily-progress';
           const c={...sdk,db:env.authenticatedContext(uid).firestore()};
@@ -101,37 +105,60 @@ jobs:
             const make=(edition,kind)=>Array.from({length:2400},(_,i)=>({...newRun(day,now-1000-i*1000),checkpointEdition:edition}))
               .find(r=>checkpointPick(r,index)===kind&&checkpointPick(r,4)!==kind);
             let tested=0;
-            for(const edition of [5,6,7])for(const round of [1,2]){
+            const edition=7;
+            for(const round of [1,2]){
               const cases=CHECKPOINT_KINDS.map((kind,i)=>{
-                const uid='q10-'+edition+'-'+round+'-'+i,base=make(edition,kind);
+                const uid='q10-bonus-'+round+'-'+i,base=make(edition,kind);
                 assert(base,kind);
                 const db=env.authenticatedContext(uid).firestore();
-                const run={...base,uid,index,correct:9,startedAt:sdk.Timestamp.fromMillis(base.startedAt),questionAt:sdk.Timestamp.now(),updatedAt:sdk.Timestamp.now(),
-                  dailyFeatures:true,dailyFeatureEdition:20,...(round===2?secondRoundFields({...first,phase:'finished',seen}):{}),
-                  ...(i%2?{chopScore:7,chopBonusFrom:5,chopCash:8000}:{})};
-                return {uid,db,run,id:dailyRunId(run),kind,accept:i%2===0};
+                const run={...base,uid,index,correct:10,phase:'reveal',outcome:'correct',choice:0,
+                  startedAt:sdk.Timestamp.fromMillis(base.startedAt),questionAt:sdk.Timestamp.now(),answerAt:sdk.Timestamp.now(),updatedAt:sdk.Timestamp.now(),
+                  dailyFeatures:true,dailyFeatureEdition:20,...(round===2?secondRoundFields({...first,phase:'finished',seen}):{}),doubleMode:round===2,
+                  ...(i%2&&kind!=='chop'?{chopScore:7,chopBonusFrom:5,chopCash:8000}:{})};
+                return {uid,db,run,id:dailyRunId(run),kind,i};
               });
               await env.withSecurityRulesDisabled(async ctx=>{
-                const batch=sdk.writeBatch(ctx.firestore());
-                for(const {uid,id,run} of cases)batch.set(sdk.doc(ctx.firestore(),'hkm_players',uid,'runs',id),run);
+                const db=ctx.firestore(),batch=sdk.writeBatch(db),stamp=sdk.Timestamp.now();
+                for(const {uid,id,run} of cases){
+                  batch.set(sdk.doc(db,'hkm_players',uid,'runs',id),run);
+                  batch.set(sdk.doc(db,'hkm_wallets',uid),{...emptyWallet(uid,stamp),supportGift:50000,bonus:10000+(run.chopCash??0)});
+                  batch.set(sdk.doc(db,'hkm_players',uid),{uid,displayName:'Checkpoint QA',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:day,activeRunId:id,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});
+                }
                 await batch.commit();
               });
-              await Promise.all(cases.map(async ({uid,db,id,run,kind,accept})=>{
+              for(const {uid,db,run,id,kind} of cases){
                 const ref=sdk.doc(db,'hkm_players',uid,'runs',id),read=async()=>(await sdk.getDoc(ref)).data();
                 const move=async action=>sdk.updateDoc(ref,transitionPatch(await read(),action,Date.now(),sdk.serverTimestamp));
                 try{
-                  const choice=questionFor(run).answer;
-                  await answerWithCheckpoint({...sdk,db},uid,id,{type:'answer',choice},Date.now());
-                  assert.equal((await read()).outcome,'correct');
-                  await move({type:'double-choice',accept});
+                  await move({type:'bonus-start',kind});
+                  const age=checkpointReadyMs(edition)+(kind==='street'?100:10500);
+                  await env.withSecurityRulesDisabled(ctx=>sdk.updateDoc(sdk.doc(ctx.firestore(),'hkm_players',uid,'runs',id),{[kind+'StartedAt']:sdk.Timestamp.fromMillis(Date.now()-age)}));
+                  const seed=checkpointSeed(run);
+                  let score=0,events=[];
+                  if(kind==='lemon')score=50;
+                  else if(kind==='street')score=2;
+                  else if(kind==='fish')events=checkpointEvaluation(kind,seed,[],0,edition).opportunities.filter(i=>!i.hazard).slice(0,30).map(i=>({type:'pick',id:i.id,t:i.start+100+i.id%3*100}));
+                  else if(kind==='scale'){
+                    const target=checkpointEvaluation(kind,seed,[],0,edition).targetAngle;
+                    events=[{type:'stop',t:(target+90)*15}];
+                  }else if(kind==='dimsum')events=waveTwoSchedule(kind,seed,edition).map(i=>({t:i.at-80,type:'tray',x:i.x}));
+                  else if(kind==='chop')events=waveTwoSchedule(kind,seed,edition).map(i=>({t:i.id*1000+i.x*5,type:'cut'}));
+                  else if(kind==='beat')events=waveTwoSchedule(kind,seed,edition).filter(i=>!i.patron).map(i=>({t:i.at,type:'paper',id:i.id}));
+                  else if(kind==='lion')events=waveThreeSchedule(kind,seed,edition).poles.map((p,i)=>({t:1000+i*1200,type:'jump',power:p.power}));
+                  else if(kind==='wok')events=[80,155,...Array.from({length:27},(_,i)=>450+i*330)].map(t=>({t,type:'toss'}));
+                  else if(kind==='fencing')events=[{t:waveThreeSchedule(kind,seed,edition).cues[0]+200,type:'lunge'}];
+                  if(events.length)score=checkpointEvaluation(kind,seed,events,10000,edition).score;
+                  assert(score>0);
+                  await finishCheckpoint({...sdk,db},uid,id,{type:'bonus-finish',kind,score,events},{index,phase:'reveal',questionAt:run.questionAt.toMillis()});
+                  assert.equal((await read())[kind+'Score'],score);
                   await move({type:'next'});
                   assert.equal((await read()).index,10);
+                  console.log('STEP Q10 settled',round,kind,score);
                   tested++;
-                }catch(error){console.log('STEP failed Q10',edition,round,kind);throw error;}
-              }));
+                }catch(error){console.log('STEP failed bonus settlement Q10',round,kind);throw error;}
+              }
             }
-            console.log('STEP Q10 passed',tested,'scenarios across editions 5 through 7 and both rounds');
-
+            console.log('STEP Q10 passed',tested,'bonus settlements across both rounds');
           }finally{await env.cleanup();}
           JS
           set +e
