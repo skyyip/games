@@ -56,7 +56,8 @@ jobs:
           import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
           import * as sdk from 'firebase/firestore';
           import {claimDailyRound,settleDailyRound} from './src/daily-cloud.js';
-          import {dailyRunId} from './src/daily-rounds.js';
+          import {checkpointPick,CHECKPOINT_KINDS} from './src/checkpoint-bonus.js';
+          import {dailyRunId,secondRoundFields} from './src/daily-rounds.js';
           import {doubleOffer,questionFor,hkDay,newRun} from './src/game.js';
           import {offeredEgg} from './src/daily-extras.js';
           import {normalizeRun,transitionPatch} from './src/cloud-transition.js';
@@ -94,6 +95,43 @@ jobs:
             await sdk.setDoc(sdk.doc(c.db,'hkm_players',uid),{uid,displayName:'Progress QA',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:null,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});
             await complete(1);await complete(2);
             console.log('Both complete rounds passed');
+            const day=hkDay(), now=Date.now(), index=9;
+            const first=newRun(day,now-1000);
+            const seen=Array.from({length:15},(_,i)=>questionFor({...first,dailyFeatures:true,dailyFeatureEdition:20,index:i}).id);
+            const make=(edition,kind)=>Array.from({length:2400},(_,i)=>({...newRun(day,now-1000-i*1000),checkpointEdition:edition}))
+              .find(r=>checkpointPick(r,index)===kind&&checkpointPick(r,4)!==kind);
+            let tested=0;
+            for(const edition of [5,6,7])for(const round of [1,2]){
+              const cases=CHECKPOINT_KINDS.map((kind,i)=>{
+                const uid='q10-'+edition+'-'+round+'-'+i,base=make(edition,kind);
+                assert(base,kind);
+                const db=env.authenticatedContext(uid).firestore();
+                const run={...base,uid,index,correct:9,startedAt:sdk.Timestamp.fromMillis(base.startedAt),questionAt:sdk.Timestamp.now(),updatedAt:sdk.Timestamp.now(),
+                  dailyFeatures:true,dailyFeatureEdition:20,...(round===2?secondRoundFields({...first,phase:'finished',seen}):{}),
+                  ...(i%2?{chopScore:7,chopBonusFrom:5,chopCash:8000}:{})};
+                return {uid,db,run,id:dailyRunId(run),kind,accept:i%2===0};
+              });
+              await env.withSecurityRulesDisabled(async ctx=>{
+                const batch=sdk.writeBatch(ctx.firestore());
+                for(const {uid,id,run} of cases)batch.set(sdk.doc(ctx.firestore(),'hkm_players',uid,'runs',id),run);
+                await batch.commit();
+              });
+              await Promise.all(cases.map(async ({uid,db,id,run,kind,accept})=>{
+                const ref=sdk.doc(db,'hkm_players',uid,'runs',id),read=async()=>(await sdk.getDoc(ref)).data();
+                const move=async action=>sdk.updateDoc(ref,transitionPatch(await read(),action,Date.now(),sdk.serverTimestamp));
+                try{
+                  const choice=questionFor(run).answer;
+                  await answerWithCheckpoint({...sdk,db},uid,id,{type:'answer',choice},Date.now());
+                  assert.equal((await read()).outcome,'correct');
+                  await move({type:'double-choice',accept});
+                  await move({type:'next'});
+                  assert.equal((await read()).index,10);
+                  tested++;
+                }catch(error){console.log('STEP failed Q10',edition,round,kind);throw error;}
+              }));
+            }
+            console.log('STEP Q10 passed',tested,'scenarios across editions 5 through 7 and both rounds');
+
           }finally{await env.cleanup();}
           JS
           set +e
