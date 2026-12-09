@@ -1,0 +1,139 @@
+name: Package Hong Kong Millionaire minigames
+on:
+  push:
+    branches: [codex/package-hk-millionaire-minigames]
+    paths: [.github/workflows/package-hk-millionaire-minigames.yml]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 393a0cb9b89e6b01d6d4ac6f015843850271e72d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for project in tools hong-kong-millionaire mo-lei-tau-studio frogger-jump beat-bad-luck career-365 your-dream-career; do
+            npm ci --prefix "$project" --no-audit --no-fund
+          done
+      - run: |
+          PLAYGROUND_BASE_PATH=/games/ node tools/build-site.mjs _site
+          node tools/check-release-permissions.mjs _site
+          node tools/check-seo.mjs _site /games/
+      - working-directory: _site
+        run: |
+          zip -q -r ../games-site-393a0cb.zip .
+          unzip -tq ../games-site-393a0cb.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: games-site-393a0cb
+          path: games-site-393a0cb.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  verify-rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: hong-kong-millionaire
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 393a0cb9b89e6b01d6d4ac6f015843850271e72d
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run rules:check && npm test
+      - name: Check current checkpoint rewards in the demo Firestore emulator
+        run: |
+          cat > .ci-checkpoint-smoke.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
+          import * as sdk from 'firebase/firestore';
+          import {newRun,hkDay} from './src/game.js';
+          import {checkpointPick,checkpointSeed,CHECKPOINT_EDITION,checkpointReadyMs} from './src/checkpoint-bonus.js';
+          import {checkpointEvaluation} from './src/checkpoint-games.js';
+          import {normalizeRun,transitionPatch} from './src/cloud-transition.js';
+          import {emptyWallet} from './src/economy.js';
+          import {checkpointReceiptId,finishCheckpoint} from './src/checkpoint-cloud.js';
+
+          assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8097');
+          const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',firestore:{rules:await readFile('firestore.rules','utf8')}});
+          const now=Date.now(),day=hkDay(now),index=4;
+          const runRef=(db,uid)=>sdk.doc(db,'hkm_players',uid,'runs',String(day));
+          const walletRef=(db,uid)=>sdk.doc(db,'hkm_wallets',uid);
+          try{
+            const mask=Array.from({length:132},(_,i)=>newRun(day,now-120000-i*1000)).find(r=>checkpointPick(r,index)==='fish');
+            assert(mask);
+            const ids=[19,20,30];
+            const stamp=sdk.Timestamp.fromMillis(now-120000);
+            await env.withSecurityRulesDisabled(async ctx=>{
+              const db=ctx.firestore(),batch=sdk.writeBatch(db);
+              for(const score of ids){
+                const uid='minigame-smoke-'+score;
+                const run={...mask,uid,index,phase:'reveal',outcome:'correct',correct:5,
+                  startedAt:sdk.Timestamp.fromMillis(mask.startedAt),questionAt:stamp,answerAt:stamp,updatedAt:stamp};
+                batch.set(runRef(db,uid),run);
+                batch.set(walletRef(db,uid),{...emptyWallet(uid,stamp),supportGift:50000});
+                batch.set(sdk.doc(db,'hkm_players',uid),{uid,displayName:'Checkpoint',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:day,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});
+              }
+              await batch.commit();
+            });
+            await Promise.all(ids.map(async score=>{
+              const uid='minigame-smoke-'+score,db=env.authenticatedContext(uid).firestore();
+              const ref=runRef(db,uid),raw=(await sdk.getDoc(ref)).data();
+              await sdk.updateDoc(ref,transitionPatch(raw,{type:'bonus-start',kind:'fish'},Date.now(),sdk.serverTimestamp));
+              const playing=normalizeRun((await sdk.getDoc(ref)).data());
+              const end=playing.fishStartedAt+checkpointReadyMs(CHECKPOINT_EDITION)+10000;
+              const seed=checkpointSeed(playing),expected={index,phase:'reveal',questionAt:playing.questionAt};
+              const picks=checkpointEvaluation('fish',seed,[],0,CHECKPOINT_EDITION).opportunities.filter(x=>!x.hazard);
+              assert.equal(picks.length,33);
+              const events=picks.slice(0,score).map(x=>({type:'pick',id:x.id,t:x.start+100+x.id%3*100}));
+              await new Promise(resolve=>setTimeout(resolve,Math.max(0,end-Date.now())+300));
+              await finishCheckpoint({...sdk,db},uid,day,{type:'bonus-finish',kind:'fish',score,events},expected);
+              const saved=(await sdk.getDoc(ref)).data(),wallet=(await sdk.getDoc(walletRef(db,uid))).data();
+              const receipt=(await sdk.getDoc(sdk.doc(db,'hkm_wallets',uid,'checkpointReceipts',checkpointReceiptId(day,index)))).data();
+              assert.equal(saved.fishScore,score);
+              assert.equal(saved.fishTimeFor,score>=20?5:undefined);
+              assert.equal(wallet.bonus,score>=20?8000:0);
+              assert.equal(receipt.amount,score>=20?8000:0);
+              assert.equal(receipt.unlocked,score===30?'card-curry-fishball':'');
+              console.log('Firestore fishband',score,'passed.');
+            }));
+          }finally{await env.cleanup();}
+          JS
+          npx --yes firebase-tools@15.35.0 emulators:exec --project demo-hk-millionaire --only firestore "node .ci-checkpoint-smoke.mjs"
+
+  publish:
+    needs: [build, verify-rules]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: games-site-393a0cb
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create games-site-393a0cb games-site-393a0cb.zip \
+            --target 393a0cb9b89e6b01d6d4ac6f015843850271e72d \
+            --title 'Website ZIP for Hong Kong Millionaire minigames' \
+            --notes 'Built from 393a0cb. Extract the ZIP contents directly into the server’s games directory. Before uploading, publish the matching [Firestore rules](https://github.com/skyyip/games/blob/393a0cb9b89e6b01d6d4ac6f015843850271e72d/hong-kong-millionaire/firestore.rules). The ZIP includes the production site and its Apache configuration.' \
+            --latest=false
