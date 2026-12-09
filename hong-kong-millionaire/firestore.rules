@@ -35,7 +35,7 @@ service cloud.firestore {
   function cpReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/checkpointReceipts/$(id);}
   function cpCash(kind,score,ed){
    let i=cpIdx(kind);
-   return i<0?0:kind=='bun'?score*200:score>=(ed>=6&&kind=='fish'?20:int((ed>=5?"999,999,0,999,10,1,6,6,7,999,999,999,999,999,1":ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i]))?8000:0;
+   return i<0||kind=='wok'?0:kind=='bun'?score*200:score>=(ed>=6&&kind=='fish'?20:int((ed>=5?"999,999,0,999,10,1,6,6,7,999,999,999,999,999,1":ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i]))?8000:0;
   }
   function cpAnswerReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/chopAnswerReceipts/$(id);}
   function cpAnswerAmount(o){return o.get('chopScore',0)>=(o.get('checkpointEdition',1)>=5?6:o.get('checkpointEdition',1)>=4?5:7)&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000?4000:o.get('lionScore',0)>=3&&o.index>=o.get('lionBonusFrom',99)&&o.index<o.get('lionBonusFrom',99)+2&&o.get('lionCash',0)<12000?6000:0;}
@@ -195,8 +195,18 @@ allow get:if owner(uid);allow list,update,delete:if false;
         || (r.choice==-1 && r.correct==o.correct && ((r.outcome=='walk' && !o.get('doubleMode',false) && timely(o)) || (r.outcome=='timeout' && (today()!=o.day || request.time>=o.questionAt+duration.value(dailyCap(o),'ms'))))));
     }
     function checkpoint(r,o) {
-     let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);let ed=o.get('checkpointEdition',1);
-     return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : (ed>=4 || (ed>=2 && kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(','))) ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',[0,22,30,60,36,50][version],[0,5000,5000,10000,10000,10000][version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
+     let changed=r.diff(o).affectedKeys();
+     return o.outcome=='correct' && (changed.hasAny(['eggChoice'])?o.day==today()&&eggAnswer(r,o)
+      :changed.hasAny(['doubleMode'])?o.day==today()&&doubleChoice(r,o)
+      :checkpointGame(r,o,changed));
+    }
+    function checkpointGame(r,o,changed){
+     let kind=cpPick(o);let ed=o.get('checkpointEdition',1);
+     return changed.hasAny(['checkpointClockAt'])?cpClock(r,o,kind)
+      :(ed>=4||(ed>=2&&kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(',')))?cpNew(r,o,kind)
+      :o.day==today()&&(kind=='lemon'
+        ?checkpointResult(r,o,'lemonStartedAt','lemonTaps',[0,22,30,60,36,50][o.get('lemonTargetVersion',1)],[0,5000,5000,10000,10000,10000][o.get('lemonTargetVersion',1)])
+        :kind=='street'&&checkpointResult(r,o,'streetStartedAt','streetSelection',63,0));
     }
     function checkpointResult(r,o,startKey,resultKey,maxScore,minMs) {
      let changed=r.diff(o).affectedKeys();
@@ -220,9 +230,8 @@ allow get:if owner(uid);allow list,update,delete:if false;
     function cpNew(r,o,kind){
      let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();let ed=o.get('checkpointEdition',1);
      return (ed>=4?kind!='':ed>=2&&kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(','))
-      &&((o.day==today()&&request.time.toMillis()+(ed>=7?4000:0)+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
-        &&(ed>=4&&kind=='lemon'?(changed.hasOnly("lemonStartedAt,lemonTargetVersion,updatedAt".split(','))&&changed.hasAll("lemonStartedAt,lemonTargetVersion".split(','))&&r.lemonTargetVersion==(ed>=5?5:4)):(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start]))))
-       ||cpNewResult(r,o,kind));
+      &&(changed.hasAny([start])?(o.day==today()&&request.time.toMillis()+(ed>=7?4000:0)+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
+        &&(ed>=4&&kind=='lemon'?changed.hasOnly("lemonStartedAt,lemonTargetVersion,updatedAt".split(','))&&changed.hasAll(['lemonTargetVersion'])&&r.lemonTargetVersion==(ed>=5?5:4):changed.hasOnly([start,'updatedAt']))):cpNewResult(r,o,kind));
     }
     function cpNewResult(r,o,kind){
      let ed=o.get('checkpointEdition',1);let key=kind+'Score';let started=o.get(kind+'StartedAt',null);let changed=r.diff(o).affectedKeys();
@@ -250,8 +259,15 @@ allow get:if owner(uid);allow list,update,delete:if false;
     }
     function cpPending(o){let ed=o.get('checkpointEdition',1);let k=cpPick(o);return o.index in [4,9]&&(ed>=4?k!='':ed>=2&&k in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(','))&&cpUnresolved(o,k);}
     function cpPick(r){
-     let seed=cpSeed(r);let ed=r.get('checkpointEdition',1);let size=ed>=5?11:ed>=4?15:ed>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
-     return r.index in [4,9]?(ed>=6?cpWeightedPick(seed,r.index):ed>=2?(ed>=5?"lemon,street,bun,fish,scale,dimsum,chop,beat,lion,wok,fencing".split(','):"lemon,street,bun,tram,fish,scale,dimsum,chop,beat,dragon,lion,rainbow,ferry,wok,fencing".split(','))[r.index==4?first:second]:r.index==4?'lemon':'street'):'';
+     return r.index in [4,9]?cpPickAtCheckpoint(r):'';
+    }
+    function cpPickAtCheckpoint(r){
+     let ed=r.get('checkpointEdition',1);
+     return ed>=6?cpWeightedPick(cpSeed(r),r.index):ed>=2?cpLegacyPick(cpSeed(r),r.index,ed):r.index==4?'lemon':'street';
+    }
+    function cpLegacyPick(seed,index,ed){
+     let size=ed>=5?11:ed>=4?15:ed>=3?10:6;let first=seed%size;
+     return (ed>=5?"lemon,street,bun,fish,scale,dimsum,chop,beat,lion,wok,fencing".split(','):"lemon,street,bun,tram,fish,scale,dimsum,chop,beat,dragon,lion,rainbow,ferry,wok,fencing".split(','))[index==4?first:(first+1+int(seed / size)%(size-1))%size];
     }
     function cpWeightedPick(seed,index){
      let slots="lemon,lemon,street,street,fish,scale,dimsum,chop,beat,lion,wok,fencing".split(',');let size=slots.size();let first=seed%size;

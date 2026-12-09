@@ -222,8 +222,18 @@ ${checkpointRules()}
     && r.diff(o).affectedKeys().hasOnly(['doubleMode','updatedAt']);
   }
   function checkpoint(r,o) {
-   let version=o.get('lemonTargetVersion',1);let kind=cpPick(o);let ed=o.get('checkpointEdition',1);
-   return o.outcome=='correct' && (r.diff(o).affectedKeys().hasAny(['checkpointClockAt']) ? cpClock(r,o,kind) : (ed>=4 || (ed>=2 && kind in ['bun','tram','fish','scale','dimsum','chop','beat','dragon'])) ? (cpNew(r,o,kind) || (o.day==today()&&(eggAnswer(r,o) || doubleChoice(r,o)))) : o.day==today()&&(checkpointResult(r,o,'lemonStartedAt','lemonTaps',${lemonField('top')}[version],${lemonField('duration')}[version]) || checkpointResult(r,o,'streetStartedAt','streetSelection',63,0) || eggAnswer(r,o) || doubleChoice(r,o)));
+   let changed=r.diff(o).affectedKeys();
+   return o.outcome=='correct' && (changed.hasAny(['eggChoice'])?o.day==today()&&eggAnswer(r,o)
+    :changed.hasAny(['doubleMode'])?o.day==today()&&doubleChoice(r,o)
+    :checkpointGame(r,o,changed));
+  }
+  function checkpointGame(r,o,changed){
+   let kind=cpPick(o);let ed=o.get('checkpointEdition',1);
+   return changed.hasAny(['checkpointClockAt'])?cpClock(r,o,kind)
+    :(ed>=4||(ed>=2&&kind in ['bun','tram','fish','scale','dimsum','chop','beat','dragon']))?cpNew(r,o,kind)
+    :o.day==today()&&(kind=='lemon'
+      ?checkpointResult(r,o,'lemonStartedAt','lemonTaps',${lemonField('top')}[o.get('lemonTargetVersion',1)],${lemonField('duration')}[o.get('lemonTargetVersion',1)])
+      :kind=='street'&&checkpointResult(r,o,'streetStartedAt','streetSelection',63,0));
   }
   function answer(r,o) {
    let expected=dailyQuestion(o);
@@ -383,7 +393,7 @@ ${rewardRules(featurePairSlots)}
 const collectionHelpers={
  "/hkm_players/{uid}":["activeDailyId","attendanceStreak","checkInCredit","checkInExtra","checkInLink","checkInPath","checkInProfile","checkInSource","eggBonus","extraRewards","ferryHalf","ferryShield","legacyExtraRewards","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
- "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpMaxScore","cpNew","cpNewResult","cpPending","cpPick","cpWeightedPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredIndex7","featuredModPair","featuredPhoto","featuredPlanRow","featuredSolsticeOrSeason","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointGame","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpMaxScore","cpNew","cpNewResult","cpPending","cpPick","cpPickAtCheckpoint","cpLegacyPick","cpWeightedPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredIndex7","featuredModPair","featuredPhoto","featuredPlanRow","featuredSolsticeOrSeason","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
  "/hkm_rankings/{uid}":["rankValid"],
  "/hkm_seasons/{id}":["seasonValid"],
