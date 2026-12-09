@@ -67,98 +67,55 @@ jobs:
           import {waveThreeSchedule} from './src/checkpoint-wave-three.js';
           import {emptyWallet} from './src/economy.js';
           const env=await initializeTestEnvironment({projectId:'demo-hk-millionaire',firestore:{rules:await readFile('firestore.rules','utf8')}});
-          const uid='daily-progress';
-          const c={...sdk,db:env.authenticatedContext(uid).firestore()};
-          const rp=id=>sdk.doc(c.db,'hkm_players',uid,'runs',id);
-          const load=async id=>normalizeRun((await sdk.getDoc(rp(id))).data());
-          const move=async (id,action)=>{
-            const raw=(await sdk.getDoc(rp(id))).data();
-            const patch=transitionPatch(raw,action,Date.now(),sdk.serverTimestamp);
-            await sdk.updateDoc(rp(id),patch);
-            return load(id);
-          };
-          async function complete(round){
-            let run=await claimDailyRound(c,uid);
-            const id=dailyRunId(run);
-            for(let index=0;index<15;index++){
-              const q=questionFor(run);
-              console.log('STEP round',round,'question',index+1,q.id,'answer');
-              await answerWithCheckpoint(c,uid,id,{type:'answer',choice:q.answer},Date.now(),{index,phase:'playing',questionAt:run.questionAt});
-              run=await load(id);assert.equal(run.outcome,'correct');
-              const egg=offeredEgg(run);
-              if(egg){console.log('STEP egg',index+1);run=await move(id,{type:'egg-answer',choice:egg.answer});}
-              if(doubleOffer(run)){console.log('STEP double mode',index+1);run=await move(id,{type:'double-choice',accept:round===2});}
-              if(index<14){console.log('STEP advance',index+1);run=await move(id,{type:'next'});}
-            }
-            console.log('STEP settle',round);
-            const finished=await settleDailyRound(c,uid,id);
-            assert.equal(finished.payout,round===2?2000000:1000000);
-          }
+          const now=Date.now(),day=hkDay(now),index=9;
+          const ref=(db,uid,id)=>sdk.doc(db,'hkm_players',uid,'runs',id);
           try{
-            const stamp=sdk.serverTimestamp();
-            await sdk.setDoc(sdk.doc(c.db,'hkm_players',uid),{uid,displayName:'Progress QA',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:null,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});
-            await complete(1);await complete(2);
-            console.log('Both complete rounds passed');
-            const day=hkDay(), now=Date.now(), index=9;
             const first=newRun(day,now-1000);
             const seen=Array.from({length:15},(_,i)=>questionFor({...first,dailyFeatures:true,dailyFeatureEdition:20,index:i}).id);
-            const make=(edition,kind)=>Array.from({length:2400},(_,i)=>({...newRun(day,now-1000-i*1000),checkpointEdition:edition}))
-              .find(r=>checkpointPick(r,index)===kind&&checkpointPick(r,4)!==kind);
             let tested=0;
-            const edition=7;
-            for(const round of [1,2]){
-              const cases=CHECKPOINT_KINDS.map((kind,i)=>{
-                const uid='q10-bonus-'+round+'-'+i,base=make(edition,kind);
-                assert(base,kind);
-                const db=env.authenticatedContext(uid).firestore();
-                const run={...base,uid,index,correct:10,phase:'reveal',outcome:'correct',choice:0,
-                  startedAt:sdk.Timestamp.fromMillis(base.startedAt),questionAt:sdk.Timestamp.now(),answerAt:sdk.Timestamp.now(),updatedAt:sdk.Timestamp.now(),
-                  dailyFeatures:true,dailyFeatureEdition:20,...(round===2?secondRoundFields({...first,phase:'finished',seen}):{}),doubleMode:round===2,
-                  ...(i%2&&kind!=='chop'?{chopScore:7,chopBonusFrom:5,chopCash:8000}:{})};
-                return {uid,db,run,id:dailyRunId(run),kind,i};
-              });
+            for(const round of [1,2])for(const prior of ['unused','spent','restored']){
+              const uid='wok-q10-'+round+'-'+prior,db=env.authenticatedContext(uid).firestore();
+              const base=Array.from({length:1320},(_,i)=>newRun(day,now-120000-i*1000,uid)).find(r=>checkpointPick(r,index)==='wok');
+              assert(base,'wok seed');
+              const stamp=sdk.Timestamp.fromMillis(now-120000);
+              const run={...base,uid,index,correct:10,phase:'reveal',outcome:'correct',choice:0,
+                startedAt:sdk.Timestamp.fromMillis(base.startedAt),questionAt:stamp,answerAt:stamp,updatedAt:stamp,
+                ...(round===2?secondRoundFields({...first,phase:'finished',seen}):{}),dailyFeatures:true,dailyFeatureEdition:20,doubleMode:round===2,
+                ...(prior!=='unused'?{halfFor:2,phoneFor:4,chopScore:7,chopBonusFrom:5,chopCash:8000}:{}),
+                ...(prior==='restored'?{checkpointRestoredLife:'audienceFor'}:{})};
+              const id=dailyRunId(run), wallet=sdk.doc(db,'hkm_wallets',uid);
               await env.withSecurityRulesDisabled(async ctx=>{
-                const db=ctx.firestore(),batch=sdk.writeBatch(db),stamp=sdk.Timestamp.now();
-                for(const {uid,id,run} of cases){
-                  batch.set(sdk.doc(db,'hkm_players',uid,'runs',id),run);
-                  batch.set(sdk.doc(db,'hkm_wallets',uid),{...emptyWallet(uid,stamp),supportGift:50000,bonus:10000+(run.chopCash??0)});
-                  batch.set(sdk.doc(db,'hkm_players',uid),{uid,displayName:'Checkpoint QA',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:day,activeRunId:id,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});
-                }
-                await batch.commit();
+                const db=ctx.firestore(),b=sdk.writeBatch(db);
+                b.set(ref(db,uid,id),run);
+                b.set(sdk.doc(db,'hkm_wallets',uid),{...emptyWallet(uid,stamp),supportGift:50000,bonus:10000+(run.chopCash??0)});
+                b.set(sdk.doc(db,'hkm_players',uid),{uid,displayName:'Wok QA',total:0,bestPrize:0,games:0,titles:[],unlocked:[],wrong:[],favourites:[],activeDay:day,activeRunId:id,lastSettledDay:null,createdAt:stamp,updatedAt:stamp});
+                await b.commit();
               });
-              for(const {uid,db,run,id,kind} of cases){
-                const ref=sdk.doc(db,'hkm_players',uid,'runs',id),read=async()=>(await sdk.getDoc(ref)).data();
-                const move=async action=>sdk.updateDoc(ref,transitionPatch(await read(),action,Date.now(),sdk.serverTimestamp));
-                try{
-                  await move({type:'bonus-start',kind});
-                  const age=checkpointReadyMs(edition)+(kind==='street'?100:10500);
-                  await env.withSecurityRulesDisabled(ctx=>sdk.updateDoc(sdk.doc(ctx.firestore(),'hkm_players',uid,'runs',id),{[kind+'StartedAt']:sdk.Timestamp.fromMillis(Date.now()-age)}));
-                  const seed=checkpointSeed(run);
-                  let score=0,events=[];
-                  if(kind==='lemon')score=50;
-                  else if(kind==='street')score=2;
-                  else if(kind==='fish')events=checkpointEvaluation(kind,seed,[],0,edition).opportunities.filter(i=>!i.hazard).slice(0,30).map(i=>({type:'pick',id:i.id,t:i.start+100+i.id%3*100}));
-                  else if(kind==='scale'){
-                    const target=checkpointEvaluation(kind,seed,[],0,edition).targetAngle;
-                    events=[{type:'stop',t:(target+90)*15}];
-                  }else if(kind==='dimsum')events=waveTwoSchedule(kind,seed,edition).map(i=>({t:i.at-80,type:'tray',x:i.x}));
-                  else if(kind==='chop')events=waveTwoSchedule(kind,seed,edition).map(i=>({t:i.id*1000+i.x*5,type:'cut'}));
-                  else if(kind==='beat')events=waveTwoSchedule(kind,seed,edition).filter(i=>!i.patron).map(i=>({t:i.at,type:'paper',id:i.id}));
-                  else if(kind==='lion')events=waveThreeSchedule(kind,seed,edition).poles.map((p,i)=>({t:1000+i*1200,type:'jump',power:p.power}));
-                  else if(kind==='wok')events=[80,155,...Array.from({length:27},(_,i)=>450+i*330)].map(t=>({t,type:'toss'}));
-                  else if(kind==='fencing')events=[{t:waveThreeSchedule(kind,seed,edition).cues[0]+200,type:'lunge'}];
-                  if(events.length)score=checkpointEvaluation(kind,seed,events,10000,edition).score;
-                  assert(score>0);
-                  await finishCheckpoint({...sdk,db},uid,id,{type:'bonus-finish',kind,score,events},{index,phase:'reveal',questionAt:run.questionAt.toMillis()});
-                  assert.equal((await read())[kind+'Score'],score);
-                  await move({type:'next'});
-                  assert.equal((await read()).index,10);
-                  console.log('STEP Q10 settled',round,kind,score);
-                  tested++;
-                }catch(error){console.log('STEP failed bonus settlement Q10',round,kind);throw error;}
-              }
+              const read=async()=>(await sdk.getDoc(ref(db,uid,id))).data();
+              const move=async action=>sdk.updateDoc(ref(db,uid,id),transitionPatch(await read(),action,Date.now(),sdk.serverTimestamp));
+              console.log('STEP Wok start',round,prior,id);
+              await move({type:'bonus-start',kind:'wok'});
+              await env.withSecurityRulesDisabled(ctx=>sdk.updateDoc(ref(ctx.firestore(),uid,id),{wokStartedAt:sdk.Timestamp.fromMillis(Date.now()-checkpointReadyMs(7)-10500)}));
+              const events=[80,155,...Array.from({length:17},(_,i)=>450+i*330)].map(t=>({t,type:'toss'}));
+              assert.equal(checkpointEvaluation('wok',checkpointSeed(run),events,10000,7).score,6);
+              const expected={index,phase:'reveal',questionAt:run.questionAt.toMillis()};
+              console.log('STEP Wok finish',round,prior);
+              await finishCheckpoint({...sdk,db},uid,id,{type:'bonus-finish',kind:'wok',score:6,events},expected);
+              const out=await read();
+              assert.equal(out.wokScore,6);
+              assert.equal(out.wokTimeFor,10);
+              if(prior==='spent')assert(['halfFor','phoneFor'].includes(out.checkpointRestoredLife));
+              if(prior==='restored')assert.equal(out.checkpointRestoredLife,'audienceFor');
+              assert.equal((await sdk.getDoc(wallet)).data().bonus,10000+(run.chopCash??0));
+              console.log('STEP Wok next',round,prior);
+              await move({type:'next'});
+              assert.equal((await read()).index,10);
+              const q11=normalizeRun(await read());
+              await answerWithCheckpoint({...sdk,db},uid,id,{type:'answer',choice:questionFor(q11).answer},Date.now());
+              assert.equal((await read()).outcome,'correct');
+              tested++;
             }
-            console.log('STEP Q10 passed',tested,'bonus settlements across both rounds');
+            console.log('STEP Wok 6/10 passed',tested,'settlements and Q11 answers in both rounds');
           }finally{await env.cleanup();}
           JS
           set +e
@@ -168,8 +125,8 @@ jobs:
           python3 - "$RUNNER_TEMP/progress.log" "$status" <<'PY'
           import pathlib, sys, re
           lines=pathlib.Path(sys.argv[1]).read_text(errors='replace').splitlines()
-          interesting=[re.sub(r'\x1b\[[0-9;]*m','',l) for l in lines if any(s in l for s in ['STEP ', 'passed', 'Error', 'deni', 'assert', 'evaluation'])]
-          for line in interesting[-15:]:
+          interesting=[re.sub(r'\x1b\[[0-9;]*m','',l) for l in lines if any(s in l for s in ['STEP ', 'passed', 'Error', 'deni', 'assert', 'evaluation', '!==', '!==', 'code:'])]
+          for line in interesting[-8:]:
               print(('::notice::' if sys.argv[2]=='0' else '::error::')+line.replace('%','%25')[:1100])
           PY
           exit "$status"
