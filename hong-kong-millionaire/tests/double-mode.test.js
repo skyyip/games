@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newRun,act,finish,hkDay,dayEnd,questionFor,questionLimit,remaining,doubleOffer,nextProfile,titleFor,shareText} from '../src/game.js';
+import {newRun,act,finish,hkDay,dayEnd,questionFor,questionLimit,remaining,doubleOffer,nextProfile,titleFor,leaderboardTitlesFor,shareText} from '../src/game.js';
 import {transitionPatch} from '../src/cloud-transition.js';
 import {exitQuote} from '../src/daily-extras.js';
 import {resultBadges} from '../src/showtime-model.js';
@@ -41,4 +41,13 @@ test('A full Double win pays two million, unlocks the permanent gold title, sett
 test('Declining keeps the standard million and insurance; extra modes reject Double',()=>{
  let r=act(checkpoint(),{type:'double-choice',accept:false},now+1300);r=act(r,{type:'next'},now+1400);assert.equal(act(r,{type:'answer',choice:(questionFor(r).answer+1)%4},now+2000).payout,60000);assert.equal(act(r,{type:'timeout'},now+31400).payout,60000);
  for(const kind of ['retry','weekend','room']){const s=newSession({id:'extra',uid:'double-player',kind,seed:1,...(kind==='room'?{roomMode:'async',deadlineAt:now+86400000}:{})},now);assert.equal(sessionLimit(s),30000);assert.throws(()=>sessionAct(s,{type:'double-choice',accept:true},now+1000),/unknown-action/);}
+});
+
+
+test('leaderboard keeps both top achievements for a double champion',()=>{
+ const ids=prize=>leaderboardTitlesFor(prize).map(title=>title.id);
+ assert.deepEqual(ids(2000000),['double-champion','millionaire']);
+ assert.deepEqual(ids(1000000),['millionaire']);
+ assert.deepEqual(ids(999999),['peak']);
+ assert.deepEqual(ids(0),['ordinary']);
 });

@@ -34,18 +34,19 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0, edit
   const ed5 = edition >= 5;
 
   if (kind === 'lion') {
-    const tol = ed5 ? 10 : 13, lockMs = ed5 ? 850 : 600;
+    const tolerance = pole => edition >= 7 && pole === 0 ? 17 : ed5 ? 10 : 13;
+    const lockMs = edition >= 7 ? 500 : ed5 ? 850 : 600;
     let pole = 0, lockedUntil = 0, slips = 0;
     const jumps = [];
     for (const e of inputs) {
       if (pole >= 4 || e.t < lockedUntil) continue;
       const target = schedule.poles[pole].power;
-      const ok = Math.abs(e.power - target) <= tol;
+      const ok = Math.abs(e.power - target) <= tolerance(pole);
       jumps.push({t: e.t, power: e.power, target, ok, pole});
       if (ok) pole++;
       else { slips++; lockedUntil = e.t + lockMs; }
     }
-    return {...base, score: valid ? pole : 0, tol, pole, poles: schedule.poles, nextPole: schedule.poles[pole] ?? null, locked: elapsed < lockedUntil, slips, jumps, done: base.done || pole >= 4};
+    return {...base, score: valid ? pole : 0, tol: tolerance(pole), pole, poles: schedule.poles, nextPole: schedule.poles[pole] ?? null, locked: elapsed < lockedUntil, slips, jumps, done: base.done || pole >= 4};
   }
 
   if (kind === 'wok') {
@@ -79,9 +80,10 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0, edit
     const [cue1, cue2] = schedule.cues;
     const goldenMs = ed5 ? 230 : 300, hitMs = ed5 ? 320 : 400;
     let score = 0, bout = 0, status = 'waiting', reactionMs = null;
+    const hitWindow = cue => edition >= 7 && cue === cue2 ? 480 : hitMs;
     const judge = (ev, cue) => ev.t < cue ? {score: 0, status: 'early', reactionMs: ev.t - cue}
       : ev.t <= cue + goldenMs ? {score: 2, status: 'golden', reactionMs: ev.t - cue}
-      : ev.t <= cue + hitMs ? {score: 1, status: 'hit', reactionMs: ev.t - cue}
+      : ev.t <= cue + hitWindow(cue) ? {score: 1, status: 'hit', reactionMs: ev.t - cue}
       : {score: 0, status: 'late', reactionMs: ev.t - cue};
     const first = inputs[0];
     if (first && first.t <= cue2 - 500) {
@@ -102,10 +104,10 @@ export function waveThreeEvaluation(kind, seed, events = [], elapsedMs = 0, edit
       }
     }
     const activeCue = schedule.cues[bout];
-    const cueActive = elapsed >= activeCue && elapsed <= activeCue + hitMs;
+    const cueActive = elapsed >= activeCue && elapsed <= activeCue + hitWindow(activeCue);
     if (cueActive) status = 'open';
-    else if (bout === 1 && elapsed > cue2 + hitMs) status = 'late';
-    return {...base, score: valid ? score : 0, bout, cues: schedule.cues, cueActive, status, reactionMs, done: base.done || (bout === 1 && elapsed > cue2 + hitMs)};
+    else if (bout === 1 && elapsed > cue2 + hitWindow(cue2)) status = 'late';
+    return {...base, score: valid ? score : 0, bout, cues: schedule.cues, cueActive, status, reactionMs, done: base.done || (bout === 1 && elapsed > cue2 + hitWindow(cue2))};
   }
 
   return {...base, valid: false};

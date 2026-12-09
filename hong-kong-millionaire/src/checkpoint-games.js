@@ -1,22 +1,25 @@
+import {FISH_CARD_TARGET} from './checkpoint-bonus.js';
 import {waveTwoDuration, waveTwoEventsValid, waveTwoEvaluation} from './checkpoint-wave-two.js';
 import {waveThreeDuration, waveThreeEventsValid, waveThreeEvaluation} from './checkpoint-wave-three.js';
 // Deterministic replay of bounded input receipts. Times are integer milliseconds
 // from the persisted attempt start; rendering never advances the simulation clock.
 const LIMITS = {bun:256,tram:32,fish:32,scale:1};
+const FISH_OPPORTUNITIES = 36;
+export const fishInputLimit = edition => edition >= 7 ? 39 : edition >= 6 ? FISH_OPPORTUNITIES : LIMITS.fish;
 export function checkpointDuration(kind, edition = 3) {
   return waveThreeDuration(kind) || waveTwoDuration(kind, edition) || (kind === 'scale' ? 6000 : kind in LIMITS ? 10000 : 0);
 }
 export function checkpointEventsValid(kind, events, edition = 3) {
   if (waveThreeDuration(kind)) return waveThreeEventsValid(kind, events);
   if (waveTwoDuration(kind, edition)) return waveTwoEventsValid(kind, events, edition);
-  if (!Array.isArray(events) || !(kind in LIMITS) || events.length > LIMITS[kind]) return false;
+  if (!Array.isArray(events) || !(kind in LIMITS) || events.length > (kind === 'fish' ? fishInputLimit(edition) : LIMITS[kind])) return false;
   let previous = -1;
   return events.every(e => {
     if (!e || !Number.isInteger(e.t) || e.t < previous || e.t < 0 || e.t >= checkpointDuration(kind, edition)) return false;
     previous = e.t;
     const type = kind === 'bun' ? ['climb','lane'].includes(e.type) : e.type === ({tram:'switch',fish:'pick',scale:'stop'})[kind];
     const payload = e.type === 'lane' || e.type === 'switch' ? Number.isInteger(e.lane) && e.lane >= 0 && e.lane <= (kind === 'bun' ? 2 : 1)
-      : e.type === 'pick' ? Number.isInteger(e.id) && e.id >= 0 && e.id < 20 : true;
+      : e.type === 'pick' ? Number.isInteger(e.id) && e.id >= 0 && e.id < (edition >= 6 ? fishInputLimit(edition) : 20) : true;
     const keys = e.type === 'lane' || e.type === 'switch' ? ['t','type','lane'] : e.type === 'pick' ? ['t','type','id'] : ['t','type'];
     return type && payload && Object.keys(e).every(k => keys.includes(k));
   });
@@ -63,15 +66,19 @@ export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0, edi
     return {...base,score:valid?score:0,lane,departures,next:departures.find(d=>d.at>elapsed)??null,departed:departures.filter(d=>d.at<=elapsed).length};
   }
   if (kind === 'fish') {
-    const windowMs = edition >= 5 ? 1050 : edition >= 4 ? 1300 : 1200, lockMs = edition >= 5 ? 950 : edition >= 4 ? 700 : 1000;
-    const opportunities=Array.from({length:20},(_,id)=>({id,start:Math.floor(id/2)*900,end:Math.floor(id/2)*900+windowMs,slot:(Math.floor(id/2)*2+id%2+number(seed,0,6))%6,hazard:id%5===4}));
+    const windowMs = edition >= 5 ? 1050 : edition >= 4 ? 1300 : 1200, lockMs = edition >= 7 ? 650 : edition >= 5 ? 950 : edition >= 4 ? 700 : 1000;
+    const expanded=edition>=6, perWave=expanded?3:2, waveMs=edition>=7?750:expanded?800:900;
+    const opportunities=Array.from({length:expanded?fishInputLimit(edition):20},(_,id)=>{
+      const wave=Math.floor(id/perWave),start=wave*waveMs;
+      return {id,start,end:Math.min(duration,start+windowMs),slot:(id+number(seed,0,6))%6,hazard:expanded?id<FISH_OPPORTUNITIES&&id%6===number(seed,wave-wave%2,6):id%5===4};
+    });
     const picked=new Set();let score=0,lockedUntil=0;
     for(const e of inputs) {
       const item=opportunities[e.id];
       if(e.t<lockedUntil || picked.has(e.id) || e.t<item.start || e.t>=item.end) continue;
       picked.add(e.id);
       if(item.hazard) lockedUntil=e.t+lockMs;
-      else score=Math.min(12,score+1);
+      else score=Math.min(expanded?FISH_CARD_TARGET:12,score+1);
     }
     return {...base,score:valid?score:0,opportunities,visible:opportunities.filter(f=>elapsed>=f.start&&elapsed<f.end&&!picked.has(f.id)),locked:elapsed<lockedUntil};
   }
@@ -80,7 +87,7 @@ export function checkpointEvaluation(kind, seed, events = [], elapsedMs = 0, edi
     const stop=inputs[0];const angle=needle(stop?.t??elapsed, edition);
     const diff=Math.abs(angle-targetAngle);
     const score=!valid||!stop?0:edition>=5?(diff<=4?2:diff<=10?1:0):edition>=4?(diff<=6?2:diff<=15?1:0):(diff<=12?1:0);
-    return {...base,score,targetAngle,angle,stopped:!!stop,done:base.done||!!stop};
+    return {...base,score,targetAngle,angle,stopTiming:stop?(angle-targetAngle)*(stop.t%(edition>=5?5400:edition>=4?7500:6000)<(edition>=5?2700:edition>=4?3750:3000)?1:-1):0,stopped:!!stop,done:base.done||!!stop};
   }
   return {...base,valid:false};
 }

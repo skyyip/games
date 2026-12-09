@@ -1,22 +1,24 @@
-import {CHECKPOINT_EDITION, CHECKPOINT_FRAMES, CHECKPOINT_CARDS, checkpointCashFor, checkpointUnlockedItem} from './checkpoint-bonus.js';
+import {CHECKPOINT_EDITION, FISH_CASH_TARGET, FISH_CARD_TARGET, fishRewardTarget, CHECKPOINT_FRAMES, CHECKPOINT_CARDS, checkpointCashFor, checkpointUnlockedItem} from './checkpoint-bonus.js';
 
 // Wave 3 intros (Edition 5 tightened challenge mini-games). Pure strings: safe to import without a DOM.
 export const WAVE_THREE_INTROS = {
-  lion:'10 秒內操控醒獅跳上 4 條梅花樁，採下高掛生菜。按住掣蓄力、放開跳；力度條上綠色範圍就係下一樁嘅理想力度（容許 ±10），太輕太重都會跌落樁底。跳到第 3 樁已算採青成功，緊接兩題每題答對另得 $6,000；四樁全中更可解鎖限定圖鑑卡。',
-  wok:'大牌檔炒乾炒牛河：爐火跌得更快，快啲點「拋鑊」（或向上掃、空白鍵）加火，將溫度保持喺較窄嘅金色「鑊氣十足」範圍（過熱會倒瀉河粉）。鑊氣累積 6 秒以上，下一題自動 +8 秒並補回一個已用錦囊；8 秒以上解鎖「大牌檔金鑊氣」頭像框。',
-  fencing:'黃金一劍：兩位劍手對峙，等「對手露空檔！」閃光先好刺（點擊、空白鍵或 Enter）。太早按會偷步，第一回合失手仲有第二回合。0.23 秒內刺中為金劍、0.32 秒內為命中。命中贏 $8,000，並可喺第 13 至 15 題用一次「黃金一劍 +15 秒」；金劍解鎖「香江金劍榮耀」頭像框。'
+  lion:'10 秒內操控醒獅跳上 4 條梅花樁，採下高掛生菜。按住蓄力，入綠色範圍就放手。跳到第 3 樁已算採青成功，緊接兩題每題答對另得 $6,000；四樁全中更可解鎖限定圖鑑卡。',
+  wok:'大牌檔炒乾炒牛河：點一下「拋鑊」或向上掃加火，入咗金色範圍就等一等。過熱會倒瀉河粉。鑊氣累積 6 秒以上，下一題自動 +8 秒並補回一個已用錦囊；8 秒以上解鎖「大牌檔金鑊氣」頭像框。',
+  fencing:'黃金一劍：兩位劍手對峙，等「對手露空檔！」閃光先好刺（點擊、空白鍵或 Enter）。太早按會偷步，第一回合失手仲有第二回合。快手命中係金劍；普通命中亦有獎。命中贏 $8,000，並可喺第 13 至 15 題用一次「黃金一劍 +15 秒」；金劍解鎖「香江金劍榮耀」頭像框。'
 };
 
-// Rebalanced Edition 5 intros for every active mini-game.
+export const FISH_INTRO = `10 秒內夾起浮起嘅魚蛋，避開辣椒同八角，夾錯會停手約 1 秒。夾中 ${FISH_CASH_TARGET} 粒贏 $8,000，緊接下一題自動 +8 秒；${FISH_CARD_TARGET} 粒解鎖限定卡「街頭咖喱魚蛋檔」。`;
+
+// Rebalanced Edition 5 intros, also used for unchanged games in Edition 6.
 export const EDITION_FOUR_INTROS = {
   lemon:'10 秒內篤檸檬：篤 30 下贏 +5 秒，篤 50 下贏 +10 秒並解鎖「冰室凍檸片」頭像框！第 6 至 15 題可用一次。',
-  street:'9 秒內揀齊 4 張真貨，贏一次「刪一個錯項」；6 秒內交卷更可解鎖限定圖鑑卡「街角藍白路牌」。第 11 至 15 題可用，與 50:50 每題二揀一。已揀嘅卡會打 ✓。',
+  street:'9 秒內按題目分類揀啱 4 張，贏一次「刪一個錯項」；6 秒內交卷更可解鎖限定圖鑑卡「街角藍白路牌」。第 11 至 15 題可用，與 50:50 每題二揀一。已揀嘅卡會打 ✓。',
   bun:'10 秒內按「爬高」或空白鍵，每下爬兩格；5 段竹枝障礙預警較短、撞中會跌 6 格並停頓約 1 秒。左右方向鍵、滑動或跑道掣閃避。每 10 格得 1／3／9 分，最多 39 分，每分 $200；30 分解鎖「長洲平安包」頭像框。',
   fish:'10 秒內夾起浮起嘅魚蛋，浮面時間更短，辣椒同八角會停手約 1 秒。夾中 10 粒贏 $8,000，緊接下一題自動 +8 秒；12 粒解鎖限定卡「街頭咖喱魚蛋檔」。',
-  scale:'6 秒內按「停針」、空白鍵或 Enter 一次，指針轉速加快。落喺外圈（±10°）贏 $8,000 並補回一個已用錦囊；停喺金心（±4°）解鎖「懷舊磅重盤」頭像框。只有一次機會。',
-  dimsum:'10 秒內移動托盤接蒸籠，接位與平衡容錯收緊；偏得太多只會停止再接，唔會清走已疊嘅層數。疊穩 6 層贏 $8,000 及一次「刪一個錯項」；7 層解鎖限定卡「茶樓竹籠點心山」。',
-  chop:'10 秒內跟準切線落 7 刀，刀鋒更快、準繩範圍更窄。準確 6 刀贏 $8,000，緊接兩題每題答對另得 $4,000；7 刀全中解鎖限定卡「燒味明檔斬料」。',
-  beat:'10 秒內跟住亮起嘅拍點打「小人」，拍點視窗更緊湊，避開「貴人」。打中 7 個贏 $8,000 並補回一個已用錦囊；8 個全中解鎖「鵝頸橋吉慶鑼」頭像框。',
+  scale:'見指針入綠色範圍，就按「停針」。正式關卡限 6 秒，有一次機會。落喺外圈（±10°）贏 $8,000 並補回一個已用錦囊；停喺金心（±4°）解鎖「懷舊磅重盤」頭像框。',
+  dimsum:'移動托盤接住落下嘅蒸籠，睇準落點，保持平衡。疊穩 6 層贏 $8,000 及一次「刪一個錯項」；7 層解鎖限定卡「茶樓竹籠點心山」。',
+  chop:'刀鋒進入目標框就按「落刀」，一共 7 刀。準確 6 刀贏 $8,000，緊接兩題每題答對另得 $4,000；7 刀全中解鎖限定卡「燒味明檔斬料」。',
+  beat:'跟住亮起嘅拍點打「小人」，見到「貴人」就留手。取得 7 分贏 $8,000 並補回一個已用錦囊；8 個全中解鎖「鵝頸橋吉慶鑼」頭像框。',
   ...WAVE_THREE_INTROS
 };
 
@@ -43,7 +45,7 @@ export function editionFourSummary(kind, score, ed = CHECKPOINT_EDITION) {
   if (kind === 'street') return (score ? `4 張真貨全部揀啱${score === 2 ? `，而且 ${ed >= 5 ? 6 : 8} 秒內交卷` : ''}。獎勵一次「刪一個錯項」。` : '今關未揀齊 4 張真貨。') + unlockLine(kind, score, ed);
   const text = {
     bun: `得 ${score}／39 分。`,
-    fish: `夾中 ${score} 粒。` + (score >= (ed >= 5 ? 10 : 8) ? ' 緊接下一題自動 +8 秒。' : ''),
+    fish: `夾中 ${score} 粒。` + (score >= fishRewardTarget(ed) ? ' 緊接下一題自動 +8 秒。' : ''),
     scale: ['停針未命中。', '停喺外圈。', '金心！'][score] + (score >= 1 ? ' 並補回一個已用錦囊。' : ''),
     dimsum: `疊穩 ${score} 層。` + (score >= (ed >= 5 ? 6 : 5) ? ' 獲「刪一個錯項」資格。' : ''),
     chop: `準確 ${score}／7 刀。` + (score >= (ed >= 5 ? 6 : 5) ? ' 緊接兩題每題答對另得 $4,000。' : ''),
@@ -69,7 +71,8 @@ export function buildWaveThreeStage(stage, attempt, ctx) {
     const press = () => { if (inTime() && attempt.charge == null) attempt.charge = elapsed(); };
     const hold = html('button', 'checkpoint-hold', '按住蓄力 · 放開跳！'); hold.type = 'button'; hold.dataset.checkpointAction = 'lion-jump';
     hold.addEventListener('pointerdown', e => { hold.setPointerCapture?.(e.pointerId); press(); });
-    for (const type of ['pointerup', 'pointercancel']) hold.addEventListener(type, release);
+    hold.addEventListener('pointerup', release);
+    hold.addEventListener('pointercancel', () => {attempt.charge=null;});
     stage.addEventListener('keydown', e => { if (ctx.current() === attempt && [' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) press(); } }, {signal: ctx.signal});
     stage.addEventListener('keyup', e => { if (ctx.current() === attempt && [' ', 'Enter'].includes(e.key)) { e.preventDefault(); release(); } }, {signal: ctx.signal});
     stage.append(hold);
@@ -78,8 +81,8 @@ export function buildWaveThreeStage(stage, attempt, ctx) {
     const toss = () => { if (inTime()) record('toss'); };
     const b = html('button', 'checkpoint-hold', '拋鑊！（向上掃／空白鍵）'); b.type = 'button'; b.dataset.checkpointAction = 'wok-toss'; bindActivation(b, toss); stage.append(b);
     let down = null; const scene = stage.querySelector('.checkpoint-wok-scene');
-    scene.addEventListener('pointerdown', e => { scene.setPointerCapture?.(e.pointerId); down = {y: e.clientY}; });
-    scene.addEventListener('pointermove', e => { if (down && Math.abs(e.clientY - down.y) > 24) { down.y = e.clientY; toss(); } });
+    scene.addEventListener('pointerdown', e => { scene.setPointerCapture?.(e.pointerId); down = {id:e.pointerId,y:e.clientY,tossed:false}; });
+    scene.addEventListener('pointermove', e => { if(down?.id===e.pointerId&&!down.tossed&&down.y-e.clientY>24){down.tossed=true;toss();} });
     for (const type of ['pointerup', 'pointercancel']) scene.addEventListener(type, () => { down = null; });
     stage.addEventListener('keydown', e => { if (!inTime() || ctx.current() !== attempt) return; if ([' ', 'Enter', 'ArrowUp', 'ArrowDown'].includes(e.key)) { e.preventDefault(); if (!e.repeat) toss(); } }, {signal: ctx.signal});
   } else {
@@ -106,6 +109,15 @@ export function drawWaveThree(stage, s, attempt, ctx) {
     band.style.left = clamp(target - tol, 0, 100) + '%'; band.style.width = (Math.min(100, target + tol) - Math.max(0, target - tol)) + '%';
     const live = attempt.charge == null ? 0 : clamp(Math.round((ctx.elapsed() - attempt.charge) / (ed5 ? 9 : 12)), 0, 100);
     el(stage, '.checkpoint-power-fill').style.width = live + '%';
+    if(attempt.edition>=7&&attempt.phase==='playing'){
+      const last=s.jumps.at(-1),charged=attempt.charge!=null,ready=charged&&Math.abs(live-target)<=tol;
+      const hold=el(stage,'.checkpoint-hold'),label=ready?'而家放手！':charged?'蓄力中…':'按住蓄力 · 放開跳';
+      if(hold.textContent!==label)hold.textContent=label;
+      hold.classList.toggle('checkpoint-go',ready);
+      if(ready)ctx.playCue('lion-charge-'+attempt.charge,'beat');
+      if(last?.ok)ctx.playCue('lion-jump-'+last.t,'hit');
+      return `已跳 ${s.pole}／4 樁 · ${s.locked?(last.power<last.target?'太輕，稍等再跳':'太重，稍等再跳'):end?'採青成功！':ready?'而家放手！':charged&&live>target+tol?'過咗力度，下次早啲放':'入綠色先放手'}`;
+    }
     return `已跳 ${s.pole}／4 樁${s.locked ? ' · 跌落樁底，稍等再跳' : end ? ' · 採青成功！' : ' · 力度對準綠色範圍放手'}`;
   }
   if (kind === 'wok') {
@@ -113,11 +125,23 @@ export function drawWaveThree(stage, s, attempt, ctx) {
     const band = el(stage, '.checkpoint-heat-band'); band.style.bottom = s.minHeat + '%'; band.style.height = (s.maxHeat - s.minHeat) + '%';
     el(stage, '.checkpoint-flame').setAttribute('transform', `translate(0 ${(100 - clamp(s.heat, 0, 100)) * .4}) `);
     const gold = s.heat >= s.minHeat && s.heat <= s.maxHeat;
+    if(attempt.edition>=7){
+      const hold=el(stage,'.checkpoint-hold'),label=s.venting?'等一等':gold?'火候啱，等一等':s.heat<s.minHeat?'火細 · 拋一下':'火太猛 · 等降溫';
+      if(hold.textContent!==label)hold.textContent=label;
+      hold.classList.toggle('checkpoint-go',!gold&&s.heat<s.minHeat&&!s.venting);
+    }
     return `鑊氣 ${(s.goldenMs / 1000).toFixed(1)}／10 秒 · ${s.venting ? '河粉飛出鑊外！等一等' : gold ? '鑊氣十足！' : s.heat < s.minHeat ? '火太細，快啲拋' : '太熱，唔好拋住'}`;
   }
   const flash = el(stage, '.checkpoint-fence-flash');
   const msg = {open: '對手露空檔！刺！', early: '偷步！重新交鋒', late: '慢咗，再等下一回合', golden: '一劍封喉！金劍！', hit: '命中！', 'missed-1': '第二回合，專心！', waiting: '對峙中…'}[s.status] ?? '對峙中…';
   flash.textContent = msg; flash.classList.toggle('is-cue', s.cueActive);
   stage.querySelector('.checkpoint-fence-scene').dataset.status = s.status;
+  if(attempt.edition>=7){
+    const button=el(stage,'.checkpoint-hold'),label=s.cueActive?'而家刺！':'等對手露空檔';
+    if(button.textContent!==label)button.textContent=label;
+    button.classList.toggle('checkpoint-go',s.cueActive);
+    if(s.cueActive)ctx.playCue('fencing-'+s.bout,'go');
+    return `第 ${s.bout + 1}／2 回合 · ${msg}`;
+  }
   return `第 ${s.bout + 1}／2 回合 · ${msg}${s.reactionMs != null && s.status !== 'waiting' ? ` · 反應 ${Math.max(0, s.reactionMs)} 毫秒` : ''}`;
 }

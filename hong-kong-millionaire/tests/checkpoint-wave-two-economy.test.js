@@ -5,7 +5,6 @@ import * as bonus from '../src/checkpoint-bonus.js';
 import {checkpointReward} from '../src/checkpoint-cloud.js';
 const now=Date.UTC(2026,11,4,3),day=hkDay(now);
 test('edition three covers 90 ordered distinct offers while old editions stay fixed',()=>{
- assert.equal(newRun(day,now).checkpointEdition,5);
  const pairs=new Set();for(let seed=0;seed<90;seed++){
   const r={day:0,startedAt:seed*1000,checkpointEdition:3};const a=bonus.checkpointPick(r,4),b=bonus.checkpointPick(r,9);assert.notEqual(a,b);pairs.add(a+':'+b);
   const old={...r,checkpointEdition:2};assert.equal(bonus.checkpointPick(old,4),['lemon','street','bun','tram','fish','scale'][seed%6]);assert.equal(bonus.checkpointPick(old,9),['lemon','street','bun','tram','fish','scale'][(seed%6+1+Math.floor(seed/6)%5)%6]);

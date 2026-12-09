@@ -1,10 +1,10 @@
 import {dailyRunId} from './daily-rounds.js';
-import {checkpointBonus, checkpointSeed, offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, LEMON_V4_VERSION, LEMON_V5_VERSION, LEMON_RULES, STREET_MS, STREET_V4_MS, STREET_V5_MS, STREET_WIN} from './checkpoint-bonus.js';
-import {EDITION_FOUR_INTROS, WAVE_THREE_PREVIEW, buildWaveThreeStage, drawWaveThree, editionFourSummary} from './checkpoint-wave-three-ui.js';
+import {FISH_CASH_TARGET, FISH_CARD_TARGET, checkpointReadyMs, checkpointBonus, checkpointSeed, offerBonus, lemonExtraMs, LEMON_MS, LEMON_TARGET, LEMON_TOP_TARGET, LEMON_TARGET_VERSION, LEMON_V4_VERSION, LEMON_V5_VERSION, LEMON_RULES, STREET_MS, STREET_V4_MS, STREET_V5_MS, STREET_WIN} from './checkpoint-bonus.js';
+import {FISH_INTRO, EDITION_FOUR_INTROS, WAVE_THREE_PREVIEW, buildWaveThreeStage, drawWaveThree, editionFourSummary} from './checkpoint-wave-three-ui.js';
 import {createCheckpointClock} from './checkpoint-clock.js';
 import {installLemonAnimation} from './lemon-animation.js';
-import {checkpointEvaluation, checkpointDuration} from './checkpoint-games.js';
-import {waveTwoDuration} from './checkpoint-wave-two.js';
+import {checkpointEvaluation, checkpointDuration, fishInputLimit} from './checkpoint-games.js';
+import {chopTolerance, waveTwoDuration} from './checkpoint-wave-two.js';
 
 export const cardSets = [
   {"prompt": "揀出 4 個屬中西區嘅街道；另外兩個名稱雖然存在，但唔屬於指定分類。", "cards": ["皇后大道中", "德輔道中", "干諾道中", "些利街", "軒尼詩道", "彌敦道"]},
@@ -88,57 +88,82 @@ const scoreKey = (kind, edition = 1) => edition >= 4 ? `${kind}Score` : kind ===
 const RESTORE_AT = {scale:1, beat:7, wok:6};
 const restoreNeed = a => a.kind==='scale'?1:a.kind==='beat'?(a.edition>=5?7:6):a.kind==='wok'?(a.edition>=5?6:5):RESTORE_AT[a.kind]??Infinity;
 const LIFE_NAMES = {halfFor:'50:50', phoneFor:'打畀地膽', audienceFor:'問下觀眾'};
-export function installCheckpointBonus({getRun, perform, announce, advance = () => perform({type:'next'}), syncClock = async () => Date.now()}) {
+export function installCheckpointBonus({getRun, perform, announce, advance = () => perform({type:'next'}), syncClock = async () => Date.now(), cue = () => {}}) {
   const $ = id => document.getElementById(id);
   const dialog=$('bonus-dialog'),start=$('bonus-start'),skip=$('bonus-skip'),play=$('bonus-play'),cards=$('bonus-cards'),tea=$('bonus-tea'),submit=$('bonus-submit'),progress=$('bonus-progress'),meter=$('bonus-meter'),result=$('bonus-result');
   const lemonAnimation=installLemonAnimation(tea);
+  const street=$('bonus-street'),streetPrompt=$('bonus-card-prompt'),clockLabel=$('bonus-clock-label');
+  const streetSet=a=>cardSets[a.day%cardSets.length];
+  const signal=(key,sound)=>{if(!attempt.cues.has(key)){attempt.cues.add(key);cue(sound);}};
+  const stopFeedback=s=>s.score===2?'金心！':s.score===1?'命中外圈！':s.stopTiming>0?'慢咗少少':'早咗少少';
   const stage=document.createElement('div');stage.id='checkpoint-game';stage.hidden=true;stage.tabIndex=0;play.insertBefore(stage,progress);
   meter.max=LEMON_TOP_TARGET;
   let attempt=null,frame=0,lastDraw=0,suppressSwipeClick=null,stageAbort=null;
   const sameQuestion=(a,run)=>run?.phase==='reveal'&&dailyRunId(run)===a.runId&&run.uid===a.uid&&run.index===a.index;
-  const elapsed=()=>Math.max(0,(attempt.now?.()??attempt.startedAt)-attempt.startedAt);
+  const elapsed=()=>{
+    if(attempt.practiceAt!=null&&attempt.phase==='intro')return attempt.practiceStop??performance.now()-attempt.practiceAt;
+    return Math.max(0,(attempt.now?.()??attempt.playAt)-attempt.playAt);
+  };
   const duration=()=>attempt.kind==='lemon'?attempt.lemonRules.duration:attempt.kind==='street'?(attempt.edition>=5?STREET_V5_MS:attempt.edition>=4?STREET_V4_MS:STREET_MS):checkpointDuration(attempt.kind,attempt.edition);
-  const ctx={elapsed:()=>elapsed(),inTime:()=>inTime(),bindActivation:(n,f)=>bindActivation(n,f),record:(t,p)=>record(t,p),redraw:()=>draw(),current:()=>attempt,get signal(){return stageAbort?.signal;}};
+  const ctx={elapsed:()=>elapsed(),inTime:()=>inTime(),bindActivation:(n,f)=>bindActivation(n,f),record:(t,p)=>record(t,p),redraw:()=>draw(),playCue:signal,current:()=>attempt,get signal(){return stageAbort?.signal;}};
   const inTime=()=>attempt?.phase==='playing'&&elapsed()<duration();
   const receiptKey=a=>`hkm-checkpoint:${a.uid}:${a.runId??a.day}:${a.index}:${a.kind}:${a.startedAt}`;
   function save(){try{localStorage.setItem(receiptKey(attempt),JSON.stringify({events:attempt.events,taps:attempt.taps,selected:[...attempt.selected]}));}catch{}}
   function load(){try{const saved=JSON.parse(localStorage.getItem(receiptKey(attempt)));if(saved){attempt.events=Array.isArray(saved.events)?saved.events:[];attempt.taps=Number.isInteger(saved.taps)?Math.max(0,Math.min(attempt.lemonRules.top,saved.taps)):0;attempt.selected=new Set(Array.isArray(saved.selected)?saved.selected.filter(i=>Number.isInteger(i)&&i>=0&&i<6).slice(0,4):[]);}}catch{}}
   const isOpen=()=>!dialog.hidden;
   function openScreen(){dialog.hidden=false;document.body.classList.add('is-bonus-open');}
-  function closeScreen(){if(dialog.hidden)return;dialog.hidden=true;document.body.classList.remove('is-bonus-open');stageAbort?.abort();stageAbort=null;cancelAnimationFrame(frame);lemonAnimation.stop();attempt=null;if(!$('bonus-open').hidden)$('bonus-open').focus();else if(!$('next-question').hidden&&!$('next-question').disabled)$('next-question').focus();}
+  function closeScreen(){if(dialog.hidden)return;dialog.hidden=true;dialog.classList.remove('checkpoint-active');document.body.classList.remove('is-bonus-open');stageAbort?.abort();stageAbort=null;cancelAnimationFrame(frame);lemonAnimation.stop();attempt=null;if(!$('bonus-open').hidden)$('bonus-open').focus();else if(!$('next-question').hidden&&!$('next-question').disabled)$('next-question').focus();}
   dialog.close=closeScreen;
   function showIntro(){
     const run=getRun(),kind=offerBonus(run)??checkpointBonus(run);
     if(!kind||run[scoreKey(kind,run.checkpointEdition)]!=null)return;
     const edition=run.checkpointEdition??1,lemonVersion=run.lemonTargetVersion??(run.lemonStartedAt!=null?1:edition>=5?LEMON_V5_VERSION:edition>=4?LEMON_V4_VERSION:LEMON_TARGET_VERSION);
-    attempt={kind,edition,day:run.day,runId:dailyRunId(run),uid:run.uid,index:run.index,seed:checkpointSeed(run),phase:'intro',events:[],taps:0,selected:new Set(),lemonVersion,lemonRules:LEMON_RULES[lemonVersion]};
+    attempt={kind,edition,day:run.day,runId:dailyRunId(run),uid:run.uid,index:run.index,seed:checkpointSeed(run),phase:'intro',cues:new Set(),events:[],taps:0,selected:new Set(),lemonVersion,lemonRules:LEMON_RULES[lemonVersion]};
     $('bonus-title').textContent=CHECKPOINT_LABELS[kind];
     const scaleTol=edition>=5?10:edition>=4?18:12,scaleGold=edition>=5?4:8;
     const target=kind==='scale'?` 目標：${checkpointEvaluation(kind,attempt.seed,[],0,edition).targetAngle}°（容許 ±${scaleTol}°${edition>=4?`，金心 ±${scaleGold}°`:''}）。`:'';
-    $('bonus-intro').textContent=(edition>=4?EDITION_FOUR_INTROS[kind]:kind==='lemon'?`${attempt.lemonRules.duration/1000} 秒內篤 ${attempt.lemonRules.target} 下贏 +5 秒，篤 ${attempt.lemonRules.top} 下贏 +10 秒。第 6 至 15 題可用一次。`:games[kind].intro)+target;
-    play.hidden=result.hidden=true;start.hidden=skip.hidden=false;start.disabled=skip.disabled=false;start.textContent='開始';skip.textContent='跳過，繼續答題';skip.classList.remove('is-done');
+    $('bonus-intro').textContent=(edition>=6&&kind==='fish'?FISH_INTRO:edition>=4?EDITION_FOUR_INTROS[kind]:kind==='lemon'?`${attempt.lemonRules.duration/1000} 秒內篤 ${attempt.lemonRules.target} 下贏 +5 秒，篤 ${attempt.lemonRules.top} 下贏 +10 秒。第 6 至 15 題可用一次。`:games[kind].intro)+target;
+    play.hidden=result.hidden=true;start.hidden=skip.hidden=false;start.disabled=skip.disabled=false;start.textContent='開始';dialog.classList.remove('checkpoint-active');skip.textContent='跳過，繼續答題';skip.classList.remove('is-done');
     openScreen();
-    if(kind==='scale'||waveTwoDuration(kind)||WAVE_THREE_PREVIEW.has(kind)){
+    clockLabel.textContent='剩';
+    if(kind==='street'&&edition>=7){
+      play.hidden=street.hidden=false;stage.hidden=tea.hidden=meter.hidden=submit.hidden=true;cards.replaceChildren();
+      streetPrompt.textContent=streetSet(attempt).prompt;
+      $('bonus-clock').textContent='—';progress.textContent='開始後先揭曉 6 張卡。';
+    }else if(kind==='scale'||waveTwoDuration(kind)||WAVE_THREE_PREVIEW.has(kind)){
       play.hidden=false;tea.hidden=meter.hidden=$('bonus-street').hidden=true;stage.hidden=false;buildStage();
       for(const control of stage.querySelectorAll('button,input'))control.disabled=true;draw();$('bonus-clock').textContent='—';progress.textContent=kind==='scale'?'綠色扇形為可接受範圍；按開始後才計時。':'按開始後才計時；先看清楚場景及操作。';
+    }
+    if(kind==='scale'&&edition>=7&&run.scaleStartedAt==null){
+      const a=attempt,practice=stage.querySelector('button');practice.disabled=false;practice.textContent='試停一次';
+      a.practiceAt=performance.now();
+      const animatePractice=()=>{if(attempt!==a||a.phase!=='intro'||a.practiceStop!=null)return;draw();frame=requestAnimationFrame(animatePractice);};
+      frame=requestAnimationFrame(animatePractice);
+      progress.textContent='撳「試停一次」熟習指針速度。';
     }
     if(run[`${kind}StartedAt`]!=null)void beginTimed(attempt,run);
     else start.focus();
   }
-  function updateLemon(){meter.max=attempt.lemonRules.top;progress.textContent=`${attempt.taps} 下 · 目標 ${attempt.lemonRules.target} ／ ${attempt.lemonRules.top}`;meter.value=attempt.taps;tea.dataset.reward=String(lemonExtraMs(attempt.taps,attempt.lemonVersion));}
+  function updateLemon(){meter.max=attempt.lemonRules.top;progress.textContent=attempt.edition>=7&&attempt.taps>=attempt.lemonRules.top?'爆汁！+10 秒及頭像框達標 · 等待結算':`${attempt.taps} 下 · ${attempt.lemonRules.target} 下 +5 秒 ／ ${attempt.lemonRules.top} 下 +10 秒`;meter.value=attempt.taps;tea.dataset.reward=String(lemonExtraMs(attempt.taps,attempt.lemonVersion));}
   function renderCards(){
-    const set=cardSets[attempt.day%cardSets.length];$('bonus-card-prompt').textContent=set.prompt;
+    const set=streetSet(attempt);streetPrompt.textContent=set.prompt;submit.hidden=false;
     // Stable order on a resumed attempt, independent of the browser's RNG.
     const order=set.cards.map((_,i)=>i).sort((a,b)=>((a*17+attempt.seed)%31)-((b*17+attempt.seed)%31));
     cards.replaceChildren(...order.map(i=>{const button=document.createElement('button');button.type='button';button.textContent=set.cards[i];button.setAttribute('aria-pressed',String(attempt.selected.has(i)));button.onclick=()=>{if(!inTime())return;const selected=attempt.selected;if(selected.has(i))selected.delete(i);else if(selected.size<4)selected.add(i);button.setAttribute('aria-pressed',String(selected.has(i)));progress.textContent=`已揀 ${selected.size} ／ 4`;submit.disabled=selected.size!==4;save();};return button;}));
     progress.textContent=`已揀 ${attempt.selected.size} ／ 4`;submit.disabled=attempt.selected.size!==4;
   }
   function record(type,payload={},commit=false){
-    const a=attempt;if(a?.phase!=='playing')return;const t=Math.floor(elapsed());if(t>=duration())return;const previous=a.events.at(-1);
+    const a=attempt;
+    if(type==='stop'&&a?.phase==='intro'&&a.practiceAt!=null){
+      a.practiceStop=Math.min(duration()-1,Math.floor(elapsed()%duration()));
+      const sample=checkpointEvaluation('scale',a.seed,[{type:'stop',t:a.practiceStop}],a.practiceStop,a.edition);
+      draw();progress.textContent='試停 · '+stopFeedback(sample);stage.querySelector('button').disabled=true;return;
+    }
+    if(a?.phase!=='playing')return;const t=Math.floor(elapsed());if(t>=duration())return;const previous=a.events.at(-1);
     if(type==='climb'&&a.events.filter(e=>e.type==='climb').at(-1)?.t>t-100)return;
     if((type==='lane'||type==='switch')&&previous?.type===type&&previous.lane===payload.lane)return;
     if(type==='tray'&&previous?.type==='tray'&&(previous.x===payload.x||!commit&&t-previous.t<35))return;
-    const limit={bun:256,tram:32,fish:32,scale:1,dimsum:256,chop:7,beat:32,dragon:48,lion:24,rainbow:3,ferry:3,wok:160,fencing:2}[a.kind];if(a.events.length>=limit)return;
+    const limit={bun:256,tram:32,fish:fishInputLimit(a.edition),scale:1,dimsum:256,chop:7,beat:32,dragon:48,lion:24,rainbow:3,ferry:3,wok:160,fencing:2}[a.kind];if(a.events.length>=limit)return;
     a.events.push({t,type,...payload});save();draw();
     if(a.kind==='scale')void finish();
   }
@@ -156,7 +181,13 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
       stage.innerHTML=`<div class="checkpoint-dimsum-scene"><svg viewBox="0 0 320 220" aria-label="茶樓蒸籠與移動托盤" role="img"><rect width="320" height="220" rx="10" fill="#f1e1b9"/><path d="M0 30H320M30 0V150M290 0V150" stroke="#84704d" stroke-width="5"/><path d="M43 0V44M277 0V44" stroke="#695a3e"/><g fill="#a6402c" stroke="#703c2c"><ellipse cx="43" cy="51" rx="19" ry="24"/><ellipse cx="277" cy="51" rx="19" ry="24"/></g><text x="160" y="30" text-anchor="middle" fill="#6b4f2f" font-size="18" font-family="serif">一盅兩件 · 層層疊</text><path d="M0 205H320" stroke="#796343" stroke-width="18"/><path class="checkpoint-catch-guide" d="M160 45V200" stroke="#7c6d43" stroke-dasharray="5 5"/><g class="checkpoint-basket-falling">${basketArt}</g><g class="checkpoint-basket-stack"></g><g class="checkpoint-tray"><path d="M-42 0Q0 16 42 0L36 12H-36Z" fill="#a54b32" stroke="#693e2c" stroke-width="2"/><path d="M-27 16L-21 26M27 16L21 26" stroke="#6e5137" stroke-width="5"/></g></svg></div><label class="checkpoint-tray-label">托盤位置 <input data-checkpoint-action="tray" type="range" min="0" max="100" step="1" value="50" aria-label="托盤左右位置"></label>`;
       stage.querySelector('input').oninput=e=>record('tray',{x:Number(e.target.value)});
       const scene=stage.querySelector('.checkpoint-dimsum-scene');let dragging=false;
-      const move=(e,commit=false)=>{if(!inTime())return;const box=scene.getBoundingClientRect();record('tray',{x:Math.round(Math.max(0,Math.min(100,((e.clientX-box.left)/box.width*320-20)/2.8)))},commit);};
+      const move=(e,commit=false)=>{
+        if(!inTime())return;
+        const matrix=scene.querySelector('svg').getScreenCTM();
+        if(!matrix)return;
+        const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
+        record('tray',{x:Math.round(Math.max(0,Math.min(100,(point.x-20)/2.8)))},commit);
+      };
       scene.addEventListener('pointerdown',e=>{dragging=true;scene.setPointerCapture(e.pointerId);move(e);});scene.addEventListener('pointermove',e=>{if(dragging)move(e);});scene.addEventListener('pointerup',e=>{if(dragging)move(e,true);dragging=false;});scene.addEventListener('pointercancel',()=>{dragging=false;});
       const controls=document.createElement('div');controls.className='checkpoint-controls';
       for(const [label,action,delta]of [['← 左移','tray-left',-5],['右移 →','tray-right',5]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.checkpointAction=action;bindActivation(b,()=>record('tray',{x:Math.max(0,Math.min(100,attempt.state.tray+delta))}));controls.append(b);}stage.append(controls);
@@ -177,21 +208,40 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
       stack.classList.toggle('is-collapsed',s.collapsed);stage.querySelector('input').value=String(s.tray);
       const falling=stage.querySelector('.checkpoint-basket-falling'),next=s.next;falling.style.visibility=next&&!s.collapsed?'visible':'hidden';
       if(next){const fraction=Math.max(0,1-(next.at-s.elapsed)/1100);falling.setAttribute('transform',`translate(${20+next.x*2.8} ${45+fraction*Math.max(15,125-s.layers*16)})`);stage.querySelector('.checkpoint-catch-guide').setAttribute('d',`M${20+next.x*2.8} 45V190`);}
-      progress.textContent=attempt.edition>=5?`穩定 ${s.score} 層（6 層過關，7 層解鎖卡） · 平衡偏移 ${Math.abs(s.balance)}／22${s.collapsed?' · 托盤傾側，唔再接蒸籠':''}`:attempt.edition>=4?`穩定 ${s.score} 層（5 層過關，6 層解鎖卡） · 平衡偏移 ${Math.abs(s.balance)}／38${s.collapsed?' · 托盤傾側，唔再接蒸籠':''}`:`穩定 ${s.score}／6 層 · 平衡偏移 ${Math.abs(s.balance)}／22${s.collapsed?' · 蒸籠倒塌，今關失敗':''}`;
+      if(attempt.edition>=7){
+        const offset=(next?.x??s.tray)-s.tray;
+        const hint=s.collapsed?'托盤傾側，已保留層數':s.recoveredAt!=null&&s.elapsed-s.recoveredAt<1000?'救返個托盤！':!next?'疊好！':Math.abs(offset)>8?(offset<0?'← 向左少少':'向右少少 →'):'對準！等蒸籠落下';
+        progress.textContent=`${s.score} 層 · 6 過關 ／ 7 解鎖 · ${hint}`;
+        if(s.caught.length===6||s.caught.length===7)signal('stack-'+s.caught.length,'success');
+      }else progress.textContent=attempt.edition>=5?`穩定 ${s.score} 層（6 層過關，7 層解鎖卡） · 平衡偏移 ${Math.abs(s.balance)}／22${s.collapsed?' · 托盤傾側，唔再接蒸籠':''}`:attempt.edition>=4?`穩定 ${s.score} 層（5 層過關，6 層解鎖卡） · 平衡偏移 ${Math.abs(s.balance)}／38${s.collapsed?' · 托盤傾側，唔再接蒸籠':''}`:`穩定 ${s.score}／6 層 · 平衡偏移 ${Math.abs(s.balance)}／22${s.collapsed?' · 蒸籠倒塌，今關失敗':''}`;
     }else if(kind==='chop'){
       stage.querySelector('.checkpoint-cleaver').setAttribute('transform',`translate(${23+s.blade*2.74} 106)`);
       const target=s.next?.x??50,x=23+target*2.74;stage.querySelector('.checkpoint-cut-guide').setAttribute('d',`M${x} 88V163`);stage.querySelector('.checkpoint-cut-guide').style.visibility=s.next?'visible':'hidden';
-      const tolerance=stage.querySelector('.checkpoint-chop-tolerance');tolerance.setAttribute('x',x-(attempt.edition===4?41:24.66));tolerance.style.visibility=s.next?'visible':'hidden';
+      const tolerance=stage.querySelector('.checkpoint-chop-tolerance');
+      const band=attempt.edition>=7?chopTolerance(attempt.edition,s.cuts.length)*2.74:attempt.edition===4?41:24.66;
+      tolerance.setAttribute('x',x-band);tolerance.setAttribute('width',2*band);tolerance.style.visibility=s.next?'visible':'hidden';
       stage.querySelector('.checkpoint-cut-marks').innerHTML=s.cuts.map(cut=>`<path d="M${23+cut.x*2.74} 103V150" stroke="${cut.accurate?'#fff0b8':'#603927'}" stroke-width="4"/>`).join('');
-      stage.querySelector('button').disabled=!s.next||attempt.phase!=='playing';progress.textContent=`已落 ${s.cuts.length}／7 刀 · ${s.pieces} 件 · 準確 ${s.score}／7${s.cuts.some(c=>!c.accurate)?' · 有刀未對準':''}`;
+      stage.querySelector('button').disabled=!s.next||attempt.phase!=='playing';
+      if(attempt.edition>=7){
+        const cut=s.cuts.at(-1),recent=cut&&s.elapsed-cut.t<650;
+        const feedback=recent?(cut.accurate?'啱位！':(cut.x-cut.target)*(cut.t%1000<500?1:-1)>0?'慢咗少少':'早咗少少'):s.next?'刀鋒入框就撳':'七刀完成';
+        progress.textContent=`準確 ${s.score}／7 · ${feedback}`;
+        if(recent&&cut.accurate)signal('cut-'+cut.id,'hit');
+      }else progress.textContent=`已落 ${s.cuts.length}／7 刀 · ${s.pieces} 件 · 準確 ${s.score}／7${s.cuts.some(c=>!c.accurate)?' · 有刀未對準':''}`;
     }else if(kind==='beat'){
       const paper=s.visible[0],b=stage.querySelector('.checkpoint-paper');b.disabled=!paper||attempt.phase!=='playing';b.dataset.targetId=paper?String(paper.id):'';b.dataset.id=b.dataset.targetId;b.dataset.patron=String(!!paper?.patron);
       b.querySelector('.checkpoint-paper-name').textContent=paper?(paper.patron?'貴人 · 請留手':'小人 · 對拍打'):'等下一張紙';
       const beatWin=attempt.edition>=5?190:attempt.edition>=4?260:180;
       b.querySelector('.checkpoint-paper-cue').textContent=paper?(paper.patron?'吉：不可打':Math.abs(s.elapsed-paper.at)<=beatWin?'現在打！':'等拍點亮起'):'留意拍點';
-      b.classList.toggle('is-on-beat',!!paper&&Math.abs(s.elapsed-paper.at)<=beatWin);b.querySelector('.checkpoint-paper-eyes').setAttribute('d',paper?.patron?'M67 52Q73 45 79 52M92 52Q99 45 105 52':'M67 49L78 53M93 53L104 49');b.querySelector('.checkpoint-paper-mouth').setAttribute('d',paper?.patron?'M73 67Q85 80 99 67':'M73 73Q85 61 99 73');
+      const strike=!!paper&&!paper.patron&&Math.abs(s.elapsed-paper.at)<=beatWin;
+      b.classList.toggle('is-on-beat',strike);
+      if(attempt.edition>=7&&attempt.phase==='playing'){
+        if(strike)signal('beat-'+paper.id,'beat');
+        else if(s.elapsed<1500)signal('warmup-'+Math.floor(s.elapsed/650),'ready');
+      }b.querySelector('.checkpoint-paper-eyes').setAttribute('d',paper?.patron?'M67 52Q73 45 79 52M92 52Q99 45 105 52':'M67 49L78 53M93 53L104 49');b.querySelector('.checkpoint-paper-mouth').setAttribute('d',paper?.patron?'M73 67Q85 80 99 67':'M73 73Q85 61 99 73');
       stage.querySelector('.checkpoint-beat-track i').style.left=`${paper?Math.min(100,Math.max(0,(s.elapsed-paper.start)/(paper.end-paper.start)*100)):0}%`;
-      stage.querySelector('.checkpoint-beat-counts').innerHTML=s.papers.map(o=>`<i class="${s.hits.includes(o.id)?'is-hit':o.end<=s.elapsed?'is-past':''}">${o.patron?'貴':'小'}</i>`).join('');progress.textContent=`小人 ${s.hits.length}／8 · 誤打貴人 ${s.patronHits}${s.patronHits?' · 今關失敗':''}`;
+      stage.querySelector('.checkpoint-beat-counts').innerHTML=s.papers.map(o=>`<i class="${s.hits.includes(o.id)?'is-hit':o.end<=s.elapsed?'is-past':''}">${o.patron?'貴':'小'}</i>`).join('');const last=s.lastAttempt,feedback=last&&s.elapsed-last.t<320?{early:'早咗',late:'慢咗',hit:'打中！',patron:'誤打貴人，扣 1 分'}[last.status]:'';
+      progress.textContent=attempt.edition>=7?`${s.score}／8 分 · ${feedback||(s.elapsed<1500?'準備跟拍':paper?.patron?'貴人：留手':strike?'而家打！':'等拍點')}`:`小人 ${s.hits.length}／8 · 誤打貴人 ${s.patronHits}${s.patronHits?' · 今關失敗':''}`;
     }
   }
   function buildStage(){
@@ -217,7 +267,8 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
   }
   function draw(){
     if(!attempt||!newGame(attempt.kind))return;
-    const s=checkpointEvaluation(attempt.kind,attempt.seed,attempt.events,elapsed(),attempt.edition);attempt.state=s;const ed5=attempt.edition>=5,ed4=attempt.edition>=4;
+    const clock=attempt.practiceAt!=null&&attempt.phase==='intro'?elapsed()%duration():elapsed();
+    const s=checkpointEvaluation(attempt.kind,attempt.seed,attempt.events,clock,attempt.edition);attempt.state=s;const ed5=attempt.edition>=5,ed4=attempt.edition>=4;
     if(attempt.kind==='bun'){
       progress.textContent=`${s.score}／39 分 · 高度 ${s.height}／90${s.locked?(ed4?' · 撞中！停一停':' · 撞中！停手 1 秒'):s.warning?' · 障礙將至，請轉跑道！':''}`;
       stage.querySelector('.checkpoint-climber').style.setProperty('--lane',s.lane);stage.querySelector('.checkpoint-climber').style.setProperty('--height',s.height);
@@ -226,7 +277,7 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
       const warning=stage.querySelector('.checkpoint-obstacle');warning.hidden=!s.warning;if(s.warning){warning.style.setProperty('--lane',s.warning.lane);warning.style.top=`${18+(1-(s.warning.at-s.elapsed)/(ed5?650:ed4?950:750))*85}px`;}
       for(const b of stage.querySelectorAll('[data-lane]'))b.setAttribute('aria-pressed',String(Number(b.dataset.lane)===s.lane));
     }else if(attempt.kind==='fish'){
-      const rack=stage.querySelector('.checkpoint-skewer');if(rack.dataset.score!==String(s.score)){rack.dataset.score=s.score;rack.innerHTML=Array.from({length:Math.min(6,s.score)},()=>'<i></i>').join('');}
+      const rack=stage.querySelector('.checkpoint-skewer');if(rack.dataset.score!==String(s.score)){rack.dataset.score=s.score;rack.innerHTML=Array.from({length:Math.min(6,attempt.edition>=7?(s.score?(s.score-1)%6+1:0):s.score)},()=>'<i></i>').join('');rack.classList.toggle('is-turned',attempt.edition>=7&&Math.floor(Math.max(0,s.score-1)/6)%2===1);if(attempt.edition>=7&&(s.score===20||s.score===30))signal('fish-'+s.score,'success');}
       for(const b of stage.querySelectorAll('[data-slot]')){
         const item=s.visible.find(f=>f.slot===Number(b.dataset.slot)),id=item?String(item.id):'';
         b.disabled=!item||s.locked;b.setAttribute('aria-label',`${Number(b.dataset.slot)+1} 號格：${item?(item.hazard?(item.id%2?'八角，避開':'辣椒，避開'):'魚蛋，按此夾起'):'等魚蛋浮起'}`);
@@ -236,16 +287,21 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
         }
         b.dataset.hazard=String(!!item?.hazard);
       }
-      progress.textContent=`魚蛋 ${s.score}${ed5?' 粒（10 粒過關，12 粒解鎖卡）':ed4?' 粒（8 粒過關，10 粒解鎖卡）':'／12'}${s.locked?(ed4?' · 夾中香料，停一停':' · 夾中香料，停手 1 秒'):''}`;
+      progress.textContent=`魚蛋 ${s.score}${attempt.edition>=6?` 粒（${FISH_CASH_TARGET} 粒過關，${FISH_CARD_TARGET} 粒解鎖卡）`:ed5?' 粒（10 粒過關，12 粒解鎖卡）':ed4?' 粒（8 粒過關，10 粒解鎖卡）':'／12'}${s.locked?(ed4?' · 夾中香料，停一停':' · 夾中香料，停手 1 秒'):''}`;
     }else if(WAVE_THREE_PREVIEW.has(attempt.kind)){progress.textContent=drawWaveThree(stage,s,attempt,ctx);if(attempt.phase==='playing'&&s.done)void finish();
     }else if(waveTwoDuration(attempt.kind)){drawWaveTwo(s);
     }else{stage.querySelector('.checkpoint-needle').setAttribute('transform',`rotate(${s.angle} 100 110)`);progress.textContent=`目標 ${s.targetAngle}° ±${ed5?'10°（金心 ±4°）':ed4?'18°（金心 ±8°）':'12°'} · 指針 ${Math.round(s.angle)}°`;}
   }
   function animate(now){frame=0;if(attempt?.phase!=='playing'||!newGame(attempt.kind))return;if(now-lastDraw>=50){lastDraw=now;tick();}if(attempt?.phase==='playing')frame=requestAnimationFrame(animate);}
   function begin(){
-    const a=attempt;a.phase='playing';start.hidden=skip.hidden=true;play.hidden=false;result.hidden=true;
+    const a=attempt;a.phase='playing';a.practiceAt=null;start.hidden=skip.hidden=true;play.hidden=false;result.hidden=true;dialog.classList.add('checkpoint-active');
     const lemon=a.kind==='lemon';tea.hidden=meter.hidden=!lemon;$('bonus-street').hidden=a.kind!=='street';stage.hidden=!newGame(a.kind);
-    if(lemon){lemonAnimation.reset();updateLemon();}else if(a.kind==='street')renderCards();else{buildStage();draw();frame=requestAnimationFrame(animate);}
+    if(lemon){lemonAnimation.reset();updateLemon();}else if(a.kind==='street')renderCards();else{
+      if(!a.stageReady)buildStage();
+      else for(const control of stage.querySelectorAll('button,input'))control.disabled=false;
+      draw();frame=requestAnimationFrame(animate);
+    }
+    if(a.edition>=7)announce('開始！');
     tick();if(a.phase==='playing')(newGame(a.kind)?stage:lemon?tea:cards.firstElementChild).focus();
     setTimeout(()=>{if(attempt===a)tick();},Math.max(0,duration()-elapsed())+1);
   }
@@ -261,7 +317,18 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     const a=attempt;if(a?.phase!=='playing')return;a.phase='result';a.restoredBefore=getRun()?.checkpointRestoredLife;cancelAnimationFrame(frame);lemonAnimation.stop();
     const v4=a.edition>=4,mask=a.kind==='street'?[...a.selected].reduce((m,i)=>m|(1<<i),0):0;
     const score=newGame(a.kind)?checkpointEvaluation(a.kind,a.seed,a.events,elapsed(),a.edition).score:a.kind==='lemon'?a.taps:v4?(mask===STREET_WIN?(elapsed()<=(a.edition>=5?6000:8000)?2:1):0):mask;
-    const message=summary(a,score);play.hidden=true;result.textContent=message+' 正在同步獎勵，尚未入賬。';result.hidden=false;result.focus();announce(result.textContent);save();
+    let message=summary(a,score);
+    if(a.edition>=7&&a.kind==='street'){
+      const set=streetSet(a),wrong=[...a.selected].filter(i=>i>=4).map(i=>set.cards[i]);
+      message+=` 正確 4 張：${set.cards.slice(0,4).join('、')}。`;
+      if(wrong.length)message+=`「${wrong.join('」、「')}」唔符合題幹指定嘅分類。`;
+    }
+    if(a.edition>=7&&a.kind==='scale'&&a.state?.stopped)message+=' '+stopFeedback(a.state)+'。';
+    if(a.edition>=7&&a.kind==='fencing'){
+      const {reactionMs,status}=a.state??{};
+      if(reactionMs!=null)message+=` ${status==='early'?'偷步':status==='late'?'慢咗':'反應'} ${Math.abs(reactionMs)} 毫秒。`;
+    }
+    play.hidden=true;result.textContent=message+' 正在同步獎勵，尚未入賬。';result.hidden=false;result.focus();announce(result.textContent);save();
     const next=await perform({type:'bonus-finish',kind:a.kind,score,...(v4?{edition:a.edition}:{}),...(newGame(a.kind)?{events:a.events.map(e=>({...e}))}:{})});
     if(attempt!==a)return;
     const confirmed=sameQuestion(a,next)&&next[scoreKey(a.kind,a.edition)]===score;
@@ -280,17 +347,47 @@ export function installCheckpointBonus({getRun, perform, announce, advance = () 
     if(!attempt||!isOpen())return;
     if(!sameQuestion(attempt,getRun())){closeScreen();return;}
     if(attempt.phase==='result'&&!attempt.confirmed&&getRun()?.[scoreKey(attempt.kind,attempt.edition)]!=null){result.textContent=summary(attempt,getRun()[scoreKey(attempt.kind,attempt.edition)])+' 已核對及記錄。';attempt.confirmed=true;skip.hidden=false;skip.disabled=false;skip.textContent='完成，返回答題';skip.classList.add('is-done');}
-    if(attempt.phase==='playing'){$('bonus-clock').textContent=String(Math.max(0,Math.ceil((duration()-elapsed())/1000)));draw();if(elapsed()>=duration())void finish();}
+    if(attempt.phase==='ready'){
+      const left=attempt.playAt-attempt.now();
+      if(left<=0){signal('go','go');begin();return;}
+      const seconds=Math.ceil(left/1000);
+      $('bonus-clock').textContent=String(seconds);
+      progress.textContent='準備 · 見到「開始」先計時';
+      signal('ready-'+seconds,'ready');
+    }
+    if(attempt.phase==='playing'){clockLabel.textContent=attempt.edition>=7&&elapsed()<650?'開始！':'剩';$('bonus-clock').textContent=String(Math.max(0,Math.ceil((duration()-elapsed())/1000)));draw();if(elapsed()>=duration())void finish();}
   }
   $('bonus-open').onclick=showIntro;
   skip.onclick=()=>{const intro=attempt?.phase==='intro';closeScreen();if(intro)void advance();};
-  async function beginTimed(a,next){
+  async function beginTimed(a,next,clock){
     a.phase='calibrating';start.disabled=skip.disabled=true;
-    try{const serverAt=await syncClock(next.day);if(attempt!==a||!isOpen())return;a.now=createCheckpointClock(serverAt);a.startedAt=next[`${a.kind}StartedAt`];if(a.kind==='lemon'){a.lemonVersion=next.lemonTargetVersion??1;a.lemonRules=LEMON_RULES[a.lemonVersion];}load();save();begin();}
+    try{
+      a.now=clock??createCheckpointClock(await syncClock(next.day));
+      if(attempt!==a||!isOpen())return;
+      a.startedAt=next[`${a.kind}StartedAt`];
+      a.playAt=a.startedAt+checkpointReadyMs(a.edition);
+      if(a.kind==='lemon'){a.lemonVersion=next.lemonTargetVersion??1;a.lemonRules=LEMON_RULES[a.lemonVersion];}
+      load();save();
+      if(a.playAt>a.now()){
+        a.phase='ready';dialog.classList.add('checkpoint-active');start.hidden=skip.hidden=true;
+        play.hidden=false;clockLabel.textContent='準備';
+        const lemon=a.kind==='lemon';
+        tea.hidden=meter.hidden=!lemon;street.hidden=a.kind!=='street';stage.hidden=!newGame(a.kind);
+        if(a.kind==='street'){
+          streetPrompt.textContent=streetSet(a).prompt;cards.replaceChildren();submit.hidden=true;
+        }else if(!lemon){
+          buildStage();draw();
+          for(const control of stage.querySelectorAll('button,input'))control.disabled=true;
+          a.stageReady=true;
+        }
+        tick();
+        setTimeout(()=>{if(attempt===a&&a.phase==='ready')tick();},a.playAt-a.now()+1);
+      }else begin();
+    }
     catch{if(attempt!==a)return;a.phase='clock-error';play.hidden=true;result.hidden=false;result.textContent='暫時未能核對計時，請重新連接後再試。';start.hidden=false;start.disabled=false;start.textContent='重新核對時間';skip.hidden=false;skip.disabled=false;skip.textContent='關閉，稍後再試';}
   }
-  start.onclick=async()=>{const a=attempt;if(a?.phase==='clock-error'){void beginTimed(a,getRun());return;}if(a?.phase!=='intro')return;start.disabled=skip.disabled=true;a.phase='starting';try{const serverAt=await syncClock(a.day);if(attempt!==a||!isOpen())return;if((newGame(a.kind)||a.edition>=4)&&serverAt+duration()>(a.day+1)*86400000-28800000){a.phase='intro';start.hidden=true;skip.disabled=false;result.hidden=false;result.textContent='今日剩餘時間不足以完成此關，請跳過並繼續結算。';return;}}catch{if(attempt!==a)return;a.phase='intro';start.disabled=skip.disabled=false;result.hidden=false;result.textContent='暫時未能核對計時，請連線後再試。';return;}const next=await perform({type:'bonus-start',kind:a.kind});if(attempt!==a||!isOpen())return;if(!sameQuestion(a,next)||next[`${a.kind}StartedAt`]==null){closeScreen();return;}void beginTimed(a,next);};
-  tea.onclick=()=>{if(!inTime())return;const t=elapsed(),minTap=attempt.edition>=5?90:110;if(attempt.edition>=4&&attempt.lastTapAt!=null&&t-attempt.lastTapAt<minTap)return;attempt.lastTapAt=t;if(attempt.taps<attempt.lemonRules.top){attempt.taps++;updateLemon();save();if(attempt.edition>=4)splash(attempt.taps);}lemonAnimation.tap(attempt.taps);};
+  start.onclick=async()=>{const a=attempt;if(a?.phase==='clock-error'){void beginTimed(a,getRun());return;}if(a?.phase!=='intro')return;start.disabled=skip.disabled=true;a.phase='starting';start.textContent='正在準備…';let clock;try{const serverAt=await syncClock(a.day);clock=createCheckpointClock(serverAt);if(attempt!==a||!isOpen())return;if((newGame(a.kind)||a.edition>=4)&&serverAt+checkpointReadyMs(a.edition)+duration()>(a.day+1)*86400000-28800000){a.phase='intro';start.hidden=true;skip.disabled=false;result.hidden=false;result.textContent='今日剩餘時間不足以完成此關，請跳過並繼續結算。';return;}}catch{if(attempt!==a)return;a.phase='intro';start.textContent='開始';start.disabled=skip.disabled=false;result.hidden=false;result.textContent='暫時未能核對計時，請連線後再試。';return;}const next=await perform({type:'bonus-start',kind:a.kind});if(attempt!==a||!isOpen())return;if(!sameQuestion(a,next)||next[`${a.kind}StartedAt`]==null){closeScreen();return;}void beginTimed(a,next,a.edition>=7?clock:undefined);};
+  tea.onclick=()=>{if(!inTime())return;const t=elapsed(),minTap=attempt.edition>=5?90:110;if(attempt.edition>=4&&attempt.lastTapAt!=null&&t-attempt.lastTapAt<minTap)return;attempt.lastTapAt=t;if(attempt.taps<attempt.lemonRules.top){attempt.taps++;updateLemon();save();if(attempt.edition>=4)splash(attempt.taps);if(attempt.edition>=7&&(attempt.taps===attempt.lemonRules.target||attempt.taps===attempt.lemonRules.top))signal('lemon-'+attempt.taps,'success');}lemonAnimation.tap(attempt.taps);};
   function splash(taps){const r=attempt.lemonRules,step=attempt.edition>=5?10:6,text=taps===r.top?'爆汁！':taps===r.target?'爽！':taps%step===0?'+'+taps:'';if(!text)return;const n=document.createElement('span');n.className='lemon-splash';n.textContent=text;n.setAttribute('aria-hidden','true');play.append(n);setTimeout(()=>n.remove(),700);}
   tea.onkeydown=e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault();};
   submit.onclick=()=>{if(inTime()&&attempt.selected.size===4)void finish();};

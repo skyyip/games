@@ -8,7 +8,7 @@ import {rewardRules} from './reward-rules.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {QUESTIONS} from '../src/questions.js';
 import {PRIZES,BANK_VERSION,QUESTION_PROGRESSION,QUESTION_MS} from '../src/game.js';
-import {LEMON_RULES,STREET_WIN} from '../src/checkpoint-bonus.js';
+import {LEMON_RULES,STREET_WIN,CHECKPOINT_EDITION,FISH_BONUS_MS} from '../src/checkpoint-bonus.js';
 import {COLLECTIONS as C} from '../src/schema.js';
 const json=JSON.stringify;
 const eggBank=questions=>json(questions.map(egg=>egg.index+':'+egg.answer).join(','));
@@ -143,7 +143,8 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
    return taps>=${lemonField('top')}[version]?10000:taps>=${lemonField('target')}[version]?5000:0;
   }
   function dailyCap(r) {
-   return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0)+(r.get('fishTimeFor',-1)==r.index||r.get('wokTimeFor',-1)==r.index?8000:0)+(r.get('fencingTimeFor',-1)==r.index?15000:0))/(r.get('doubleMode',false)&&r.index>=10?2:1));
+   let fish=r.get('fishTimeFor',-1)==r.index;let fullFish=fish&&r.get('checkpointEdition',1)>=6;
+   return int((cap()+(r.get('bonusTimeFor',-1)==r.index?lemonBonus(r):0)+(!fullFish&&(fish||r.get('wokTimeFor',-1)==r.index)?8000:0)+(r.get('fencingTimeFor',-1)==r.index?15000:0))/(r.get('doubleMode',false)&&r.index>=10?2:1))+(fullFish?${FISH_BONUS_MS}:0);
   }
   function timely(r) { return r.day==today() && request.time<=r.questionAt+duration.value(dailyCap(r)+2000,'ms'); }
   function elapsed(r) { let ms=r.answerAt.toMillis()-r.questionAt.toMillis(); return ms>cap()?cap():ms; }
@@ -169,7 +170,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && (!('eggEdition' in r) || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition>=6 && r.eggEdition<=${EGG_EDITION}))
     && (r.get('dailyFeatures',false) ? (r.get('dailyFeatureEdition',0) is int && r.dailyFeatureEdition>=19 && r.dailyFeatureEdition<=${featureEditions.length}) : !('dailyFeatureEdition' in r))
-    && r.get('checkpointEdition',1) in [1,2,3,4,5] && r.get('questionOrderEdition',1)==2 && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
+    && r.get('checkpointEdition',1) in ${json(Array.from({length:CHECKPOINT_EDITION},(_,i)=>i+1))} && r.get('questionOrderEdition',1)==2 && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -382,7 +383,7 @@ ${rewardRules(featurePairSlots)}
 const collectionHelpers={
  "/hkm_players/{uid}":["activeDailyId","attendanceStreak","checkInCredit","checkInExtra","checkInLink","checkInPath","checkInProfile","checkInSource","eggBonus","extraRewards","ferryHalf","ferryShield","legacyExtraRewards","nameChange","nameNext","nameValid","profileCreate","profileFinish","profileUpdate","rank","result","retireExtraProfile","season","titles"],
  "/attendance/{day}":["checkInReceipt"],
- "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpMaxScore","cpNew","cpNewResult","cpPending","cpPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredIndex7","featuredModPair","featuredPhoto","featuredPlanRow","featuredSolsticeOrSeason","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
+ "/runs/{day}":["dailyStartQuota","secondBlockClear","secondOrderedQuestion","secondFeaturePair","fallbackFeature","advance","answer","checkpoint","checkpointResult","cpAnswerCash","cpClock","cpDuration","cpMaxScore","cpNew","cpNewResult","cpPending","cpPick","cpWeightedPick","cpRestore","cpResultKey","cpUnresolved","dailyCap","dailyElapsed","dailyQuestion","doubleChoice","eggAnswer","featurePair","featuredDailyQuestion","featuredIndex7","featuredModPair","featuredPhoto","featuredPlanRow","featuredSolsticeOrSeason","finishReason","finished","lemonBonus","lifeline","regularDailyQuestion","runUpdate","seasonNow","start","timely"],
  "/hkm_results/{id}":["lifeLeft","resultValid"],
  "/hkm_rankings/{uid}":["rankValid"],
  "/hkm_seasons/{id}":["seasonValid"],

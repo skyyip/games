@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {newRun, act, hkDay, questionFor, questionLimit, earned, insurance} from '../src/game.js';
 import {
   CHECKPOINT_EDITION,
+  checkpointReadyMs,
   CHECKPOINT_KINDS,
+  V5_CHECKPOINT_KINDS,
   CHECKPOINT_FRAMES,
   CHECKPOINT_CARDS,
   LEMON_RULES,
@@ -24,10 +26,8 @@ import {emptyWallet, walletAction} from '../src/economy.js';
 
 const now = Date.UTC(2026, 11, 5, 4), day = hkDay(now);
 
-test('Edition 5 starts by default and covers all 110 ordered pairs across 11 games while preserving editions 1-4', () => {
-  assert.equal(CHECKPOINT_EDITION, 5);
-  assert.equal(newRun(day, now).checkpointEdition, 5);
-  assert.equal(CHECKPOINT_KINDS.length, 11);
+test('Edition 5 covers all 110 ordered pairs across 11 games while preserving editions 1-4', () => {
+  assert.equal(V5_CHECKPOINT_KINDS.length, 11);
   const pairs = new Set();
   for (let seed = 0; seed < 110; seed++) {
     const r = {day: 0, startedAt: seed * 1000, checkpointEdition: 5};
@@ -39,7 +39,7 @@ test('Edition 5 starts by default and covers all 110 ordered pairs across 11 gam
   const e3 = {day: 0, startedAt: 13000, checkpointEdition: 3};
   assert.equal(checkpointPick(e3, 4), ['lemon', 'street', 'bun', 'tram', 'fish', 'scale', 'dimsum', 'chop', 'beat', 'dragon'][13 % 10]);
   const e4 = {day: 0, startedAt: 11000, checkpointEdition: 4};
-  assert.ok(['tram', 'dragon', 'rainbow', 'ferry', ...CHECKPOINT_KINDS].includes(checkpointPick(e4, 4)));
+  assert.ok(['tram', 'dragon', 'rainbow', 'ferry', ...V5_CHECKPOINT_KINDS].includes(checkpointPick(e4, 4)));
 });
 
 test('all 11 games map to 6 frames and 5 cards, pay accurate Edition 5 cash, and deduplicate wallet unlocks', () => {
@@ -133,9 +133,9 @@ test('Edition 5 bonus-start/bonus-finish round-trips all 11 kinds without storin
   const {checkpointEvaluation} = await import('../src/checkpoint-games.js');
   const {checkpointBonus, checkpointPending, checkpointSeed} = await import('../src/checkpoint-bonus.js');
   const {checkpointV4Duration} = await import('../src/game.js');
-  for (const kind of CHECKPOINT_KINDS) {
+  for (const kind of V5_CHECKPOINT_KINDS) {
     let r = null;
-    for (let n = 0; n < 400 && !r; n++) { const c = {...newRun(day, now + n * 1000), phase: 'reveal', index: 4, correct: 5, outcome: 'correct'}; if (checkpointBonus(c) === kind) r = c; }
+    for (let n = 0; n < 400 && !r; n++) { const c = {...newRun(day, now + n * 1000), checkpointEdition: 5, phase: 'reveal', index: 4, correct: 5, outcome: 'correct'}; if (checkpointBonus(c) === kind) r = c; }
     assert.ok(r, kind);
     const start = act(r, {type: 'bonus-start', kind}, now + 100000);
     assert.equal(checkpointPending(start), kind);
@@ -152,4 +152,64 @@ test('Edition 5 bonus-start/bonus-finish round-trips all 11 kinds without storin
     assert.equal(checkpointPending(done), null);
     assert.throws(() => act(start, {type: 'bonus-finish', kind, score: 99, events: []}, end), /bonus-unavailable/);
   }
+});
+
+
+test('Current edition rotates ten games with no repeats and double weight for lemon and street', () => {
+  assert.equal(CHECKPOINT_EDITION, 7);
+  assert.equal(newRun(day, now).checkpointEdition, CHECKPOINT_EDITION);
+  assert.equal(CHECKPOINT_KINDS.length, 10);
+  assert(!CHECKPOINT_KINDS.includes('bun'));
+  const firstCounts = new Map(), secondCounts = new Map(), pairs = new Set();
+  for (let seed = 0; seed < 1320; seed++) {
+    const run = {day: 0, startedAt: seed * 1000, checkpointEdition: CHECKPOINT_EDITION};
+    const first = checkpointPick(run, 4), second = checkpointPick(run, 9);
+    assert.notEqual(first, second);
+    assert(CHECKPOINT_KINDS.includes(first) && CHECKPOINT_KINDS.includes(second));
+    pairs.add(first + ':' + second);
+    firstCounts.set(first, (firstCounts.get(first) ?? 0) + 1);
+    secondCounts.set(second, (secondCounts.get(second) ?? 0) + 1);
+  }
+  assert.equal(pairs.size, 90);
+  for (const kind of CHECKPOINT_KINDS) {
+    const preferred = kind === 'lemon' || kind === 'street';
+    assert.equal(firstCounts.get(kind), preferred ? 220 : 110);
+    assert.equal(secondCounts.get(kind), preferred ? 204 : 114);
+  }
+});
+
+test('Current fish receipts enforce the 20 and 30 thresholds and award a full 8 seconds once', async () => {
+  const {checkpointEvaluation} = await import('../src/checkpoint-games.js');
+  const {checkpointSeed} = await import('../src/checkpoint-bonus.js');
+  const run = Array.from({length: 132}, (_, i) => ({
+    ...newRun(day, now - i * 1000, 'fish-current'),
+    phase: 'reveal', index: 9, correct: 10, outcome: 'correct', doubleMode: true
+  })).find(r => checkpointPick(r) === 'fish');
+  assert.ok(run);
+  const start = act(run, {type: 'bonus-start', kind: 'fish'}, now + 100000);
+  const finishedAt = start.fishStartedAt + checkpointReadyMs(start.checkpointEdition) + 10000;
+  const seed = checkpointSeed(start);
+  const {opportunities} = checkpointEvaluation('fish', seed, [], 0, CHECKPOINT_EDITION);
+  const picks = opportunities.filter(item => !item.hazard).map(item => ({
+    t: item.start + 100 + item.id % 3 * 100, type: 'pick', id: item.id
+  }));
+  assert.equal(picks.length, 33);
+  for (const score of [19, 20, 29, 30]) {
+    const action = {type: 'bonus-finish', kind: 'fish', score, events: picks.slice(0, score)};
+    assert.throws(()=>act(start, action, finishedAt - 1), /bonus-unavailable/);
+    const end = act(start, action, finishedAt);
+    assert.equal(end.fishScore, score);
+    const reward = checkpointReward(start, end, emptyWallet(run.uid, now), run.uid, now);
+    assert.equal(reward.receipt.amount, score >= 20 ? 8000 : 0);
+    assert.deepEqual(reward.wallet.owned, score === 30 ? ['card-curry-fishball'] : []);
+    if (score === 30) {
+      const repeat = checkpointReward(start, end, reward.wallet, run.uid, now);
+      assert.deepEqual(repeat.wallet.owned, reward.wallet.owned);
+      assert.equal(repeat.receipt.unlocked, '');
+    }
+    const next = act(end, {type: 'next'}, now + 114000);
+    assert.equal(questionLimit(next), score >= 20 ? 23000 : 15000);
+    assert.equal(questionLimit({...next, index: 11}), 15000);
+  }
+  assert.throws(() => act(start, {type: 'bonus-finish', kind: 'fish', score: 30, events: picks.slice(0, 29)}, finishedAt), /bonus-unavailable/);
 });

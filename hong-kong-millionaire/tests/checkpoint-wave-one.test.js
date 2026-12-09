@@ -13,7 +13,7 @@ test('cash and frame are independent from main prize and failures including Doub
  const playing=act({...r,index:10,phase:'playing',questionAt:now,answerAt:null,doubleMode:true},{type:'timeout'},now+16000);assert.equal(playing.payout,0);assert.equal(checkpointCash(playing),15800);
 });
 test('fish seconds apply only to immediately next question and stack before Double divisor',()=>{
- const base={...newRun(day,now),phase:'playing',index:10,doubleMode:true,fishTimeFor:10,lemonTaps:60,lemonTargetVersion:3,bonusTimeFor:10};assert.equal(questionLimit(base),24000);assert.equal(questionLimit({...base,index:11}),15000);
+ const base={...newRun(day,now),checkpointEdition:3,phase:'playing',index:10,doubleMode:true,fishTimeFor:10,lemonTaps:60,lemonTargetVersion:3,bonusTimeFor:10};assert.equal(questionLimit(base),24000);assert.equal(questionLimit({...base,index:11}),15000);
 });
 test('new game finishes reject invented scores and terminal replay',()=>{
  const r=offered('fish'),start=act(r,{type:'bonus-start',kind:'fish'},now+100000);

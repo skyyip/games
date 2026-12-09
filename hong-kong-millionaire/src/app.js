@@ -20,7 +20,7 @@ import {createQuestionCard,questionShareText} from './question-share.js';
 import {QUESTIONS} from './questions.js';
 import {ART} from './art.js';
 import {DailyLedger,pendingAccount} from './ledger.js';
-import {newRun,act,hkDay,dayEnd,dayLabel,challengeNumber,questionFor,questionById,MODE_NAMES,PRIZES,TITLES,titleFor,earned,insurance,remaining,questionLimit,doubleOffer,livesLeft,removedOptions,audience,shareText,terminal,spent} from './game.js';
+import {newRun,act,hkDay,dayEnd,dayLabel,challengeNumber,questionFor,questionById,MODE_NAMES,PRIZES,TITLES,titleFor,leaderboardTitlesFor,earned,insurance,remaining,questionLimit,doubleOffer,livesLeft,removedOptions,audience,shareText,terminal,spent} from './game.js';
 import {buildSupportUrl,consumeTippedFlag} from './support.js';
 import * as cloud from './cloud.js';
 import '../../grid-rush/src/site-updates.js';
@@ -30,7 +30,7 @@ const ledger=new DailyLedger({storage});let run=null,owner=null,user=null,profil
 const boardCache=new Map(),prepared=new Map();
 let collectionUI=null,arcadeUI=null;
 const showtime=installShowtime();
-const checkpointUI=installCheckpointBonus({getRun:()=>screen==='game'?run:null,perform,announce,advance:()=>advanceDaily(),syncClock:day=>typeof cloud.checkpointClock==='function'?timeout(cloud.checkpointClock(dailyRunId(run))):Promise.resolve(Date.now())});
+const checkpointUI=installCheckpointBonus({getRun:()=>screen==='game'?run:null,perform,announce,cue:showtime.checkpointCue,advance:()=>advanceDaily(),syncClock:day=>typeof cloud.checkpointClock==='function'?timeout(cloud.checkpointClock(dailyRunId(run))):Promise.resolve(Date.now())});
 let lobbyDay=hkDay(),pendingAttempt=null,syncMessage='';
 const questionState=r=>({index:r.index,questionAt:r.questionAt,phase:r.phase});
 const serverNow=()=>cloud.sessionNow?.()??Date.now(),safeNow=()=>cloud.sessionSafeNow?.()??Date.now();
@@ -378,7 +378,8 @@ async function loadBoard(type=boardType){
    titles.className='player-titles';
    titles.setAttribute('translate','yes');
    if(prefix)titles.append(prefix);
-   titles.append(achievementLabel(titleFor(bestPrizes[row.uid]??row.bestPrize??row.prize??0).name,row.uid,cloud.millionaireWins));
+   const bestPrize=Math.max(bestPrizes[row.uid]??0,row.bestPrize??0,row.prize??0);
+   for(const title of leaderboardTitlesFor(bestPrize))titles.append(achievementLabel(title.name,row.uid,cloud.millionaireWins));
    meta.setAttribute('translate','yes');
    meta.textContent=type==='daily'?(row.timeMs/1000).toFixed(1)+'秒 · 錦囊剩'+row.lifelinesLeft:'完成'+row.games+'次每日挑戰';
    name.append(titles,meta);

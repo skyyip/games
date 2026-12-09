@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkpointDuration, checkpointEventsValid, checkpointEvaluation as evaluate} from '../src/checkpoint-games.js';
-import {waveTwoSchedule, waveTwoBlade, waveTwoReceiptEvents} from '../src/checkpoint-wave-two.js';
+import {waveTwoEvaluation, waveTwoSchedule, waveTwoBlade, waveTwoReceiptEvents} from '../src/checkpoint-wave-two.js';
 const kinds=['dimsum','chop','beat','dragon'],seed=42;
 const stackEvents=(offset=0)=>waveTwoSchedule('dimsum',seed).map(o=>({t:o.at-20,type:'tray',x:o.x+offset}));
 const beatEvents=()=>waveTwoSchedule('beat',seed).filter(o=>!o.patron).map(o=>({t:o.at,type:'paper',id:o.id}));
@@ -46,4 +46,24 @@ test('all wave two engines reject malformed evidence, ordering, extra keys, dura
 
 test('canonical evidence preserves every reachable score across seeds',()=>{
  for(const seed of [0,1,2,42,99999])for(const [kind,max]of [['dimsum',8],['chop',7],['beat',8],['dragon',12]])for(let score=0;score<=max;score++){const events=waveTwoReceiptEvents(kind,seed,score);assert.equal(checkpointEventsValid(kind,events),true,`${kind}/${seed}/${score}`);assert.equal(evaluate(kind,seed,events,checkpointDuration(kind)).score,score,`${kind}/${seed}/${score}`);}
+});
+
+
+test('current tray catches the centred starter and recovers one severe tilt',()=>{
+ const seed=42,ed=7;
+ assert.equal(waveTwoEvaluation('dimsum',seed,[],1400,ed).score,1);
+ const opportunities=waveTwoSchedule('dimsum',seed,ed);
+ const events=opportunities.slice(1).map(o=>({t:o.at-50,type:'tray',x:o.x-(o.id<=2?15:0)}));
+ const result=waveTwoEvaluation('dimsum',seed,events,10000,ed);
+ assert.equal(result.recoveredAt,opportunities[2].at);
+ assert.equal(result.score,7);
+});
+
+test('current beat penalties deduct one hit without erasing the other hits',()=>{
+ const seed=42,ed=7;
+ const papers=waveTwoSchedule('beat',seed,ed);
+ const patron=papers.find(p=>p.patron);
+ const hits=papers.filter(p=>!p.patron).concat(patron).sort((a,b)=>a.at-b.at).map(({id,at})=>({t:at,type:'paper',id}));
+ assert.equal(waveTwoEvaluation('beat',seed,hits,10000,6).score,0);
+ assert.equal(waveTwoEvaluation('beat',seed,hits,10000,ed).score,7);
 });

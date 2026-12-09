@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CHECKPOINT_KINDS, CHECKPOINT_FRAMES, CHECKPOINT_CARDS, LEMON_RULES} from '../src/checkpoint-bonus.js';
 import {CHECKPOINT_LABELS} from '../src/checkpoint-bonus-ui.js';
-import {WAVE_THREE_INTROS, EDITION_FOUR_INTROS, waveThreeSummary, editionFourSummary} from '../src/checkpoint-wave-three-ui.js';
+import {FISH_INTRO, WAVE_THREE_INTROS, EDITION_FOUR_INTROS, waveThreeSummary, editionFourSummary} from '../src/checkpoint-wave-three-ui.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('all 11 active kinds have labels, Edition 5 intros and summaries (removed tram/rainbow/ferry/dragon)', () => {
-  assert.equal(CHECKPOINT_KINDS.length, 11);
+test('all ten active games have labels, intros and summaries', () => {
+  assert.equal(CHECKPOINT_KINDS.length, 10);
+  assert.ok(!CHECKPOINT_KINDS.includes('bun'));
   for (const removed of ['tram', 'rainbow', 'ferry', 'dragon']) {
     assert.ok(!CHECKPOINT_KINDS.includes(removed), removed);
     assert.equal(CHECKPOINT_LABELS[removed], undefined, removed + ' label removed');
@@ -19,6 +20,10 @@ test('all 11 active kinds have labels, Edition 5 intros and summaries (removed t
     assert.equal(typeof editionFourSummary(kind, 0, 5), 'string');
   }
   for (const kind of ['lion', 'wok', 'fencing']) assert.ok(WAVE_THREE_INTROS[kind], kind);
+  assert.match(FISH_INTRO, /20 粒贏 \$8,000.*30 粒解鎖/);
+  assert.doesNotMatch(editionFourSummary('fish', 19, 6), /\+8 秒|\$8,000/);
+  assert.match(editionFourSummary('fish', 20, 6), /\+8 秒.*\$8,000/);
+  assert.match(editionFourSummary('fish', 30, 6), /街頭咖喱魚蛋檔/);
   assert.deepEqual(LEMON_RULES[5], {duration: 10000, target: 30, top: 50});
 });
 
@@ -43,10 +48,10 @@ test('summaries report accurate Edition 5 score, cash, perk and collectible', ()
   assert.doesNotMatch(waveThreeSummary('fencing', 0, 5), /\$8,000/);
 });
 
-test('page exposes 11-game rules copy, resized buttons, and clears stale perk banner', () => {
+test('page exposes ten-game rules copy, resized buttons, and clears stale perk banner', () => {
   const html = read('index.html'), app = read('src/app.js'), mobile = read('mobile.css'), cpCss = read('checkpoint-games.css');
   assert.ok(html.includes('id="bonus-fencing-time"'));
-  assert.ok(html.includes('十一款輪換'));
+  assert.ok(html.includes('十款輪換'));
   assert.ok(!html.includes('十二款輪換'));
   assert.ok(!html.includes('十五款輪換'));
   assert.ok(!html.includes('維穩免死金牌'));

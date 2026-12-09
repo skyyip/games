@@ -37,5 +37,11 @@ export function installShowtime(){
  function renderBadges(run){let box=document.querySelector('#result-badges');if(!box){box=document.createElement('section');box.id='result-badges';box.className='result-badges';box.setAttribute('aria-label','今場趣味徽章');document.querySelector('#title-note').after(box);}box.replaceChildren();for(const b of resultBadges(run)){const card=document.createElement('article'),name=document.createElement('b'),line=document.createElement('span');name.textContent='【'+b.name+'】';line.textContent=b.line;card.append(name,line);box.append(card);}box.hidden=!box.children.length;let share=document.querySelector('#share-badge-label');if(!share){share=document.createElement('label');share.id='share-badge-label';share.className='checkbox-label share-badge';share.innerHTML='<input type="checkbox" id="share-badge">分享時附上今場趣味徽章';document.querySelector('#result-screen .result-actions').before(share);}const key=run.uid+':'+(run.id??dailyRunId(run));if(share.dataset.run!==key){share.querySelector('input').checked=false;share.dataset.run=key;}share.hidden=box.hidden;}
  function shareBadge(run){return document.querySelector('#share-badge')?.checked?resultBadges(run)[0]?.name??'':'';}
  function feedback(run){if(!prefs.sound||paused||document.hidden)return;unlock().then(()=>{const time=audio?.currentTime??0;if(run.outcome==='correct'){tone(523,time,.16,.08);tone(784,time+.13,.23,.08);}else if(run.outcome==='wrong')tone(170,time,.25,.06,'triangle');});}
- save();return {update,unlock,prompt:hostPrompt,renderBadges,shareBadge,feedback,pause(value){paused=value;if(value)stop();},get volume(){return prefs.volume;},destroy(){clearInterval(heartbeat);stop();}};
+ function checkpointCue(kind){
+  const at=audio?.currentTime??0;
+  if(kind==='success'){tone(523,at,.1,.06,'triangle');tone(784,at+.11,.16,.06,'triangle');return;}
+  const frequency={ready:415,go:880,beat:660,hit:523}[kind];
+  if(frequency)tone(frequency,at,.075,.045,'triangle');
+ }
+ save();return {update,unlock,checkpointCue,prompt:hostPrompt,renderBadges,shareBadge,feedback,pause(value){paused=value;if(value)stop();},get volume(){return prefs.volume;},destroy(){clearInterval(heartbeat);stop();}};
 }
