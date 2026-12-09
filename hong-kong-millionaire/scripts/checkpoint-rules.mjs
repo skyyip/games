@@ -27,8 +27,15 @@ export function checkpointRules(){
   function cpSeed(r){return (int(r.startedAt.toMillis() / 1000)+r.day)%1000003;}
   function cpIdx(k){return __CP_IDX__.get(k,-1);}
   function cpPick(r){
-   let seed=cpSeed(r);let ed=r.get('checkpointEdition',1);let size=ed>=5?11:ed>=4?15:ed>=3?10:6;let first=seed%size;let second=(first+1+int(seed / size)%(size-1))%size;
-   return r.index in [4,9]?(ed>=6?cpWeightedPick(seed,r.index):ed>=2?(ed>=5?__CP_KINDS__:__LEGACY_KINDS__)[r.index==4?first:second]:r.index==4?'lemon':'street'):'';
+   return r.index in [4,9]?cpPickAtCheckpoint(r):'';
+  }
+  function cpPickAtCheckpoint(r){
+   let ed=r.get('checkpointEdition',1);
+   return ed>=6?cpWeightedPick(cpSeed(r),r.index):ed>=2?cpLegacyPick(cpSeed(r),r.index,ed):r.index==4?'lemon':'street';
+  }
+  function cpLegacyPick(seed,index,ed){
+   let size=ed>=5?11:ed>=4?15:ed>=3?10:6;let first=seed%size;
+   return (ed>=5?__CP_KINDS__:__LEGACY_KINDS__)[index==4?first:(first+1+int(seed / size)%(size-1))%size];
   }
   function cpWeightedPick(seed,index){
    let slots=${JSON.stringify(CHECKPOINT_SLOTS)};let size=slots.size();let first=seed%size;
@@ -44,7 +51,7 @@ export function checkpointRules(){
   function cpMaxScore(kind,ed){let i=cpIdx(kind);return ed>=6&&kind=='fish'?${FISH_CARD_TARGET}:i<0?-1:int((ed>=5?__CP_MAX__:__LEGACY_MAX__).split(',')[i]);}
   function cpCash(kind,score,ed){
    let i=cpIdx(kind);
-   return i<0?0:kind=='bun'?score*200:score>=(ed>=6&&kind=='fish'?${FISH_CASH_TARGET}:int((ed>=5?"999,999,0,999,10,1,6,6,7,999,999,999,999,999,1":ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i]))?8000:0;
+   return i<0||kind=='wok'?0:kind=='bun'?score*200:score>=(ed>=6&&kind=='fish'?${FISH_CASH_TARGET}:int((ed>=5?"999,999,0,999,10,1,6,6,7,999,999,999,999,999,1":ed>=4?"999,999,0,2,8,1,5,5,6,9,999,1,999,999,1":"999,999,0,3,12,1,6,7,8,12,999,999,999,999,999").split(',')[i]))?8000:0;
   }
   function cpUnlock(kind,score,owned,ed){
    let i=cpIdx(kind);
@@ -106,9 +113,8 @@ export function checkpointRules(){
   function cpNew(r,o,kind){
    let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();let ed=o.get('checkpointEdition',1);
    return (ed>=4?kind!='':ed>=2&&kind in __NEW_CP_KINDS__)
-    &&((o.day==today()&&request.time.toMillis()+(ed>=7?${CHECKPOINT_READY_MS}:0)+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
-      &&(ed>=4&&kind=='lemon'?(changed.hasOnly(['lemonStartedAt','lemonTargetVersion','updatedAt'])&&changed.hasAll(['lemonStartedAt','lemonTargetVersion'])&&r.lemonTargetVersion==(ed>=5?5:4)):(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start]))))
-     ||cpNewResult(r,o,kind));
+    &&(changed.hasAny([start])?(o.day==today()&&request.time.toMillis()+(ed>=7?${CHECKPOINT_READY_MS}:0)+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
+      &&(ed>=4&&kind=='lemon'?changed.hasOnly(['lemonStartedAt','lemonTargetVersion','updatedAt'])&&changed.hasAll(['lemonTargetVersion'])&&r.lemonTargetVersion==(ed>=5?5:4):changed.hasOnly([start,'updatedAt']))):cpNewResult(r,o,kind));
   }
   function cpAnswerReceipt(uid,day,index){let id=string(day)+'_'+string(index);return /databases/$(database)/documents/hkm_wallets/$(uid)/chopAnswerReceipts/$(id);}
   function cpAnswerAmount(o){return o.get('chopScore',0)>=(o.get('checkpointEdition',1)>=5?6:o.get('checkpointEdition',1)>=4?5:7)&&o.index>=o.get('chopBonusFrom',99)&&o.index<o.get('chopBonusFrom',99)+2&&o.get('chopCash',0)<8000?4000:o.get('lionScore',0)>=3&&o.index>=o.get('lionBonusFrom',99)&&o.index<o.get('lionBonusFrom',99)+2&&o.get('lionCash',0)<12000?6000:0;}
