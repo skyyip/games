@@ -69,13 +69,13 @@
   min-height: 84px;
   padding: 12px 14px;
   gap: 12px;
-  background: color-mix(in srgb, #82e8bc 12%, #fffcf5);
+  background: color-mix(in srgb, #82e8bc 24%, #fffcf5);
 }
 #lobby .mode-card:nth-child(2) {
-  background: color-mix(in srgb, #fbf068 16%, #fffcf5);
+  background: color-mix(in srgb, #fbf068 28%, #fffcf5);
 }
 #lobby .mode-card:nth-child(3) {
-  background: color-mix(in srgb, #f4a9ee 12%, #fffcf5);
+  background: color-mix(in srgb, #f4a9ee 24%, #fffcf5);
 }
 #lobby .mode-symbol {
   width: 46px;
@@ -149,4 +149,122 @@
   #lobby .mode-copy p { font-size: 11px; margin: 3px 0; }
   #lobby .play-label { padding: 4px 9px; }
   #lobby .daily-button { margin-top: 6px; margin-bottom: 6px; }
+}
+
+/* Color roles connect modes, feedback and results across the game. */
+:root {
+  --ink-success: #0f5132;
+  --ink-pair: #61438c;
+  --ink-error: #c81e1e;
+  --surface-info: #eaf2ff;
+  --surface-success: #e6f8ed;
+  --surface-pair: #f5e5f8;
+}
+::selection {
+  color: var(--ink-success);
+  background: #82e8bc;
+}
+input {
+  caret-color: var(--blue);
+}
+input:focus-visible {
+  background: var(--surface-info);
+  border-color: var(--blue);
+}
+#lobby .mode-card:nth-child(1) .mode-copy strong,
+#lobby .mode-card:nth-child(1) .mode-copy small {
+  color: var(--ink-success);
+}
+#lobby .mode-card:nth-child(2) .mode-copy strong,
+#lobby .mode-card:nth-child(2) .mode-copy small {
+  color: var(--brown);
+}
+#lobby .mode-card:nth-child(3) .mode-copy strong,
+#lobby .mode-card:nth-child(3) .mode-copy small {
+  color: var(--ink-pair);
+}
+#lobby .mode-card:hover,
+#lobby .mode-card:focus-visible {
+  border-color: var(--blue);
+}
+#lobby .shapes button[aria-pressed=true] {
+  background: var(--blue);
+}
+#lobby .shapes button:not([aria-pressed=true]):hover {
+  background: var(--surface-info);
+  color: var(--blue);
+}
+#lobby .daily-button {
+  background: color-mix(in srgb, #fbf068 28%, var(--bg));
+}
+.task.order {
+  color: var(--blue);
+  background: var(--surface-info);
+  border-color: var(--blue);
+}
+.task.pair {
+  color: var(--ink-pair);
+  background: var(--surface-pair);
+  border-color: var(--ink-pair);
+}
+.task.max {
+  border-color: #e86f51;
+}
+.task.min {
+  border-color: #2a9d8f;
+}
+.cell.selected text {
+  fill: #1d4ed8;
+}
+.cell.error text {
+  fill: var(--ink-error);
+}
+.metrics > div:first-child {
+  background: var(--surface-success);
+  border-color: #82e8bc;
+}
+.metrics > div:first-child strong,
+.metrics > div:first-child span {
+  color: var(--ink-success);
+}
+.metrics > div:nth-child(2) {
+  background: var(--surface-info);
+  border-color: #b8c8ff;
+}
+.metrics > div:nth-child(2) strong,
+.metrics > div:nth-child(2) span {
+  color: var(--blue);
+}
+.pb-badge {
+  color: var(--ink-success);
+}
+.secondary:hover {
+  background: var(--surface-info);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.tabs button[aria-selected=true] {
+  background: var(--blue);
+  color: #fff;
+}
+.chart[data-mode=order] polyline {
+  stroke: var(--ink-success);
+}
+.chart[data-mode=order] circle {
+  fill: var(--ink-success);
+}
+.chart[data-mode=pair] polyline {
+  stroke: var(--ink-pair);
+}
+.chart[data-mode=pair] circle {
+  fill: var(--ink-pair);
+}
+.ranking li:nth-child(1) {
+  background: color-mix(in srgb, #fbf068 28%, var(--bg));
+}
+.ranking li:nth-child(2) {
+  background: color-mix(in srgb, #b8c8ff 28%, var(--bg));
+}
+.ranking li:nth-child(3) {
+  background: color-mix(in srgb, #fad4de 40%, var(--bg));
 }

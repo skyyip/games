@@ -130,7 +130,7 @@ function updateHUD() {
   $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `ROUND ${game.round} / 5` : game.time() < 30000 ? '黃金專注期' : '穩定搜尋期';
   $('#daily-label').textContent = dailyDay ? `DAILY · ${dailyDay} UTC` : '專注，從這一刻開始';
   const task = $('#task');
-  task.className = 'task';
+  task.className = `task ${game.mode}`;
   if (game.mode === 'order') { task.replaceChildren(text('span', 'NEXT'), text('strong', Math.min(60, game.next))); }
   else if (game.mode === 'extreme') { task.textContent = game.direction === 'max' ? 'FIND MAX ▲' : 'FIND MIN ▼'; task.classList.add(game.direction); }
   else task.textContent = game.selected === null ? 'FIND THE ONLY PAIR' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 找另一格`;
@@ -429,7 +429,7 @@ function accuracy(run) {
   return hits / (hits + run.mistakes) * 100;
 }
 function chart(history, label) {
-  const svg = svgNode('svg', { viewBox: '0 0 400 130', class: 'chart', role: 'img', 'aria-label': `${label}最近${history.length}局耗時折線圖，依日期排列` });
+  const svg = svgNode('svg', { viewBox: '0 0 400 130', class: 'chart', 'data-mode': history[0].mode, role: 'img', 'aria-label': `${label}最近${history.length}局耗時折線圖，依日期排列` });
   const times = history.map(run => run.totalCs / 100), max = Math.max(...times) * 1.1;
   svg.append(svgNode('path', { d: 'M25 10V105H390', stroke: '#c4b89e', fill: 'none' }));
   const points = times.map((value, i) => [35 + i / Math.max(1, times.length - 1) * 345, 100 - value / max * 80]);
