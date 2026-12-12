@@ -1,7 +1,7 @@
-name: FocusCells Firestore security
+name: FocusCells checks
 on:
   push:
-    branches: [focus-cells-adapt]
+    branches: [focus-cells-adapt, focus-cells-harden]
     paths: ['focus-cells/**', '.github/workflows/focus-cells-rules.yml']
   pull_request:
     paths: ['focus-cells/**', '.github/workflows/focus-cells-rules.yml']
@@ -23,5 +23,8 @@ jobs:
       - run: npm ci --prefix focus-cells
       - run: npm test --prefix focus-cells
       - run: npm run check --prefix focus-cells
+      - run: npx playwright install --with-deps chromium
+        working-directory: focus-cells
+      - run: npm run test:browser --prefix focus-cells
       - run: npx -y firebase-tools@15.39.0 emulators:exec --project demo-focus-cells --only firestore "npm run test:rules"
         working-directory: focus-cells
