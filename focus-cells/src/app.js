@@ -428,7 +428,7 @@ function showProfile() {
   content.append(text('p', '暱稱需為 3–16 個中英文字、數字或底線。', 'muted'));
   const form = document.createElement('form');
   const label = text('label', '遊戲暱稱', 'form-field'); label.htmlFor = 'nickname';
-  const input = document.createElement('input'); input.id = 'nickname'; input.value = cloud.profile?.nickname || ''; input.maxLength = 16; input.minLength = 3; input.required = true; input.autocomplete = 'nickname';
+  const input = document.createElement('input'); input.id = 'nickname'; input.value = cloud.profile?.nickname || ''; input.maxLength = 32; input.minLength = 3; input.required = true; input.autocomplete = 'nickname';
   const status = text('p', '', 'notice'); status.setAttribute('role', 'status');
   let lookupTimer;
   let lookupVersion = 0;
@@ -439,6 +439,7 @@ function showProfile() {
     const nickname = input.value.trim();
     status.classList.remove('success');
     if (!validNickname(nickname)) {
+      input.setCustomValidity('暱稱需為 3–16 個中英文字、數字或底線。');
       status.textContent = '此暱稱無法使用，請調整後再試。';
       return;
     }
