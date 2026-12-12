@@ -1,6 +1,7 @@
+export const EXTREME_ROUNDS = 3;
 export const MODES = {
   order: { name: '順序尋數', english: 'Find your flow', rule: '依序點選 1–60，點錯加 2 秒。', penalty: 2000 },
-  extreme: { name: '極值獵手', english: 'A little perspective', rule: '連闖 5 題最大／最小值，點錯加 3 秒。', penalty: 3000 },
+  extreme: { name: '極值獵手', english: 'A little perspective', rule: '連闖 3 關最大／最小值，點錯加 3 秒。', penalty: 3000 },
   pair: { name: '唯一雙生', english: 'Two of a kind', rule: '找出唯一相同的兩格，配錯加 3 秒。', penalty: 3000 }
 };
 export const PALETTE = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FAD4DE', '#B8C8FF'];
@@ -96,7 +97,7 @@ export class Game {
     ids.forEach(id => this.completed.add(id));
     this.combo++;
     if (this.mode === 'order') this.next++;
-    if (this.mode === 'extreme' && this.round < 5) {
+    if (this.mode === 'extreme' && this.round < EXTREME_ROUNDS) {
       this.freeze('transition');
       return { type: 'round', ids };
     }
@@ -110,9 +111,11 @@ export class Game {
   result(shape, daily = null) {
     const rawMs = Math.round(this.time());
     const totalCs = Math.round((rawMs + this.penalty) / 10);
-    const benchmark = { order: 150, extreme: 75, pair: 45 }[this.mode];
+    const benchmark = { order: 150, extreme: 45, pair: 45 }[this.mode];
     const score = Math.max(80, Math.min(200, Math.round(200 - totalCs / 100 / benchmark * 70 - this.mistakes * 3)));
-    return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: this.penalty, totalCs, mistakes: this.mistakes, score, achievedAt: Date.now() };
+    const run = { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: this.penalty, totalCs, mistakes: this.mistakes, score, achievedAt: Date.now() };
+    if (this.mode === 'extreme') run.rounds = EXTREME_ROUNDS;
+    return run;
   }
 }
 export function compareRecords(a, b) { return a.totalCs - b.totalCs || a.mistakes - b.mistakes || a.achievedAt - b.achievedAt; }
@@ -123,3 +126,21 @@ export function formatTime(ms) {
 export function validNickname(value) {
   return /^[\p{Script=Han}A-Za-z0-9_]{3,16}$/u.test(value) && !/(fuck|shit|屌|操你|幹你)/i.test(value);
 }
+
+export function boardKey(mode, daily = null) {
+  const format = mode === 'extreme' ? 'extreme3' : mode;
+  return daily ? `daily_${daily}_${format}` : format;
+}
+export function isCurrentRun(run) {
+  if (!run || !Object.hasOwn(MODES, run.mode)) return false;
+  return typeof run.id === 'string' && ['circle', 'heart', 'rectangle'].includes(run.shape)
+    && (run.daily === null || typeof run.daily === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(run.daily))
+    && Number.isSafeInteger(run.rawMs) && run.rawMs >= 0
+    && Number.isSafeInteger(run.mistakes) && run.mistakes >= 0
+    && run.penaltyMs === run.mistakes * MODES[run.mode].penalty
+    && run.totalCs === Math.round((run.rawMs + run.penaltyMs) / 10)
+    && Number.isSafeInteger(run.achievedAt) && run.achievedAt > 0
+    && Number.isInteger(run.score) && run.score >= 80 && run.score <= 200
+    && (run.mode !== 'extreme' || run.rounds === EXTREME_ROUNDS);
+}
+export function nicknameKey(value) { return value.trim().toLowerCase(); }

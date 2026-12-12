@@ -1,5 +1,5 @@
 import { firebaseConfig, firebaseReady } from './config.js';
-import { compareRecords, validNickname } from './game.js';
+import { compareRecords, validNickname, nicknameKey, boardKey, isCurrentRun } from './game.js';
 export { firebaseReady };
 let auth, db, fs, sdk;
 export let user = null;
@@ -15,13 +15,17 @@ export async function initCloud(onChange) {
   const app = appSdk.initializeApp(firebaseConfig, 'focus-cells');
   auth = sdk.getAuth(app);
   db = fs.getFirestore(app);
+  let authVersion = 0;
   sdk.onAuthStateChanged(auth, async current => {
+    const version = ++authVersion;
     user = current;
     profile = null;
     try {
-      if (user) profile = (await fs.getDoc(fs.doc(db, 'fc_profiles', user.uid))).data() || null;
-      await onChange(user, profile);
-    } catch (error) { onChange(user, null, error); }
+      const loaded = current ? (await fs.getDoc(fs.doc(db, 'fc_profiles', current.uid))).data() || null : null;
+      if (version !== authVersion) return;
+      profile = loaded;
+      await onChange(current, profile);
+    } catch (error) { if (version === authVersion) onChange(current, null, error); }
   });
 }
 function requireCloud() { if (!auth || !db) throw new Error('雲端服務尚未連線。請確認網路後重新整理，再嘗試登入。'); }
@@ -33,34 +37,59 @@ export async function emailLogin(email, password, signup) {
 }
 export async function logout() { requireCloud(); await sdk.signOut(auth); }
 export async function resetPassword(email) { requireCloud(); await sdk.sendPasswordResetEmail(auth, email); }
-export async function setNickname(nickname) {
+export async function checkNickname(nickname) {
   requireCloud();
-  if (!validNickname(nickname)) throw new Error('暱稱需為 3–16 個中英文字、數字或底線，並避免不雅用語。');
+  if (!validNickname(nickname.trim())) return false;
+  const claim = await fs.getDoc(fs.doc(db, 'fc_names', nicknameKey(nickname)));
+  return !claim.exists() || claim.data().uid === user?.uid;
+}
+export async function setNickname(value) {
+  requireCloud();
+  const nickname = value.trim();
+  if (!validNickname(nickname)) throw new Error('此暱稱無法使用，請調整後再試。');
   if (!user) throw new Error('請先登入。');
-  const batch = fs.writeBatch(db);
-  const ref = fs.doc(db, 'fc_profiles', user.uid);
-  batch.set(ref, { nickname }, { merge: true });
-  // The board stores each UID once. Renaming updates its existing public records.
-  const boards = profile?.boards || [];
-  for (const board of boards) batch.update(fs.doc(db, 'fc_boards', board, 'records', user.uid), { nickname, updatedAt: fs.serverTimestamp() });
-  await batch.commit();
-  profile = { ...profile, nickname };
+  const uid = user.uid;
+  const key = nicknameKey(nickname);
+  const playerRef = fs.doc(db, 'fc_profiles', uid);
+  const claimRef = fs.doc(db, 'fc_names', key);
+  await fs.runTransaction(db, async transaction => {
+    const [player, claim] = await Promise.all([transaction.get(playerRef), transaction.get(claimRef)]);
+    if (claim.exists() && claim.data().uid !== uid) throw new Error('此暱稱已有人使用，請選擇其他暱稱。');
+    const current = player.data() || {};
+    let previousRef = null;
+    let previous = null;
+    if (current.nicknameKey && current.nicknameKey !== key) {
+      previousRef = fs.doc(db, 'fc_names', current.nicknameKey);
+      previous = await transaction.get(previousRef);
+    }
+    const refs = [...new Set(current.boards || [])].map(board => fs.doc(db, 'fc_boards', board, 'records', uid));
+    const records = await Promise.all(refs.map(ref => transaction.get(ref)));
+    transaction.set(claimRef, { uid, nickname });
+    transaction.set(playerRef, { nickname, nicknameKey: key }, { merge: true });
+    if (previous?.exists() && previous.data().uid === uid) transaction.delete(previousRef);
+    records.forEach((record, index) => {
+      if (record.exists()) transaction.update(refs[index], { nickname, updatedAt: fs.serverTimestamp() });
+    });
+  });
+  if (user?.uid === uid) profile = (await fs.getDoc(playerRef)).data();
 }
 export async function submitRun(run) {
   requireCloud();
-  if (!user || !profile?.nickname) throw new Error('請先登入並設定暱稱。');
+  if (!user || !profile?.nicknameKey) throw new Error('請先登入並設定暱稱。');
+  if (!isCurrentRun(run)) throw new Error('此紀錄不屬於目前賽制，請重新挑戰。');
+  const uid = user.uid;
   const minimum = { order: 3000, extreme: 2000, pair: 500 }[run.mode];
   if (run.rawMs < minimum) throw new Error('本局耗時未通過排行榜檢查，無法上榜。你可以再玩一局或分享戰績圖。');
-  const board = run.daily ? `daily_${run.daily}_${run.mode}` : run.mode;
-  const playerRef = fs.doc(db, 'fc_profiles', user.uid);
-  const bestRef = fs.doc(db, 'fc_boards', board, 'records', user.uid);
+  const board = boardKey(run.mode, run.daily);
+  const playerRef = fs.doc(db, 'fc_profiles', uid);
+  const bestRef = fs.doc(db, 'fc_boards', board, 'records', uid);
   await fs.runTransaction(db, async transaction => {
     const [player, best] = await Promise.all([transaction.get(playerRef), transaction.get(bestRef)]);
     const current = player.data() || {};
-    const history = [...(current.history || []).filter(item => item.id !== run.id), run].sort((a, b) => a.achievedAt - b.achievedAt).slice(-30);
-    const bestRuns = { ...(current.best || {}) };
+    const history = [...(Array.isArray(current.history) ? current.history : []).filter(item => isCurrentRun(item) && item.id !== run.id), run].sort((a, b) => a.achievedAt - b.achievedAt).slice(-30);
+    const bestRuns = Object.fromEntries(Object.entries(current.best || {}).filter(([key, item]) => isCurrentRun(item) && key === boardKey(item.mode, item.daily)));
     if (!best.exists() || compareRecords(run, best.data()) < 0) {
-      transaction.set(bestRef, { ...run, nickname: current.nickname, uid: user.uid, updatedAt: fs.serverTimestamp() });
+      transaction.set(bestRef, { ...run, nickname: current.nickname, uid: uid, updatedAt: fs.serverTimestamp() });
       bestRuns[board] = run;
     }
     const dailyKeys = Object.keys(bestRuns).filter(key => key.startsWith('daily_')).sort();
@@ -69,18 +98,18 @@ export async function submitRun(run) {
 
     transaction.set(playerRef, { history, best: bestRuns, boards }, { merge: true });
   });
-  profile = (await fs.getDoc(playerRef)).data();
+  if (user?.uid === uid) profile = (await fs.getDoc(playerRef)).data();
 }
 export async function leaderboard(mode, daily = null) {
   if (!db) { if (firebaseReady) throw new Error('排行榜尚未連線。請確認網路後重新整理，再嘗試開啟排行榜。'); return null; }
-  const board = daily ? `daily_${daily}_${mode}` : mode;
+  const board = boardKey(mode, daily);
   const query = fs.query(fs.collection(db, 'fc_boards', board, 'records'), fs.orderBy('totalCs'), fs.orderBy('mistakes'), fs.orderBy('achievedAt'), fs.limit(50));
   const snapshot = await fs.getDocs(query);
   return snapshot.docs.map(doc => doc.data());
 }
 export async function rankFor(run) {
   requireCloud();
-  const board = run.daily ? `daily_${run.daily}_${run.mode}` : run.mode;
+  const board = boardKey(run.mode, run.daily);
   const records = fs.collection(db, 'fc_boards', board, 'records');
   const count = async constraints => (await fs.getCountFromServer(fs.query(records, ...constraints))).data().count;
   const [faster, fewerMistakes, earlier, population] = await Promise.all([
