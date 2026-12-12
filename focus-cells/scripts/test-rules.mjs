@@ -25,6 +25,9 @@ let count=0;
 async function check(name,fn){await fn();count++;console.log('PASS '+name);}
 try {
 await env.clearFirestore();
+await check('claims blocked before legacy migration completes',()=>assertFails(claim(alice,'alice','專注玩家')));
+await env.withSecurityRulesDisabled(async context=>setDoc(doc(context.firestore(),'fc_settings','nicknames'),{ready:true}));
+await check('players cannot enable migration gate',()=>assertFails(setDoc(doc(alice,'fc_settings','nicknames'),{ready:true})));
 await check('owner can create a profile',()=>assertSucceeds(claim(alice,'alice','專注玩家')));
 await check('guest cannot read private profile',()=>assertFails(getDoc(doc(guest,'fc_profiles','alice'))));
 await check('another user cannot read profile',()=>assertFails(getDoc(doc(bob,'fc_profiles','alice'))));

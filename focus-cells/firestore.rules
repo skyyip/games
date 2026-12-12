@@ -15,7 +15,8 @@ service cloud.firestore {
       function linked() {
         let d = request.resource.data;
         let p = getAfter(/databases/$(database)/documents/fc_profiles/$(request.auth.uid)).data;
-        return d.keys().hasOnly(['uid', 'nickname']) && signedIn(d.uid)
+        return get(/databases/$(database)/documents/fc_settings/nicknames).data.ready == true
+          && d.keys().hasOnly(['uid', 'nickname']) && signedIn(d.uid)
           && nickname(d.nickname) && key == d.nickname.lower()
           && p.nicknameKey == key && p.nickname == d.nickname;
       }

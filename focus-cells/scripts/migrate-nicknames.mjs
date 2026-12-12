@@ -35,5 +35,6 @@ if(!process.argv.includes('--apply')){
       transaction.update(player.ref,{nicknameKey:key});
     });
   }
-  console.log('Nickname reservation complete. Safe to publish the matching frontend.');
+  await db.doc('fc_settings/nicknames').set({ready:true});
+  console.log('Nickname reservation complete; new claims enabled. Safe to publish the matching frontend.');
 }

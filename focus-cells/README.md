@@ -13,7 +13,7 @@ npm start
 ## 遊戲內容
 
 - 順序尋數，依序點完 60 格，失誤加 2 秒。
-- 極值獵手，五題累計，含近似值及正負號干擾，失誤加 3 秒，換題過場排除計時。
+- 極值獵手，連闖 3 關，含近似值及正負號干擾，失誤加 3 秒，換題過場排除計時。
 - 唯一雙生，59 個不同數字加一個重複數，包含視覺干擾，相同一對保持距離，配錯加 3 秒。
 - 圓形、愛心、矩形 Voronoi 盤面，水平數字、自適應字級及糖果填色。
 - 3 秒倒數、暫停遮蔽、切換分頁自動暫停、音效／震動設定。
@@ -22,6 +22,8 @@ npm start
 - Google／電郵密碼登入、暱稱修改、當局認領、跨裝置同步及三模式 Top 50。
 
 ## Firebase Spark 設定與部署
+
+本次唯一暱稱更新必須先完成 [上線步驟](DEPLOYMENT.md)，再發布新版介面。
 
 已接入提供的專案 `foucs-cells`。公開 Web App 設定在 `src/config.js`。專案 ID 依原始設定保留。
 
@@ -37,7 +39,7 @@ npx firebase-tools deploy --project foucs-cells --only hosting,firestore
 
 Firebase Hosting 提供靜態網頁，Auth 提供帳號，Firestore 保存資料。此實作使用 Spark 支援的服務。實際方案、啟用狀態與配額請於 Console 確認。榜單只按需讀取前 50 筆，快取 60 秒。結算排名使用 count aggregation，依序比對百分之一秒、失誤、達成時間。未連線會顯示錯誤並保留本機紀錄。
 
-私人資料位於 `fc_profiles/{uid}`，僅本人可存取。公開最佳成績位於 `fc_boards/{mode}/records/{uid}`，每日榜使用 `daily_YYYY-MM-DD_mode`。公開欄位包含暱稱、UID、成績、日期與失誤，沒有電郵。每位玩家每榜一筆，Firestore transaction 防止較慢成績覆寫較快紀錄。私人資料保留三模式 PB、最近 197 個每日 PB 與最近 30 局。暱稱可重複，檢查字元及基本不雅詞。
+私人資料位於 `fc_profiles/{uid}`，僅本人可存取。公開最佳成績位於 `fc_boards/{mode}/records/{uid}`，每日榜使用 `daily_YYYY-MM-DD_mode`。公開欄位包含暱稱、UID、成績、日期與失誤，沒有電郵。每位玩家每榜一筆，Firestore transaction 防止較慢成績覆寫較快紀錄。私人資料保留三模式 PB、最近 197 個每日 PB 與最近 30 局。暱稱不區分英文大小寫且不可重複，以 Firestore 交易與安全規則保證。新極值榜單使用 `extreme3`，舊 5 關成績不納入新版統計。
 
 目前環境尚無 Firebase CLI 登入授權，且網路封鎖 Google Firebase SDK／模擬器下載，因此尚未部署，也尚未驗證真實 Google／電郵登入與雲端讀寫。提供的 Web App 設定不包含部署授權。
 
