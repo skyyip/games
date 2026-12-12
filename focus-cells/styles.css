@@ -268,3 +268,7 @@ input:focus-visible {
 .ranking li:nth-child(3) {
   background: color-mix(in srgb, #fad4de 40%, var(--bg));
 }
+
+.notice.success {
+  color: var(--ink-success);
+}

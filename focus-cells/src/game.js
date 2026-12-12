@@ -1,7 +1,7 @@
 export const MODES = {
-  order: { name: '順序尋數', english: 'Find your flow', rule: '依序找出 1 → 60，讓專注慢慢填滿。', penalty: 2000 },
-  extreme: { name: '極值獵手', english: 'A little perspective', rule: '連闖 5 題，找出最大 ▲ 或最小 ▼。', penalty: 3000 },
-  pair: { name: '唯一雙生', english: 'Two of a kind', rule: '60 個數字裡，只有一對完全相同。', penalty: 3000 }
+  order: { name: '順序尋數', english: 'Find your flow', rule: '依序點選 1–60，點錯加 2 秒。', penalty: 2000 },
+  extreme: { name: '極值獵手', english: 'A little perspective', rule: '連闖 5 題最大／最小值，點錯加 3 秒。', penalty: 3000 },
+  pair: { name: '唯一雙生', english: 'Two of a kind', rule: '找出唯一相同的兩格，配錯加 3 秒。', penalty: 3000 }
 };
 export const PALETTE = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FAD4DE', '#B8C8FF'];
 export function seededRandom(seed) {

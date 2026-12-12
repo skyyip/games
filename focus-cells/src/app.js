@@ -62,11 +62,12 @@ function renderLobby() {
   for (const [mode, info] of Object.entries(MODES)) {
     const card = text('button', '', 'mode-card');
     card.dataset.mode = mode;
+    card.setAttribute('aria-label', `開始${info.name}。${info.rule}`);
     const symbol = text('span', { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2' }[mode], 'mode-symbol');
     const copy = text('span', '', 'mode-copy');
     const best = saved.best[mode];
     copy.append(text('strong', info.name), text('p', info.rule), text('small', best ? `個人最佳 ${(best.totalCs / 100).toFixed(2)}s` : '個人最佳 — 尚未挑戰'));
-    card.append(symbol, copy, text('span', 'PLAY', 'play-label'));
+    card.append(symbol, copy, text('span', '開始', 'play-label'));
     card.addEventListener('click', () => startGame(mode));
     $('#mode-list').append(card);
   }
@@ -127,13 +128,13 @@ function updateHUD() {
   $('#mistakes').textContent = `${game.mistakes} 次失誤`;
   const progress = game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - (game.status === 'finished' ? 0 : 1)) / 5 : Math.min(.95, game.time() / 120000);
   $('#progress-fill').style.width = `${Math.max(2, progress * 100)}%`;
-  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `ROUND ${game.round} / 5` : game.time() < 30000 ? '黃金專注期' : '穩定搜尋期';
+  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / 5 題` : '配對搜尋中';
   $('#daily-label').textContent = dailyDay ? `DAILY · ${dailyDay} UTC` : '專注，從這一刻開始';
   const task = $('#task');
   task.className = `task ${game.mode}`;
-  if (game.mode === 'order') { task.replaceChildren(text('span', 'NEXT'), text('strong', Math.min(60, game.next))); }
-  else if (game.mode === 'extreme') { task.textContent = game.direction === 'max' ? 'FIND MAX ▲' : 'FIND MIN ▼'; task.classList.add(game.direction); }
-  else task.textContent = game.selected === null ? 'FIND THE ONLY PAIR' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 找另一格`;
+  if (game.mode === 'order') { task.replaceChildren(text('span', '下一個'), text('strong', Math.min(60, game.next))); }
+  else if (game.mode === 'extreme') { task.textContent = game.direction === 'max' ? '找最大值 ▲' : '找最小值 ▼'; task.classList.add(game.direction); }
+  else task.textContent = game.selected === null ? '找出相同的兩格' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 再找相同數字`;
 }
 function tick() {
   if (game && !$('#play').hidden) updateHUD();
@@ -200,7 +201,7 @@ function clickCell(index) {
     if (saved.vibration) navigator.vibrate?.(30);
     $('#penalty').textContent = `+${outcome.penalty / 1000}.00s`;
     setTimeout(() => { if (token === generation) $('#penalty').textContent = ''; }, 900);
-    banner(`MISS +${outcome.penalty / 1000}.0s`, '深呼吸，讓視線重新出發。', true);
+    banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true);
   } else if (outcome.type === 'round') {
     setTimeout(() => {
       if (token !== generation) return;
@@ -210,11 +211,11 @@ function clickCell(index) {
   } else if (outcome.type === 'finish') {
     lastResult = game.result(shape, dailyDay);
     resultSaved = record(lastResult);
-    if (!resultSaved.durable) toast('瀏覽器無法儲存紀錄，此次成績僅保留於本次工作階段。');
+    if (!resultSaved.durable) toast('此瀏覽器無法保存紀錄。本局暫存於此頁面，離開前請分享戰績圖。');
     banner('A MOMENT WELL SPENT.', '每一格，都是專注留下的顏色。');
     setTimeout(() => { if (token === generation) showResult(); }, 450);
     syncRun(lastResult);
-  } else if (game.combo % 5 === 0) banner(`${game.combo} COMBO!`, '跟著自己的節奏，保持心流。', true);
+  } else if (game.combo % 5 === 0) banner(`連續答對 ${game.combo} 次`, '跟著自己的節奏，保持心流。', true);
 }
 function modal(title, content, canClose = true) {
   const area = $('#modal-content');
@@ -254,6 +255,7 @@ function pauseGame() {
   $('#countdown').textContent = '';
   const content = text('div', '', 'center');
   content.append(text('p', `${formatTime(game.time() + game.penalty)} · ${$('#progress-label').textContent}`, 'muted'));
+  content.append(text('p', '暫停時不計時，數字已隱藏。重新開始會捨棄本局進度。', 'muted'));
   content.append(action('繼續遊戲', () => {
     $('#modal').close();
     if (wasReady) countdown();
@@ -279,27 +281,27 @@ function showResult() {
   if (!lastResult) return;
   const run = lastResult, content = text('div', '', 'center');
   content.append(resultPreview());
-  if (resultSaved.pb) content.append(text('span', 'NEW PERSONAL BEST', 'pb-badge'));
+  if (resultSaved.pb) content.append(text('span', '刷新個人最佳', 'pb-badge'));
   const seconds = text('div', (run.totalCs / 100).toFixed(2), 'result-time'); seconds.append(text('small', ' s'));
   content.append(seconds, text('p', `純耗時 ${(run.rawMs / 1000).toFixed(2)}s ＋ 罰時 ${(run.penaltyMs / 1000).toFixed(2)}s · ${run.mistakes} 次失誤`, 'muted'));
   const metrics = text('div', '', 'metrics');
   const focus = text('div', ''); focus.append(text('strong', run.score), text('span', run.score >= 170 ? '心流掃描者 · Focus Score' : '專注探索者 · Focus Score'));
-  const rank = text('div', ''); rank.append(text('strong', '—'), text('span', '排行榜待連線'));
+  const rank = text('div', ''); rank.append(text('strong', '—'), text('span', cloud.firebaseReady ? '正在查詢世界排名…' : '世界排行榜尚未開放'));
   metrics.append(focus, rank); content.append(metrics);
   if (cloud.firebaseReady) cloud.rankFor(run).then(estimate => {
     if (lastResult?.id === run.id) resultRank = estimate;
     rank.firstChild.textContent = `#${estimate.rank}`;
-    rank.lastChild.textContent = estimate.population ? `預估位置 · 超越 ${estimate.percentile}%` : '成為首筆世界紀錄';
-  }).catch(() => { rank.lastChild.textContent = '世界榜暫時無法連線'; });
+    rank.lastChild.textContent = estimate.population ? `本局預估名次 · 超越 ${estimate.percentile}%` : '本局預估名次 · 目前榜單無紀錄';
+  }).catch(() => { rank.lastChild.textContent = '排名暫不可用，稍後再試'; });
   if (!cloud.user) {
     const claim = text('div', '', 'claim');
-    claim.append(text('p', cloud.firebaseReady ? '把這一刻保存下來。登入即可認領本局成績，並同步跨裝置紀錄。' : '本局已保留於此瀏覽器。獨立 Firebase 專案設定完成後，即可登入認領成績。'));
+    claim.append(text('p', !resultSaved.durable ? '本局暫存於此頁面。請在離開前分享戰績圖，或登入嘗試保存成績。' : cloud.firebaseReady ? '本局已保存在此瀏覽器。登入後可提交成績，並同步跨裝置紀錄。' : '本局已保存在此瀏覽器，雲端功能尚未設定。'));
     claim.append(action('登入並認領成績', () => { returningToResult = true; showAuth(); }, 'secondary'));
     content.append(claim);
-  } else content.append(text('p', '跨裝置保存狀態會顯示於下方通知。', 'muted'));
-  content.append(action('再來一局 ↗', () => startGame(run.mode, !!run.daily)));
+  } else content.append(text('p', '雲端同步結果會以通知顯示。', 'muted'));
+  content.append(action('再玩一局', () => startGame(run.mode, !!run.daily)));
   const row = text('div', '', 'button-row');
-  row.append(action('分享戰績圖', shareResult, 'secondary'), action('查看世界榜', () => showLeaderboard(run.mode, run.daily), 'secondary'));
+  row.append(action('分享戰績圖', shareResult, 'secondary'), action('查看世界排行榜', () => showLeaderboard(run.mode, run.daily), 'secondary'));
   content.append(row, action('返回大廳', home, 'text-button'));
   modal('專注，留下了顏色。', content);
 }
@@ -324,7 +326,7 @@ async function showLeaderboard(mode = 'order', day = null) {
     button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(mode === key)); tabs.append(button);
   }
   const scope = action(day ? '☀ 每日榜 · ' + day + ' UTC · 切換總榜' : '查看今日同題榜 ↗', () => showLeaderboard(day ? mode : daily.mode, day ? null : daily.day), 'text-button');
-  const status = text('p', '正在讀取 Top 50…', 'muted center');
+  const status = text('p', '正在載入前 50 名成績…', 'muted center');
   const list = text('ol', '', 'ranking');
   content.append(tabs, scope, status, list);
   const self = text('div', '', 'self-rank');
@@ -336,11 +338,11 @@ async function showLeaderboard(mode = 'order', day = null) {
   try {
     const rows = await loadBoard(mode, day);
     if (!content.isConnected) return;
-    status.textContent = rows === null ? '獨立 Firebase 專案尚未設定，世界榜將於連線後開放。' : rows.length ? '每人一席 · 耗時 → 失誤 → 達成時間' : '尚無紀錄。成為第一位留下專注足跡的人。';
+    status.textContent = rows === null ? '世界排行榜尚未開放。你可以繼續遊玩，成績會依瀏覽器的儲存狀態保留。' : rows.length ? '每人保留最佳成績。同分時先比失誤次數，再比達成時間。' : '此模式尚無上榜紀錄。完成一局並登入，即可嘗試提交成績。';
     for (const [i, run] of (rows || []).entries()) {
       const item = text('li', '');
       const name = text('span', run.nickname, 'name'); name.append(text('small', new Date(run.achievedAt).toLocaleDateString('zh-TW')));
-      item.append(text('strong', ['①', '②', '③'][i] || String(i + 1)), name, text('small', run.mistakes ? `${run.mistakes} 失誤` : '✓ Perfect'), text('span', `${(run.totalCs / 100).toFixed(2)}s`, 'seconds'));
+      item.append(text('strong', ['①', '②', '③'][i] || String(i + 1)), name, text('small', run.mistakes ? `${run.mistakes} 失誤` : '零失誤'), text('span', `${(run.totalCs / 100).toFixed(2)}s`, 'seconds'));
       list.append(item);
     }
     const mine = rows?.findIndex(run => run.uid === cloud.user?.uid);
@@ -349,19 +351,19 @@ async function showLeaderboard(mode = 'order', day = null) {
       self.prepend(document.createTextNode(`距 Top 50 約 ${Math.max(0, (best.totalCs - rows[49].totalCs) / 100).toFixed(2)}s · `));
       if (cloud.user) cloud.rankFor(best).then(estimate => self.prepend(document.createTextNode(`#${estimate.rank} · `))).catch(() => {});
     }
-  } catch (error) { status.textContent = cloud.cloudError(error); content.append(action('重試', () => showLeaderboard(mode, day), 'secondary')); }
+  } catch (error) { status.textContent = cloud.cloudError(error); content.append(action('重新載入排行榜', () => showLeaderboard(mode, day), 'secondary')); }
 }
 function showAuth() {
   if (cloud.user) { showProfile(); return; }
   const content = text('div', '');
   if (!cloud.firebaseReady) {
-    content.append(text('p', '雲端功能準備中', 'claim'), text('p', '正在等待獨立 Firebase 專案設定。你可以先遊玩全部模式，成績會保留於目前瀏覽器。', 'muted'), action(returningToResult ? '返回本局成績' : '繼續探索', () => { if (returningToResult && lastResult) showResult(); else $('#modal').close(); }));
-    modal('把進步保存下來', content); return;
+    content.append(text('p', '雲端功能準備中', 'claim'), text('p', '目前無法使用雲端帳號。你可以繼續以訪客遊玩，並在結算時分享戰績圖。', 'muted'), action(returningToResult ? '返回本局成績' : '繼續探索', () => { if (returningToResult && lastResult) showResult(); else $('#modal').close(); }));
+    modal('登入並保存成績', content); return;
   }
   content.append(text('p', '登入即可同步跨裝置紀錄，並認領已完成的最佳成績。', 'muted'));
   const errorArea = text('p', '', 'notice'); errorArea.setAttribute('role', 'status');
   const execute = async (button, callback) => {
-    button.disabled = true; errorArea.textContent = '';
+    button.disabled = true; errorArea.textContent = ''; errorArea.classList.remove('success');
     try { await callback(); } catch (error) { errorArea.textContent = cloud.cloudError(error); }
     finally { button.disabled = false; }
   };
@@ -372,28 +374,33 @@ function showAuth() {
   const password = document.createElement('input'); password.type = 'password'; password.minLength = 6; password.required = true; password.id = 'password'; password.autocomplete = 'current-password';
   const emailLabel = text('label', '電子郵件', 'form-field'); emailLabel.htmlFor = 'email';
   const passwordLabel = text('label', '密碼（至少 6 字元）', 'form-field'); passwordLabel.htmlFor = 'password';
-  const login = text('button', '使用電郵登入', 'secondary'); login.type = 'submit';
+  const login = text('button', '使用電子郵件登入', 'secondary'); login.type = 'submit';
   const signup = action('建立新帳號', () => { if (form.reportValidity()) execute(signup, () => cloud.emailLogin(email.value.trim(), password.value, true)); }, 'text-button');
   form.addEventListener('submit', event => { event.preventDefault(); execute(login, () => cloud.emailLogin(email.value.trim(), password.value, false)); });
   form.append(emailLabel, email, passwordLabel, password, login, signup);
   content.append(form, action('忘記密碼', async () => {
     if (!email.reportValidity()) return;
-    try { await cloud.resetPassword(email.value.trim()); errorArea.textContent = '重設密碼郵件已寄出，請查看信箱。'; } catch (error) { errorArea.textContent = cloud.cloudError(error); }
+    errorArea.classList.remove('success');
+    try { await cloud.resetPassword(email.value.trim()); errorArea.classList.add('success'); errorArea.textContent = '若此電子郵件已註冊，將收到重設密碼郵件。請檢查收件匣及垃圾郵件。'; } catch (error) { errorArea.textContent = cloud.cloudError(error); }
   }, 'text-button'), errorArea);
-  modal('把進步保存下來', content);
+  modal('登入並保存成績', content);
 }
 function showProfile() {
   const content = text('div', '');
-  content.append(text('p', '暱稱為 3–16 個中英文字、數字或底線。', 'muted'));
+  content.append(text('p', '暱稱需為 3–16 個中英文字、數字或底線，請避免不雅字詞。', 'muted'));
   const form = document.createElement('form');
   const label = text('label', '遊戲暱稱', 'form-field'); label.htmlFor = 'nickname';
   const input = document.createElement('input'); input.id = 'nickname'; input.value = cloud.profile?.nickname || ''; input.maxLength = 16; input.minLength = 3; input.required = true; input.autocomplete = 'nickname';
   const status = text('p', '', 'notice'); status.setAttribute('role', 'status');
-  input.addEventListener('input', () => status.textContent = validNickname(input.value) ? '✓ 格式可用，暱稱可以與其他玩家相同。' : '請使用 3–16 個中英文字、數字或底線。');
+  input.addEventListener('input', () => {
+    const valid = validNickname(input.value);
+    status.classList.toggle('success', valid);
+    status.textContent = valid ? '✓ 格式符合，暱稱可以與其他玩家相同。' : '請使用 3–16 個中英文字、數字或底線，並避免不雅字詞。';
+  });
   const submit = text('button', '儲存暱稱並同步紀錄', 'primary'); submit.type = 'submit';
-  form.append(label, input, action('骰一個暱稱 ⚄', () => { input.value = '專注旅人_' + Math.floor(1000 + Math.random() * 9000); input.dispatchEvent(new Event('input')); }, 'text-button'), submit, status);
+  form.append(label, input, action('隨機產生暱稱', () => { input.value = '專注旅人_' + Math.floor(1000 + Math.random() * 9000); input.dispatchEvent(new Event('input')); }, 'text-button'), submit, status);
   form.addEventListener('submit', async event => {
-    event.preventDefault(); submit.disabled = true;
+    event.preventDefault(); submit.disabled = true; status.classList.remove('success');
     try {
       await cloud.setNickname(input.value.trim());
       $('#account-button').textContent = cloud.profile.nickname;
@@ -411,7 +418,7 @@ function showProfile() {
 }
 function showStats() {
   const content = text('div', '');
-  content.append(text('p', `${cloud.user ? '雲端同步紀錄' : '目前裝置紀錄'} · 最近 ${saved.history.length} 局。專注力分數為遊戲趣味指標。`, 'muted'));
+  content.append(text('p', `${cloud.user ? '此瀏覽器與已載入的雲端紀錄' : '此瀏覽器紀錄'} · 最近 ${saved.history.length} 局。專注力分數為遊戲趣味指標。`, 'muted'));
   for (const [mode, info] of Object.entries(MODES)) {
     const history = saved.history.filter(run => run.mode === mode);
     const row = text('div', '', 'stat-mode');

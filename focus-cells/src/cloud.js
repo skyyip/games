@@ -24,7 +24,7 @@ export async function initCloud(onChange) {
     } catch (error) { onChange(user, null, error); }
   });
 }
-function requireCloud() { if (!auth || !db) throw new Error('Firebase 尚未連線，請確認專案設定及網路。'); }
+function requireCloud() { if (!auth || !db) throw new Error('雲端服務尚未連線。請確認網路後重新整理，再嘗試登入。'); }
 export async function googleLogin() { requireCloud(); await sdk.signInWithPopup(auth, new sdk.GoogleAuthProvider()); }
 export async function emailLogin(email, password, signup) {
   requireCloud();
@@ -50,7 +50,7 @@ export async function submitRun(run) {
   requireCloud();
   if (!user || !profile?.nickname) throw new Error('請先登入並設定暱稱。');
   const minimum = { order: 3000, extreme: 2000, pair: 500 }[run.mode];
-  if (run.rawMs < minimum) throw new Error('此局耗時低於合理範圍，已保留本機紀錄，無法提交世界榜。');
+  if (run.rawMs < minimum) throw new Error('本局耗時未通過排行榜檢查，無法上榜。你可以再玩一局或分享戰績圖。');
   const board = run.daily ? `daily_${run.daily}_${run.mode}` : run.mode;
   const playerRef = fs.doc(db, 'fc_profiles', user.uid);
   const bestRef = fs.doc(db, 'fc_boards', board, 'records', user.uid);
@@ -72,7 +72,7 @@ export async function submitRun(run) {
   profile = (await fs.getDoc(playerRef)).data();
 }
 export async function leaderboard(mode, daily = null) {
-  if (!db) { if (firebaseReady) throw new Error('Firebase 尚未連線，請確認網路及專案設定後重新整理。'); return null; }
+  if (!db) { if (firebaseReady) throw new Error('排行榜尚未連線。請確認網路後重新整理，再嘗試開啟排行榜。'); return null; }
   const board = daily ? `daily_${daily}_${mode}` : mode;
   const query = fs.query(fs.collection(db, 'fc_boards', board, 'records'), fs.orderBy('totalCs'), fs.orderBy('mistakes'), fs.orderBy('achievedAt'), fs.limit(50));
   const snapshot = await fs.getDocs(query);
@@ -99,16 +99,21 @@ export async function rankFor(run) {
 }
 export function cloudError(error) {
   const messages = {
-    'auth/popup-closed-by-user': '登入視窗已關閉，可再次嘗試。',
-    'auth/unauthorized-domain': '此網域尚未加入 Firebase Authentication 的授權網域。',
-    'auth/invalid-credential': '電郵或密碼不正確。',
-    'auth/email-already-in-use': '此電郵已註冊，請選擇登入。',
+    'auth/popup-closed-by-user': '登入視窗已關閉。請再次選擇登入，並完成視窗中的步驟。',
+    'auth/popup-blocked': '瀏覽器擋住了登入視窗。請允許此網站開啟彈出式視窗，再嘗試登入。',
+    'auth/network-request-failed': '登入連線失敗。請確認網路後再試一次。',
+    'auth/too-many-requests': '嘗試次數過多，請稍候再試。',
+    'failed-precondition': '排行榜尚未就緒，請稍後重新載入。你仍可繼續遊玩。',
+    'resource-exhausted': '雲端服務已達使用上限，請稍後再試。你仍可繼續遊玩。',
+    'auth/unauthorized-domain': '此網站尚未獲准使用帳號登入。請聯絡遊戲管理員新增授權網域，你仍可先以訪客遊玩。',
+    'auth/invalid-credential': '電子郵件或密碼不正確，請檢查輸入內容，或使用「忘記密碼」。',
+    'auth/email-already-in-use': '此電子郵件已註冊，請使用「使用電子郵件登入」，或選擇「忘記密碼」。',
     'auth/weak-password': '請使用至少 6 個字元的密碼。',
-    'auth/invalid-email': '請輸入有效電郵。',
-    'auth/operation-not-allowed': '請在 Firebase Console 啟用這個登入方式。',
-    'permission-denied': '雲端存取被拒絕，請確認 FocusCells Firestore Rules 已部署。',
-    'unavailable': '雲端暫時無法連線，本機遊戲仍可使用。'
+    'auth/invalid-email': '請輸入完整的電子郵件地址，例如 name@example.com。',
+    'auth/operation-not-allowed': '此登入方式尚未啟用。可嘗試其他登入方式，或先以訪客遊玩。',
+    'permission-denied': '雲端資料存取被拒絕。請稍後重試。若持續發生，請聯絡遊戲管理員。',
+    'unavailable': '雲端暫時無法連線。請確認網路後重試，你仍可繼續遊玩。'
   };
-  if (/dynamically imported|Failed to fetch|Load failed/i.test(error.message || '')) return 'Firebase 無法連線，請確認網路後重新整理。遊戲與本機紀錄仍可使用。';
-  return messages[error.code] || error.message || '連線暫時失敗，請稍後重試。';
+  if (/dynamically imported|Failed to fetch|Load failed/i.test(error.message || '')) return '雲端服務無法連線。請確認網路後重新整理，你仍可先以訪客遊玩。';
+  return messages[error.code] || (error.code ? '操作未完成，請稍後重試。若持續發生，請聯絡遊戲管理員。' : error.message) || '操作未完成，請稍後再試一次。';
 }
