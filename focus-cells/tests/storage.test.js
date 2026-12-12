@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Game,seededRandom} from '../src/game.js';
+let content;
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>content,setItem:(key,value)=>{content=value;}}});
+const storage=await import('../src/storage.js');
+const extreme=new Game('extreme',seededRandom(1),()=>0).result('circle');
+const order=new Game('order',seededRandom(1),()=>0).result('circle');
+const legacy={...extreme,id:'legacy',rounds:5};
+test('local load discards old five-round scores and keeps other modes',()=>{
+ content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order},history:[legacy,extreme,order],sound:false,vibration:true});
+ const loaded=storage.load();
+ assert.deepEqual(Object.keys(loaded.best),['extreme3','order']);
+ assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id]);
+ assert.equal(loaded.sound,false);
+});
+test('cloud merge cannot restore legacy five-round bests or history',()=>{
+ storage.saved.best={};storage.saved.history=[];
+ storage.mergeCloud({best:{extreme:legacy,extreme3:extreme,order},history:[legacy,extreme,order]});
+ assert.deepEqual(Object.keys(storage.saved.best),['extreme3','order']);
+ assert.ok(storage.saved.history.every(run=>run.id!=='legacy'));
+});
+test('invalid or blocked storage leaves a playable empty session',()=>{
+ for(const value of ['{',JSON.stringify({best:{order:{mode:'order'}},history:[null,{}]})]){
+  content=value;assert.deepEqual(storage.load().history,[]);assert.deepEqual(storage.load().best,{});
+ }
+ const previous=globalThis.localStorage;
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('blocked')}});
+ assert.deepEqual(storage.load().best,{});assert.equal(storage.persist(),false);
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:previous});
+});

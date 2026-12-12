@@ -65,6 +65,10 @@ await check('simultaneous claims have exactly one winner',async()=>{
   const results=await Promise.allSettled([claim(db('carl'),'carl','Race_123'),claim(db('dana'),'dana','race_123')]);
   if(results.filter(r=>r.status==='fulfilled').length!==1) throw new Error('Expected exactly one winner');
 });
+await check('supplementary Chinese characters match client validation',()=>assertSucceeds(claim(db('han'),'han','𠮷野家')));
+await check('too-short nicknames rejected by server',()=>assertFails(claim(db('short'),'short','Ab')));
+await check('emoji nicknames rejected by server',()=>assertFails(claim(db('emoji'),'emoji','abc😀')));
+await check('too-long nicknames rejected by server',()=>assertFails(claim(db('long'),'long','abcdefghijklmnopq')));
 const extreme={...run,nickname:'專注旅人',mode:'extreme',rounds:3,rawMs:9000,penaltyMs:3000,totalCs:1200};
 await check('three-round extreme score uses new board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),extreme)));
 await check('old five-round score rejected on new board',()=>assertFails(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),{...extreme,rounds:5,rawMs:8000,totalCs:1100})));

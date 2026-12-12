@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn(uid) { return request.auth != null && request.auth.uid == uid; }
     function nickname(name) {
-      return name is string && name.matches('^[A-Za-z0-9_一-鿿㐀-䶿]{3,16}$')
+      return name is string && name.matches('^[A-Za-z0-9_\\p{Han}]{3,16}$')
         && !name.lower().matches('.*(fuck|shit|屌|操你|幹你).*');
     }
     function ownedName(uid, data) {
