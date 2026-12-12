@@ -86,7 +86,8 @@ test('opening a tool after finish preserves navigation and returns to the saved 
   const page=await pageFor(t);await start(page,'pair');await matchPair(page);
   await page.locator('#stats-button').click();
   await page.clock.runFor(1000);assert.equal(await page.locator('#dialog-title').textContent(),'看見自己的進步');
-  await page.getByRole('button',{name:'關閉',exact:true}).click();await page.clock.runFor(300);
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('#dialog-title').textContent(),'專注，留下了顏色。');
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('focuscells-v1')).history.length),1);
   await page.getByRole('button',{name:'關閉',exact:true}).click();await page.clock.runFor(500);
