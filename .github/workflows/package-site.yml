@@ -1,0 +1,50 @@
+name: Package downloadable website
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install build dependencies
+        run: |
+          for project in tools hong-kong-millionaire mo-lei-tau-studio frogger-jump beat-bad-luck career-365 your-dream-career; do
+            npm ci --prefix "$project"
+          done
+      - name: Build website for the games directory
+        run: |
+          PLAYGROUND_BASE_PATH=/games/ node tools/build-site.mjs _site
+          node tools/check-release-permissions.mjs _site
+      - name: Package and verify ZIP
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, zipfile
+          root = Path('_site')
+          name = 'games-site-' + os.environ['GITHUB_SHA'][:7] + '.zip'
+          with zipfile.ZipFile(name, 'w', zipfile.ZIP_DEFLATED) as archive:
+              for path in sorted(root.rglob('*')):
+                  archive.write(path, path.relative_to(root).as_posix() + ('/' if path.is_dir() else ''))
+          with zipfile.ZipFile(name) as archive:
+              assert archive.testzip() is None
+              assert 'index.html' in archive.namelist()
+              assert '.htaccess' in archive.namelist()
+          PY
+      - name: Publish download and matching Firestore rules
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="games-site-${GITHUB_SHA:0:7}"
+          rules="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/hong-kong-millionaire/firestore.rules"
+          cat > /tmp/release-notes.md <<EOF
+          Built from $GITHUB_SHA for the /games/ path. Extract the ZIP contents directly into the server's games directory, including .htaccess.
+
+          Publish the matching [Firestore rules]($rules) in Firebase before using the updated game. A copy is attached for download.
+          EOF
+          gh release create "$tag" "$tag.zip" hong-kong-millionaire/firestore.rules --target "$GITHUB_SHA" --title 'Website ZIP for Hong Kong Millionaire update' --notes-file /tmp/release-notes.md --latest
