@@ -132,7 +132,10 @@ function updateHUD() {
   $('#daily-label').textContent = dailyDay ? `DAILY · ${dailyDay} UTC` : '專注，從這一刻開始';
   const task = $('#task');
   task.className = `task ${game.mode}`;
-  if (game.mode === 'order') { task.replaceChildren(text('span', '下一個'), text('strong', Math.min(60, game.next))); }
+  if (game.mode === 'order') {
+    const next = String(Math.min(60, game.next));
+    if (task.querySelector('strong')?.textContent !== next) task.replaceChildren(text('span', '下一個'), text('strong', next));
+  }
   else if (game.mode === 'extreme') { task.textContent = game.direction === 'max' ? '找最大值 ▲' : '找最小值 ▼'; task.classList.add(game.direction); }
   else task.textContent = game.selected === null ? '找出相同的兩格' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 再找相同數字`;
 }
@@ -177,7 +180,7 @@ function countdown() {
       if (document.hidden) pauseGame();
       return;
     }
-    $('#countdown').textContent = count--;
+    $('#countdown').replaceChildren(text('span', count--));
     sound();
     setTimeout(next, 1000);
   };
@@ -187,20 +190,37 @@ function clickCell(index) {
   const outcome = game.click(index);
   if (outcome.type === 'ignored') return;
   updateBoard(); updateHUD();
-  if (outcome.type === 'select') return;
+  if (outcome.type === 'select') {
+    const selected = $('#board').children[index];
+    clearTimeout(selected.errorTimeout);
+    selected.classList.remove('error');
+    return;
+  }
   sound(outcome.type !== 'error');
   const token = generation;
   for (const id of outcome.ids) {
     const group = $('#board').children[id];
-    group.classList.remove('error', 'pop');
-    void group.getBoundingClientRect();
-    group.classList.add(outcome.type === 'error' ? 'error' : 'pop');
-    setTimeout(() => group.classList.remove('error', 'pop'), 400);
+    clearTimeout(group.errorTimeout);
+    group.classList.remove('error');
+    if (outcome.type === 'error') {
+      group.classList.add('error');
+      group.errorTimeout = setTimeout(() => group.classList.remove('error'), 400);
+    } else {
+      const pigment = group.querySelector('polygon').cloneNode();
+      pigment.setAttribute('class', 'paint-ripple');
+      group.classList.add('painting');
+      group.insertBefore(pigment, group.querySelector('text'));
+      setTimeout(() => {
+        pigment.remove();
+        group.classList.remove('painting');
+      }, 240);
+    }
   }
   if (outcome.type === 'error') {
     if (saved.vibration) navigator.vibrate?.(30);
-    $('#penalty').textContent = `+${outcome.penalty / 1000}.00s`;
-    setTimeout(() => { if (token === generation) $('#penalty').textContent = ''; }, 900);
+    const penalty = text('span', `+${outcome.penalty / 1000}.00s`);
+    $('#penalty').replaceChildren(penalty);
+    setTimeout(() => penalty.remove(), 900);
     banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true);
   } else if (outcome.type === 'round') {
     setTimeout(() => {
