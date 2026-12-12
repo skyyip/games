@@ -49,10 +49,14 @@ Firebase Hosting 提供靜態網頁，Auth 提供帳號，Firestore 保存資料
 npm ci
 npm test
 npm run check
+npx playwright install chromium
+npm run test:browser
 npx firebase-tools emulators:exec --project demo-focus-cells --only firestore "npm run test:rules"
 ```
 
-規則測試限定 demo 專案與模擬器，涵蓋私人資料隔離、公開讀榜、禁止他人寫入、PB 更新、罰時驗算、原子改名、同名競爭與 3 關制。已通過 13 項遊戲／儲存測試、42 項 GitHub Actions Firestore 模擬器安全檢查，以及 Chromium 瀏覽器回歸檢查。瀏覽器檢查包含 12 種視窗尺寸、觸控模擬、200% 放大與減少動態效果；雲端介面錯誤以測試替身驗證，未使用實體手機或正式 Firebase 帳號。
+瀏覽器回歸測試會啟動本機測試伺服器，驗證 UTC 跨日、新舊挑戰日期、結算與工具視窗切換、閒置 HUD 更新及配對搜尋狀態，不連接正式 Firebase。可透過 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定已安裝的 Chromium。
+
+規則測試限定 demo 專案與模擬器，涵蓋私人資料隔離、公開讀榜、禁止他人寫入、PB 更新、罰時驗算、原子改名、同名競爭與 3 關制。已通過 13 項遊戲／儲存測試、7 項瀏覽器回歸測試、42 項 GitHub Actions Firestore 模擬器安全檢查，以及 Chromium 瀏覽器回歸檢查。瀏覽器檢查包含 12 種視窗尺寸、觸控模擬、200% 放大與減少動態效果；雲端介面錯誤以測試替身驗證，未使用實體手機或正式 Firebase 帳號。
 
 ## 已知限制
 

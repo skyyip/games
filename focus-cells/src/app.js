@@ -4,10 +4,10 @@ import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
-const daily = dailySettings();
+let daily = dailySettings(), dailyRefreshTimeout;
 let shape = 'circle', game = null, cells = [], dailyDay = null, generation = 0;
 let lastResult = null, bannerTimeout, toastTimeout, audioContext;
-let returnToPause = false;
+let returnToPause = false, timerFrame = null;
 let returningToResult = false, resultSaved = null, resultRank = null;
 const geometryCache = new Map();
 const boardCache = new Map();
@@ -58,7 +58,14 @@ function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary
   if (temporary) bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game.mode].name), 1200);
 }
 function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
+function refreshDaily() {
+  daily = dailySettings();
+  $('#daily-date').textContent = daily.day.replaceAll('-', '.') + ' · UTC';
+  clearTimeout(dailyRefreshTimeout);
+  dailyRefreshTimeout = setTimeout(refreshDaily, 86400000 - Date.now() % 86400000 + 20);
+}
 function renderLobby() {
+  refreshDaily();
   $('#mode-list').replaceChildren();
   for (const [mode, info] of Object.entries(MODES)) {
     const card = text('button', '', 'mode-card');
@@ -72,7 +79,6 @@ function renderLobby() {
     card.addEventListener('click', () => startGame(mode));
     $('#mode-list').append(card);
   }
-  $('#daily-date').textContent = daily.day.replaceAll('-', '.') + ' · UTC';
 }
 function renderPreview() {
   const svg = svgNode('svg', { viewBox: '0 0 500 500' });
@@ -125,11 +131,11 @@ function updateBoard() {
   }
 }
 function updateHUD() {
-  $('#timer').textContent = formatTime(game.time() + game.penalty);
   $('#mistakes').textContent = `${game.mistakes} 次失誤`;
-  const progress = game.status === 'finished' ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - (game.status === 'finished' ? 0 : 1)) / EXTREME_ROUNDS : Math.min(.95, game.time() / 120000);
+  const finished = game.status === 'finished';
+  const progress = finished ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : 0;
   $('#progress-fill').style.width = `${Math.max(0, progress * 100)}%`;
-  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : '配對搜尋中';
+  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : finished ? '配對完成' : '配對搜尋中';
   const progressTrack = $('.progress-track');
   const maximum = game.mode === 'order' ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : 100;
   progressTrack.setAttribute('aria-valuemax', maximum);
@@ -142,17 +148,24 @@ function updateHUD() {
     if (task.querySelector('strong')?.textContent !== next) task.replaceChildren(text('span', '下一個'), text('strong', next));
   }
   else if (game.mode === 'extreme') { task.textContent = game.direction === 'max' ? '找最大值 ▲' : '找最小值 ▼'; task.classList.add(game.direction); }
-  else task.textContent = game.selected === null ? '找出相同的兩格' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 再找相同數字`;
+  else task.textContent = finished ? '配對完成' : game.selected === null ? '找出相同的兩格' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 再找相同數字`;
+  tick();
 }
 function tick() {
-  if (game && !$('#play').hidden) updateHUD();
-  requestAnimationFrame(tick);
+  if (timerFrame !== null) cancelAnimationFrame(timerFrame);
+  timerFrame = null;
+  if (!game) return;
+  const value = formatTime(game.time() + game.penalty);
+  if ($('#timer').textContent !== value) $('#timer').textContent = value;
+  if (game.status === 'playing' && !document.hidden) timerFrame = requestAnimationFrame(tick);
 }
 function prepareBoard() {
   if (game.mode === 'pair') separatePair(game.values, cells);
   renderBoard(); updateHUD();
 }
 function startGame(mode, isDaily = false) {
+  if (isDaily) { refreshDaily(); mode = daily.mode; }
+  returningToResult = false;
   returnToPause = false;
   generation++;
   $('#modal').close();
@@ -182,7 +195,7 @@ function countdown() {
     if (count === 0) {
       game.start();
       $('#board-cover').hidden = true;
-      updateBoard();
+      updateBoard(); updateHUD();
       if (document.hidden) pauseGame();
       return;
     }
@@ -263,9 +276,11 @@ function action(label, callback, className = 'primary', ariaLabel) {
   return button;
 }
 function home() {
+  returningToResult = false;
   returnToPause = false;
   generation++;
   game = null;
+  tick();
   $('#modal').close();
   $('#lobby').hidden = false;
   $('#play').hidden = true;
@@ -277,7 +292,7 @@ function pauseGame() {
   const wasReady = game.status === 'ready';
   generation++;
   if (!wasReady) game.pause();
-  updateBoard();
+  updateBoard(); updateHUD();
   $('#board-cover').hidden = false;
   $('#cover-label').textContent = '深呼吸，休息一下。';
   $('#countdown').textContent = '';
@@ -287,7 +302,7 @@ function pauseGame() {
   content.append(action('繼續遊戲', () => {
     $('#modal').close();
     if (wasReady) countdown();
-    else { game.start(); $('#board-cover').hidden = true; updateBoard(); }
+    else { game.start(); $('#board-cover').hidden = true; updateBoard(); updateHUD(); }
   }), action('重新開始', () => startGame(game.mode, !!dailyDay), 'secondary'), action('返回大廳', home, 'text-button'));
   const settings = text('div', '', 'settings');
   for (const [key, label] of [['sound', '音效'], ['vibration', '震動']]) {
@@ -308,6 +323,7 @@ function resultPreview() {
 }
 function showResult() {
   if (!lastResult) return;
+  returningToResult = false;
   const run = lastResult, content = text('div', '', 'center');
   content.append(resultPreview());
   if (resultSaved.pb) content.append(text('span', '刷新個人最佳', 'pb-badge'));
@@ -354,7 +370,10 @@ async function showLeaderboard(mode = 'order', day = null) {
     const button = action(info.name, () => showLeaderboard(key, day), '');
     button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(mode === key)); tabs.append(button);
   }
-  const scope = action(day ? '☀ 每日榜 · ' + day + ' UTC · 切換總榜' : '查看今日同題榜 ↗', () => showLeaderboard(day ? mode : daily.mode, day ? null : daily.day), 'text-button');
+  const scope = action(day ? '☀ 每日榜 · ' + day + ' UTC · 切換總榜' : '查看今日同題榜 ↗', () => {
+    if (day) showLeaderboard(mode);
+    else { refreshDaily(); showLeaderboard(daily.mode, daily.day); }
+  }, 'text-button');
   const status = text('p', '正在載入前 50 名成績…', 'muted center');
   const list = text('ol', '', 'ranking');
   content.append(tabs, scope, status, list);
@@ -559,6 +578,10 @@ $('#pause-button').addEventListener('click', pauseGame);
 $('#restart-button').addEventListener('click', () => startGame(game.mode, !!dailyDay));
 $('#home-button').addEventListener('click', () => game && ['playing', 'ready', 'paused'].includes(game.status) ? pauseGame() : home());
 function openTool(callback) {
+  if (game?.status === 'finished' && lastResult) {
+    generation++;
+    returningToResult = true;
+  }
   if (game?.status === 'transition') { toast('正在換關，請稍後再開啟。'); return; }
   if (game && ['playing', 'ready'].includes(game.status)) {
     pauseGame();
@@ -579,13 +602,18 @@ $('#modal').addEventListener('cancel', event => {
   if ($('#modal').dataset.dismissible === 'false') event.preventDefault();
 });
 $('#modal').addEventListener('close', () => {
+  if (returningToResult && game?.status === 'finished' && lastResult) { showResult(); return; }
   if (!returnToPause) return;
   returnToPause = false;
   if (game && ['paused', 'ready'].includes(game.status)) pauseGame();
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden && game && ['playing', 'ready'].includes(game.status)) pauseGame(); });
-window.addEventListener('pagehide', () => { if (game?.status === 'playing') { game.pause(); updateBoard(); } });
-updateSound(); renderLobby(); renderPreview(); tick();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshDaily();
+  else if (game && ['playing', 'ready'].includes(game.status)) pauseGame();
+});
+window.addEventListener('focus', refreshDaily);
+window.addEventListener('pagehide', () => { if (game?.status === 'playing') { game.pause(); updateBoard(); updateHUD(); } });
+updateSound(); renderLobby(); renderPreview();
 cloud.initCloud(async (user, profile, error) => {
   $('#account-button').textContent = profile?.nickname || (user ? '設定暱稱' : '訪客 / 登入');
   if (error) { toast(cloud.cloudError(error)); return; }

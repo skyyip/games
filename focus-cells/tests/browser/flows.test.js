@@ -1,0 +1,138 @@
+import {before, after, test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+import {dailySettings, MODES} from '../../src/game.js';
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const port=process.env.FOCUSCELLS_TEST_PORT || '4301';
+let server,browser;
+const cloud=`export const firebaseReady=false;export let user=null,profile=null;
+export async function initCloud(){}
+export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return []}`;
+before(async()=>{
+  server=spawn(process.execPath,['scripts/serve.js'],{cwd:root,env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});
+  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(([code])=>{throw new Error('Test server exited: '+code)})]);
+  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox']});
+});
+after(async()=>{await browser?.close();server?.kill();});
+async function pageFor(t,time='2026-12-12T12:00:00Z'){
+  const page=await browser.newPage({viewport:{width:375,height:667}});
+  t.after(()=>page.close());
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));t.after(()=>assert.deepEqual(errors,[]));
+  const date=new Date(time);await page.clock.install({time:date});await page.clock.pauseAt(new Date(+date+1000));
+  await page.route('**/src/cloud.js',route=>route.fulfill({body:cloud,contentType:'text/javascript'}));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  return page;
+}
+async function start(page,mode){await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100)}
+async function matchPair(page){
+  const values=await page.locator('#board text').allTextContents();
+  const second=values.findIndex((value,index)=>values.indexOf(value)!==index);
+  await page.locator('.cell').nth(values.indexOf(values[second])).dispatchEvent('click');
+  await page.locator('.cell').nth(second).dispatchEvent('click');
+}
+async function finish(page,mode){
+  if(mode==='pair')await matchPair(page);
+  else if(mode==='order')for(let number=1;number<=60;number++)await page.locator(`.cell[aria-label="${number}"]`).dispatchEvent('click');
+  else for(let round=1;round<=3;round++){
+    const values=(await page.locator('#board text').allTextContents()).map(value=>Number(value.replace('−','-')));
+    const maximum=(await page.locator('#task').getAttribute('class')).includes('max');
+    await page.locator('.cell').nth(values.indexOf(maximum?Math.max(...values):Math.min(...values))).dispatchEvent('click');
+    if(round<3)await page.clock.runFor(500);
+  }
+  await page.clock.runFor(500);
+}
+async function mutations(page){
+  await page.evaluate(()=>{
+    window.changeCount=0;
+    window.observer=new MutationObserver(list=>window.changeCount+=list.length);
+    window.observer.observe(document.querySelector('#app'),{attributes:true,childList:true,characterData:true,subtree:true});
+  });
+  await page.clock.runFor(1000);
+  return page.evaluate(()=>{window.observer.disconnect();return window.changeCount});
+}
+test('daily date refreshes at UTC midnight and a new challenge uses the current settings',async t=>{
+  const page=await pageFor(t,'2026-12-12T23:59:50Z');
+  assert.match(await page.locator('#daily-date').textContent(),/2026\.12\.12/);
+  await page.clock.runFor(20000);
+  assert.match(await page.locator('#daily-date').textContent(),/2026\.12\.13/);
+  const today=dailySettings(new Date('2026-12-13T00:00:10Z'));
+  await page.locator('#daily-button').click();
+  assert.match(await page.locator('#cover-label').textContent(),new RegExp(MODES[today.mode].name));
+  assert.equal(await page.locator(`[data-shape=${today.shape}]`).getAttribute('aria-pressed'),'true');
+});
+test('starting or querying today refreshes after a clock change, while an in-flight run retains its day',async t=>{
+  const page=await pageFor(t,'2026-12-12T23:59:50Z');
+  const original=dailySettings(new Date('2026-12-12T23:59:50Z'));
+  await page.locator('#daily-button').click();await page.clock.runFor(3100);
+  await page.clock.setFixedTime(new Date('2026-12-13T00:00:10Z'));
+  await finish(page,original.mode);
+  const run=await page.evaluate(()=>JSON.parse(localStorage.getItem('focuscells-v1')).history.at(-1));
+  assert.equal(run.daily,'2026-12-12');
+  await page.getByRole('button',{name:'返回大廳',exact:true}).click();
+  assert.match(await page.locator('#daily-date').textContent(),/2026\.12\.13/);
+  await page.clock.setFixedTime(new Date('2026-12-14T00:00:10Z'));
+  await page.locator('#leader-button').click();await page.getByRole('button',{name:'查看今日同題榜 ↗',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:dailySettings(new Date('2026-12-14T00:00:10Z')).mode,day:'2026-12-14'});
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await page.clock.setFixedTime(new Date('2026-12-15T00:00:10Z'));
+  await page.locator('#daily-button').click();
+  const current=dailySettings(new Date('2026-12-15T00:00:10Z'));
+  assert.match(await page.locator('#cover-label').textContent(),new RegExp(MODES[current.mode].name));
+});
+test('opening a tool after finish preserves navigation and returns to the saved result when closed',async t=>{
+  const page=await pageFor(t);await start(page,'pair');await matchPair(page);
+  await page.locator('#stats-button').click();
+  await page.clock.runFor(1000);assert.equal(await page.locator('#dialog-title').textContent(),'看見自己的進步');
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
+  assert.equal(await page.locator('#dialog-title').textContent(),'專注，留下了顏色。');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('focuscells-v1')).history.length),1);
+  await page.getByRole('button',{name:'關閉',exact:true}).click();await page.clock.runFor(500);
+  assert.equal(await page.locator('#modal').evaluate(dialog=>dialog.open),false);
+});
+test('returning home before the result delay cancels the pending result',async t=>{
+  const page=await pageFor(t);await start(page,'pair');await matchPair(page);
+  await page.locator('#home-button').click();await page.clock.runFor(1000);
+  assert.equal(await page.locator('#lobby').isVisible(),true);
+  assert.equal(await page.locator('#modal').evaluate(dialog=>dialog.open),false);
+});
+test('HUD updates the active timer without repeatedly rewriting discrete state, and stops while idle',async t=>{
+  const page=await pageFor(t);await start(page,'order');
+  const before=await page.locator('#timer').textContent();const playing=await mutations(page);
+  assert.notEqual(await page.locator('#timer').textContent(),before);
+  assert.ok(playing>0 && playing<=100,`Expected timer-only updates, got ${playing}`);
+  await page.locator('.cell[aria-label="1"]').dispatchEvent('click');
+  assert.equal(await page.locator('#progress-label').textContent(),'1 / 60');
+  assert.equal(await page.locator('#task strong').textContent(),'2');
+  await page.locator('#pause-button').click();await page.clock.runFor(1500);
+  const frozen=await page.locator('#timer').textContent();assert.equal(await mutations(page),0);
+  assert.equal(await page.locator('#timer').textContent(),frozen);
+  await page.getByRole('button',{name:'繼續遊戲',exact:true}).click();await page.clock.runFor(1000);
+  assert.notEqual(await page.locator('#timer').textContent(),frozen);
+  for(let number=2;number<=60;number++)await page.locator(`.cell[aria-label="${number}"]`).dispatchEvent('click');
+  await page.clock.runFor(1500);assert.equal(await mutations(page),0);
+});
+test('pair search stays neutral after two minutes and shows completion only for a match',async t=>{
+  const page=await pageFor(t);await start(page,'pair');await page.clock.fastForward(120000);await page.clock.runFor(40);
+  assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'0%');
+  assert.equal(await page.locator('#progress-label').textContent(),'配對搜尋中');
+  assert.equal(await page.locator('.cell.done').count(),0);
+  await page.locator('.cell').first().dispatchEvent('click');
+  assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'0%');
+  await page.locator('.cell').first().dispatchEvent('click');
+  await matchPair(page);
+  assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'100%');
+  assert.equal(await page.locator('#progress-label').textContent(),'配對完成');
+});
+test('all three modes fit the landscape viewport, including their full footer copy',async t=>{
+  const page=await pageFor(t);await page.setViewportSize({width:667,height:375});
+  for(const mode of ['order','extreme','pair']){
+    await start(page,mode);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),375,`${mode} footer overflows landscape viewport`);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
+    await page.locator('#pause-button').click();await page.getByRole('button',{name:'返回大廳',exact:true}).click();
+  }
+});
