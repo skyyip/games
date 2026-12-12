@@ -115,8 +115,7 @@
     </section>
     <section id="play" hidden aria-label="遊戲盤面">
       <div class="game-controls"><button class="icon-button" id="pause-button" aria-label="暫停遊戲">Ⅱ</button><div><span id="timer" role="timer" aria-label="總耗時，包含失誤罰時">00:00.00</span><span id="penalty" aria-live="polite"></span></div><button class="icon-button" id="restart-button" aria-label="重開一局，捨棄目前進度" title="重開一局，捨棄目前進度">↻</button></div>
-      <div class="progress-head"><span id="progress-label">0 / 60</span><span id="daily-label">專注，從這一刻開始</span></div>
-      <div class="progress-track"><div id="progress-fill"><span aria-hidden="true">🧠</span></div></div>
+      <div class="progress-track" role="progressbar" aria-label="遊戲進度" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><div id="progress-fill"></div><span id="progress-label">0 / 60</span></div>
       <div class="task-wrap"><span id="task" class="task">下一個 <strong>1</strong></span></div>
       <div class="board-wrap"><svg id="board" viewBox="0 0 500 500" role="group" aria-label="60 個數字晶格"></svg><div id="board-cover" class="board-cover" hidden><p id="cover-label"></p><strong id="countdown"></strong></div></div>
       <div class="game-meta"><span id="mistakes">0 次失誤</span><span>60 CELLS · ONE FOCUSED MIND</span></div>

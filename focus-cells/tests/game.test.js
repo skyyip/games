@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -31,19 +31,20 @@ test('order handles penalties, ignored input, pauses, completion and monotonic t
   assert.equal(game.status, 'finished'); assert.equal(game.time(), 2000);
   const run = game.result('circle'); assert.equal(run.totalCs, 400); assert.equal(run.mistakes, 1);
 });
-test('extreme uses five rounds and excludes transition time and repeated wrong taps', () => {
+test('extreme uses three rounds and excludes transition time and repeated wrong taps', () => {
   let clock = 0;
   const game = new Game('extreme', seededRandom(2), () => clock); game.start();
-  for (let round = 1; round <= 5; round++) {
+  for (let round = 1; round <= 3; round++) {
     const correct = game.values.indexOf(game.direction === 'max' ? Math.max(...game.values) : Math.min(...game.values));
     const wrong = (correct + 1) % 60;
     game.click(wrong); game.click(wrong);
     clock += 1000;
     const outcome = game.click(correct);
-    if (round < 5) { assert.equal(outcome.type, 'round'); clock += 450; game.nextRound(); }
+    if (round < 3) { assert.equal(outcome.type, 'round'); clock += 450; game.nextRound(); }
   }
-  assert.equal(game.status, 'finished'); assert.equal(game.time(), 5000);
-  assert.equal(game.mistakes, 5); assert.equal(game.penalty, 15000);
+  assert.equal(game.status, 'finished'); assert.equal(game.time(), 3000);
+  assert.equal(game.mistakes, 3); assert.equal(game.penalty, 9000);
+  assert.equal(game.result('heart').rounds, EXTREME_ROUNDS);
 });
 test('pair supports deselection, failed matches, and completion', () => {
   const game = new Game('pair', seededRandom(3), () => 0); game.start();
@@ -75,4 +76,20 @@ for (const shape of ['circle','heart','rectangle']) test(`${shape} has 60 readab
   separatePair(values,cells);
   const second = values.findIndex((n,i)=>values.indexOf(n)!==i), first=values.indexOf(values[second]);
   assert.ok(Math.hypot(cells[first].x-cells[second].x,cells[first].y-cells[second].y)>=180);
+});
+
+test('three-round scores use fresh boards and exclude five-round saves', () => {
+  const game = new Game('extreme', seededRandom(2), () => 0);
+  const run = game.result('circle');
+  assert.equal(boardKey('extreme'), 'extreme3');
+  assert.equal(boardKey('extreme', '2026-12-12'), 'daily_2026-12-12_extreme3');
+  assert.ok(isCurrentRun(run));
+  assert.ok(!isCurrentRun({...run, rounds: 5}));
+  const {rounds, ...legacy} = run;
+  assert.ok(!isCurrentRun(legacy));
+  assert.ok(!isCurrentRun({...run, totalCs: NaN}));
+  assert.ok(!isCurrentRun({...run, mistakes: -1}));
+  assert.ok(!isCurrentRun(null));
+  assert.equal(boardKey('order'), 'order');
+  assert.equal(nicknameKey(' Focus_123 '), nicknameKey('focus_123'));
 });

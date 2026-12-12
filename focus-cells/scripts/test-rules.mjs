@@ -2,18 +2,30 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, getDocs, collection, query, limit, orderBy, serverTimestamp, writeBatch } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, getDocs, collection, query, limit, orderBy, serverTimestamp, writeBatch, runTransaction, deleteDoc } = require('firebase/firestore');
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Run through firebase emulators:exec --project demo-focus-cells --only firestore.');
 const env = await initializeTestEnvironment({projectId:'demo-focus-cells',firestore:{host:'127.0.0.1',port:8090,rules:await readFile('firestore.rules','utf8')}});
 const db=uid=>uid?env.authenticatedContext(uid).firestore():env.unauthenticatedContext().firestore();
 const alice=db('alice'), bob=db('bob'), guest=db();
+async function claim(database, uid, name) {
+  const key=name.toLowerCase();
+  return runTransaction(database, async transaction => {
+    const profile=doc(database,'fc_profiles',uid), target=doc(database,'fc_names',key);
+    const [player, taken]=await Promise.all([transaction.get(profile),transaction.get(target)]);
+    if(taken.exists() && taken.data().uid!==uid) throw new Error('taken');
+    const previous=player.data()?.nicknameKey;
+    transaction.set(target,{uid,nickname:name});
+    transaction.set(profile,{nickname:name,nicknameKey:key},{merge:true});
+    if(previous && previous!==key) transaction.delete(doc(database,'fc_names',previous));
+  });
+}
 const recordRef=(database,uid='alice')=>doc(database,'fc_boards','order','records',uid);
 const run={id:'12345678-1234-1234-1234-123456789abc',uid:'alice',nickname:'專注玩家',mode:'order',shape:'circle',daily:null,rawMs:10000,penaltyMs:2000,totalCs:1200,mistakes:1,score:180,achievedAt:Date.now(),updatedAt:serverTimestamp()};
 let count=0;
 async function check(name,fn){await fn();count++;console.log('PASS '+name);}
 try {
 await env.clearFirestore();
-await check('owner can create a profile',()=>assertSucceeds(setDoc(doc(alice,'fc_profiles','alice'),{nickname:'專注玩家'})));
+await check('owner can create a profile',()=>assertSucceeds(claim(alice,'alice','專注玩家')));
 await check('guest cannot read private profile',()=>assertFails(getDoc(doc(guest,'fc_profiles','alice'))));
 await check('another user cannot read profile',()=>assertFails(getDoc(doc(bob,'fc_profiles','alice'))));
 await check('profile collection cannot be enumerated',()=>assertFails(getDocs(collection(alice,'fc_profiles'))));
@@ -30,8 +42,31 @@ await check('impossible speed rejected',()=>assertFails(updateDoc(recordRef(alic
 await check('future achievement rejected',()=>assertFails(updateDoc(recordRef(alice),{rawMs:9000,totalCs:900,achievedAt:Date.now()+900000,updatedAt:serverTimestamp()})));
 await check('client timestamp rejected',()=>assertFails(updateDoc(recordRef(alice),{rawMs:9000,totalCs:900,updatedAt:1})));
 await check('best score can improve',()=>assertSucceeds(updateDoc(recordRef(alice),{rawMs:9000,totalCs:900,updatedAt:serverTimestamp()})));
-await check('atomic rename preserves PB and updates public nickname',async()=>{const batch=writeBatch(alice);batch.update(doc(alice,'fc_profiles','alice'),{nickname:'專注旅人'});batch.update(recordRef(alice),{nickname:'專注旅人',updatedAt:serverTimestamp()});await assertSucceeds(batch.commit());});
+await check('atomic rename preserves PB and updates public nickname',async()=>{const batch=writeBatch(alice);batch.set(doc(alice,'fc_names','專注旅人'),{uid:'alice',nickname:'專注旅人'});batch.delete(doc(alice,'fc_names','專注玩家'));batch.update(doc(alice,'fc_profiles','alice'),{nickname:'專注旅人',nicknameKey:'專注旅人'});batch.update(recordRef(alice),{nickname:'專注旅人',updatedAt:serverTimestamp()});await assertSucceeds(batch.commit());});
 await check('private history capped at 30',()=>assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{history:Array(31).fill({})})));
 await check('unknown collections are denied',()=>assertFails(setDoc(doc(alice,'other','alice'),{value:1})));
+await check('profile cannot bypass nickname claim',()=>assertFails(setDoc(doc(bob,'fc_profiles','bob'),{nickname:'專注旅人',nicknameKey:'專注旅人'})));
+await check('another player cannot steal a nickname',()=>assertFails(claim(bob,'bob','專注旅人')));
+await check('claim cannot be created without matching profile',()=>assertFails(setDoc(doc(bob,'fc_names','orphan'),{uid:'bob',nickname:'Orphan'})));
+await check('nicknames cannot be enumerated',()=>assertFails(getDocs(collection(alice,'fc_names'))));
+await check('guest cannot inspect name claims',()=>assertFails(getDoc(doc(guest,'fc_names','專注旅人'))));
+await check('signed-in player can check availability',()=>assertSucceeds(getDoc(doc(bob,'fc_names','專注旅人'))));
+await check('claim cannot be released while in use',()=>assertFails(deleteDoc(doc(alice,'fc_names','專注旅人'))));
+await check('another player cannot delete a claim',()=>assertFails(deleteDoc(doc(bob,'fc_names','專注旅人'))));
+await check('rename releases previous nickname',()=>assertSucceeds(claim(bob,'bob','專注玩家')));
+await check('case variants share one nickname',async()=>{
+  await assertSucceeds(claim(bob,'bob','Focus_123'));
+  await assertFails(claim(alice,'alice','focus_123'));
+});
+await check('simultaneous claims have exactly one winner',async()=>{
+  const results=await Promise.allSettled([claim(db('carl'),'carl','Race_123'),claim(db('dana'),'dana','race_123')]);
+  if(results.filter(r=>r.status==='fulfilled').length!==1) throw new Error('Expected exactly one winner');
+});
+const extreme={...run,nickname:'專注旅人',mode:'extreme',rounds:3,rawMs:9000,penaltyMs:3000,totalCs:1200};
+await check('three-round extreme score uses new board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),extreme)));
+await check('old five-round score rejected on new board',()=>assertFails(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),{...extreme,rounds:5,rawMs:8000,totalCs:1100})));
+await check('old extreme board rejects new scores',()=>assertFails(setDoc(doc(alice,'fc_boards','extreme','records','alice'),extreme)));
+await check('daily extreme scores use new board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','daily_2026-12-12_extreme3','records','alice'),{...extreme,daily:'2026-12-12'})));
+await check('missing extreme round count rejected',()=>{const {rounds,...missing}=extreme;return assertFails(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),missing));});
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }
