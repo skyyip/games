@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5EFE1">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+<!-- seo:start -->
+<title translate="no">FocusCells — Visual Focus Puzzle Game | Sky Playground</title>
+<meta name="description" content="Play FocusCells, a calming number puzzle with 60 stained-glass cells. Find numbers in order, hunt extremes or match the only pair across three board shapes." translate="no">
+<link rel="canonical" href="https://sky-playground.com/games/focus-cells/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sky Playground">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_TW">
+<meta property="og:title" content="FocusCells — Visual Focus Puzzle Game | Sky Playground">
+<meta property="og:description" content="Play FocusCells, a calming number puzzle with 60 stained-glass cells. Find numbers in order, hunt extremes or match the only pair across three board shapes.">
+<meta property="og:url" content="https://sky-playground.com/games/focus-cells/">
+<meta property="og:image" content="https://sky-playground.com/games/grid-rush/assets/icons/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="Sky Playground mascot">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="FocusCells — Visual Focus Puzzle Game | Sky Playground">
+<meta name="twitter:description" content="Play FocusCells, a calming number puzzle with 60 stained-glass cells. Find numbers in order, hunt extremes or match the only pair across three board shapes.">
+<meta name="twitter:image" content="https://sky-playground.com/games/grid-rush/assets/icons/icon-512.png">
+<meta name="twitter:image:alt" content="Sky Playground mascot">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://sky-playground.com/games/focus-cells/#page",
+      "url": "https://sky-playground.com/games/focus-cells/",
+      "name": "FocusCells — Visual Focus Puzzle Game | Sky Playground",
+      "description": "Play FocusCells, a calming number puzzle with 60 stained-glass cells. Find numbers in order, hunt extremes or match the only pair across three board shapes.",
+      "inLanguage": [
+        "zh-Hant"
+      ],
+      "mainEntity": {
+        "@id": "https://sky-playground.com/games/focus-cells/#game"
+      },
+      "breadcrumb": {
+        "@id": "https://sky-playground.com/games/focus-cells/#breadcrumbs"
+      }
+    },
+    {
+      "@type": "VideoGame",
+      "@id": "https://sky-playground.com/games/focus-cells/#game",
+      "name": "FocusCells",
+      "alternateName": "腦力晶格",
+      "url": "https://sky-playground.com/games/focus-cells/",
+      "description": "A solo visual attention game with three modes, three Voronoi silhouettes, daily seeded challenges, local personal bests and shareable colour-filled results. Cloud accounts and rankings require Firebase setup.",
+      "genre": "Puzzle",
+      "inLanguage": [
+        "zh-Hant"
+      ],
+      "gamePlatform": "Web browser",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Any operating system with a modern web browser",
+      "isAccessibleForFree": true,
+      "playMode": "https://schema.org/SinglePlayer",
+      "numberOfPlayers": {
+        "@type": "QuantitativeValue",
+        "minValue": 1,
+        "maxValue": 1
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Sky Yip"
+      },
+      "isPartOf": {
+        "@id": "https://sky-playground.com/games/#collection"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://sky-playground.com/games/focus-cells/#breadcrumbs",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Sky Playground",
+          "item": "https://sky-playground.com/games/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "FocusCells",
+          "item": "https://sky-playground.com/games/focus-cells/"
+        }
+      ]
+    }
+  ]
+}</script>
+<style>.game-guide{box-sizing:border-box;width:100%;max-width:860px;min-width:0;margin:28px auto;padding:16px 18px;border:1px solid currentColor;border-radius:16px;color:inherit;font:400 14px/1.7 system-ui,sans-serif;text-align:left;white-space:normal;overflow-wrap:anywhere;user-select:text;touch-action:pan-y pinch-zoom}.game-guide summary{cursor:pointer;min-height:44px;align-content:center;font-weight:700;list-style:revert}.game-guide h2,.game-guide h3{font-family:inherit;font-size:18px;line-height:1.4;letter-spacing:normal;color:inherit;margin:20px 0 8px}.game-guide p{font:inherit;color:inherit;margin:10px 0;max-width:75ch}.game-guide a{color:inherit;text-decoration:underline;text-underline-offset:3px}.game-guide a:focus-visible,.game-guide summary:focus-visible{outline:3px solid currentColor;outline-offset:4px}.game-guide li{margin:6px 0}.game-guide nav{display:block;position:static;margin:16px 0}.game-guide [lang=zh-Hant]{font-family:system-ui,'PingFang TC','Noto Sans TC',sans-serif}.game-guide .guide-facts{font-weight:600}.is-playing .game-guide{display:none}@media(max-width:640px){.game-guide{margin:20px auto;padding:12px 14px;font-size:14px}}</style>
+<!-- seo:end -->
+</head>
+<body>
+  <main class="paper" id="app">
+    <header class="topbar">
+      <button class="brand" id="home-button" aria-label="回到腦力晶格首頁"><span class="brand-mark">✳</span><span>FocusCells<small>腦 力 晶 格</small></span></button>
+      <nav aria-label="遊戲工具"><button class="icon-button" id="sound-button" aria-label="關閉音效">♪</button><button class="icon-button" id="stats-button" aria-label="個人成長紀錄">↗</button><button class="icon-button" id="leader-button" aria-label="世界排行榜">♜</button><button class="account" id="account-button">訪客 / 登入</button></nav>
+    </header>
+    <section id="lobby" aria-labelledby="lobby-title">
+      <div class="intro"><p class="eyebrow">A LITTLE CALM. A LITTLE CHALLENGE.</p><h1 id="lobby-title">把片刻，留給<span>專注。</span></h1><p>放鬆視線，喚醒大腦。每一格，都是進步。</p></div>
+      <div id="preview" class="preview" aria-hidden="true"></div>
+      <fieldset class="shapes"><legend>選擇盤面</legend><button data-shape="circle" aria-pressed="true">○ <span>圓形</span></button><button data-shape="heart" aria-pressed="false">♡ <span>愛心</span></button><button data-shape="rectangle" aria-pressed="false">▭ <span>矩形</span></button></fieldset>
+      <div class="mode-list" id="mode-list"></div>
+      <button class="daily-button" id="daily-button"><span>☀ 每日同題挑戰</span><small id="daily-date"></small><span aria-hidden="true">↗</span></button>
+    </section>
+    <section id="play" hidden aria-label="遊戲盤面">
+      <div class="game-controls"><button class="icon-button" id="pause-button" aria-label="暫停遊戲">Ⅱ</button><div><span id="timer" role="timer">00:00.00</span><span id="penalty" aria-live="polite"></span></div><button class="icon-button" id="restart-button" aria-label="重新開始">↻</button></div>
+      <div class="progress-head"><span id="progress-label">0 / 60</span><span id="daily-label">專注，從這一刻開始</span></div>
+      <div class="progress-track"><div id="progress-fill"><span aria-hidden="true">🧠</span></div></div>
+      <div class="task-wrap"><span id="task" class="task">NEXT <strong>1</strong></span></div>
+      <div class="board-wrap"><svg id="board" viewBox="0 0 500 500" role="group" aria-label="60 個數字晶格"></svg><div id="board-cover" class="board-cover" hidden><p id="cover-label"></p><strong id="countdown"></strong></div></div>
+      <div class="game-meta"><span id="mistakes">0 次失誤</span><span>60 CELLS · ONE FOCUSED MIND</span></div>
+    </section>
+    <footer class="kraft"><span class="footer-star" aria-hidden="true">✳</span><div><strong id="banner">SMALL CELLS. BIG FOCUS.</strong><span id="banner-sub">視覺放鬆，大腦高速運轉。</span></div><span class="footer-star" aria-hidden="true">✳</span></footer>
+  </main>
+  <dialog id="modal"><div id="modal-content"></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript>請啟用 JavaScript 以遊玩腦力晶格。</noscript>
+</body>
+</html>

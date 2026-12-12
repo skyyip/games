@@ -1,0 +1,18 @@
+{
+  "name": "腦力晶格 FocusCells",
+  "short_name": "FocusCells",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5EFE1",
+  "theme_color": "#F5EFE1",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

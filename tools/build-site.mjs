@@ -71,7 +71,7 @@ for(const [page,text]of html){const route=page==='index.html'?'./':posix.dirname
  const sw=serviceWorkerSource({version,route,urls,home:base+page});
  const file=route.replace('./','')+'sw-'+hash(sw)+'.js';workers[route]=file;await mkdir(dirname(resolve(out,file)),{recursive:true});await writeFile(resolve(out,file),sw);await writeFile(resolve(out,route.replace('./','')+'sw.js'),`// Upgrade bridge for previously installed service workers. Application assets use content hashes.\nimportScripts('./${posix.basename(file)}');self.addEventListener('install',()=>self.skipWaiting());`);
  const config={version,builtAt,base,route,worker:file};const final=text.replace('<head>',`<head><script>window.PLAYGROUND_RELEASE=${JSON.stringify(config)};</script>`);await mkdir(dirname(resolve(out,page)),{recursive:true});await writeFile(resolve(out,page),final);}
-for(const name of tracked.filter(name=>/^grid-rush\/assets\/fonts\/.*-OFL\.txt$/.test(name)||/^hong-kong-millionaire\/assets\/fonts\/chiron-(?:hei|sung)-hk\/[^/]+-OFL\.txt$/.test(name)))await copyFile(resolve(repo,name),resolve(out,'assets',posix.basename(name)));
+for(const name of tracked.filter(name=>name==='focus-cells/assets/fonts/Nunito-LICENSE.txt'||/^grid-rush\/assets\/fonts\/.*-OFL\.txt$/.test(name)||/^hong-kong-millionaire\/assets\/fonts\/chiron-(?:hei|sung)-hk\/[^/]+-OFL\.txt$/.test(name)))await copyFile(resolve(repo,name),resolve(out,'assets',posix.basename(name)));
 // Apache/cPanel uses .htaccess; _headers remains available for other hosts.
 await copyFile(resolve(repo,'.htaccess'),resolve(out,'.htaccess'));
 await writeDiscovery(out);

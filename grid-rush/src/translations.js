@@ -1,6 +1,7 @@
 // English source messages and their Traditional Chinese translations.
 // Named placeholders preserve numbers and player names without interpreting HTML.
 export const messages = {
+  "FocusCells": "腦力晶格",
   "Hong Kong Millionaire": "香港百萬富翁",
   "Do You Really Get Them?": "你真的懂他／她／牠嗎？",
   "Relationship quiz": "關係求生問答",

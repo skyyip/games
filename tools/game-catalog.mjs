@@ -3,6 +3,13 @@
 export const siteUrl = 'https://sky-playground.com/games/';
 export const games = [
   {
+    slug:'focus-cells',name:'FocusCells',zh:'腦力晶格',genre:'Puzzle',players:[1,1],topic:'Visual Focus Puzzle Game',guide:false,listed:false,languages:['zh-Hant'],
+    description:'Play FocusCells, a calming number puzzle with 60 stained-glass cells. Find numbers in order, hunt extremes or match the only pair across three board shapes.',
+    intro:'A solo visual attention game with three modes, three Voronoi silhouettes, daily seeded challenges, local personal bests and shareable colour-filled results. Cloud accounts and rankings require Firebase setup.',
+    chinese:'療癒紙感專注力遊戲。60格不規則晶格，提供順序尋數、極值獵手與唯一雙生三種模式，以及圓形、愛心與矩形盤面。',
+    steps:['Choose a mode and a silhouette, then wait for the three-second countdown.','Find the next number, the requested extreme or the only repeated pair. Mistakes add time.','Review your result, save local personal bests and share your completed coloured board.'],related:['grid-rush-in-order','memory-trace']
+  },
+  {
     slug:'your-dream-career',name:'Your Dream Career',zh:'我的夢想職涯',genre:'Simulation',players:[1,1],topic:'Comic Career Experience Game',listed:false,
     description:'Experience 405 careers through hands-on workplace stories. Learn job skills, choose tools, handle realistic dilemmas, switch professions and retire at 65 with your own comic career book.',
     intro:'A browser-local career simulation with 405 occupations, practical work puzzles, mentor support, tool choices, workplace topic dilemmas, gradual skill growth and an age-65 retirement ending. Online community features require separate Firebase setup.',

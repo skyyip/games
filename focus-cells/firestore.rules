@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn(uid) { return request.auth != null && request.auth.uid == uid; }
+    function nickname(name) {
+      return name is string && name.matches('^[A-Za-z0-9_一-鿿㐀-䶿]{3,16}$')
+        && !name.lower().matches('.*(fuck|shit|屌|操你|幹你).*');
+    }
+    match /fc_profiles/{uid} {
+      allow get: if signedIn(uid);
+      allow list, delete: if false;
+      allow create, update: if signedIn(uid)
+        && request.resource.data.keys().hasOnly(['nickname', 'best', 'history', 'boards'])
+        && nickname(request.resource.data.nickname)
+        && (!('history' in request.resource.data) || (request.resource.data.history is list && request.resource.data.history.size() <= 30))
+        && (!('best' in request.resource.data) || (request.resource.data.best is map && request.resource.data.best.size() <= 200))
+        && (!('boards' in request.resource.data) || (request.resource.data.boards is list && request.resource.data.boards.size() <= 200));
+    }
+    match /fc_boards/{board}/records/{uid} {
+      function validRun() {
+        let d = request.resource.data;
+        let floor = d.mode == 'order' ? 3000 : (d.mode == 'extreme' ? 2000 : 500);
+        let penalty = d.mode == 'order' ? 2000 : 3000;
+        return d.keys().hasAll(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt'])
+          && d.keys().hasOnly(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt'])
+          && d.uid == uid && nickname(d.nickname)
+          && d.nickname == getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data.nickname
+          && d.id is string && d.id.size() == 36
+          && d.mode in ['order', 'extreme', 'pair']
+          && d.shape in ['circle', 'heart', 'rectangle']
+          && ((d.daily == null && board == d.mode) || (d.daily is string && d.daily.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && board == 'daily_' + d.daily + '_' + d.mode))
+          && d.rawMs is int && d.rawMs >= floor && d.rawMs <= 86400000
+          && d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
+          && d.penaltyMs is int && d.penaltyMs == d.mistakes * penalty
+          && d.totalCs is int && d.totalCs == int((d.rawMs + d.penaltyMs + 5) / 10)
+          && d.score is int && d.score >= 80 && d.score <= 200
+          && d.achievedAt is int && d.achievedAt >= 1735689600000 && d.achievedAt <= request.time.toMillis() + 60000
+          && d.updatedAt == request.time;
+      }
+      function better() {
+        let a = request.resource.data;
+        let b = resource.data;
+        return a.totalCs < b.totalCs || (a.totalCs == b.totalCs && a.mistakes < b.mistakes)
+          || (a.totalCs == b.totalCs && a.mistakes == b.mistakes && a.achievedAt < b.achievedAt);
+      }
+      allow get: if true;
+      // Public score fields also support count aggregation for exact rank estimates.
+      allow list: if true;
+      allow create: if signedIn(uid) && validRun();
+      allow update: if signedIn(uid) && validRun()
+        && (better() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'updatedAt']));
+      allow delete: if false;
+    }
+  }
+}
