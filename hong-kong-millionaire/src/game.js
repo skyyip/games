@@ -1,11 +1,11 @@
 import {checkpointReceiptEvents} from './checkpoint-receipt.js';
 import {questionProgression,progressionId,secondProgressionId} from './question-progression.js';
-import {DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion,secondFeatureQuestion} from './daily-feature-questions.js';
+import {RETIRED_FEATURE_QUESTIONS,DAILY_FEATURE_QUESTIONS,dailyFeatureQuestion,secondFeatureQuestion} from './daily-feature-questions.js';
 import {offeredEgg} from './daily-extras.js';
 import {chooseVisualMode,visualSpec} from './question-view.js';
 import {QUESTIONS} from './questions.js';
 import {checkpointEvaluation,checkpointEventsValid,checkpointDuration} from './checkpoint-games.js';
-import {answerBonusPrize,NEW_CHECKPOINT_KINDS,CHECKPOINT_KINDS,LEGACY_V4_KINDS,CHECKPOINT_EDITION,CHECKPOINT_MAX_SCORE,LEGACY_MAX_SCORE,checkpointMinDuration,checkpointPending,checkpointSeed,restoredLife,canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TARGET_VERSION,LEMON_V4_VERSION,LEMON_V5_VERSION,LEMON_RULES} from './checkpoint-bonus.js';
+import {answerBonusPrize,NEW_CHECKPOINT_KINDS,LEGACY_V4_KINDS,CHECKPOINT_EDITION,CHECKPOINT_MAX_SCORE,LEGACY_MAX_SCORE,checkpointMinDuration,checkpointPending,checkpointSeed,restoredLife,canUseBonus,checkpointBonus,offerBonus,lemonExtraMs,LEMON_TARGET_VERSION,LEMON_V4_VERSION,LEMON_V5_VERSION,LEMON_RULES} from './checkpoint-bonus.js';
 export const BANK_VERSION='hk-2026-11';
 export const SUPPORTED_BANK_VERSIONS=Object.freeze([BANK_VERSION]);
 export const DAY_MS=86400000,HK_OFFSET=28800000;
@@ -13,7 +13,7 @@ export const PRIZES=Object.freeze([1000,2000,3000,4000,8000,10000,20000,30000,40
 export const TITLES=Object.freeze([{id:'ordinary',name:'運氣平平',min:0,note:'香港故事仲有好多，聽日再接再厲。'},{id:'neighbour',name:'街坊地保',min:8000,note:'街頭巷尾嘅香港常識，難唔到你。'},{id:'expert',name:'香港通',min:60000,note:'地理、節慶與文化，你都熟門熟路。'},{id:'peak',name:'太平山神',min:500000,note:'只差一步登頂，你已經站得好高。'},{id:'millionaire',name:'百萬富翁',min:1000000,note:'十五題全中，今晚香港由你話事！'},{id:'double-champion',name:'孖寶挑戰至尊',min:2000000,note:'地獄模式十五題全中，勇奪雙倍獎金與專屬金色稱號！'}]);
 export const MODES=Object.freeze(['original','text']);
 export const MODE_NAMES=Object.freeze({original:'香港知識',text:'地膽常識'});
-const byId=new Map([...QUESTIONS,...DAILY_FEATURE_QUESTIONS].map(q=>[q.id,q]));
+const byId=new Map([...QUESTIONS,...RETIRED_FEATURE_QUESTIONS,...DAILY_FEATURE_QUESTIONS].map(q=>[q.id,q]));
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 function stride(size,start){while(gcd(size,start)!==1)start++;return start;}
 function plan(bank){return Object.freeze([1,2,3].map(tier=>{const ids=Object.freeze(bank.filter(q=>q.tier===tier).map(q=>q.id));return Object.freeze({ids,dayStep:stride(ids.length,17),slotStep:stride(ids.length,7)});}));}
@@ -53,7 +53,7 @@ export function audience(run){const q=questionFor(run),hidden=run.bonusRemoveFor
 function answered(run,choice,now,outcome){const q=questionFor(run),boost=outcome==='correct'?answerBonusPrize(run):null,key=boost&&boost.kind+'Cash';return {...run,...(boost?{[key]:(run[key]??0)+boost.amount}:{}),phase:'reveal',correct:run.correct+(outcome==='correct'?1:0),answerAt:now,updatedAt:now,outcome,choice,seen:[...run.seen,q.id],answers:{...run.answers,[run.index]:{qid:q.id,choice,outcome,startedAt:run.questionAt,answeredAt:now}}};}
 export function finish(run,now=Date.now(),reason=null){if(checkpointPending(run))throw Error('checkpoint-pending');if(run.phase!=='reveal')throw Error('not-ready');const why=reason??(run.correct===15&&run.outcome==='correct'?'complete':run.outcome==='correct'?'walk':run.outcome);if(why==='walk'&&run.doubleMode===true)throw Error('walk-unavailable');if(why==='complete'&&run.correct!==15)throw Error('not-complete');const payout=run.doubleMode===true?(why==='complete'?2000000:0):why==='wrong'?insurance(run.correct):earned(run.correct);return {...run,phase:'finished',timeMs:spent(run),payout,reason:why,endedAt:now,updatedAt:now};}
 export const checkpointV4Duration=(kind,ed=CHECKPOINT_EDITION)=>checkpointMinDuration(kind,ed)||checkpointDuration(kind,ed);
-// Edition 5: 11 tightened mini-games finish through one receipt path (v4 runs still supported).
+// Editions 4 and later finish checkpoints through the receipt path.
 function finishV4(run,action,now){
  const {kind,score}=action,key=kind+'Score',start=run[kind+'StartedAt'],elapsed=now-start,ed=run.checkpointEdition??1,ed5=ed>=5,duration=checkpointV4Duration(kind,ed),events=action.events??[],maxMap=ed5?CHECKPOINT_MAX_SCORE:LEGACY_MAX_SCORE;
  if(checkpointBonus(run)!==kind||start==null||run[key]!=null||!Number.isInteger(score)||score<0||score>maxMap[kind]||elapsed<0||run.day>hkDay(now)||start+duration>dayEnd(run.day))throw Error('bonus-unavailable');

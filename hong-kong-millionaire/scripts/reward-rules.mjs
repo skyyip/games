@@ -4,7 +4,7 @@ import {STARTER_FUNDS,SUPPORT_GIFT,GEAR,CULTURE_CARDS,STANDARD_CARDS,LEGEND_CARD
 import {CHECKPOINT_FRAMES} from '../src/checkpoint-bonus.js';
 import {LEGEND_COLLECTION_STEP,LEGEND_GAMES_STEP} from '../src/legend-cards.js';
 import {additionalRoomRules} from './room-topic-rules.mjs';
-import {TOPICS,ROOM_PROGRESSION,ROOM_ASYNC_HOURS,LEGACY_ROOM_ASYNC_HOURS,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
+import {TOPICS,ROOM_PROGRESSION,ROOM_LOBBY_WINDOW,ROOM_ASYNC_HOURS,LEGACY_ROOM_ASYNC_HOURS,ROOM_INTERVAL,ROOM_DURATION,ROOM_GRACE,ROOM_FEE,ROOM_FEE_RESERVE} from '../src/session-engine.js';
 import {BANK_VERSION} from '../src/game.js';
 const json=JSON.stringify;
 // Card order is significant; CSV retains it without a literal expression per card.
@@ -15,7 +15,7 @@ export function rewardRules(featurePairSlots){
  const seriesIdx='{'+stdSeries.map(([id],i)=>`'${id}':${i}`).join(',')+'}';
  const seriesPacked=json(stdSeries.map(([,ids])=>ids.join(',')).join('|'));
  const placeholders={
-  __ROOM_TOPICS__:json(TOPICS.map(topic=>topic.id)),__ROOM_FEE__:String(ROOM_FEE),__ROOM_RESERVE__:String(ROOM_FEE_RESERVE),
+  __LOBBY_HOURS__:String(ROOM_LOBBY_WINDOW/3600000),__ROOM_TOPICS__:json(TOPICS.map(topic=>topic.id)),__ROOM_FEE__:String(ROOM_FEE),__ROOM_RESERVE__:String(ROOM_FEE_RESERVE),
   __STARTER_FUNDS__:String(STARTER_FUNDS),
   __SUPPORT_GIFT__:String(SUPPORT_GIFT),
   __WEEKEND_RATE__:String(WEEKEND_REWARD_PER_ANSWER),__WEEKEND_LATE_RATE__:String(WEEKEND_LATE_REWARD),
@@ -232,7 +232,7 @@ export function rewardRules(featurePairSlots){
   }
   function rrJoin(v,o,id){
    let uid=request.auth.uid;let auto=o.get('feeVersion',1)==3&&o.players.size()+1==o.targetPlayers;
-   return o.status=='lobby'&&request.time<o.createdAt+duration.value(1,'h')&&o.players.size()<o.get('targetPlayers',4)&&!(uid in o.players)
+   return o.status=='lobby'&&request.time<o.createdAt+duration.value(__LOBBY_HOURS__,'h')&&o.players.size()<o.get('targetPlayers',4)&&!(uid in o.players)
     &&(auto?(v.diff(o).affectedKeys().hasOnly(['players','names','scores','pool','rebates','refunds','status','startedAt','feeShare','updatedAt'])&&v.status=='playing'&&v.startedAt==request.time&&v.feeShare==int(6000 / o.targetPlayers)):v.diff(o).affectedKeys().hasOnly(['players','names','scores','pool','rebates','refunds','updatedAt']))
     &&v.players==o.players.concat([uid])&&v.names.diff(o.names).affectedKeys().hasOnly([uid])&&v.names[uid]==get(player(uid)).data.displayName
     &&v.scores.diff(o.scores).affectedKeys().hasOnly([uid])&&v.scores[uid]==rrEmpty()&&v.pool==o.pool+o.entryFee
@@ -268,7 +268,7 @@ export function rewardRules(featurePairSlots){
    let uid=request.auth.uid;let changed=v.diff(o).affectedKeys();
    return v.updatedAt==request.time&&(
     changed.hasOnly(['players','names','scores','pool','rebates','refunds','status','startedAt','feeShare','updatedAt'])&&v.players!=o.players?rrJoin(v,o,id):
-    changed.hasOnly(['status','startedAt','feeShare','updatedAt'])&&v.status=='playing'?(o.status=='lobby'&&o.get('feeVersion',1)!=3&&uid==o.hostUid&&o.players.size()>=2&&request.time<o.createdAt+duration.value(1,'h')&&v.startedAt==request.time&&v.feeShare==int(rrFeeTotal(o) / o.players.size())):
+    changed.hasOnly(['status','startedAt','feeShare','updatedAt'])&&v.status=='playing'?(o.status=='lobby'&&o.get('feeVersion',1)!=3&&uid==o.hostUid&&o.players.size()>=2&&request.time<o.createdAt+duration.value(__LOBBY_HOURS__,'h')&&v.startedAt==request.time&&v.feeShare==int(rrFeeTotal(o) / o.players.size())):
     changed.hasOnly(['status','updatedAt'])&&v.status=='cancelled'&&o.status=='lobby'?(uid==o.hostUid):
     changed.hasOnly(['scores','updatedAt'])?rrReport(v,o,id):
     o.status=='playing'&&changed.hasOnly(['status','winner','winnerOrder','updatedAt'])?(uid in o.players&&(rrAll(o)||request.time>=(o.get('mode','live')=='async'?rrAsyncDeadline(o):o.startedAt+duration.value(__ROOM_DEADLINE__,'s')))&&(v.status=='finished'?rrWinner(v,o):(v.status=='cancelled'&&v.winner==''&&v.winnerOrder==-1&&rrNone(o)))):

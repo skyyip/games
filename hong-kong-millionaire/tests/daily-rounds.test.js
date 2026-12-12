@@ -19,12 +19,12 @@ test('both rounds have two visual questions and thirty distinct questions across
  }
 });
 test('second round shares the egg allowance but has independent Double and flash rewards',()=>{
- const first={...newRun(20792),phase:'finished',seen:['q001'],eggChoice:0,doubleMode:true,chopScore:7,chopCash:8000,beatScore:8};
+ const first={...newRun(20792),phase:'finished',seen:['q001'],eggChoice:0,doubleMode:true,chopScore:7,chopCash:8000,scaleScore:2};
  const second={...newRun(20792),...secondRoundFields(first)};
  assert.equal(dailyRunId(first),'20792');assert.equal(dailyRunId(second),'20792_2');
  assert.equal(second.eggAllowed,false);
  assert.equal(doubleOffer({...second,phase:'reveal',index:9,correct:10,outcome:'correct'}),true);
- assert.equal(checkpointCash({...second,chopScore:7,beatScore:8}),16000);
+ assert.equal(checkpointCash({...second,chopScore:7,scaleScore:2}),16000);
  assert.equal(chopAnswerPrize({...second,phase:'playing',index:5,chopScore:7,chopBonusFrom:5}),4000);
  const egg=eggQuestion(second.day,6),reveal={...second,dailyRewardsEnabled:true,eggEdition:6,index:egg.index,phase:'reveal',outcome:'correct'};
  assert.equal(offeredEgg(reveal),null);assert.equal(eggPrize({...reveal,eggChoice:egg.answer}),0);

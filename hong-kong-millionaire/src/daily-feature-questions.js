@@ -1,3 +1,4 @@
+import {HARD_VISUAL_QUESTIONS} from './hard-visual-questions.js';
 import {HK_VISUAL_EXPANSION_2026} from './hk-visual-expansion-2026.js';
 import {CITY_DETAIL_VISUALS} from './city-detail-visuals.js';
 import {DAILY_VISUAL_EXPANSION} from './daily-visual-expansion.js';
@@ -861,7 +862,10 @@ const editionSeventeen={...editionSixteen,photos:[...editionSixteen.photos.filte
 const editionEighteen={...editionSeventeen,photos:[...editionSeventeen.photos.filter(q=>!isRarePhoto(q)),...DAILY_VISUAL_EXPANSION.filter(q=>!isRarePhoto(q)),...editionSeventeen.photos.filter(isRarePhoto),...DAILY_VISUAL_EXPANSION.filter(isRarePhoto)]};
 const editionNineteen={...editionEighteen,photos:[...editionEighteen.photos.filter(q=>!isRarePhoto(q)),...CITY_DETAIL_VISUALS.filter(q=>!isRarePhoto(q)),...editionEighteen.photos.filter(isRarePhoto),...CITY_DETAIL_VISUALS.filter(isRarePhoto)]};
 const editionTwenty={...editionNineteen,photos:[...editionNineteen.photos.filter(q=>!isRarePhoto(q)),...HK_VISUAL_EXPANSION_2026.filter(q=>!isRarePhoto(q)),...editionNineteen.photos.filter(isRarePhoto),...HK_VISUAL_EXPANSION_2026.filter(isRarePhoto)]};
-export const DAILY_FEATURE_EDITION=20;
+export const RETIRED_FEATURE_QUESTIONS=editionTwenty.photos.filter(q=>q.id==='ph121'||q.category.startsWith('三真一錯'));
+const hardVisualByOriginal=new Map(HARD_VISUAL_QUESTIONS.map(q=>[q.replaces,q]));
+const editionTwentyOne={...editionTwenty,photos:editionTwenty.photos.filter(q=>q.id!=='ph121').map(q=>hardVisualByOriginal.get(q.id)??q)};
+export const DAILY_FEATURE_EDITION=21;
 // A round uses the same edition for all 15 questions, including after resuming.
 export const DAILY_FEATURE_BANKS={
  1:{photos:PHOTO_QUESTIONS,colloquial:COLLOQUIAL_QUESTIONS,seasons:SEASON_QUESTIONS,micro:MICRO_QUESTIONS},
@@ -883,7 +887,8 @@ export const DAILY_FEATURE_BANKS={
  17:editionSeventeen,
  18:editionEighteen,
  19:editionNineteen,
- 20:editionTwenty
+ 20:editionTwenty,
+ 21:editionTwentyOne
 };
 const current=DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION];
 export const DAILY_FEATURE_QUESTIONS=[...current.photos,...current.colloquial,...current.seasons.flat(),SOLSTICE_QUESTION,...current.micro,...(current.reasoning??[]),...(DAILY_FEATURE_EDITION>=14?FESTIVALS.map(f=>f.question):[])];

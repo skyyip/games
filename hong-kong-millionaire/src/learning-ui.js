@@ -1,3 +1,4 @@
+import {setChoiceImage} from './choice-image.js';
 import {openModal,withDialogScroll} from './dialog-scroll.js';
 import {ART} from './art.js';
 import {questionById} from './game.js';
@@ -43,7 +44,7 @@ export function installLearning({cloud,getUser}){
   const prompt=el('h3',q.question);prompt.id='learning-prompt';dialog.append(prompt);
   if(q.polarity==='incorrect')dialog.append(el('p','今題搵：唯一錯誤','learning-instruction'));
   const options=el('div','','learning-options');options.setAttribute('role','list');options.setAttribute('aria-labelledby','learning-prompt');
-  q.options.forEach((text,choice)=>{const item=el('div','','learning-choice');item.setAttribute('role','listitem');item.append(el('b','ABCD'[choice]));if(q.choiceImages){const image=el('img','','learning-choice-image');image.src=q.choiceImages[choice];image.alt=text;item.append(image);}item.append(el('span',text));if(choice===q.answer){item.classList.add('learning-correct');item.append(el('strong','正確答案','learning-answer-label'));}options.append(item);});dialog.append(options);
+  q.options.forEach((text,choice)=>{const item=el('div','','learning-choice');item.setAttribute('role','listitem');item.append(el('b','ABCD'[choice]));if(q.choiceImages){const image=el('img','','learning-choice-image');setChoiceImage(image,q,choice);item.append(image);}item.append(el('span',text));if(choice===q.answer){item.classList.add('learning-correct');item.append(el('strong','正確答案','learning-answer-label'));}options.append(item);});dialog.append(options);
   const feedback=el('p','答案：'+q.options[q.answer]+'。'+q.explanation,'learning-feedback');dialog.append(feedback);const source=el('a',q.source.label+' ↗');source.href=q.source.url;source.target='_blank';source.rel='noopener noreferrer';dialog.append(source);
   const next=el('button',review.index+1===review.questions.length?'完成回顧':'下一題','primary');next.type='button';next.onclick=()=>{if(!review||getUser()?.uid!==review.owner)return;if(review.index+1===review.questions.length){dialog.close();return;}review.index++;drawReview();};dialog.append(next);
  });}

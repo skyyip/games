@@ -7,7 +7,8 @@ import {DAILY_VISUAL_EXPANSION as photos} from '../src/daily-visual-expansion.js
 import {QUESTIONS} from '../src/questions.js';
 import {newRun,act,questionFor,QUESTION_PLANS,BANK_VERSION} from '../src/game.js';
 import {newSession,sessionQid} from '../src/session-engine.js';
-import {DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,dailyFeatureQuestion} from '../src/daily-feature-questions.js';
+import {DAILY_FEATURE_BANKS,dailyFeatureQuestion} from '../src/daily-feature-questions.js';
+const DAILY_FEATURE_EDITION=20;
 const day=20786,uid='daily-logic-learner';
 test('new batch contains 15 sayings, 15 reverse questions and 15 paired-clue puzzles with unique answers and sources',()=>{
  assert.equal(text.length,45);assert.deepEqual([1,2,3].map(t=>text.filter(q=>q.tier===t).length),[15,15,15]);assert(text.every(q=>QUESTIONS.includes(q)));

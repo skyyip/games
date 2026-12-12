@@ -117,8 +117,9 @@ test('createRoom + joinRoom auto-starts atomically on reaching targetPlayers and
   assert.equal(visible1.length, 1);
   assert.equal(visible1[0].id, code);
 
-  // Expired rooms (> 1 hour) are filtered out
-  assert.equal((await openRooms(c, 'p2', getNow() + 3600000)).length, 0);
+  // Recruitment remains open until exactly 18 hours after creation.
+  assert.equal((await openRooms(c, 'p2', getNow() + 18*3600000 - 1)).length, 1);
+  assert.equal((await openRooms(c, 'p2', getNow() + 18*3600000)).length, 0);
 
   // Player 2 joins -> still lobby (2/3)
   setNow(getNow() + 5000);
@@ -165,7 +166,7 @@ test('MAX_HOSTED_ROOMS is 1: activeHostedRooms filters active hosted rooms and c
   const now = getNow();
   const sample = [
     {id: 'AA22BB33', hostUid: 'host', status: 'lobby', createdAt: now - 1000},
-    {id: 'CC44DD55', hostUid: 'host', status: 'lobby', createdAt: now - 3600001}, // expired
+    {id: 'CC44DD55', hostUid: 'host', status: 'lobby', createdAt: now - 18*3600000}, // expired
     {id: 'EE66FF77', hostUid: 'host', status: 'finished', createdAt: now - 1000},
     {id: 'GG88HH99', hostUid: 'host', status: 'cancelled', createdAt: now - 1000},
     {id: 'JJ22KK33', hostUid: 'p2', status: 'playing', createdAt: now - 1000} // not host
@@ -218,7 +219,7 @@ test('MAX_JOINED_ROOMS is 1: player can host 1 room and join 1 other room concur
   const sample = [
     {id: 'AA22BB33', hostUid: 'a', players: ['a'], status: 'lobby', createdAt: now - 1000}, // own hosted room
     {id: 'BB22CC33', hostUid: 'b', players: ['b', 'a'], status: 'lobby', createdAt: now - 1000}, // active joined
-    {id: 'CC22DD33', hostUid: 'c3', players: ['c3', 'a'], status: 'lobby', createdAt: now - 3600001}, // expired
+    {id: 'CC22DD33', hostUid: 'c3', players: ['c3', 'a'], status: 'lobby', createdAt: now - 18*3600000}, // expired
     {id: 'DD22EE33', hostUid: 'c3', players: ['c3', 'a'], status: 'finished', createdAt: now - 1000}, // finished
     {id: 'EE22FF33', hostUid: 'c3', players: ['c3', 'a'], status: 'cancelled', createdAt: now - 1000} // cancelled
   ];

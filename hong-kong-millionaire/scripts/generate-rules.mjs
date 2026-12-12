@@ -1,7 +1,7 @@
 import {checkpointRules} from './checkpoint-rules.mjs';
 import {FESTIVALS,FESTIVAL_WINDOWS} from '../src/calendar-features.js';
 import {progressionRules,progressionBankRules} from './progression-rules.mjs';
-import {DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
+import {RETIRED_FEATURE_QUESTIONS,DAILY_FEATURE_QUESTIONS,DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,SOLSTICE_QUESTION} from '../src/daily-feature-questions.js';
 import {ATTENDANCE_TARGET,ATTENDANCE_PRIZE,EGG_INTERVAL,EGG_START_DAY,EGG_PRIZE,EGG_EDITION,HARD_EGG_QUESTIONS,HK_2026_EGG_QUESTIONS} from '../src/daily-extras.js';
 import {CHECK_IN_PRIZE} from '../src/attendance.js';
 import {rewardRules} from './reward-rules.mjs';
@@ -38,7 +38,7 @@ const nextFeaturePlans=activeFeatureEditions.map(edition=>{
  for(const rows of [bank.photos,bank.colloquial,...bank.seasons,bank.micro,bank.reasoning]){
   for(const q of rows){const peers=q.choiceImages?rows.filter(row=>row.index===q.index):rows;const next=peers[(peers.indexOf(q)+1)%peers.length];nextFeature.set(q.id+':'+q.answer,next.id+':'+next.answer);}
  }
- return featurePairRows.map(pair=>featurePairSlots.get(nextFeature.get(pair)??pair)).join(',');
+ return featurePairRows.map((pair,row)=>nextFeature.has(pair)?featurePairSlots.get(nextFeature.get(pair))-row:'').join(',');
 }).join('|');
 const allPhotoIndexes=[...new Set(featureEditions.flatMap(e=>DAILY_FEATURE_BANKS[e].photos.map(q=>q.index)))].sort((a,b)=>a-b);
 if(allPhotoIndexes.some(i=>[3,7,12,13].includes(i)))throw Error('Photo indexes must not overlap special featured slots');
@@ -82,8 +82,8 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   }
   function featureRow(row){let pair=${json(featurePairRows.join(','))}.split(',')[row].split(':');return [pair[0],int(pair[1])];}
   function secondFeaturePair(r,row){
-   let next=${json(nextFeaturePlans)}.split('[|]')[r.dailyFeatureEdition>=20?1:0].split(',');let first=int(next[row]);
-   return featureRow(featureRow(first)[0] in r.firstSeen?int(next[first]):first);
+   let next=${json(nextFeaturePlans)}.split('[|]')[r.dailyFeatureEdition-19].split(',');let first=row+int(next[row]);
+   return featureRow(featureRow(first)[0] in r.firstSeen?first+int(next[first]):first);
   }
   function featurePair(r,bank,slot){let row=int(bank.split(',')[slot]);return r.get('dailyRound',1)==2?secondFeaturePair(r,row):featureRow(row);}
   function featuredModPair(r,bank,num){let rows=bank.split(',');let row=int(rows[num%rows.size()]);return r.get('dailyRound',1)==2?secondFeaturePair(r,row):featureRow(row);}
@@ -91,7 +91,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function festivalIndex(day){let hit=${festivalCsv}.split(';'+string(day)+':');return hit.size()==2?int(hit[1].split(';')[0]):-1;}
   function featuredPlanRow(r,slot){
    let edition=r.get('dailyFeatureEdition',1);
-   let plan=${json(featurePlans)}.split(';')[edition>=20?1:0].split(',');
+   let plan=${json(featurePlans)}.split(';')[edition-19].split(',');
    let banks=${json(featureBankRows.join('|'))}.split('[|]');
    return slot>=0?banks[int(plan[slot])]:[banks[int(plan[0])],banks[int(plan[1])],banks[int(plan[8])]];
   }
@@ -169,7 +169,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
     && r.get('dailyRewardsEnabled',false) is bool && r.get('dailyFeatures',false) is bool
     && (!('eggEdition' in r) || (r.get('dailyRewardsEnabled',false) && r.eggEdition is int && r.eggEdition>=6 && r.eggEdition<=${EGG_EDITION}))
     && (r.get('dailyFeatures',false) ? (r.get('dailyFeatureEdition',0) is int && r.dailyFeatureEdition>=19 && r.dailyFeatureEdition<=${featureEditions.length}) : !('dailyFeatureEdition' in r))
-    && r.get('checkpointEdition',1) in [1,2,3,4,5] && r.get('questionOrderEdition',1)==2 && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
+    && r.get('checkpointEdition',1) in [1,2,3,4,5,6,7] && r.get('questionOrderEdition',1)==2 && r.version==1 && r.bankVersion=='${BANK_VERSION}' && r.uid==uid && r.day is int && day==dailyId(r) && r.day==today() && r.season==seasonNow()
     && r.phase=='playing' && r.index is int && r.index==0 && r.correct is int && r.correct==0 && r.timeMs is int && r.timeMs==0
     && r.startedAt==request.time && r.questionAt==request.time && r.updatedAt==request.time && r.answerAt==null && r.endedAt==null && r.outcome=='' && r.choice is int && r.choice==-1
     && r.halfFor is int && r.halfFor==-1 && r.phoneFor is int && r.phoneFor==-1 && r.audienceFor is int && r.audienceFor==-1 && r.audienceHadHalf==false
@@ -294,7 +294,7 @@ ${checkpointRules()}
    return o.activeDay is int && p.diff(o).affectedKeys().hasOnly(['total','bestPrize','games','titles','unlocked','wrong','activeDay','activeRunId','lastSettledDay','lastSettledRunId','updatedAt','attendanceDay','attendanceStreak','dailyRewardTotal'])
     && extraRewards(p,o,r) && get(rPath).data.phase!='finished' && r.phase=='finished' && p.activeDay==null && p.lastSettledDay==o.activeDay && p.get('activeRunId',null)==null && settledDailyId(p)==runId
     && p.total is int && p.total==o.total+r.payout && p.bestPrize==(o.bestPrize>r.payout?o.bestPrize:r.payout) && p.games==o.games+1 && p.titles==titles(p.bestPrize)
-    && p.unlocked is list && p.unlocked.size()<=${QUESTIONS.length+DAILY_FEATURE_QUESTIONS.length} && uSet.size()==p.unlocked.size() && uSet==o.unlocked.toSet().union(r.seen.toSet())
+    && p.unlocked is list && p.unlocked.size()<=${QUESTIONS.length+RETIRED_FEATURE_QUESTIONS.length+DAILY_FEATURE_QUESTIONS.length} && uSet.size()==p.unlocked.size() && uSet==o.unlocked.toSet().union(r.seen.toSet())
     && p.wrong is list && wSet.size()==p.wrong.size() && wSet==o.wrong.toSet().union(failed.toSet())
     && getAfter(result(uid,dailyId(r))).data.completedAt==request.time && getAfter(rank(uid)).data.updatedAt==request.time && getAfter(season(uid,r.season)).data.updatedAt==request.time;
   }

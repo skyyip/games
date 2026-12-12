@@ -1,13 +1,13 @@
 import {transitionPatch,normalizeRun} from './cloud-transition.js';
 import {readServer} from './cloud-read.js';
 import {dailyRunId} from './daily-rounds.js';
-import {CHECKPOINT_KINDS,LEGACY_V4_KINDS,checkpointPending,checkpointCash,checkpointFrame,checkpointCard,checkpointUnlockedItem,BUN_FRAME,CHECKPOINT_CARD} from './checkpoint-bonus.js';
+import {receiptKinds,checkpointPending,checkpointCash,checkpointFrame,checkpointCard,checkpointUnlockedItem,BUN_FRAME,CHECKPOINT_CARD} from './checkpoint-bonus.js';
 import {sessionClock} from './session-clock.js';
 const perfNow=()=>globalThis.performance?.now?.()??Date.now();
 // The deterministic day/checkpoint key makes retries and two-device claims idempotent.
 export const checkpointReceiptId=(day,index)=>`${day}_${index}`;
 export function checkpointReward(old,next,wallet,uid,stamp){
- const amount=checkpointCash(next)-checkpointCash(old),kinds=(old.checkpointEdition??1)>=5?CHECKPOINT_KINDS:LEGACY_V4_KINDS,kind=kinds.find(kind=>next[kind+'Score']!==old[kind+'Score']),base={uid,day:old.day,...(old.dailyRound===2?{runId:dailyRunId(old)}:{}),index:old.index,kind,amount},walletBase={bonus:wallet.bonus+amount,revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(dailyRunId(old),old.index),updatedAt:stamp};
+ const amount=checkpointCash(next)-checkpointCash(old),kind=receiptKinds(old).find(kind=>next[kind+'Score']!==old[kind+'Score']),base={uid,day:old.day,...(old.dailyRound===2?{runId:dailyRunId(old)}:{}),index:old.index,kind,amount},walletBase={bonus:wallet.bonus+amount,revision:wallet.revision+1,op:'checkpoint',item:checkpointReceiptId(dailyRunId(old),old.index),updatedAt:stamp};
  if((old.checkpointEdition??1)>=4){
   // Repeat wins still pay cash; an already-owned collectible is never duplicated.
   const item=checkpointUnlockedItem(kind,next[kind+'Score'],old.checkpointEdition??1),unlocked=item&&!wallet.owned.includes(item)?item:'';

@@ -7,7 +7,8 @@ import {VISUAL_VARIATION_QUESTIONS} from '../src/visual-variation-questions.js';
 import {QUESTIONS} from '../src/questions.js';
 import {newRun,act,questionFor,QUESTION_PLANS,BANK_VERSION} from '../src/game.js';
 import {newSession,sessionQid} from '../src/session-engine.js';
-import {DAILY_FEATURE_BANKS,DAILY_FEATURE_EDITION,dailyFeatureQuestion} from '../src/daily-feature-questions.js';
+import {DAILY_FEATURE_BANKS,dailyFeatureQuestion} from '../src/daily-feature-questions.js';
+const DAILY_FEATURE_EDITION=20;
 const firstDay=20786,uid='expanded-reasoning',text=REASONING_EXPANSION_QUESTIONS,photos=VISUAL_VARIATION_QUESTIONS;
 test('36 new text records supply twelve sayings, twelve reverse questions and twelve paired-clue puzzles',()=>{
  assert.equal(text.length,36);assert.deepEqual([1,2,3].map(t=>text.filter(q=>q.tier===t).length),[12,12,12]);

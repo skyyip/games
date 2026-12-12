@@ -17,7 +17,10 @@ test('all featured questions have unique IDs, four choices and usable assets, an
   assert.equal(questionById(q.id),q);
  }
  for(const q of DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos){
-  assert.equal(new Set(q.choiceImages).size,4);
+  if(q.choiceImageCells){
+   assert.equal(new Set(q.choiceImageCells).size,4);
+   assert.equal(q.choiceImageCells[q.answer],3);
+  }else assert.equal(new Set(q.choiceImages).size,4);
   q.choiceImages.forEach(path=>assert(existsSync(new URL('../'+path,import.meta.url))));
  }
  const scheduled=new Set();
@@ -72,6 +75,6 @@ test('each featured edition resolves its own photo question and the expansion re
  }
  const {photos,colloquial,seasons,micro}=DAILY_FEATURE_BANKS[4];
  const previousIds=new Set([...photos,...colloquial,...seasons.flat(),SOLSTICE_QUESTION,...micro].map(q=>q.id));
- assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,281);
+ assert.equal(DAILY_FEATURE_QUESTIONS.filter(q=>!previousIds.has(q.id)).length,280);
  assert(DAILY_FEATURE_QUESTIONS.filter(q=>previousIds.has(q.id)).length===previousIds.size);
 });

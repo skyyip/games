@@ -5,7 +5,7 @@ import {sessionClock} from './session-clock.js';
 import {readServer} from './cloud-read.js';
 export const sessionNow=()=>sessionClock.now(),sessionSafeNow=()=>sessionClock.lowerBound();
 import {COLLECTIONS} from './schema.js';
-import {NEW_CHECKPOINT_KINDS,CHECKPOINT_KINDS,checkpointPending} from './checkpoint-bonus.js';
+import {receiptKinds,checkpointPending} from './checkpoint-bonus.js';
 import {answerWithCheckpoint,finishCheckpoint,checkpointClock as readCheckpointClock} from './checkpoint-cloud.js';
 import {normalizeRun,transitionPatch} from './cloud-transition.js';
 export {normalizeRun} from './cloud-transition.js';
@@ -35,8 +35,8 @@ function syncFailure(error,stage,run=null){
 export async function move(day,action,{expected=null}={}){
  const c=await database(),uid=uidOf(c),ref=runRef(c,uid,day),perf=()=>globalThis.performance?.now?.()??Date.now();
  let sent=null,wrote=false;
- try{const now=action.type==='bonus-start'?await readCheckpointClock(c,uid,day):sessionSafeNow();
- if(action.type==='bonus-finish'&&(NEW_CHECKPOINT_KINDS.includes(action.kind)||action.edition>=4&&CHECKPOINT_KINDS.includes(action.kind))){sent=perf();await finishCheckpoint(c,uid,day,action,expected);wrote=true;}
+ try{const now=sessionSafeNow();
+ if(action.type==='bonus-finish'&&receiptKinds({checkpointEdition:action.edition}).includes(action.kind)){sent=perf();await finishCheckpoint(c,uid,day,action,expected);wrote=true;}
  else if(action.type==='answer'){sent=perf();await answerWithCheckpoint(c,uid,day,action,now,expected);wrote=true;}
  else await c.runTransaction(c.db,async t=>{
   wrote=false;sent=null;const snap=await t.get(ref);if(!snap.exists())throw Error('run-missing');

@@ -50,7 +50,8 @@ test('HK_CULTURE_2026_QUESTIONS supplies 60 unique HK culture/current-affairs/re
 });
 
 test('HK_VISUAL_EXPANSION_2026 adds 20 four-image visual puzzles (80 SVG assets) under DAILY_FEATURE_EDITION 20', async () => {
-  assert.equal(DAILY_FEATURE_EDITION, 20);
+  assert.equal(DAILY_FEATURE_BANKS[20].photos.some(q=>q.id==='ph121'), true);
+  assert.equal(DAILY_FEATURE_BANKS[DAILY_FEATURE_EDITION].photos.some(q=>q.id==='ph121'), false);
   const {HK_VISUAL_EXPANSION_2026} = await import('../src/hk-visual-expansion-2026.js');
   assert.equal(HK_VISUAL_EXPANSION_2026.length, 20);
   assert.equal(DAILY_FEATURE_BANKS[19].photos.length, 206);

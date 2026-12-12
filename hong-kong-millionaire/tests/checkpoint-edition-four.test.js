@@ -4,6 +4,8 @@ import {newRun, act, hkDay, questionFor, questionLimit, earned, insurance} from 
 import {
   CHECKPOINT_EDITION,
   CHECKPOINT_KINDS,
+  V5_CHECKPOINT_KINDS,
+  V6_CHECKPOINT_KINDS,
   CHECKPOINT_FRAMES,
   CHECKPOINT_CARDS,
   LEMON_RULES,
@@ -24,22 +26,26 @@ import {emptyWallet, walletAction} from '../src/economy.js';
 
 const now = Date.UTC(2026, 11, 5, 4), day = hkDay(now);
 
-test('Edition 5 starts by default and covers all 110 ordered pairs across 11 games while preserving editions 1-4', () => {
-  assert.equal(CHECKPOINT_EDITION, 5);
-  assert.equal(newRun(day, now).checkpointEdition, 5);
-  assert.equal(CHECKPOINT_KINDS.length, 11);
-  const pairs = new Set();
-  for (let seed = 0; seed < 110; seed++) {
-    const r = {day: 0, startedAt: seed * 1000, checkpointEdition: 5};
-    const first = checkpointPick(r, 4), second = checkpointPick(r, 9);
-    assert.notEqual(first, second);
-    pairs.add(`${first}:${second}`);
+test('New rounds select eight games while old rounds retain their original rotation', () => {
+  assert.equal(CHECKPOINT_EDITION, 7);
+  assert.equal(newRun(day, now).checkpointEdition, 7);
+  assert.equal(CHECKPOINT_KINDS.length, 8);
+  for (const [edition, kinds, pairCount] of [[7, CHECKPOINT_KINDS, 56], [6, V6_CHECKPOINT_KINDS, 72], [5, V5_CHECKPOINT_KINDS, 110]]) {
+    const pairs = new Set();
+    for (let seed = 0; seed < pairCount; seed++) {
+      const r = {day: 0, startedAt: seed * 1000, checkpointEdition: edition};
+      const first = checkpointPick(r, 4), second = checkpointPick(r, 9);
+      assert.ok(kinds.includes(first) && kinds.includes(second));
+      assert.notEqual(first, second);
+      pairs.add(`${first}:${second}`);
+    }
+    assert.equal(pairs.size, pairCount);
   }
-  assert.equal(pairs.size, 110);
+  assert.ok(!CHECKPOINT_KINDS.includes('bun') && !CHECKPOINT_KINDS.includes('beat') && !CHECKPOINT_KINDS.includes('fencing'));
   const e3 = {day: 0, startedAt: 13000, checkpointEdition: 3};
   assert.equal(checkpointPick(e3, 4), ['lemon', 'street', 'bun', 'tram', 'fish', 'scale', 'dimsum', 'chop', 'beat', 'dragon'][13 % 10]);
   const e4 = {day: 0, startedAt: 11000, checkpointEdition: 4};
-  assert.ok(['tram', 'dragon', 'rainbow', 'ferry', ...CHECKPOINT_KINDS].includes(checkpointPick(e4, 4)));
+  assert.ok(['tram', 'dragon', 'rainbow', 'ferry', ...V5_CHECKPOINT_KINDS].includes(checkpointPick(e4, 4)));
 });
 
 test('all 11 games map to 6 frames and 5 cards, pay accurate Edition 5 cash, and deduplicate wallet unlocks', () => {
@@ -129,19 +135,20 @@ test('all 6 checkpoint reward frames equip cleanly when owned and reject direct 
   assert.equal(restoredLife({...restoreRun, wokScore: 0, beatScore: 7}, 'beat'), 'halfFor');
 });
 
-test('Edition 5 bonus-start/bonus-finish round-trips all 11 kinds without storing event arrays', async () => {
+test('Active games and retired games in Edition 5 still round-trip without storing event arrays', async () => {
   const {checkpointEvaluation} = await import('../src/checkpoint-games.js');
   const {checkpointBonus, checkpointPending, checkpointSeed} = await import('../src/checkpoint-bonus.js');
   const {checkpointV4Duration} = await import('../src/game.js');
-  for (const kind of CHECKPOINT_KINDS) {
+  for (const kind of V5_CHECKPOINT_KINDS) {
+    const edition = CHECKPOINT_KINDS.includes(kind) ? 7 : V6_CHECKPOINT_KINDS.includes(kind) ? 6 : 5;
     let r = null;
-    for (let n = 0; n < 400 && !r; n++) { const c = {...newRun(day, now + n * 1000), phase: 'reveal', index: 4, correct: 5, outcome: 'correct'}; if (checkpointBonus(c) === kind) r = c; }
+    for (let n = 0; n < 400 && !r; n++) { const c = {...newRun(day, now + n * 1000), checkpointEdition: edition, phase: 'reveal', index: 4, correct: 5, outcome: 'correct'}; if (checkpointBonus(c) === kind) r = c; }
     assert.ok(r, kind);
     const start = act(r, {type: 'bonus-start', kind}, now + 100000);
     assert.equal(checkpointPending(start), kind);
-    const dur = checkpointV4Duration(kind, 5);
+    const dur = checkpointV4Duration(kind, edition);
     const end = now + 100000 + dur;
-    const score = ['lemon', 'street'].includes(kind) ? 1 : checkpointEvaluation(kind, checkpointSeed(start), [], dur, 5).score;
+    const score = ['lemon', 'street'].includes(kind) ? 1 : checkpointEvaluation(kind, checkpointSeed(start), [], dur, edition).score;
     if (kind === 'lemon') {
       assert.equal(start.lemonTargetVersion, 5);
       assert.throws(() => act(start, {type: 'bonus-finish', kind, score}, end - 1), /bonus-unavailable/);

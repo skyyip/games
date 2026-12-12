@@ -1,3 +1,4 @@
+import {setChoiceImage} from './choice-image.js';
 import {dailyRunId,secondRoundFields} from './daily-rounds.js';
 import {installLearning} from './learning-ui.js';
 import {installAttendance} from './attendance-ui.js';
@@ -30,10 +31,10 @@ const ledger=new DailyLedger({storage});let run=null,owner=null,user=null,profil
 const boardCache=new Map(),prepared=new Map();
 let collectionUI=null,arcadeUI=null;
 const showtime=installShowtime();
-const checkpointUI=installCheckpointBonus({getRun:()=>screen==='game'?run:null,perform,announce,advance:()=>advanceDaily(),syncClock:day=>typeof cloud.checkpointClock==='function'?timeout(cloud.checkpointClock(dailyRunId(run))):Promise.resolve(Date.now())});
 let lobbyDay=hkDay(),pendingAttempt=null,syncMessage='';
 const questionState=r=>({index:r.index,questionAt:r.questionAt,phase:r.phase});
 const serverNow=()=>cloud.sessionNow?.()??Date.now(),safeNow=()=>cloud.sessionSafeNow?.()??Date.now();
+const checkpointUI=installCheckpointBonus({getRun:()=>screen==='game'?run:null,perform,announce,advance:()=>advanceDaily(),serverNow,syncClock:()=>typeof cloud.checkpointClock==='function'?timeout(cloud.checkpointClock(dailyRunId(run))):Promise.resolve(Date.now())});
 function syncProblem(error,stage='progress-read'){const names={'answer-write':'提交答案','progress-write':'保存進度','progress-read':'核對雲端進度',settlement:'結算成績'},code=String(error?.code??'unknown').replace(/[^a-z0-9_/-]/gi,'').slice(0,70)||'unknown';syncMessage=(names[error?.stage??stage]??'同步進度')+'未完成（'+code+'）。'+cloud.errorText(error);put('game-status',syncMessage);}
 function announce(text){put('announcer',text);}
 function dialog(id){openModal($(id));}
@@ -101,7 +102,7 @@ function renderOptions(){
   button.append(letter);
   if(photo&&!eliminated){
    const image=document.createElement('img');
-   image.src=q.choiceImages[choice];image.alt=description;image.draggable=false;
+   setChoiceImage(image,q,choice);image.alt=description;
    button.append(image);
   }else{
    const text=document.createElement('span');text.textContent=description;button.append(text);
@@ -391,7 +392,7 @@ async function loadBoard(type=boardType){
   put('board-status',rows.length?'':'暫時未有人上榜，第一位香港通可能就係你。');
  }catch(error){if(version===boardVersion)put('board-status',cloud.errorText(error));}
 }
-function questionCard(q,meta=''){const button=document.createElement('button'),image=document.createElement('img'),copy=document.createElement('span'),small=document.createElement('small'),title=document.createElement('b'),arrow=document.createElement('span');button.type='button';button.className='book-card';image.src=detailArt(q);image.alt='';image.loading='lazy';small.textContent=q.category+(meta?' · '+meta:'');title.textContent=questionView(q).question;copy.append(small,title);arrow.textContent='↗';button.append(image,copy,arrow);button.onclick=()=>openDetail(q.id);return button;}
+function questionCard(q,meta=''){const button=document.createElement('button'),image=document.createElement('img'),copy=document.createElement('span'),small=document.createElement('small'),title=document.createElement('b'),arrow=document.createElement('span');button.type='button';button.className='book-card';if(q.choiceImages)setChoiceImage(image,q,q.answer);else image.src=detailArt(q);image.alt='';image.loading='lazy';small.textContent=q.category+(meta?' · '+meta:'');title.textContent=questionView(q).question;copy.append(small,title);arrow.textContent='↗';button.append(image,copy,arrow);button.onclick=()=>openDetail(q.id);return button;}
 let bookRequest=0;
 function filterBook(){const query=$('book-search').value.trim().toLocaleLowerCase();for(const card of $('book-list').children)card.hidden=!!query&&!card.textContent.toLocaleLowerCase().includes(query);}
 function historyCard(r){
@@ -425,7 +426,7 @@ async function openBook(type=bookType){
 $('book-search').oninput=filterBook;
 
 function openReview(value=run){if(!value)return;put('review-title',dayLabel(value.day)+' · 本局香港故事');$('review-list').replaceChildren();for(const [i,a]of Object.entries(value.answers)){const q=questionById(a.qid);if(q)$('review-list').append(questionCard(q,'第'+(Number(i)+1)+'題 · '+{correct:'答啱',wrong:'答錯',walk:'未作答',timeout:'超時'}[a.outcome]));}dialog('review-dialog');}
-function openDetail(id){const q=questionById(id);if(!q)return;detailId=id;$('detail-image').src=detailArt(q);$('detail-image').alt=q.choiceImages?'合成示意相 · '+q.options[q.answer]:'香港文化漫畫插畫';put('detail-category',q.category);put('detail-title',questionView(q).question);put('detail-answer','正確答案：'+q.options[q.answer]);put('detail-explanation',q.explanation);$('detail-source').href=q.source.url;put('detail-source','延伸閱讀：'+q.source.label+' ↗');const canFavourite=!!user&&profile?.unlocked.includes(id);show('favourite-question',canFavourite);put('favourite-question',profile?.favourites.includes(id)?'★ 已收藏，按此取消':'☆ 收藏這段香港故事');dialog('detail-dialog');}
+function openDetail(id){const q=questionById(id);if(!q)return;detailId=id;if(q.choiceImages)setChoiceImage($('detail-image'),q,q.answer);else{delete $('detail-image').dataset.choiceImage;$('detail-image').src=detailArt(q);}$('detail-image').alt=q.choiceImages?'合成示意相 · '+q.options[q.answer]:'香港文化漫畫插畫';put('detail-category',q.category);put('detail-title',questionView(q).question);put('detail-answer','正確答案：'+q.options[q.answer]);put('detail-explanation',q.explanation);$('detail-source').href=q.source.url;put('detail-source','延伸閱讀：'+q.source.label+' ↗');const canFavourite=!!user&&profile?.unlocked.includes(id);show('favourite-question',canFavourite);put('favourite-question',profile?.favourites.includes(id)?'★ 已收藏，按此取消':'☆ 收藏這段香港故事');dialog('detail-dialog');}
 for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>close(button.dataset.close);
 $('support-gift-join').onclick=()=>{close('support-gift-dialog');if(!user)dialog('account-dialog');};
 $('start').onclick=()=>{showtime.unlock();start();};$('rules-open').onclick=()=>dialog('rules-dialog');$('ladder-open').onclick=()=>{renderLadders();dialog('ladder-dialog');};$('account-open').onclick=()=>{if(user&&profile){openBook();return;}dialog('account-dialog');if(user&&!profile&&!accountLoading){accountRequested=true;initAuth();}};$('book-account-settings').onclick=()=>{bookRequest++;close('book-dialog');dialog('account-dialog');};$('board-open').onclick=()=>{dialog('board-dialog');loadBoard();};$('board-refresh').onclick=()=>loadBoard();for(const b of $('board-tabs').children)b.onclick=()=>loadBoard(b.dataset.board);for(const b of $('book-tabs').children)b.onclick=()=>openBook(b.dataset.book);

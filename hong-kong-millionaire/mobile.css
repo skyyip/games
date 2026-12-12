@@ -101,7 +101,7 @@
 
 .collection-dialog .market-controls>button{font-size:15.162px}
 @media(max-width:620px){.collection-dialog .market-controls>button{font-size:12.996px}}
-.market-proceeds{font-size:18px}
+.market-proceeds{font-size:19.8px}
 
 /* One personal hub beside the leaderboard. */
 .site-header nav{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -1,3 +1,4 @@
+import {choiceImageUrl} from './choice-image.js';
 import {shuffleChoices} from './choice-order.js';
 // Deliberate question sharing is separate from the spoiler-free daily score card.
 export function questionShareText(q,url){
@@ -25,7 +26,7 @@ export async function createQuestionCard(q,artURL){
  write('含題目、不附答案；想留低驚喜，可以明日再分享。',72,137,25,'#526c74');
  if(q.choiceImages){
   const images=await Promise.all(shuffleChoices().map(async index=>{
-   const image=new Image();image.src=q.choiceImages[index];await image.decode();return image;
+   const image=new Image();image.src=await choiceImageUrl(q,index);await image.decode();return image;
   }));
   images.forEach((image,i)=>{
    const x=72+(i%2)*474,y=190+Math.floor(i/2)*217;

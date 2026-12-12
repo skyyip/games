@@ -1,7 +1,7 @@
 export const STREET_MS = 10000;
 export const STREET_V4_MS = 12000;
 export const STREET_V5_MS = 9000;
-export const CHECKPOINT_EDITION = 5;
+export const CHECKPOINT_EDITION = 7;
 export const LEMON_TARGET_VERSION = 3;
 export const LEMON_V4_VERSION = 4;
 export const LEMON_V5_VERSION = 5;
@@ -15,13 +15,15 @@ export const LEMON_RULES = {
 export const {duration:LEMON_MS, target:LEMON_TARGET, top:LEMON_TOP_TARGET} = LEMON_RULES[LEMON_TARGET_VERSION];
 export const STREET_WIN = 15; // The first four cards in each set are genuine.
 
-export const CHECKPOINT_KINDS=Object.freeze(['lemon','street','bun','fish','scale','dimsum','chop','beat','lion','wok','fencing']);
+export const V5_CHECKPOINT_KINDS=Object.freeze(['lemon','street','bun','fish','scale','dimsum','chop','beat','lion','wok','fencing']);
 export const LEGACY_V4_KINDS=Object.freeze(['lemon','street','bun','tram','fish','scale','dimsum','chop','beat','dragon','lion','rainbow','ferry','wok','fencing']);
 export const NEW_CHECKPOINT_KINDS=Object.freeze(['bun','tram','fish','scale','dimsum','chop','beat','dragon']);
-export const V4_CHECKPOINT_KINDS=CHECKPOINT_KINDS;
+export const V4_CHECKPOINT_KINDS=V5_CHECKPOINT_KINDS;
+export const V6_CHECKPOINT_KINDS=Object.freeze(V5_CHECKPOINT_KINDS.filter(kind=>kind!=='beat'&&kind!=='fencing'));
+export const CHECKPOINT_KINDS=Object.freeze(V6_CHECKPOINT_KINDS.filter(kind=>kind!=='bun'));
 const edition=run=>run?.checkpointEdition??1;
 // Kinds completed through finishCheckpoint + checkpointReceipts for a run's edition.
-export const receiptKinds=run=>edition(run)>=5?CHECKPOINT_KINDS:edition(run)>=4?LEGACY_V4_KINDS:NEW_CHECKPOINT_KINDS;
+export const receiptKinds=run=>edition(run)>=7?CHECKPOINT_KINDS:edition(run)>=6?V6_CHECKPOINT_KINDS:edition(run)>=5?V5_CHECKPOINT_KINDS:edition(run)>=4?LEGACY_V4_KINDS:NEW_CHECKPOINT_KINDS;
 // Edition 5 score bounds (lemon taps are clamped to the top target by the UI).
 export const CHECKPOINT_MAX_SCORE=Object.freeze({lemon:50,street:2,bun:39,fish:12,scale:2,dimsum:8,chop:7,beat:8,lion:4,wok:10,fencing:2});
 export const LEGACY_MAX_SCORE=Object.freeze({...CHECKPOINT_MAX_SCORE,lemon:36,tram:3,dragon:12,rainbow:3,ferry:2});
@@ -90,8 +92,8 @@ export function checkpointPick(run,index=run.index){
  if(index!==4&&index!==9)return null;
  const ed=edition(run);
  if(ed<2)return index===4?'lemon':'street';
- const list=ed>=5?CHECKPOINT_KINDS:ed>=4?LEGACY_V4_KINDS:['lemon','street',...NEW_CHECKPOINT_KINDS];
- const size=ed>=5?11:ed>=4?15:ed>=3?10:6,seed=checkpointSeed(run),first=seed%size,second=(first+1+Math.floor(seed/size)%(size-1))%size;
+ const list=ed>=4?receiptKinds(run):['lemon','street',...NEW_CHECKPOINT_KINDS];
+ const size=ed>=4?list.length:ed>=3?10:6,seed=checkpointSeed(run),first=seed%size,second=(first+1+Math.floor(seed/size)%(size-1))%size;
  return list[index===4?first:second];
 }
 const RESTORE_OFFSET={tram:1,scale:2,beat:3,rainbow:4,wok:5};
