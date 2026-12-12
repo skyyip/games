@@ -4,7 +4,7 @@ Firebase 專案 ID 是 **foucs-cells**。GitHub 分支：`focus-cells-adapt`。
 
 新介面須配合本版 Firestore 規則，請完成以下順序才發布 GitHub Pages。規則部署至完成遷移期間，舊版暱稱／成績寫入會暫停；訪客遊戲仍可使用。
 
-1. 在此資料夾執行 `npm ci`。使用具有該專案 Firestore 管理權限的 Application Default Credentials（例如 `gcloud auth application-default login`）。Firebase CLI 登入與這項憑證不同；不要將憑證提交到 Git。
+1. 先取得 `focus-cells-adapt` 分支的程式碼，進入 `focus-cells` 資料夾執行 `npm ci`。使用具有該專案 Firestore 管理權限的 Application Default Credentials（例如 `gcloud auth application-default login`）。Firebase CLI 登入與這項憑證不同；不要將憑證提交到 Git。
 2. 執行 `npm run migrate:nicknames`，只檢查現有暱稱，不寫入資料。如有重複或無效暱稱，先在 Firebase Console 協調並修正，然後重跑。程式不會自動改名或刪除成績。
 3. 登入 Firebase CLI 並部署規則與索引：
 
