@@ -126,3 +126,12 @@ test('pair search stays neutral after two minutes and shows completion only for 
   assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'100%');
   assert.equal(await page.locator('#progress-label').textContent(),'配對完成');
 });
+test('all three modes fit the landscape viewport, including their full footer copy',async t=>{
+  const page=await pageFor(t);await page.setViewportSize({width:667,height:375});
+  for(const mode of ['order','extreme','pair']){
+    await start(page,mode);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),375,`${mode} footer overflows landscape viewport`);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
+    await page.locator('#pause-button').click();await page.getByRole('button',{name:'返回大廳',exact:true}).click();
+  }
+});
