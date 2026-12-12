@@ -412,11 +412,15 @@ function showAuth() {
   const signup = action('建立新帳號', () => { if (form.reportValidity()) execute(signup, () => cloud.emailLogin(email.value.trim(), password.value, true)); }, 'text-button');
   form.addEventListener('submit', event => { event.preventDefault(); execute(login, () => cloud.emailLogin(email.value.trim(), password.value, false)); });
   form.append(emailLabel, email, passwordLabel, password, login, signup);
-  content.append(form, action('忘記密碼', async () => {
+  const reset = action('忘記密碼', () => {
     if (!email.reportValidity()) return;
-    errorArea.classList.remove('success');
-    try { await cloud.resetPassword(email.value.trim()); errorArea.classList.add('success'); errorArea.textContent = '若此電子郵件已註冊，將收到重設密碼郵件。請檢查收件匣及垃圾郵件。'; } catch (error) { errorArea.textContent = cloud.cloudError(error); }
-  }, 'text-button'), errorArea);
+    execute(reset, async () => {
+      await cloud.resetPassword(email.value.trim());
+      errorArea.classList.add('success');
+      errorArea.textContent = '若此電子郵件已註冊，將收到重設密碼郵件。請檢查收件匣及垃圾郵件。';
+    });
+  }, 'text-button');
+  content.append(form, reset, errorArea);
   modal('登入並保存成績', content);
 }
 function showProfile() {

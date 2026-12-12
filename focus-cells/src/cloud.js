@@ -87,7 +87,7 @@ export async function submitRun(run) {
     const [player, best] = await Promise.all([transaction.get(playerRef), transaction.get(bestRef)]);
     const current = player.data() || {};
     const history = [...(Array.isArray(current.history) ? current.history : []).filter(item => isCurrentRun(item) && item.id !== run.id), run].sort((a, b) => a.achievedAt - b.achievedAt).slice(-30);
-    const bestRuns = { ...(current.best || {}) };
+    const bestRuns = Object.fromEntries(Object.entries(current.best || {}).filter(([key, item]) => isCurrentRun(item) && key === boardKey(item.mode, item.daily)));
     if (!best.exists() || compareRecords(run, best.data()) < 0) {
       transaction.set(bestRef, { ...run, nickname: current.nickname, uid: uid, updatedAt: fs.serverTimestamp() });
       bestRuns[board] = run;

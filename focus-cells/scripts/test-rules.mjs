@@ -7,12 +7,12 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Run through firebase 
 const env = await initializeTestEnvironment({projectId:'demo-focus-cells',firestore:{host:'127.0.0.1',port:8090,rules:await readFile('firestore.rules','utf8')}});
 const db=uid=>uid?env.authenticatedContext(uid).firestore():env.unauthenticatedContext().firestore();
 const alice=db('alice'), bob=db('bob'), guest=db();
-async function claim(database, uid, name) {
+async function claim(database, uid, name, ignoreTaken=false) {
   const key=name.toLowerCase();
   return runTransaction(database, async transaction => {
     const profile=doc(database,'fc_profiles',uid), target=doc(database,'fc_names',key);
     const [player, taken]=await Promise.all([transaction.get(profile),transaction.get(target)]);
-    if(taken.exists() && taken.data().uid!==uid) throw new Error('taken');
+    if(!ignoreTaken && taken.exists() && taken.data().uid!==uid) throw new Error('taken');
     const previous=player.data()?.nicknameKey;
     transaction.set(target,{uid,nickname:name});
     transaction.set(profile,{nickname:name,nicknameKey:key},{merge:true});
@@ -46,7 +46,7 @@ await check('atomic rename preserves PB and updates public nickname',async()=>{c
 await check('private history capped at 30',()=>assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{history:Array(31).fill({})})));
 await check('unknown collections are denied',()=>assertFails(setDoc(doc(alice,'other','alice'),{value:1})));
 await check('profile cannot bypass nickname claim',()=>assertFails(setDoc(doc(bob,'fc_profiles','bob'),{nickname:'專注旅人',nicknameKey:'專注旅人'})));
-await check('another player cannot steal a nickname',()=>assertFails(claim(bob,'bob','專注旅人')));
+await check('another player cannot steal a nickname',()=>assertFails(claim(bob,'bob','專注旅人',true)));
 await check('claim cannot be created without matching profile',()=>assertFails(setDoc(doc(bob,'fc_names','orphan'),{uid:'bob',nickname:'Orphan'})));
 await check('nicknames cannot be enumerated',()=>assertFails(getDocs(collection(alice,'fc_names'))));
 await check('guest cannot inspect name claims',()=>assertFails(getDoc(doc(guest,'fc_names','專注旅人'))));
@@ -56,7 +56,7 @@ await check('another player cannot delete a claim',()=>assertFails(deleteDoc(doc
 await check('rename releases previous nickname',()=>assertSucceeds(claim(bob,'bob','專注玩家')));
 await check('case variants share one nickname',async()=>{
   await assertSucceeds(claim(bob,'bob','Focus_123'));
-  await assertFails(claim(alice,'alice','focus_123'));
+  await assertFails(claim(alice,'alice','focus_123',true));
 });
 await check('simultaneous claims have exactly one winner',async()=>{
   const results=await Promise.allSettled([claim(db('carl'),'carl','Race_123'),claim(db('dana'),'dana','race_123')]);

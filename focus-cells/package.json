@@ -8,13 +8,15 @@
     "dev": "node scripts/serve.js",
     "test": "node --test tests/*.test.js",
     "check": "node --check src/app.js && node --check src/cloud.js && node --check src/game.js && node --check src/geometry.js",
-    "test:rules": "node scripts/test-rules.mjs"
+    "test:rules": "node scripts/test-rules.mjs",
+    "migrate:nicknames": "node scripts/migrate-nicknames.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
-    "firebase": "^12.5.0"
+    "firebase": "^12.5.0",
+    "firebase-admin": "^13.10.0"
   }
 }
