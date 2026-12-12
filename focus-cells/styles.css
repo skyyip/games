@@ -9,3 +9,144 @@
 
 .mode-copy{font-size:11px;line-height:1.35}.intro h1{line-height:1.35}.intro>p:last-child{line-height:1.5}.brand-mark,.footer-star{font-family:Nunito,sans-serif}.progress-track span{font-family:system-ui,sans-serif;font-size:27px;top:-24px;right:-12px}.progress-head{padding-bottom:16px}.radar{width:100%;max-height:230px}
 @media(max-height:740px){.preview{height:110px}.mode-card{min-height:65px}.intro{padding-top:9px}.mode-copy p{margin:3px 0}.kraft{min-height:52px}.intro>p:last-child{margin-bottom:0}}
+
+/* Lobby emphasis follows the existing paper, cobalt and candy palette. */
+#lobby .intro {
+  padding-top: 22px;
+}
+#lobby .intro h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0;
+  margin-bottom: 8px;
+}
+#lobby .intro h1 span {
+  font-size: 42px;
+  font-weight: 950;
+  letter-spacing: -.02em;
+}
+#lobby .intro > p {
+  font-size: 12px;
+}
+#lobby .preview {
+  width: 260px;
+  height: 210px;
+  margin: 8px auto;
+}
+#lobby .shapes {
+  margin-bottom: 16px;
+}
+#lobby .shapes button {
+  min-height: 44px;
+  gap: 7px;
+  padding: 0 18px;
+}
+#lobby .shapes button span {
+  font-size: 12px;
+  font-weight: 750;
+}
+#lobby .shapes button[aria-pressed=true] {
+  background: var(--brown);
+  color: #fff;
+  box-shadow: none;
+}
+#lobby .shapes svg,
+#lobby .daily-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#lobby .mode-list {
+  gap: 11px;
+}
+#lobby .mode-card {
+  position: relative;
+  min-height: 84px;
+  padding: 12px 14px;
+  gap: 12px;
+  background: color-mix(in srgb, #82e8bc 12%, #fffcf5);
+}
+#lobby .mode-card:nth-child(2) {
+  background: color-mix(in srgb, #fbf068 16%, #fffcf5);
+}
+#lobby .mode-card:nth-child(3) {
+  background: color-mix(in srgb, #f4a9ee 12%, #fffcf5);
+}
+#lobby .mode-symbol {
+  width: 46px;
+  height: 46px;
+  background: #82e8bc;
+  color: var(--ink);
+  border-color: transparent;
+}
+#lobby .mode-card:nth-child(2) .mode-symbol {
+  background: #fbf068;
+}
+#lobby .mode-card:nth-child(3) .mode-symbol {
+  background: #f4a9ee;
+}
+#lobby .mode-copy strong {
+  font-size: 17px;
+  padding-right: 54px;
+}
+#lobby .mode-copy p {
+  font-size: 11px;
+  margin: 5px 0;
+}
+#lobby .mode-copy small {
+  font-size: 11px;
+}
+#lobby .play-label {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: var(--brown);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: .04em;
+}
+#lobby .daily-button {
+  font-size: 13px;
+  font-weight: 750;
+  margin-top: 16px;
+}
+#lobby .daily-button > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#lobby .daily-button small {
+  font-size: 11px;
+  font-weight: 600;
+}
+@media (max-width: 430px) {
+  #lobby .intro { padding-top: 18px; }
+  #lobby .intro h1 { font-size: 22px; }
+  #lobby .intro h1 span { font-size: 38px; }
+  #lobby .preview { height: 166px; }
+  #lobby .mode-card { padding: 10px 12px; gap: 10px; }
+  #lobby .play-label { top: 10px; right: 12px; }
+}
+@media (max-height: 740px) {
+  #lobby .intro { padding-top: 8px; }
+  #lobby .intro h1 { font-size: 20px; margin-bottom: 4px; }
+  #lobby .intro h1 span { font-size: 32px; }
+  #lobby .intro > p { font-size: 11px; }
+  #lobby .preview { height: 92px; margin: 5px auto; }
+  #lobby .shapes { margin-bottom: 10px; }
+  #lobby .mode-list { gap: 8px; }
+  #lobby .mode-card { min-height: 74px; padding: 8px 12px; }
+  #lobby .mode-symbol { width: 42px; height: 42px; }
+  #lobby .mode-copy strong { font-size: 15px; }
+  #lobby .mode-copy p { font-size: 11px; margin: 3px 0; }
+  #lobby .play-label { padding: 4px 9px; }
+  #lobby .daily-button { margin-top: 6px; margin-bottom: 6px; }
+}

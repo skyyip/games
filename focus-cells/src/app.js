@@ -66,7 +66,7 @@ function renderLobby() {
     const copy = text('span', '', 'mode-copy');
     const best = saved.best[mode];
     copy.append(text('strong', info.name), text('p', info.rule), text('small', best ? `個人最佳 ${(best.totalCs / 100).toFixed(2)}s` : '個人最佳 — 尚未挑戰'));
-    card.append(symbol, copy, text('span', 'PLAY ↗', 'play-label'));
+    card.append(symbol, copy, text('span', 'PLAY', 'play-label'));
     card.addEventListener('click', () => startGame(mode));
     $('#mode-list').append(card);
   }

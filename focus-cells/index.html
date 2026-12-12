@@ -107,11 +107,11 @@
       <nav aria-label="遊戲工具"><button class="icon-button" id="sound-button" aria-label="關閉音效">♪</button><button class="icon-button" id="stats-button" aria-label="個人成長紀錄">↗</button><button class="icon-button" id="leader-button" aria-label="世界排行榜">♜</button><button class="account" id="account-button">訪客 / 登入</button></nav>
     </header>
     <section id="lobby" aria-labelledby="lobby-title">
-      <div class="intro"><p class="eyebrow">A LITTLE CALM. A LITTLE CHALLENGE.</p><h1 id="lobby-title">把片刻，留給<span>專注。</span></h1><p>放鬆視線，喚醒大腦。每一格，都是進步。</p></div>
+      <div class="intro"><h1 id="lobby-title">把片刻，留給<span>專注。</span></h1><p>放鬆視線，喚醒大腦。每一格，都是進步。</p></div>
       <div id="preview" class="preview" aria-hidden="true"></div>
-      <fieldset class="shapes"><legend>選擇盤面</legend><button data-shape="circle" aria-pressed="true">○ <span>圓形</span></button><button data-shape="heart" aria-pressed="false">♡ <span>愛心</span></button><button data-shape="rectangle" aria-pressed="false">▭ <span>矩形</span></button></fieldset>
+      <fieldset class="shapes"><legend>選擇盤面</legend><button data-shape="circle" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg><span>圓形</span></button><button data-shape="heart" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 4 12C-2 5 7-1 12 6c5-7 14-1 8 6Z"/></svg><span>愛心</span></button><button data-shape="rectangle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/></svg><span>矩形</span></button></fieldset>
       <div class="mode-list" id="mode-list"></div>
-      <button class="daily-button" id="daily-button"><span>☀ 每日同題挑戰</span><small id="daily-date"></small><span aria-hidden="true">↗</span></button>
+      <button class="daily-button" id="daily-button"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>每日同題挑戰</span><small id="daily-date"></small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></button>
     </section>
     <section id="play" hidden aria-label="遊戲盤面">
       <div class="game-controls"><button class="icon-button" id="pause-button" aria-label="暫停遊戲">Ⅱ</button><div><span id="timer" role="timer">00:00.00</span><span id="penalty" aria-live="polite"></span></div><button class="icon-button" id="restart-button" aria-label="重新開始">↻</button></div>
