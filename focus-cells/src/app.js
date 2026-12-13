@@ -357,6 +357,8 @@ function renderLobby() {
     if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info, symbols[mode]));
   }
   $('#lab-mode-list').append(
+    buildModeCard('blitz', MODES.blitz, symbols.blitz),
+    buildModeCard('fuse', MODES.fuse, symbols.fuse),
     buildLabGroup('細胞蛇行難度', 'data-snake-difficulty', [
       { mode: 'snake', label: '標準', sub: '深坑＋假起點' },
       { mode: 'snake_hard', label: '苦難', sub: '＋2 圈迷霧' }
@@ -367,9 +369,7 @@ function renderLobby() {
     ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode], symbols[chromaMode]), mode => { chromaMode = mode; renderLobby(); }),
     buildModeCard('memory_fog', MODES.memory_fog, symbols.memory_fog),
     buildModeCard('blink', MODES.blink, symbols.blink),
-    buildModeCard('anomaly', MODES.anomaly, symbols.anomaly),
-    buildModeCard('blitz', MODES.blitz, symbols.blitz),
-    buildModeCard('fuse', MODES.fuse, symbols.fuse)
+    buildModeCard('anomaly', MODES.anomaly, symbols.anomaly)
   );
   const isDailyPeak = peakScope === 'daily';
   const peakCard = buildModeCard('peak', MODES.peak, symbols.peak, {
