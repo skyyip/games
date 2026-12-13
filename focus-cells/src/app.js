@@ -260,6 +260,7 @@ function clickCell(index) {
   } else if (game.combo % 5 === 0) banner(`連續答對 ${game.combo} 次`, '跟著自己的節奏，保持心流。', true);
 }
 function modal(title, content, canClose = true) {
+  $('#modal').classList.remove('leaderboard-modal');
   const area = $('#modal-content');
   area.replaceChildren();
   const head = text('div', '', 'modal-head');
@@ -386,6 +387,7 @@ async function showLeaderboard(mode = 'order', day = null) {
   if (!cloud.user) self.append(action('登入並同步紀錄', () => showAuth(), 'text-button'));
   content.append(self);
   modal('世界排行榜', content);
+  $('#modal').classList.add('leaderboard-modal');
   try {
     const rows = await loadBoard(mode, day);
     if (!content.isConnected) return;
