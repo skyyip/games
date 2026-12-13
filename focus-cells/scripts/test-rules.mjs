@@ -130,5 +130,10 @@ await check('blink partial run cannot overwrite full 5/5 clear',()=>assertFails(
 await check('blink rejects mismatched flashback penalty arithmetic',()=>assertFails(setDoc(doc(alice,'fc_boards','blink','records','alice'),{...blinkClear,penaltyMs:0,totalCs:3200})));
 await check('blink rejects full clear with 3 mistakes',()=>assertFails(setDoc(doc(alice,'fc_boards','blink','records','alice'),{...blinkClear,mistakes:3,rawMs:28000,totalCs:3100})));
 await check('non-blink mode rejects flashbacks field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:6200,totalCs:820,flashbacks:1})));
+const anomaly={...snake,mode:'anomaly',shape:'circle',rawMs:14000,penaltyMs:3000,mistakes:1,totalCs:1700};
+await check('valid anomaly run accepted on anomaly board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),anomaly)));
+await check('anomaly rejects wrong penalty arithmetic',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,penaltyMs:2000,totalCs:1600})));
+await check('anomaly rejects impossible speed under 2000ms',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,rawMs:1500,penaltyMs:0,mistakes:0,totalCs:150})));
+await check('anomaly rejects daily board writes',()=>assertFails(setDoc(doc(alice,'fc_boards','daily_2026-12-13_anomaly','records','alice'),{...anomaly,daily:'2026-12-13'})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

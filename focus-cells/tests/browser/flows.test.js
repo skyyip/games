@@ -33,7 +33,7 @@ async function start(page,mode){
   } else if(mode==='chroma_single'||mode==='chroma_cycle'){
     await page.locator('[data-lobby-tab=lab]').click();
     await page.locator(`[data-chroma-difficulty=${mode}]`).click();
-  } else if(mode==='memory_fog'||mode==='blink'){
+  } else if(mode==='memory_fog'||mode==='blink'||mode==='anomaly'){
     await page.locator('[data-lobby-tab=lab]').click();
   } else if(mode==='blitz'||mode==='peak'||mode==='fuse'){
     await page.locator('[data-lobby-tab=arcade]').click();
@@ -156,6 +156,7 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=memory_fog]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=blink]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-mode=anomaly]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake_hard]').click();
   assert.equal(await page.locator('#panel-lab [data-mode=snake_hard]:visible').count(),1);
   await page.locator('[data-chroma-difficulty=chroma_cycle]').click();
@@ -257,7 +258,7 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),12);
+  assert.equal(await page.locator('.tabs button').count(),13);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
   await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
@@ -267,6 +268,8 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'memory_fog',day:null});
   await page.getByRole('tab',{name:'瞬息變臉'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'blink',day:null});
+  await page.getByRole('tab',{name:'異類獵手'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'anomaly',day:null});
   await page.getByRole('tab',{name:'60秒腦力狂潮'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'blitz',day:null});
   await page.getByRole('tab',{name:'攀峰路徑'}).click();
@@ -382,6 +385,27 @@ test('blink morph studies 12 cells, blinks 0.3s, morphs 1 cell, supports +1.5s f
   await page.locator('.cell').nth(changed[0]).dispatchEvent('click');
   await page.clock.runFor(900);
   assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),20);
+});
+test('anomaly hunt runs 6 unique 59:1 rounds and finishes cleanly',async t=>{
+  const page=await pageFor(t);
+  await start(page,'anomaly');
+  for(let r=1;r<=6;r++){
+    assert.equal(await page.locator('#progress-label').textContent(),`第 ${r} / 6 題`);
+    const prompt=await page.locator('#task strong').textContent();
+    const targetIdx=await page.evaluate(rule=>{
+      const vals=[...document.querySelectorAll('#board-labels text')].map(el=>Number(el.textContent.replace('−','-')));
+      const isPal=v=>{const s=String(v);return s.length===3&&s[0]===s[2];};
+      const fn={
+        '唯一正數':v=>v>0,'唯一負數':v=>v<0,'唯一奇數':v=>Math.abs(v)%2===1,'唯一偶數':v=>v%2===0,
+        '唯一非迴文數':v=>!isPal(v),'唯一迴文數':v=>isPal(v),'唯一兩位數':v=>Math.abs(v)>=10&&Math.abs(v)<=99,'唯一非 5 倍數':v=>v%5!==0
+      }[rule];
+      return vals.findIndex(fn);
+    },prompt);
+    assert.ok(targetIdx>=0,`Could not locate anomaly for ${prompt}`);
+    await page.locator('.cell').nth(targetIdx).dispatchEvent('click');
+    await page.clock.runFor(500);
+  }
+  await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
   const page=await pageFor(t);

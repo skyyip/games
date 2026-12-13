@@ -737,6 +737,16 @@ dialog[open] {
 }
 #lab-mode-list .mode-card[data-mode=blink] .mode-copy strong,
 #lab-mode-list .mode-card[data-mode=blink] .mode-copy small { color: #2d3c7a; }
+#lab-mode-list .mode-card[data-mode=anomaly] {
+  background: linear-gradient(125deg, color-mix(in srgb, #82e8bc 34%, #fffcf5), color-mix(in srgb, #fbf068 34%, #fffcf5) 56%, color-mix(in srgb, #ffbe98 28%, #fffcf5));
+}
+#lab-mode-list .mode-card[data-mode=anomaly] .mode-symbol {
+  background: linear-gradient(135deg, #0d7468, #2b8a64 56%, #d99b26);
+  color: #fff;
+  font-size: 14px;
+}
+#lab-mode-list .mode-card[data-mode=anomaly] .mode-copy strong,
+#lab-mode-list .mode-card[data-mode=anomaly] .mode-copy small { color: #0c5950; }
 #panel-arcade .shapes { margin-top: 0; margin-bottom: 14px; }
 #panel-arcade .upcoming-list { padding-top: 10px; }
 #arcade-mode-list .mode-card[data-mode=blitz] {
@@ -782,6 +792,7 @@ dialog[open] {
 .task.chroma_cycle,
 .task.memory_fog,
 .task.blink,
+.task.anomaly,
 .task.blitz,
 .task.peak,
 .task.fuse {
@@ -791,6 +802,29 @@ dialog[open] {
   height: 35px;
   line-height: 1;
   gap: 8px;
+}
+.task.anomaly {
+  padding: 5px 13px;
+  color: #0c5950;
+  background: linear-gradient(120deg, #e2f7ee, #fef8da 58%, #fff0e4);
+  border-color: #1f8578;
+  font-size: 13px;
+}
+.task.anomaly strong {
+  line-height: 1;
+  margin-left: 0;
+  color: #09463e;
+  font-size: 16px;
+}
+.anomaly-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #0c5950 14%, transparent);
+  color: #0c5950;
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 .task.blink {
   position: relative;
@@ -1453,6 +1487,8 @@ dialog[open] {
 .chart[data-mode=memory_fog] circle { fill: #c26d1f; }
 .chart[data-mode=blink] polyline { stroke: #3d4e9c; }
 .chart[data-mode=blink] circle { fill: #3d4e9c; }
+.chart[data-mode=anomaly] polyline { stroke: #0d7468; }
+.chart[data-mode=anomaly] circle { fill: #0d7468; }
 .chart[data-mode=blitz] polyline { stroke: #c84b26; }
 .chart[data-mode=blitz] circle { fill: #c84b26; }
 .chart[data-mode=peak] polyline { stroke: #1d6f5f; }

@@ -1,4 +1,5 @@
 export const EXTREME_ROUNDS = 3;
+export const ANOMALY_ROUNDS = 6;
 export const SNAKE_LENGTH = 30;
 export const CHROMA_LENGTH = 20;
 export const MEMORY_FOG_LIVES = 3;
@@ -41,6 +42,7 @@ export const MODES = {
   chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' },
   memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' },
   blink: { name: '瞬息變臉', english: 'Blink Morph', rule: '看 2.5 秒閃 0.3 秒，抓出唯一變異數字！5 波由 12 擴至 60 格，3 次失誤額度，閃回 +1.5 秒。', penalty: BLINK_FLASHBACK_PENALTY_MS, category: 'lab', family: 'blink', kind: 'detective' },
+  anomaly: { name: '異類獵手', english: 'Anomaly Hunt', rule: '連闖 6 題！每題 60 格有 59 格守同一規則，抓出唯一破例異類，點錯加 3 秒。', penalty: 3000, category: 'lab', family: 'anomaly' },
   blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'arcade', family: 'blitz', kind: 'score' },
   peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' },
   fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從 3–6 個燃燒晶格中專點最小（每 10 彈切換最大），冷卻 5 秒換新數。', penalty: 0, category: 'arcade', family: 'fuse', kind: 'triage' }
@@ -49,6 +51,7 @@ export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_h
 export function isChromaMode(mode) { return mode === 'chroma_single' || mode === 'chroma_cycle'; }
 export function isMemoryFogMode(mode) { return mode === 'memory_fog'; }
 export function isBlinkMode(mode) { return mode === 'blink'; }
+export function isAnomalyMode(mode) { return mode === 'anomaly'; }
 export function isBlitzMode(mode) { return mode === 'blitz'; }
 export function isPeakMode(mode) { return mode === 'peak'; }
 export function isFuseMode(mode) { return mode === 'fuse'; }
@@ -582,11 +585,91 @@ export function makeBlinkWave(centerOrder, wave, random = Math.random) {
   afterValues[morphIndex] = afterVal;
   return { activeSet: new Set(activeIndices), beforeValues, afterValues, morphIndex, beforeVal, afterVal, morphKind: kind };
 }
+export const ANOMALY_TYPES = ['missing_minus', 'lone_minus', 'lone_odd', 'lone_even', 'broken_palindrome', 'lone_palindrome', 'lone_two_digit', 'broken_mult5'];
+export function pickAnomalySequence(random = Math.random) {
+  const signRule = random() < 0.7 ? 'missing_minus' : 'lone_minus';
+  const parityRule = random() < 0.5 ? 'lone_odd' : 'lone_even';
+  const palRule = random() < 0.7 ? 'broken_palindrome' : 'lone_palindrome';
+  const core = [signRule, parityRule, palRule];
+  const rest = shuffle(ANOMALY_TYPES.filter(type => !core.includes(type)), random);
+  return shuffle([...core, ...rest.slice(0, ANOMALY_ROUNDS - core.length)], random);
+}
+export function makeAnomalyBoard(ruleType, random = Math.random) {
+  const pickDistinct = (count, generator) => {
+    const set = new Set();
+    let guard = 0;
+    while (set.size < count && ++guard < 5000) set.add(generator());
+    return [...set];
+  };
+  let decoys = [], anomaly = 0, anomalyPrompt = '', anomalyHint = '';
+  if (ruleType === 'missing_minus') {
+    decoys = pickDistinct(59, () => random() < 0.8 ? -(100 + Math.floor(random() * 900)) : -(11 + Math.floor(random() * 89)));
+    anomaly = 111 + Math.floor(random() * 879);
+    anomalyPrompt = '唯一正數';
+    anomalyHint = '滿屏負號中，找出少了「−」號的唯一正數。';
+  } else if (ruleType === 'lone_minus') {
+    decoys = pickDistinct(59, () => 101 + Math.floor(random() * 899));
+    anomaly = -(111 + Math.floor(random() * 879));
+    anomalyPrompt = '唯一負數';
+    anomalyHint = '找出唯一帶著「−」號的負數。';
+  } else if (ruleType === 'lone_odd') {
+    decoys = pickDistinct(59, () => (51 + Math.floor(random() * 449)) * 2);
+    anomaly = (50 + Math.floor(random() * 450)) * 2 + 1;
+    anomalyPrompt = '唯一奇數';
+    anomalyHint = '只盯個位數，快速濾出唯一的奇數。';
+  } else if (ruleType === 'lone_even') {
+    decoys = pickDistinct(59, () => (50 + Math.floor(random() * 450)) * 2 + 1);
+    anomaly = (51 + Math.floor(random() * 449)) * 2;
+    anomalyPrompt = '唯一偶數';
+    anomalyHint = '只盯個位數，快速濾出唯一的偶數。';
+  } else if (ruleType === 'broken_palindrome') {
+    const allPals = [];
+    for (let a = 1; a <= 9; a++) for (let b = 0; b <= 9; b++) allPals.push(a * 100 + b * 10 + a);
+    decoys = shuffle(allPals, random).slice(0, 59);
+    const a = 1 + Math.floor(random() * 9);
+    const b = Math.floor(random() * 10);
+    const cChoices = [b, ...(BLINK_TWINS[a] || [])].filter(d => d !== a);
+    const c = cChoices.length ? cChoices[Math.floor(random() * cChoices.length)] : ((a % 9) + 1);
+    anomaly = a * 100 + b * 10 + c;
+    anomalyPrompt = '唯一非迴文數';
+    anomalyHint = '比對百位與個位，抓出唯一左右不對稱的數字。';
+  } else if (ruleType === 'lone_palindrome') {
+    decoys = pickDistinct(59, () => {
+      if (random() < 0.5) {
+        const a = 1 + Math.floor(random() * 9);
+        const b = Math.floor(random() * 10);
+        const c = b !== a ? b : ((a % 9) + 1);
+        return a * 100 + b * 10 + c;
+      }
+      const v = 100 + Math.floor(random() * 900);
+      return Math.floor(v / 100) === v % 10 ? (v % 10 === 9 ? v - 1 : v + 1) : v;
+    });
+    const a = 1 + Math.floor(random() * 9);
+    const b = Math.floor(random() * 10);
+    anomaly = a * 100 + b * 10 + a;
+    anomalyPrompt = '唯一迴文數';
+    anomalyHint = '比對百位與個位，抓出唯一左右對稱的迴文數。';
+  } else if (ruleType === 'lone_two_digit') {
+    decoys = pickDistinct(59, () => 100 + Math.floor(random() * 900));
+    anomaly = 12 + Math.floor(random() * 87);
+    anomalyPrompt = '唯一兩位數';
+    anomalyHint = '掃描數字長度，抓出唯一的兩位數。';
+  } else {
+    decoys = pickDistinct(59, () => (21 + Math.floor(random() * 179)) * 5);
+    const endings = [3, 6, 8];
+    anomaly = (10 + Math.floor(random() * 89)) * 10 + endings[Math.floor(random() * endings.length)];
+    anomalyPrompt = '唯一非 5 倍數';
+    anomalyHint = '只盯尾數 0 與 5，抓出唯一不是 5 的倍數。';
+  }
+  const values = shuffle([...decoys, anomaly], random);
+  return { values, direction: null, anomalyIndex: values.indexOf(anomaly), anomalyType: ruleType, anomalyPrompt, anomalyHint };
+}
 export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
   if (isSnakeMode(mode)) return makeSnakeBoard(random, adjacency);
   if (isChromaMode(mode)) return makeChromaBoard(mode, random);
   if (isMemoryFogMode(mode) || isBlinkMode(mode)) return { values: new Array(60).fill(null), direction: null };
+  if (isAnomalyMode(mode)) return makeAnomalyBoard(pickAnomalySequence(random)[0], random);
   if (isBlitzMode(mode)) return { values: makeBlitzValues(random), direction: null };
   if (isPeakMode(mode)) return makePeakBoard(random, adjacency);
   if (isFuseMode(mode)) return { values: makeFuseValues(random), direction: null };
@@ -668,12 +751,22 @@ export class Game {
     this.flashbackActive = false;
     this.studyRemaining = BLINK_STUDY_MS;
     this.blinkRemaining = BLINK_MASK_MS;
+    this.anomalyQueue = [];
+    this.anomalyIndex = -1;
+    this.anomalyType = null;
+    this.anomalyPrompt = '';
+    this.anomalyHint = '';
     this.completed = new Set();
     this.excluded = new Set();
     this.newBoard();
   }
   newBoard() {
-    Object.assign(this, makeBoard(this.mode, this.random, this.adjacency));
+    if (isAnomalyMode(this.mode)) {
+      if (this.round === 1 || !this.anomalyQueue.length) this.anomalyQueue = pickAnomalySequence(this.random);
+      Object.assign(this, makeAnomalyBoard(this.anomalyQueue[this.round - 1], this.random));
+    } else {
+      Object.assign(this, makeBoard(this.mode, this.random, this.adjacency));
+    }
     this.completed.clear();
     this.excluded.clear();
     this.fuses.clear();
@@ -1241,6 +1334,7 @@ export class Game {
     let ids = [index];
     if (this.mode === 'order') correct = value === this.next;
     if (this.mode === 'extreme') correct = value === (this.direction === 'max' ? Math.max(...this.values) : Math.min(...this.values));
+    if (this.mode === 'anomaly') correct = index === this.anomalyIndex;
     if (this.mode === 'pair') {
       if (this.selected === index) { this.selected = null; return { type: 'select' }; }
       if (this.selected === null) { this.selected = index; return { type: 'select' }; }
@@ -1252,19 +1346,19 @@ export class Game {
       this.mistakes++;
       this.combo = 0;
       this.penalty += MODES[this.mode].penalty;
-      if (this.mode === 'extreme') this.excluded.add(index);
+      if (this.mode === 'extreme' || this.mode === 'anomaly') this.excluded.add(index);
       return { type: 'error', ids, penalty: MODES[this.mode].penalty };
     }
     ids.forEach(id => this.completed.add(id));
     this.combo++;
     if (this.mode === 'order') this.next++;
-    if (this.mode === 'extreme' && this.round < EXTREME_ROUNDS) {
+    if ((this.mode === 'extreme' && this.round < EXTREME_ROUNDS) || (this.mode === 'anomaly' && this.round < ANOMALY_ROUNDS)) {
       this.freeze('transition');
-      return { type: 'round', ids };
+      return { type: 'round', ids, foundValue: value, round: this.round };
     }
     if ((this.mode === 'order' && this.next === 61) || this.mode !== 'order') {
       this.freeze('finished');
-      return { type: 'finish', ids };
+      return { type: 'finish', ids, foundValue: value };
     }
     return { type: 'correct', ids };
   }
@@ -1317,7 +1411,7 @@ export class Game {
       return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: 0, totalCs, mistakes: this.mistakes, score, clearedCells, wavesCleared, achievedAt: Date.now() };
     }
     const totalCs = Math.round((rawMs + this.penalty) / 10);
-    const benchmark = { order: 150, extreme: 45, pair: 45, snake: 115, snake_hard: 150, chroma_single: 45, chroma_cycle: 65 }[this.mode];
+    const benchmark = { order: 150, extreme: 45, pair: 45, snake: 115, snake_hard: 150, chroma_single: 45, chroma_cycle: 65, anomaly: 65 }[this.mode];
     const score = Math.max(80, Math.min(200, Math.round(200 - totalCs / 100 / benchmark * 70 - this.mistakes * 3)));
     const run = { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: this.penalty, totalCs, mistakes: this.mistakes, score, achievedAt: Date.now() };
     if (this.mode === 'extreme') run.rounds = EXTREME_ROUNDS;

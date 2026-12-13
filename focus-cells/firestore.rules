@@ -44,7 +44,7 @@ service cloud.firestore {
     match /fc_boards/{board}/records/{uid} {
       function validRun() {
         let d = request.resource.data;
-        let floor = d.mode in ['order', 'blitz', 'fuse'] ? 3000 : (d.mode in ['extreme', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'peak'] ? 2000 : 500);
+        let floor = d.mode in ['order', 'blitz', 'fuse'] ? 3000 : (d.mode in ['extreme', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'anomaly', 'peak'] ? 2000 : 500);
         let penalty = d.mode in ['order', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle'] ? 2000 : 3000;
         let format = d.mode == 'extreme' ? 'extreme3' : d.mode;
         return d.keys().hasAll(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt'])
@@ -53,7 +53,7 @@ service cloud.firestore {
           && ownedName(uid, getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data)
           && d.nickname == getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data.nickname
           && d.id is string && d.id.size() == 36
-          && d.mode in ['order', 'extreme', 'pair', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'blitz', 'peak', 'fuse']
+          && d.mode in ['order', 'extreme', 'pair', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'anomaly', 'blitz', 'peak', 'fuse']
           && (d.mode == 'extreme' ? ('rounds' in d && d.rounds is int && d.rounds == 3) : !('rounds' in d))
           && (d.mode == 'memory_fog'
             ? ('clearedCells' in d && d.clearedCells is int && d.clearedCells >= 0 && d.clearedCells <= 60

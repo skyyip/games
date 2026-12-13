@@ -21,6 +21,7 @@ const blinkGame=new Game('blink',seededRandom(9),()=>blinkClock);
 blinkGame.start();blinkClock=3000;blinkGame.beginBlinkMask();blinkGame.beginBlinkHunt();
 for(const idx of [...blinkGame.activeCells].filter(i=>i!==blinkGame.morphIndex).slice(0,3))blinkGame.click(idx);
 const blink=blinkGame.result('circle');
+const anomaly=new Game('anomaly',seededRandom(10),()=>5000).result('heart');
 const blitzGame=new Game('blitz',seededRandom(6),()=>5000);
 blitzGame.start();blitzGame.freeze('finished');
 const blitz=blitzGame.result('heart');
@@ -35,10 +36,10 @@ while(fuseGame.status==='playing'){fuseClock+=1000;fuseGame.stepFuse();}
 const fuse=fuseGame.result('circle');
 const legacy={...extreme,id:'legacy',rounds:5};
 test('local load discards old five-round scores and keeps other modes',()=>{
- content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake,snake_hard:snakeHard,chroma_single:chromaSingle,chroma_cycle:chromaCycle,memory_fog:memoryFog,blink,blitz,peak,'daily_2026-12-13_peak':peakDaily,fuse},history:[legacy,extreme,order,snake,snakeHard,chromaSingle,chromaCycle,memoryFog,blink,blitz,peak,peakDaily,fuse],sound:false,vibration:true});
+ content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake,snake_hard:snakeHard,chroma_single:chromaSingle,chroma_cycle:chromaCycle,memory_fog:memoryFog,blink,anomaly,blitz,peak,'daily_2026-12-13_peak':peakDaily,fuse},history:[legacy,extreme,order,snake,snakeHard,chromaSingle,chromaCycle,memoryFog,blink,anomaly,blitz,peak,peakDaily,fuse],sound:false,vibration:true});
  const loaded=storage.load();
- assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','blink','blitz','peak','daily_2026-12-13_peak','fuse']);
- assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id,blink.id,blitz.id,peak.id,peakDaily.id,fuse.id]);
+ assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','blink','anomaly','blitz','peak','daily_2026-12-13_peak','fuse']);
+ assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id,blink.id,anomaly.id,blitz.id,peak.id,peakDaily.id,fuse.id]);
  assert.equal(loaded.sound,false);
 });
 test('cloud merge cannot restore legacy five-round bests or history',()=>{

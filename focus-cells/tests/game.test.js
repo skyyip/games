@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -811,4 +811,68 @@ test('blink morph expands 12->20->30->45->60 centrally, morphs exactly 1 cell, s
   // Reject invalid flashback penalty or full-clear with 3 mistakes.
   assert.equal(isCurrentRun({ ...clearRun, penaltyMs: 0, totalCs: blinkRankCs(5, clearRun.rawMs, 0) }), false);
   assert.equal(isCurrentRun({ ...clearRun, mistakes: 3 }), false);
+});
+
+test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core families in 6 unique rounds, and penalizes +3s', () => {
+  const isPal3 = v => { const s = String(v); return s.length === 3 && s[0] === s[2]; };
+  const predicates = {
+    missing_minus: v => v > 0,
+    lone_minus: v => v < 0,
+    lone_odd: v => Math.abs(v) % 2 === 1,
+    lone_even: v => v % 2 === 0,
+    broken_palindrome: v => !isPal3(v),
+    lone_palindrome: v => isPal3(v),
+    lone_two_digit: v => Math.abs(v) >= 10 && Math.abs(v) <= 99,
+    broken_mult5: v => v % 5 !== 0
+  };
+  for (const type of ANOMALY_TYPES) {
+    for (let s = 0; s < 10; s++) {
+      const b = makeAnomalyBoard(type, seededRandom(`anom-${type}-${s}`));
+      assert.equal(b.values.length, 60);
+      assert.equal(new Set(b.values).size, 60, `Duplicate value in ${type}`);
+      const matches = b.values.map((v, i) => predicates[type](v) ? i : -1).filter(i => i >= 0);
+      assert.deepEqual(matches, [b.anomalyIndex], `Expected unique anomaly for ${type}`);
+    }
+  }
+  // Every 6-round sequence has 6 unique rules covering sign, parity, and palindrome families.
+  for (let s = 0; s < 30; s++) {
+    const seq = pickAnomalySequence(seededRandom(`seq-${s}`));
+    assert.equal(seq.length, ANOMALY_ROUNDS);
+    assert.equal(new Set(seq).size, ANOMALY_ROUNDS);
+    assert.ok(seq.includes('missing_minus') || seq.includes('lone_minus'));
+    assert.ok(seq.includes('lone_odd') || seq.includes('lone_even'));
+    assert.ok(seq.includes('broken_palindrome') || seq.includes('lone_palindrome'));
+  }
+  // Full 6-round run with 1 wrong tap (+3s & excluded), zero transition clock bleed, clean finish.
+  let clock = 0;
+  const game = new Game('anomaly', seededRandom('anom-run-1'), () => clock);
+  game.start();
+  for (let r = 1; r <= ANOMALY_ROUNDS; r++) {
+    assert.equal(game.round, r);
+    if (r === 1) {
+      const wrong = game.values.findIndex((_, i) => i !== game.anomalyIndex);
+      const err = game.click(wrong);
+      assert.equal(err.type, 'error');
+      assert.equal(err.penalty, 3000);
+      assert.equal(game.click(wrong).type, 'ignored');
+    }
+    clock += 1000;
+    const hit = game.click(game.anomalyIndex);
+    if (r < ANOMALY_ROUNDS) {
+      assert.equal(hit.type, 'round');
+      clock += 450;
+      game.nextRound();
+    } else {
+      assert.equal(hit.type, 'finish');
+    }
+  }
+  assert.equal(game.status, 'finished');
+  assert.equal(game.time(), 6000);
+  const run = game.result('circle');
+  assert.equal(run.mode, 'anomaly');
+  assert.equal(run.mistakes, 1);
+  assert.equal(run.penaltyMs, 3000);
+  assert.equal(run.totalCs, 900);
+  assert.ok(isCurrentRun(run));
+  assert.equal(isCurrentRun({ ...run, daily: '2026-12-13' }), false);
 });

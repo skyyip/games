@@ -1,4 +1,4 @@
-import { Game, MODES, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
@@ -97,7 +97,7 @@ function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary
   $('#banner-sub').textContent = sub;
   if (temporary) bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game.mode].name), 1200);
 }
-function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.', snake: 'TRACE THE LIVING RIBBON.', snake_hard: 'FEEL THE EDGE IN THE MIST.', chroma_single: 'CLEAR THE NOISE.', chroma_cycle: 'RIDE THE SPECTRUM.', memory_fog: 'PAINT FROM MEMORY.', blink: 'SPOT THE SILENT SHIFT.', blitz: 'BEAT THE CLOCK.', peak: 'CHART THE LONGEST ASCENT.', fuse: 'TRIAGE UNDER FIRE.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
+function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.', snake: 'TRACE THE LIVING RIBBON.', snake_hard: 'FEEL THE EDGE IN THE MIST.', chroma_single: 'CLEAR THE NOISE.', chroma_cycle: 'RIDE THE SPECTRUM.', memory_fog: 'PAINT FROM MEMORY.', blink: 'SPOT THE SILENT SHIFT.', anomaly: 'BREAK THE PATTERN.', blitz: 'BEAT THE CLOCK.', peak: 'CHART THE LONGEST ASCENT.', fuse: 'TRIAGE UNDER FIRE.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
 function clearBlinkTimers() {
   clearTimeout(blinkTimer);
   blinkTimer = null;
@@ -281,7 +281,7 @@ function renderLobby() {
   $('#lab-mode-list').replaceChildren();
   $('#arcade-mode-list').replaceChildren();
   const shapeNames = { circle: '圓形', heart: '愛心', rectangle: '矩形' };
-  const symbols = { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2', snake: '1→30', snake_hard: '1→30', chroma_single: '1→20', chroma_cycle: '1→20', memory_fog: 'W1→8', blink: '5W', blitz: '60s', peak: '▲ 40+', fuse: '3♥' };
+  const symbols = { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2', snake: '1→30', snake_hard: '1→30', chroma_single: '1→20', chroma_cycle: '1→20', memory_fog: 'W1→8', blink: '5W', anomaly: '59:1', blitz: '60s', peak: '▲ 40+', fuse: '3♥' };
   for (const [mode, info] of Object.entries(MODES)) {
     if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info, symbols[mode]));
   }
@@ -295,7 +295,8 @@ function renderLobby() {
       { mode: 'chroma_cycle', label: '三色輪轉', sub: '藍→粉→黃' }
     ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode], symbols[chromaMode]), mode => { chromaMode = mode; renderLobby(); }),
     buildModeCard('memory_fog', MODES.memory_fog, symbols.memory_fog),
-    buildModeCard('blink', MODES.blink, symbols.blink)
+    buildModeCard('blink', MODES.blink, symbols.blink),
+    buildModeCard('anomaly', MODES.anomaly, symbols.anomaly)
   );
   const isDailyPeak = peakScope === 'daily';
   const peakCard = buildModeCard('peak', MODES.peak, symbols.peak, {
@@ -679,6 +680,7 @@ function heartSvg(filled) {
 function updateHUD() {
   const isMemoryFog = isMemoryFogMode(game.mode);
   const isBlink = isBlinkMode(game.mode);
+  const isAnomaly = isAnomalyMode(game.mode);
   const isBlitz = isBlitzMode(game.mode);
   const isPeak = isPeakMode(game.mode);
   const isFuse = isFuseMode(game.mode);
@@ -700,14 +702,14 @@ function updateHUD() {
   const blitzMult = isBlitz ? blitzMultiplier(game.combo) : 1;
   const blitzRem = isBlitz ? game.remainingTime() : 0;
   const fuseMult = isFuse ? fuseMultiplier(game.combo) : 1;
-  const progress = isBlitz ? Math.min(1, blitzRem / BLITZ_DURATION_MS) : isPeak ? game.path.length / 60 : isFuse ? (finished ? 1 : (game.defused % FUSE_FLIP_STEP) / FUSE_FLIP_STEP) : isBlink ? game.wavesCleared / BLINK_WAVES.length : finished && !isMemoryFog ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : isSnake ? game.path.length / SNAKE_LENGTH : isChroma ? game.completed.size / CHROMA_LENGTH : isMemoryFog ? painted / 60 : 0;
+  const progress = isBlitz ? Math.min(1, blitzRem / BLITZ_DURATION_MS) : isPeak ? game.path.length / 60 : isFuse ? (finished ? 1 : (game.defused % FUSE_FLIP_STEP) / FUSE_FLIP_STEP) : isBlink ? game.wavesCleared / BLINK_WAVES.length : finished && !isMemoryFog ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : isAnomaly ? (game.round - 1) / ANOMALY_ROUNDS : isSnake ? game.path.length / SNAKE_LENGTH : isChroma ? game.completed.size / CHROMA_LENGTH : isMemoryFog ? painted / 60 : 0;
   const fill = $('#progress-fill');
   fill.style.width = `${Math.max(0, progress * 100)}%`;
   fill.classList.toggle('fever', (isBlitz && blitzMult === 5) || (isFuse && fuseMult === 4));
   fill.classList.toggle('urgent', (isBlitz && game.status === 'playing' && blitzRem <= 10000) || (isFuse && game.status === 'playing' && game.lives === 1));
-  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : isSnake ? `${game.path.length} / ${SNAKE_LENGTH}` : isChroma ? `${game.completed.size} / ${CHROMA_LENGTH}` : isMemoryFog ? `${painted} / 60` : isBlink ? (finished && game.wavesCleared === BLINK_WAVES.length ? '神探全破 5 / 5' : `第 ${game.wave} / ${BLINK_WAVES.length} 波 · ${game.activeCells.size} 格`) : isBlitz ? `${game.blitzPoints.toLocaleString()} 分 · x${blitzMult}${blitzMult === 5 ? ' FEVER' : ''} · 連擊 ${game.combo}` : isPeak ? `已攀登 ${game.path.length} 格` : isFuse ? `${game.fuseScore.toLocaleString()} 分 · 已拆 ${game.defused} 彈 · x${fuseMult}` : finished ? '配對完成' : '配對搜尋中';
+  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : isAnomaly ? `第 ${game.round} / ${ANOMALY_ROUNDS} 題` : isSnake ? `${game.path.length} / ${SNAKE_LENGTH}` : isChroma ? `${game.completed.size} / ${CHROMA_LENGTH}` : isMemoryFog ? `${painted} / 60` : isBlink ? (finished && game.wavesCleared === BLINK_WAVES.length ? '神探全破 5 / 5' : `第 ${game.wave} / ${BLINK_WAVES.length} 波 · ${game.activeCells.size} 格`) : isBlitz ? `${game.blitzPoints.toLocaleString()} 分 · x${blitzMult}${blitzMult === 5 ? ' FEVER' : ''} · 連擊 ${game.combo}` : isPeak ? `已攀登 ${game.path.length} 格` : isFuse ? `${game.fuseScore.toLocaleString()} 分 · 已拆 ${game.defused} 彈 · x${fuseMult}` : finished ? '配對完成' : '配對搜尋中';
   const progressTrack = $('.progress-track');
-  const maximum = game.mode === 'order' || isMemoryFog || isPeak ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : isSnake ? SNAKE_LENGTH : isChroma ? CHROMA_LENGTH : isFuse ? FUSE_FLIP_STEP : isBlink ? BLINK_WAVES.length : 100;
+  const maximum = game.mode === 'order' || isMemoryFog || isPeak ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : isAnomaly ? ANOMALY_ROUNDS : isSnake ? SNAKE_LENGTH : isChroma ? CHROMA_LENGTH : isFuse ? FUSE_FLIP_STEP : isBlink ? BLINK_WAVES.length : 100;
   progressTrack.setAttribute('aria-valuemax', maximum);
   progressTrack.setAttribute('aria-valuenow', Math.round(progress * maximum));
   progressTrack.setAttribute('aria-valuetext', $('#progress-label').textContent);
@@ -801,6 +803,9 @@ function updateHUD() {
       nodes.push(text('span', '找出唯一變異數字'));
     }
     task.replaceChildren(...nodes);
+  } else if (isAnomaly) {
+    if (finished) task.textContent = '6 題異類全數破獲';
+    else task.replaceChildren(text('span', '找'), text('strong', game.anomalyPrompt), text('span', '59:1', 'anomaly-tag'));
   } else if (isBlitz) {
     task.classList.toggle('fever', blitzMult === 5);
     if (finished) {
@@ -967,7 +972,7 @@ function countdown() {
   game.status = 'ready';
   updateBoard();
   $('#board-cover').hidden = false;
-  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : game.mode === 'snake' ? '3 個起點 1 含假分支 · 接龍至 30' : game.mode === 'snake_hard' ? '2 圈視野迷霧 · 找出真起點接龍至 30' : game.mode === 'chroma_single' ? `只點擊 ${CHROMA_COLORS[game.targetColor].name}格 的 1 → 20` : game.mode === 'chroma_cycle' ? '依 藍 1 → 粉 2 → 黃 3 輪轉至 20' : game.mode === 'memory_fog' ? '亮 2.2 秒後化霧盲點 · 8 波填滿 60 格' : game.mode === 'blink' ? '觀察 2.5 秒 · 閃過 0.3 秒後抓出唯一變異格' : game.mode === 'blitz' ? '限時 60 秒狂刷隨機微任務 · 連擊衝高分' : game.mode === 'peak' ? (dailyDay ? `☀ 今日全球同盤 ${dailyDay} · 只走嚴格更大的相鄰格` : '從最低數值出發 · 只走嚴格更大的相鄰格') : game.mode === 'fuse' ? '3–6 個燃燒引信同時倒數 · 專點最小（每 10 彈換最大）' : '找出唯一相同的兩個數字');
+  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : game.mode === 'snake' ? '3 個起點 1 含假分支 · 接龍至 30' : game.mode === 'snake_hard' ? '2 圈視野迷霧 · 找出真起點接龍至 30' : game.mode === 'chroma_single' ? `只點擊 ${CHROMA_COLORS[game.targetColor].name}格 的 1 → 20` : game.mode === 'chroma_cycle' ? '依 藍 1 → 粉 2 → 黃 3 輪轉至 20' : game.mode === 'memory_fog' ? '亮 2.2 秒後化霧盲點 · 8 波填滿 60 格' : game.mode === 'blink' ? '觀察 2.5 秒 · 閃過 0.3 秒後抓出唯一變異格' : game.mode === 'anomaly' ? '6 道 59:1 異類快刷 · 找出唯一破例數字' : game.mode === 'blitz' ? '限時 60 秒狂刷隨機微任務 · 連擊衝高分' : game.mode === 'peak' ? (dailyDay ? `☀ 今日全球同盤 ${dailyDay} · 只走嚴格更大的相鄰格` : '從最低數值出發 · 只走嚴格更大的相鄰格') : game.mode === 'fuse' ? '3–6 個燃燒引信同時倒數 · 專點最小（每 10 彈換最大）' : '找出唯一相同的兩個數字');
   let count = 3;
   const next = () => {
     if (generation !== token) return;
@@ -1082,6 +1087,8 @@ function applyOutcome(outcome) {
         banner(`請點相鄰晶格（+${outcome.penalty / 1000} 秒）`, '只能往共享邊界的鄰格移動。', true);
       } else if (isChromaMode(game.mode) && outcome.reason === 'wrong-color') {
         banner(`顏色不符（+${outcome.penalty / 1000} 秒）`, '專注目標色，忽略其他顏色誘餌。', true);
+      } else if (isAnomalyMode(game.mode)) {
+        banner(`點錯加 ${outcome.penalty / 1000} 秒`, game.anomalyHint, true);
       } else {
         banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true);
       }
@@ -1126,6 +1133,9 @@ function applyOutcome(outcome) {
       else scheduleMemorize();
     }, 900);
   } else if (outcome.type === 'round') {
+    if (isAnomalyMode(game.mode)) {
+      banner(`抓到異類 ${String(outcome.foundValue).replace('-', '−')}！（第 ${outcome.round}/${ANOMALY_ROUNDS} 題）`, '下一題換全新規則！', true);
+    }
     setTimeout(() => {
       if (token !== generation) return;
       game.nextRound(); prepareBoard();
@@ -1505,7 +1515,7 @@ function accuracy(run) {
   if (isBlitzMode(run.mode)) return run.hits / Math.max(1, run.hits + run.mistakes) * 100;
   if (isPeakMode(run.mode)) return run.pathLength / Math.max(1, run.pathLength + run.mistakes) * 100;
   if (isFuseMode(run.mode)) return run.defused / Math.max(1, run.defused + run.mistakes) * 100;
-  const hits = { order: 60, extreme: EXTREME_ROUNDS, pair: 1, snake: SNAKE_LENGTH, snake_hard: SNAKE_LENGTH, chroma_single: CHROMA_LENGTH, chroma_cycle: CHROMA_LENGTH }[run.mode];
+  const hits = { order: 60, extreme: EXTREME_ROUNDS, pair: 1, snake: SNAKE_LENGTH, snake_hard: SNAKE_LENGTH, chroma_single: CHROMA_LENGTH, chroma_cycle: CHROMA_LENGTH, anomaly: ANOMALY_ROUNDS }[run.mode];
   return hits / (hits + run.mistakes) * 100;
 }
 function chart(history, label) {
@@ -1564,7 +1574,7 @@ function radar() {
     }));
   }
   for (const [x, y] of axes) svg.append(svgNode('line', { x1: center[0], y1: center[1], x2: x, y2: y, stroke: '#d8cfbd' }));
-  const axisGroups = [['order'], ['extreme'], ['pair'], ['snake', 'snake_hard'], ['chroma_single', 'chroma_cycle'], ['memory_fog'], ['blink'], ['blitz'], ['peak'], ['fuse']];
+  const axisGroups = [['order'], ['extreme'], ['pair'], ['snake', 'snake_hard'], ['chroma_single', 'chroma_cycle'], ['memory_fog'], ['blink', 'anomaly'], ['blitz'], ['peak'], ['fuse']];
   const values = axisGroups.map(modes => {
     const runs = saved.history.filter(run => modes.includes(run.mode) && isCurrentRun(run));
     return runs.length ? runs.reduce((sum, run) => sum + run.score, 0) / runs.length / 200 : 0;
@@ -1580,7 +1590,7 @@ function radar() {
     { text: '空間路徑力', x: 284, y: 162, anchor: 'start' },
     { text: '抑制濾色力', x: 254, y: 210, anchor: 'start' },
     { text: '瞬間記憶力', x: 200, y: 244, anchor: 'middle' },
-    { text: '變化洞察力', x: 146, y: 210, anchor: 'end' },
+    { text: '異常洞察力', x: 146, y: 210, anchor: 'end' },
     { text: '極速應變力', x: 116, y: 162, anchor: 'end' },
     { text: '策略規劃力', x: 116, y: 110, anchor: 'end' },
     { text: '高壓排程力', x: 146, y: 62, anchor: 'end' }
