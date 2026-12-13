@@ -160,7 +160,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
     function dailyStartQuota(r,uid){
      return r.get('dailyRound',1)==1
       ? r.get('dailyRound',1)==1 && !('firstSeen' in r) && !('eggAllowed' in r) && get(player(uid)).data.lastSettledDay!=r.day
-      : r.dailyRound==2 && r.dailyFeatures==true && r.dailyFeatureEdition==21 && r.questionOrderEdition==2 && r.dailyRewardsEnabled==true && r.eggEdition==7
+      : r.dailyRound==2 && r.dailyFeatures==true && r.dailyFeatureEdition>=19 && r.dailyFeatureEdition<=21 && r.questionOrderEdition==2 && r.dailyRewardsEnabled==true && r.eggEdition==7
         && get(run(uid,r.day)).data.phase=='finished' && r.firstSeen==get(run(uid,r.day)).data.seen && r.eggAllowed==(get(run(uid,r.day)).data.get('eggChoice',null)==null);
     }
     function secondBlockClear(rows,sz,off,count,seen){
@@ -221,7 +221,7 @@ allow get:if owner(uid);allow list,update,delete:if false;
     function cpNew(r,o,kind){
      let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();let ed=o.get('checkpointEdition',1);
      return (ed>=4?kind!='':ed>=2&&kind in "bun,tram,fish,scale,dimsum,chop,beat,dragon".split(','))
-      &&((o.day==today()&&request.time.toMillis()+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
+      &&((o.day==today()&&request.time.toMillis()+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&start in r&&r[start]==request.time
         &&(ed>=4&&kind=='lemon'?(changed.hasOnly("lemonStartedAt,lemonTargetVersion,updatedAt".split(','))&&changed.hasAll("lemonStartedAt,lemonTargetVersion".split(','))&&r.lemonTargetVersion==(ed>=5?5:4)):(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start]))))
        ||cpNewResult(r,o,kind));
     }

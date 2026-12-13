@@ -46,3 +46,9 @@ test('round two avoids answered questions from old question-order and feature ed
   assert.equal(new Set([...seen,...next]).size,30,`${day}/${edition}/${questionOrderEdition}`);
  }
 });
+test('firestore rules accept active feature editions 19..current for round two',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const rules=readFileSync(new URL('../firestore.rules',import.meta.url),'utf8');
+ assert.match(rules,new RegExp(`dailyRound==2 && r\\.dailyFeatures==true && r\\.dailyFeatureEdition>=19 && r\\.dailyFeatureEdition<=${DAILY_FEATURE_EDITION}`));
+ assert.ok(rules.includes("o.get(start,null)==null&&start in r&&r[start]==request.time"));
+});

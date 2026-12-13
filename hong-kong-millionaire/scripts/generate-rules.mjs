@@ -178,7 +178,7 @@ ${progressionRules('orderedQuestion',QUESTION_PROGRESSION)}
   function dailyStartQuota(r,uid){
    return r.get('dailyRound',1)==1
     ? r.get('dailyRound',1)==1 && !('firstSeen' in r) && !('eggAllowed' in r) && get(player(uid)).data.lastSettledDay!=r.day
-    : r.dailyRound==2 && r.dailyFeatures==true && r.dailyFeatureEdition==${DAILY_FEATURE_EDITION} && r.questionOrderEdition==2 && r.dailyRewardsEnabled==true && r.eggEdition==${EGG_EDITION}
+    : r.dailyRound==2 && r.dailyFeatures==true && r.dailyFeatureEdition>=19 && r.dailyFeatureEdition<=${DAILY_FEATURE_EDITION} && r.questionOrderEdition==2 && r.dailyRewardsEnabled==true && r.eggEdition==${EGG_EDITION}
       && get(run(uid,r.day)).data.phase=='finished' && r.firstSeen==get(run(uid,r.day)).data.seen && r.eggAllowed==(get(run(uid,r.day)).data.get('eggChoice',null)==null);
   }
   // Strict diff allowlists preserve immutable fields and valid untouched state; do not revalidate the whole run on every update.

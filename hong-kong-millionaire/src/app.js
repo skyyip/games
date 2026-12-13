@@ -219,7 +219,7 @@ async function start(){
  if(busy||!authRestored||accountLoading)return;
  const day=hkDay();if((run?.day===day&&(run.phase!=='finished'||run.dailyRound===2)||checkpointPending(run))&&owner===user.uid){page(run.phase==='finished'?'result':'game');render();return;}
  accountRequested=true;
- const version=++actionVersion,uid=user.uid;let reservation=null;busy=true;renderLobby();put('lobby-status','正在連接帳戶挑戰…');
+ const version=++actionVersion,uid=user.uid;let reservation=null;busy=true;renderLobby();put('lobby-status','正在連接帳戶挑戰…');if(screen==='result')put('share-status','正在連接帳戶挑戰…');
  const current=()=>version===actionVersion&&user?.uid===uid;
  try{
   const state=await timeout(cloud.resumeAccount());if(!current())return;profile=state.profile;
@@ -234,13 +234,14 @@ async function start(){
    }));if(!current())return;
    run=next;owner=uid;if(canRecordAccount()&&run.day===hkDay())ledger.markCloud(uid,run);
   }
-  pending=false;pendingAttempt=null;syncMessage='';visualKey='';put('game-status','');page(run.phase==='finished'?'result':'game');announce('今日挑戰開始。第一條問題，準備好。');
+  pending=false;pendingAttempt=null;syncMessage='';visualKey='';put('game-status','');put('share-status','');page(run.phase==='finished'?'result':'game');announce('今日挑戰開始。第一條問題，準備好。');
  }catch(error){if(current()){
   let released=false;
   // A timed-out claim can still commit. Clear only after a server-only absence check.
   if(reservation&&error.code==='permission-denied')try{released=await releaseFailedStart(reservation,current);}catch{}
   if(!current())return;
-  put('lobby-status',(error.message==='image-unavailable'?'題圖未能載入，尚未開始挑戰；請重新連線再試。':cloud.errorText(error))+(released?' 伺服器確認今日尚未開局，可重試帳戶挑戰。':''));
+  const message=(error.message==='image-unavailable'?'題圖未能載入，尚未開始挑戰；請重新連線再試。':cloud.errorText(error))+(released?' 伺服器確認今日尚未開局，可重試帳戶挑戰。':'');
+  put('lobby-status',message);if(screen==='result')put('share-status',message);
  }}finally{if(version===actionVersion){busy=false;if(screen!=='lobby')render();else $('start').disabled=!!user&&accountLoading;}}
 }
 async function perform(action){

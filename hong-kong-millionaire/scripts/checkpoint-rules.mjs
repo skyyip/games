@@ -104,7 +104,7 @@ export function checkpointRules(){
   function cpNew(r,o,kind){
    let start=kind+'StartedAt';let changed=r.diff(o).affectedKeys();let ed=o.get('checkpointEdition',1);
    return (ed>=4?kind!='':ed>=2&&kind in __NEW_CP_KINDS__)
-    &&((o.day==today()&&request.time.toMillis()+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&r[start]==request.time
+    &&((o.day==today()&&request.time.toMillis()+cpDuration(kind,ed)<=(o.day+1)*86400000-28800000&&o.get(start,null)==null&&start in r&&r[start]==request.time
       &&(ed>=4&&kind=='lemon'?(changed.hasOnly(['lemonStartedAt','lemonTargetVersion','updatedAt'])&&changed.hasAll(['lemonStartedAt','lemonTargetVersion'])&&r.lemonTargetVersion==(ed>=5?5:4)):(changed.hasOnly([start,'updatedAt'])&&changed.hasAny([start]))))
      ||cpNewResult(r,o,kind));
   }
