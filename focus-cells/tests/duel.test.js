@@ -9,6 +9,7 @@ import {
   makeDuelBoard,
   getDuelTarget,
   evaluateDuelWinner,
+  materializeDuelRoom,
   applyDuelClaim,
   validDuelConfig
 } from '../src/duel.js';
@@ -85,4 +86,42 @@ test('1v1 Turf Duel blitz variant stays solvable across all 60 cells and support
   assert.equal(room.scoreB, 30);
   assert.equal(room.winner, 'draw');
   assert.equal(evaluateDuelWinner(31, 29, 'full'), 'A');
+});
+
+test('materializeDuelRoom derives scores, optimistic overlay, win detection, and forfeit from RTDB claims', () => {
+  const raw = {
+    code: '48291',
+    status: 'playing',
+    variant: 'order',
+    winMode: 'majority',
+    round: 1,
+    hostUid: 'u1',
+    guestUid: 'u2',
+    claims: {
+      r1: {
+        1: { cell: 10, by: 'A', at: 1000 },
+        2: { cell: 22, by: 'B', at: 1100 }
+      }
+    }
+  };
+  const base = materializeDuelRoom(raw);
+  assert.equal(base.step, 3);
+  assert.equal(base.scoreA, 1);
+  assert.equal(base.scoreB, 1);
+  assert.equal(base.owners['10'], 'A');
+  assert.equal(base.owners['22'], 'B');
+  assert.equal(base.status, 'playing');
+
+  // Layer 0ms local optimistic claim on step 3 before RTDB echoes back.
+  const optimistic = new Map([[3, { cell: 5, by: 'A' }]]);
+  const projected = materializeDuelRoom(raw, optimistic);
+  assert.equal(projected.step, 4);
+  assert.equal(projected.scoreA, 2);
+  assert.equal(projected.owners['5'], 'A');
+  assert.equal(projected.authoritativeStep, 3);
+
+  // Forfeit immediately settles winner for opponent.
+  const forfeited = materializeDuelRoom({ ...raw, forfeitBy: 'B' });
+  assert.equal(forfeited.status, 'finished');
+  assert.equal(forfeited.winner, 'A');
 });

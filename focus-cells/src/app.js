@@ -3,7 +3,7 @@ import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } fro
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
 import { buildSupportUrl, consumeTippedFlag } from './support.js';
-import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget } from './duel.js';
+import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget, materializeDuelRoom } from './duel.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
@@ -2143,6 +2143,7 @@ function attachDuelSession({ code, role }) {
   duelSession = {
     code,
     role,
+    rawRoom: null,
     room: null,
     values: [],
     renderedRound: 0,
@@ -2150,12 +2151,12 @@ function attachDuelSession({ code, role }) {
     countdownTimer: null,
     resultShownRound: 0,
     prevOwners: {},
+    optimisticClaims: new Map(),
     lockUntil: 0,
     lockTimer: null,
-    claiming: false,
     unsubscribe: null
   };
-  duelSession.unsubscribe = cloud.subscribeDuelRoom(code, onDuelSnapshot, error => {
+  duelSession.unsubscribe = cloud.subscribeDuelRoom(code, role, onDuelSnapshot, error => {
     toast(cloud.cloudError(error));
   });
 }
@@ -2276,32 +2277,52 @@ function startDuelCountdown(room) {
   };
   stepDown();
 }
-function onDuelSnapshot(room) {
+function applyDuelView({ notifyOpponent = false, prevStatus = null } = {}) {
+  if (!duelSession?.rawRoom) return;
+  const view = materializeDuelRoom(duelSession.rawRoom, duelSession.optimisticClaims);
+  duelSession.room = view;
+  const owners = view.owners || {};
+  const newlyClaimed = Object.keys(owners).filter(key => !(key in duelSession.prevOwners)).map(Number);
+  if (notifyOpponent && newlyClaimed.length) {
+    const oppClaimed = newlyClaimed.some(idx => owners[String(idx)] !== duelSession.role);
+    if (oppClaimed && prevStatus === 'playing') {
+      sound(false);
+      banner('對手搶先佔領！自動跳下一目標', `${view.hostName} ${view.scoreA} : ${view.scoreB} ${view.guestName}`, true);
+    }
+  }
+  duelSession.prevOwners = { ...owners };
+  updateDuelBoard(newlyClaimed);
+  updateDuelHUD();
+  return view;
+}
+function onDuelSnapshot(serverRoom) {
   if (!duelSession) return;
-  if (!room) {
+  if (!serverRoom) {
     toast('房間已關閉。');
     exitDuel(false);
     return;
   }
-  const prevRoom = duelSession.room;
-  duelSession.room = room;
-  if (room.status === 'waiting') {
-    showDuelWaiting(room);
+  const prevStatus = duelSession.room?.status || null;
+  duelSession.rawRoom = serverRoom;
+  if (serverRoom.status === 'waiting') {
+    duelSession.room = serverRoom;
+    showDuelWaiting(serverRoom);
     return;
   }
-  if (room.status === 'finished' && room.forfeitBy === 'A' && !room.guestUid) {
+  if (serverRoom.status === 'finished' && serverRoom.forfeitBy === 'A' && !serverRoom.guestUid) {
     toast('房間已取消。');
     exitDuel(false);
     return;
   }
-  if (duelSession.renderedRound !== room.round) {
-    duelSession.renderedRound = room.round;
-    duelSession.values = makeDuelBoard(room.variant, room.seed);
+  if (duelSession.renderedRound !== serverRoom.round) {
+    duelSession.renderedRound = serverRoom.round;
+    duelSession.values = makeDuelBoard(serverRoom.variant, serverRoom.seed);
     duelSession.prevOwners = {};
+    duelSession.optimisticClaims.clear();
     duelSession.lockUntil = 0;
-    shape = room.shape;
+    shape = serverRoom.shape;
     syncShapeUI();
-    cells = geometry(room.shape);
+    cells = geometry(serverRoom.shape);
     $('#modal').close();
     $('#lobby').hidden = true;
     $('#play').hidden = false;
@@ -2311,48 +2332,56 @@ function onDuelSnapshot(room) {
     $('#pause-button').setAttribute('aria-label', '離開 1v1 房間');
     $('#timer').textContent = '00:00.00';
     $('#penalty').textContent = '';
+    duelSession.room = serverRoom;
     renderDuelBoard();
-    banner('1v1 TURF DUEL.', `${room.hostName} vs ${room.guestName || '挑戰者'}`);
+    banner('1v1 TURF DUEL.', `${serverRoom.hostName} vs ${serverRoom.guestName || '挑戰者'}`);
   }
-  if (room.status === 'countdown') {
+  // Drop optimistic entries once RTDB confirms those steps (detecting steals if opponent won a contested step).
+  const authStep = serverRoom.authoritativeStep || serverRoom.step || 1;
+  let stolenFromOptimistic = false;
+  for (const [pendingStep, pending] of [...duelSession.optimisticClaims.entries()]) {
+    if (pendingStep < authStep) {
+      const roundClaims = serverRoom.claims?.[`r${serverRoom.round}`] || {};
+      const confirmed = roundClaims[String(pendingStep)];
+      if (confirmed && confirmed.by !== duelSession.role) stolenFromOptimistic = true;
+      duelSession.optimisticClaims.delete(pendingStep);
+    }
+  }
+  if (stolenFromOptimistic) {
+    // Discard subsequent optimistic chain steps after a contested loss so state snaps cleanly to truth.
+    duelSession.optimisticClaims.clear();
+    sound(false);
+    banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true);
+  }
+  if (serverRoom.status === 'countdown') {
+    duelSession.room = serverRoom;
     updateDuelBoard();
     updateDuelHUD();
-    if (duelSession.countdownRound !== room.round) {
-      duelSession.countdownRound = room.round;
-      startDuelCountdown(room);
+    if (duelSession.countdownRound !== serverRoom.round) {
+      duelSession.countdownRound = serverRoom.round;
+      startDuelCountdown(serverRoom);
     }
     return;
   }
-  if (room.status === 'playing') {
+  if (serverRoom.status === 'playing') {
     clearTimeout(duelSession.countdownTimer);
     $('#board-cover').hidden = true;
-    const owners = room.owners || {};
-    const newlyClaimed = Object.keys(owners).filter(key => !(key in duelSession.prevOwners)).map(Number);
-    if (newlyClaimed.length) {
-      const oppClaimed = newlyClaimed.some(idx => owners[String(idx)] !== duelSession.role);
-      if (oppClaimed && prevRoom?.status === 'playing') {
-        sound(false);
-        banner('對手搶先佔領！自動跳下一目標', `${room.hostName} ${room.scoreA} : ${room.scoreB} ${room.guestName}`, true);
+    applyDuelView({ notifyOpponent: !stolenFromOptimistic, prevStatus });
+    return;
+  }
+  if (serverRoom.status === 'finished') {
+    clearTimeout(duelSession.countdownTimer);
+    $('#board-cover').hidden = true;
+    duelSession.optimisticClaims.clear();
+    const view = applyDuelView();
+    if (duelSession.resultShownRound !== view.round) {
+      duelSession.resultShownRound = view.round;
+      if (serverRoom.status === 'finished' && view.winner && serverRoom.forfeitBy == null) {
+        cloud.markDuelFinished?.(view.code);
       }
-    }
-    duelSession.prevOwners = { ...owners };
-    updateDuelBoard(newlyClaimed);
-    updateDuelHUD();
-    return;
-  }
-  if (room.status === 'finished') {
-    clearTimeout(duelSession.countdownTimer);
-    $('#board-cover').hidden = true;
-    const owners = room.owners || {};
-    const newlyClaimed = Object.keys(owners).filter(key => !(key in duelSession.prevOwners)).map(Number);
-    duelSession.prevOwners = { ...owners };
-    updateDuelBoard(newlyClaimed);
-    updateDuelHUD();
-    if (duelSession.resultShownRound !== room.round) {
-      duelSession.resultShownRound = room.round;
-      showDuelResult(room);
+      showDuelResult(view);
     } else {
-      updateDuelRematchButton(room);
+      updateDuelRematchButton(view);
     }
   }
 }
@@ -2361,7 +2390,7 @@ async function clickDuelCell(index) {
   const room = duelSession.room;
   const owners = room.owners || {};
   if (String(index) in owners) return;
-  if (Date.now() < duelSession.lockUntil || duelSession.claiming) return;
+  if (Date.now() < duelSession.lockUntil) return;
   const target = getDuelTarget(room.variant, duelSession.values, owners, room.step, room.seed);
   if (!target.matches(duelSession.values[index], index)) {
     sound(false);
@@ -2374,27 +2403,38 @@ async function clickDuelCell(index) {
     banner('點錯！冷卻 0.8 秒', target.hint, true);
     return;
   }
-  duelSession.claiming = true;
+  const claimStep = room.step;
+  const claimRound = room.round;
+  if (duelSession.optimisticClaims.has(claimStep)) return;
+  // 0ms optimistic paint & instant target advance for zero perceived input lag.
+  sound(true);
+  if (saved.vibration) navigator.vibrate?.(12);
+  duelSession.optimisticClaims.set(claimStep, { cell: index, by: duelSession.role });
+  applyDuelView();
   try {
     const res = await cloud.claimDuelCell({
       code: room.code,
-      round: room.round,
-      step: room.step,
+      round: claimRound,
+      step: claimStep,
       cellIndex: index,
       role: duelSession.role,
       values: duelSession.values
     });
-    if (res?.ok) {
-      sound(true);
-      if (saved.vibration) navigator.vibrate?.(12);
-    } else if (res?.reason === 'stale' || res?.reason === 'claimed') {
-      sound(false);
-      banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true);
+    if (!duelSession || duelSession.renderedRound !== claimRound) return;
+    if (!res?.ok) {
+      duelSession.optimisticClaims.delete(claimStep);
+      applyDuelView();
+      if (res?.reason === 'stale' || res?.reason === 'claimed') {
+        sound(false);
+        banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true);
+      }
     }
   } catch (error) {
+    if (duelSession && duelSession.renderedRound === claimRound) {
+      duelSession.optimisticClaims.delete(claimStep);
+      applyDuelView();
+    }
     toast(cloud.cloudError(error));
-  } finally {
-    if (duelSession) duelSession.claiming = false;
   }
 }
 function showDuelWaiting(room) {

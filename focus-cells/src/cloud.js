@@ -1,22 +1,27 @@
 import { firebaseConfig, firebaseReady } from './config.js';
 import { MODES, compareRecords, validNickname, nicknameKey, boardKey, isCurrentRun } from './game.js';
-import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, applyDuelClaim, validDuelConfig } from './duel.js';
+import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig } from './duel.js';
 export { firebaseReady };
-let auth, db, fs, sdk;
+let auth, db, fs, sdk, rtdb, rtdbSdk;
 export let user = null;
 export let profile = null;
 export function isRegisteredUser(account = user) { return Boolean(account && !account.isAnonymous); }
 export async function initCloud(onChange) {
   if (!firebaseReady) return;
   const base = 'https://www.gstatic.com/firebasejs/12.5.0';
-  const [appSdk, authSdk, firestore] = await Promise.all([
-    import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)
+  const [appSdk, authSdk, firestore, database] = await Promise.all([
+    import(`${base}/firebase-app.js`),
+    import(`${base}/firebase-auth.js`),
+    import(`${base}/firebase-firestore.js`),
+    import(`${base}/firebase-database.js`)
   ]);
   sdk = authSdk;
   fs = firestore;
+  rtdbSdk = database;
   const app = appSdk.initializeApp(firebaseConfig, 'focus-cells');
   auth = sdk.getAuth(app);
   db = fs.getFirestore(app);
+  if (firebaseConfig.databaseURL) rtdb = rtdbSdk.getDatabase(app, firebaseConfig.databaseURL);
   let authVersion = 0;
   sdk.onAuthStateChanged(auth, async current => {
     const version = ++authVersion;
@@ -143,26 +148,29 @@ export async function ensureDuelAuth() {
     throw error;
   }
 }
-function isExpiredRoom(data) {
+function requireRtdb() {
+  requireCloud();
+  if (!rtdb || !rtdbSdk) throw new Error('即時對戰伺服器尚未設定，請確認 Realtime Database 連線。');
+}
+function isExpiredRtdbRoom(data) {
   if (!data) return true;
-  if (data.status === 'finished') return true;
-  const updatedMs = data.updatedAt?.toMillis?.() || 0;
+  if (data.status === 'finished' || data.forfeitBy) return true;
+  const updatedMs = typeof data.updatedAt === 'number' ? data.updatedAt : 0;
   return updatedMs > 0 && Date.now() - updatedMs > 2 * 60 * 60 * 1000;
 }
 export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'circle', hostName = '' } = {}) {
-  requireCloud();
+  requireRtdb();
   if (!validDuelConfig({ variant, winMode, shape })) throw new Error('對戰設定無效，請重新選擇。');
   const current = await ensureDuelAuth();
   const uid = current.uid;
   const displayName = cleanDuelName(hostName || profile?.nickname, '藍方玩家');
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = generateRoomCode();
-    const ref = fs.doc(db, 'fc_duels', code);
+    const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
     const seed = makeDuelSeed(code, 1);
-    const created = await fs.runTransaction(db, async transaction => {
-      const snap = await transaction.get(ref);
-      if (snap.exists() && !isExpiredRoom(snap.data())) return false;
-      const room = {
+    const result = await rtdbSdk.runTransaction(roomRef, existing => {
+      if (existing && !isExpiredRtdbRoom(existing)) return;
+      return {
         code,
         status: 'waiting',
         variant,
@@ -172,148 +180,156 @@ export async function createDuelRoom({ variant = 'order', winMode = 'majority', 
         round: 1,
         hostUid: uid,
         hostName: displayName,
-        guestUid: null,
-        guestName: null,
-        owners: {},
-        scoreA: 0,
-        scoreB: 0,
-        step: 1,
-        lastClaim: null,
-        winner: null,
-        forfeitBy: null,
         rematchA: false,
         rematchB: false,
-        startedAt: null,
-        createdAt: fs.serverTimestamp(),
-        updatedAt: fs.serverTimestamp()
+        createdAt: rtdbSdk.serverTimestamp(),
+        updatedAt: rtdbSdk.serverTimestamp()
       };
-      transaction.set(ref, room);
-      return true;
     });
-    if (created) return { code, role: 'A', uid };
+    if (result.committed) return { code, role: 'A', uid };
   }
   throw new Error('目前房間較擁擠，請再試一次。');
 }
 export async function joinDuelRoom({ code, guestName = '' }) {
-  requireCloud();
+  requireRtdb();
   if (!isValidRoomCode(code)) throw new Error('請輸入正確的 5 位數房間碼。');
   const current = await ensureDuelAuth();
   const uid = current.uid;
   const displayName = cleanDuelName(guestName || profile?.nickname, '粉方玩家');
-  const ref = fs.doc(db, 'fc_duels', code);
-  return fs.runTransaction(db, async transaction => {
-    const snap = await transaction.get(ref);
-    if (!snap.exists()) throw new Error('找不到此 5 位數房間碼，請確認房號是否正確。');
-    const data = snap.data();
-    if (data.hostUid === uid) return { code, role: 'A', uid, rejoined: true };
-    if (data.guestUid === uid && data.status !== 'finished') return { code, role: 'B', uid, rejoined: true };
-    if (data.status !== 'waiting' || data.guestUid) throw new Error('這個房間已經滿員或對戰已結束。');
-    transaction.update(ref, {
+  const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
+  const snap = await rtdbSdk.get(roomRef);
+  if (!snap.exists()) throw new Error('找不到此 5 位數房間碼，請確認房號是否正確。');
+  const currentData = snap.val();
+  if (currentData.hostUid === uid && currentData.status !== 'finished' && !currentData.forfeitBy) {
+    return { code, role: 'A', uid, rejoined: true };
+  }
+  if (currentData.guestUid === uid && currentData.status !== 'finished' && !currentData.forfeitBy) {
+    return { code, role: 'B', uid, rejoined: true };
+  }
+  if (currentData.status !== 'waiting' || currentData.guestUid) {
+    throw new Error('這個房間已經滿員或對戰已結束。');
+  }
+  const result = await rtdbSdk.runTransaction(roomRef, existing => {
+    if (!existing || existing.status !== 'waiting' || existing.guestUid) return;
+    return {
+      ...existing,
       guestUid: uid,
       guestName: displayName,
       status: 'countdown',
-      updatedAt: fs.serverTimestamp()
-    });
-    return { code, role: 'B', uid, rejoined: false };
+      updatedAt: rtdbSdk.serverTimestamp()
+    };
   });
+  if (!result.committed) throw new Error('這個房間已經滿員或對戰已結束。');
+  return { code, role: 'B', uid, rejoined: false };
 }
-export function subscribeDuelRoom(code, onUpdate, onError) {
-  requireCloud();
-  const ref = fs.doc(db, 'fc_duels', code);
-  return fs.onSnapshot(ref, snap => {
-    onUpdate(snap.exists() ? snap.data() : null);
+export function subscribeDuelRoom(code, role, onUpdate, onError) {
+  requireRtdb();
+  const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
+  const forfeitRef = rtdbSdk.ref(rtdb, `fc_duels/${code}/forfeitBy`);
+  let disconnectArmed = false;
+  const syncDisconnect = active => {
+    if (active && !disconnectArmed) {
+      disconnectArmed = true;
+      rtdbSdk.onDisconnect(forfeitRef).set(role).catch(() => {});
+    } else if (!active && disconnectArmed) {
+      disconnectArmed = false;
+      rtdbSdk.onDisconnect(forfeitRef).cancel().catch(() => {});
+    }
+  };
+  const unsubscribe = rtdbSdk.onValue(roomRef, snap => {
+    const raw = snap.exists() ? snap.val() : null;
+    const room = materializeDuelRoom(raw);
+    syncDisconnect(Boolean(room && ['waiting', 'countdown', 'playing'].includes(room.status)));
+    onUpdate(room);
   }, error => {
     if (onError) onError(error);
   });
+  return () => {
+    syncDisconnect(false);
+    unsubscribe();
+  };
 }
 export async function beginDuelPlay(code, round) {
-  requireCloud();
-  const ref = fs.doc(db, 'fc_duels', code);
-  await fs.runTransaction(db, async transaction => {
-    const snap = await transaction.get(ref);
-    if (!snap.exists()) return;
-    const data = snap.data();
-    if (data.round !== round || data.status !== 'countdown') return;
-    transaction.update(ref, {
-      status: 'playing',
-      startedAt: Date.now(),
-      updatedAt: fs.serverTimestamp()
-    });
+  requireRtdb();
+  const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
+  const snap = await rtdbSdk.get(roomRef);
+  if (!snap.exists()) return;
+  const data = snap.val();
+  if (data.round !== round || data.status !== 'countdown') return;
+  await rtdbSdk.update(roomRef, {
+    status: 'playing',
+    startedAt: Date.now(),
+    updatedAt: rtdbSdk.serverTimestamp()
   });
 }
-export async function claimDuelCell({ code, round, step, cellIndex, role, values }) {
-  requireCloud();
-  const ref = fs.doc(db, 'fc_duels', code);
-  return fs.runTransaction(db, async transaction => {
-    const snap = await transaction.get(ref);
-    if (!snap.exists()) return { ok: false, reason: 'missing' };
-    const data = snap.data();
-    if (data.round !== round) return { ok: false, reason: 'stale_round' };
-    if (data.status !== 'playing') return { ok: false, reason: 'not_playing' };
-    if (data.step !== step) return { ok: false, reason: 'stale', currentStep: data.step, stolenBy: data.lastClaim?.by || null };
-    const result = applyDuelClaim(data, role, cellIndex, values);
-    if (!result.ok) return result;
-    transaction.update(ref, {
-      ...result.patch,
-      updatedAt: fs.serverTimestamp()
+export async function claimDuelCell({ code, round, step, cellIndex, role }) {
+  requireRtdb();
+  const claimRef = rtdbSdk.ref(rtdb, `fc_duels/${code}/claims/r${round}/${step}`);
+  try {
+    // Single write-once WebSocket message: first writer wins atomically via RTDB !data.exists() rule.
+    await rtdbSdk.set(claimRef, {
+      cell: cellIndex,
+      by: role,
+      at: rtdbSdk.serverTimestamp()
     });
-    return { ok: true, patch: result.patch };
-  });
+    return { ok: true };
+  } catch (error) {
+    const msg = `${error?.code || ''} ${error?.message || ''}`;
+    if (/PERMISSION_DENIED|permission_denied/i.test(msg)) {
+      return { ok: false, reason: 'stale' };
+    }
+    throw error;
+  }
+}
+export async function markDuelFinished(code) {
+  if (!rtdb || !rtdbSdk || !code) return;
+  try {
+    await rtdbSdk.update(rtdbSdk.ref(rtdb, `fc_duels/${code}`), {
+      status: 'finished',
+      updatedAt: rtdbSdk.serverTimestamp()
+    });
+  } catch { /* Best-effort status marker for room reuse. */ }
 }
 export async function requestDuelRematch(code, role) {
-  requireCloud();
-  const ref = fs.doc(db, 'fc_duels', code);
-  return fs.runTransaction(db, async transaction => {
-    const snap = await transaction.get(ref);
-    if (!snap.exists()) throw new Error('房間已不存在。');
-    const data = snap.data();
-    if (data.status !== 'finished' || !data.guestUid || data.forfeitBy) return { reset: false };
-    const opponentReady = role === 'A' ? Boolean(data.rematchB) : Boolean(data.rematchA);
-    if (opponentReady) {
-      const nextRound = data.round + 1;
-      transaction.update(ref, {
-        status: 'countdown',
-        round: nextRound,
-        seed: makeDuelSeed(code, nextRound),
-        owners: {},
-        scoreA: 0,
-        scoreB: 0,
-        step: 1,
-        lastClaim: null,
-        winner: null,
-        forfeitBy: null,
-        rematchA: false,
-        rematchB: false,
-        startedAt: null,
-        updatedAt: fs.serverTimestamp()
-      });
-      return { reset: true, round: nextRound };
-    }
-    const field = role === 'A' ? 'rematchA' : 'rematchB';
-    if (data[field]) return { reset: false };
-    transaction.update(ref, { [field]: true, updatedAt: fs.serverTimestamp() });
-    return { reset: false };
-  });
+  requireRtdb();
+  const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
+  const snap = await rtdbSdk.get(roomRef);
+  if (!snap.exists()) throw new Error('房間已不存在。');
+  const data = snap.val();
+  if (!data.guestUid || data.forfeitBy) return { reset: false };
+  const opponentReady = role === 'A' ? Boolean(data.rematchB) : Boolean(data.rematchA);
+  if (opponentReady) {
+    const nextRound = (data.round || 1) + 1;
+    await rtdbSdk.update(roomRef, {
+      status: 'countdown',
+      round: nextRound,
+      seed: makeDuelSeed(code, nextRound),
+      rematchA: false,
+      rematchB: false,
+      startedAt: null,
+      forfeitBy: null,
+      updatedAt: rtdbSdk.serverTimestamp()
+    });
+    return { reset: true, round: nextRound };
+  }
+  const field = role === 'A' ? 'rematchA' : 'rematchB';
+  if (data[field]) return { reset: false };
+  await rtdbSdk.update(roomRef, { [field]: true, updatedAt: rtdbSdk.serverTimestamp() });
+  return { reset: false };
 }
 export async function leaveDuelRoom(code, role) {
-  if (!db || !code) return;
-  const ref = fs.doc(db, 'fc_duels', code);
+  if (!rtdb || !rtdbSdk || !code) return;
+  const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
   try {
-    await fs.runTransaction(db, async transaction => {
-      const snap = await transaction.get(ref);
-      if (!snap.exists()) return;
-      const data = snap.data();
-      if (data.status === 'finished') return;
-      if (data.status === 'waiting' && role === 'A') {
-        transaction.update(ref, { status: 'finished', forfeitBy: 'A', updatedAt: fs.serverTimestamp() });
-      } else if (data.status === 'countdown' || data.status === 'playing') {
-        transaction.update(ref, {
-          status: 'finished',
-          forfeitBy: role,
-          winner: role === 'A' ? 'B' : 'A',
-          updatedAt: fs.serverTimestamp()
-        });
-      }
+    await rtdbSdk.onDisconnect(rtdbSdk.ref(rtdb, `fc_duels/${code}/forfeitBy`)).cancel();
+    const snap = await rtdbSdk.get(roomRef);
+    if (!snap.exists()) return;
+    const room = materializeDuelRoom(snap.val());
+    if (!room || room.status === 'finished') return;
+    await rtdbSdk.update(roomRef, {
+      forfeitBy: role,
+      status: 'finished',
+      updatedAt: rtdbSdk.serverTimestamp()
     });
   } catch { /* Best-effort cleanup on room exit. */ }
 }

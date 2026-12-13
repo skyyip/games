@@ -5,5 +5,6 @@
     "headers": [{ "source": "**/*.js", "headers": [{ "key": "Cache-Control", "value": "public,max-age=0,must-revalidate" }] }]
   },
   "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
-  "emulators": { "auth": { "port": 9099 }, "firestore": { "port": 8090 }, "ui": { "enabled": false }, "singleProjectMode": true }
+  "database": { "rules": "database.rules.json" },
+  "emulators": { "auth": { "port": 9099 }, "firestore": { "port": 8090 }, "database": { "port": 9000 }, "ui": { "enabled": false }, "singleProjectMode": true }
 }

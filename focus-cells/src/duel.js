@@ -246,6 +246,73 @@ export function evaluateDuelWinner(scoreA, scoreB, winMode = 'majority') {
   return null;
 }
 
+export function materializeDuelRoom(raw, optimisticClaims = null) {
+  if (!raw) return null;
+  const round = raw.round || 1;
+  const roundClaims = raw.claims?.[`r${round}`] || {};
+  const owners = {};
+  let scoreA = 0;
+  let scoreB = 0;
+  let step = 1;
+  let lastClaim = null;
+
+  const consume = (claim, stepNum) => {
+    if (!claim || (claim.by !== 'A' && claim.by !== 'B')) return false;
+    if (!Number.isInteger(claim.cell) || claim.cell < 0 || claim.cell >= 60) return false;
+    const key = String(claim.cell);
+    if (key in owners) return false;
+    owners[key] = claim.by;
+    if (claim.by === 'A') scoreA++;
+    else scoreB++;
+    lastClaim = { cell: claim.cell, by: claim.by, step: stepNum };
+    return true;
+  };
+
+  while (step <= 60) {
+    const authClaim = roundClaims[String(step)];
+    if (!authClaim) break;
+    consume(authClaim, step);
+    step++;
+  }
+
+  const authoritativeStep = step;
+  const authoritativeOwners = { ...owners };
+
+  // Layer any in-flight local optimistic claims for steps not yet confirmed by RTDB.
+  if (optimisticClaims && !raw.forfeitBy && raw.status === 'playing') {
+    while (step <= 60) {
+      const pending = optimisticClaims.get(step);
+      if (!pending) break;
+      if (!consume(pending, step)) break;
+      step++;
+    }
+  }
+
+  const forfeitBy = raw.forfeitBy || null;
+  let winner = null;
+  if (forfeitBy) {
+    winner = raw.guestUid ? (forfeitBy === 'A' ? 'B' : 'A') : null;
+  } else {
+    winner = evaluateDuelWinner(scoreA, scoreB, raw.winMode || 'majority');
+  }
+  const status = forfeitBy || winner ? 'finished' : raw.status;
+
+  return {
+    ...raw,
+    round,
+    owners,
+    authoritativeOwners,
+    authoritativeStep,
+    scoreA,
+    scoreB,
+    step,
+    lastClaim,
+    forfeitBy,
+    winner,
+    status
+  };
+}
+
 export function applyDuelClaim(room, role, cellIndex, values) {
   if (!room || room.status !== 'playing') return { ok: false, reason: 'not_playing' };
   if (role !== 'A' && role !== 'B') return { ok: false, reason: 'invalid_role' };

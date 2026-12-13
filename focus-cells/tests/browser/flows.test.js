@@ -12,36 +12,44 @@ const cloud=`export const firebaseReady=false;export let user=null,profile=null;
 export async function initCloud(){}
 export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}
 export function cloudError(e){return e?.message||'error'}`;
-const duelCloud=`import { applyDuelClaim, makeDuelSeed } from './duel.js';
+const duelCloud=`import { materializeDuelRoom, makeDuelSeed } from './duel.js';
 export const firebaseReady=true;export let user=null,profile=null;
 export async function initCloud(){}
 export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}
 export function cloudError(e){return e?.message||'error'}
 const rooms=new Map(), subs=new Map();
-function emit(code){const r=rooms.get(code);const snap=r?structuredClone(r):null;(subs.get(code)||[]).forEach(fn=>fn(snap));}
+function emit(code){
+  const raw=rooms.get(code);
+  const snap=raw?materializeDuelRoom(structuredClone(raw)):null;
+  (subs.get(code)||[]).forEach(fn=>fn(snap));
+}
 window.__duelSim={
   rooms,
   guestJoin(code,guestName='粉方挑戰者'){
     const r=rooms.get(code);if(!r)return;
     r.guestUid='guest-uid';r.guestName=guestName;r.status='countdown';emit(code);
   },
-  opponentClaim(code,cellIndex,values){
+  opponentClaim(code,cellIndex){
     const r=rooms.get(code);if(!r)return null;
-    const res=applyDuelClaim(r,'B',cellIndex,values);
-    if(res.ok){Object.assign(r,res.patch);emit(code);}
-    return res;
+    const mat=materializeDuelRoom(r);
+    const rk='r'+r.round;
+    r.claims||={};r.claims[rk]||={};
+    if(r.claims[rk][String(mat.step)])return {ok:false,reason:'stale'};
+    r.claims[rk][String(mat.step)]={cell:cellIndex,by:'B',at:Date.now()};
+    emit(code);
+    return {ok:true};
   },
   opponentRematch(code){
     const r=rooms.get(code);if(!r)return;
     if(r.rematchA){
-      r.status='countdown';r.round+=1;r.seed=makeDuelSeed(code,r.round);r.owners={};r.scoreA=0;r.scoreB=0;r.step=1;r.lastClaim=null;r.winner=null;r.forfeitBy=null;r.rematchA=false;r.rematchB=false;r.startedAt=null;
+      r.status='countdown';r.round+=1;r.seed=makeDuelSeed(code,r.round);r.rematchA=false;r.rematchB=false;r.startedAt=null;r.forfeitBy=null;
     } else { r.rematchB=true; }
     emit(code);
   }
 };
 export async function createDuelRoom({variant='order',winMode='majority',shape='circle',hostName=''}={}){
   const code='48291';
-  rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed:'duel-48291-r1-fixed',round:1,hostUid:'host-uid',hostName:hostName||'藍方玩家',guestUid:null,guestName:null,owners:{},scoreA:0,scoreB:0,step:1,lastClaim:null,winner:null,forfeitBy:null,rematchA:false,rematchB:false,startedAt:null});
+  rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed:'duel-48291-r1-fixed',round:1,hostUid:'host-uid',hostName:hostName||'藍方玩家',guestUid:null,guestName:null,rematchA:false,rematchB:false,startedAt:null,forfeitBy:null,claims:{}});
   return {code,role:'A',uid:'host-uid'};
 }
 export async function joinDuelRoom({code,guestName=''}){
@@ -49,7 +57,7 @@ export async function joinDuelRoom({code,guestName=''}){
   r.guestUid='guest-uid';r.guestName=guestName||'粉方玩家';r.status='countdown';emit(code);
   return {code,role:'B',uid:'guest-uid'};
 }
-export function subscribeDuelRoom(code,onUpdate){
+export function subscribeDuelRoom(code,role,onUpdate){
   if(!subs.has(code))subs.set(code,new Set());
   subs.get(code).add(onUpdate);
   emit(code);
@@ -59,18 +67,23 @@ export async function beginDuelPlay(code,round){
   const r=rooms.get(code);if(!r||r.round!==round||r.status!=='countdown')return;
   r.status='playing';r.startedAt=Date.now();emit(code);
 }
-export async function claimDuelCell({code,round,step,cellIndex,role,values}){
+export async function claimDuelCell({code,round,step,cellIndex,role}){
   const r=rooms.get(code);if(!r||r.round!==round||r.status!=='playing')return {ok:false,reason:'not_playing'};
-  if(r.step!==step)return {ok:false,reason:'stale'};
-  const res=applyDuelClaim(r,role,cellIndex,values);
-  if(res.ok){Object.assign(r,res.patch);emit(code);}
-  return res;
+  const rk='r'+round;
+  r.claims||={};r.claims[rk]||={};
+  if(r.claims[rk][String(step)])return {ok:false,reason:'stale'};
+  r.claims[rk][String(step)]={cell:cellIndex,by:role,at:Date.now()};
+  emit(code);
+  return {ok:true};
+}
+export async function markDuelFinished(code){
+  const r=rooms.get(code);if(r)r.status='finished';
 }
 export async function requestDuelRematch(code,role){
-  const r=rooms.get(code);if(!r||r.status!=='finished')return {reset:false};
+  const r=rooms.get(code);if(!r||!r.guestUid||r.forfeitBy)return {reset:false};
   const opp=role==='A'?r.rematchB:r.rematchA;
   if(opp){
-    r.status='countdown';r.round+=1;r.seed=makeDuelSeed(code,r.round);r.owners={};r.scoreA=0;r.scoreB=0;r.step=1;r.lastClaim=null;r.winner=null;r.forfeitBy=null;r.rematchA=false;r.rematchB=false;r.startedAt=null;
+    r.status='countdown';r.round+=1;r.seed=makeDuelSeed(code,r.round);r.rematchA=false;r.rematchB=false;r.startedAt=null;r.forfeitBy=null;
     emit(code);return {reset:true,round:r.round};
   }
   if(role==='A')r.rematchA=true;else r.rematchB=true;
@@ -78,7 +91,7 @@ export async function requestDuelRematch(code,role){
 }
 export async function leaveDuelRoom(code,role){
   const r=rooms.get(code);if(!r||r.status==='finished')return;
-  r.status='finished';r.forfeitBy=role;if(r.guestUid)r.winner=role==='A'?'B':'A';emit(code);
+  r.status='finished';r.forfeitBy=role;emit(code);
 }`;
 before(async()=>{
   server=spawn(process.execPath,['scripts/serve.js'],{cwd:root,env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});

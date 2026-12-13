@@ -2,6 +2,7 @@
 export const firebaseConfig = {
   apiKey: 'AIzaSyCCxzK8zG6_OhapJjZy7HN1oMBs4SqGZmI',
   authDomain: 'foucs-cells.firebaseapp.com',
+  databaseURL: 'https://foucs-cells-default-rtdb.asia-southeast1.firebasedatabase.app',
   projectId: 'foucs-cells',
   storageBucket: 'foucs-cells.firebasestorage.app',
   messagingSenderId: '905175377624',
