@@ -1,6 +1,6 @@
 export const EXTREME_ROUNDS = 3;
 export const ANOMALY_ROUNDS = 6;
-export const SHAPES = ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain', 'cat', 'dog'];
+export const SHAPES = ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain'];
 export const SHAPE_LABELS = {
   circle: '圓形',
   heart: '愛心',
@@ -11,9 +11,7 @@ export const SHAPE_LABELS = {
   hexagon: '六角蜂巢',
   octagram: '八芒星',
   butterfly: '蝴蝶',
-  brain: '大腦',
-  cat: '貓咪',
-  dog: '小狗'
+  brain: '大腦'
 };
 export const SNAKE_LENGTH = 30;
 export const CHROMA_LENGTH = 20;

@@ -164,7 +164,7 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_cycle]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake]').click();
   await page.locator('[data-chroma-difficulty=chroma_single]').click();
-  assert.equal(await page.locator('#panel-lab [data-shape]').count(),12);
+  assert.equal(await page.locator('#panel-lab [data-shape]').count(),10);
   await page.locator('#panel-lab [data-shape=chiikawa]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('aria-pressed'),'true');
   await page.locator('#panel-lab [data-shape=heart]').click();
@@ -301,13 +301,15 @@ test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and compl
   await page.clock.runFor(500);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
-test('all 12 ordered silhouettes omit rectangle, render 60 Voronoi cells, and sync across lobby tabs',async t=>{
+test('all 10 ordered silhouettes omit removed shapes, render 60 Voronoi cells, and sync across lobby tabs',async t=>{
   const page=await pageFor(t);
-  const expected=['circle','heart','chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain','cat','dog'];
+  const expected=['circle','heart','chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain'];
   assert.equal(await page.locator('[data-shape=rectangle]').count(),0);
+  assert.equal(await page.locator('[data-shape=cat]').count(),0);
+  assert.equal(await page.locator('[data-shape=dog]').count(),0);
   const order=await page.locator('#panel-classic .shapes button').evaluateAll(els=>els.map(el=>el.dataset.shape));
   assert.deepEqual(order,expected);
-  for(const id of ['chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain','cat','dog']){
+  for(const id of ['chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain']){
     await page.locator(`#panel-classic [data-shape=${id}]`).click();
     assert.equal(await page.locator(`#panel-lab [data-shape=${id}]`).getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator(`#panel-arcade [data-shape=${id}]`).getAttribute('aria-pressed'),'true');

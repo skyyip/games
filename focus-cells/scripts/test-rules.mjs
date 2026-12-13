@@ -137,13 +137,15 @@ await check('anomaly rejects impossible speed under 2000ms',()=>assertFails(setD
 await check('anomaly rejects daily board writes',()=>assertFails(setDoc(doc(alice,'fc_boards','daily_2026-12-13_anomaly','records','alice'),{...anomaly,daily:'2026-12-13'})));
 await check('chiikawa character silhouettes accepted by rules',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'chiikawa',rawMs:12000,totalCs:1500})));
 await check('new board silhouettes accepted by rules',async()=>{
-  const shapes=['hexagon','octagram','butterfly','brain','cat','dog'];
+  const shapes=['hexagon','octagram','butterfly','brain'];
   for(let i=0;i<shapes.length;i++){
     const rawMs=11500-i*500;
     await assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:shapes[i],rawMs,totalCs:(rawMs+3000)/10}));
   }
 });
 await check('removed rectangle board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'rectangle',rawMs:8500,totalCs:1150})));
+await check('removed cat board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'cat',rawMs:8400,totalCs:1140})));
+await check('removed dog board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'dog',rawMs:8200,totalCs:1120})));
 await check('unknown board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'star',rawMs:8000,totalCs:1100})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }
