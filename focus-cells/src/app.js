@@ -1501,7 +1501,7 @@ function showAuth(intent = 'account') {
   const content = text('div', '');
   const showTools = intent !== 'login';
   if (showTools) {
-    content.append(buildFootprintTools());
+    content.append(buildCollectionBar(), buildFootprintTools());
     const divider = document.createElement('hr');
     divider.className = 'footprint-divider';
     content.append(divider, text('h3', '登入並保存成績', 'footprint-section-title'));
@@ -1546,7 +1546,8 @@ function showAuth(intent = 'account') {
 }
 function showProfile() {
   const content = text('div', '');
-  content.append(text('p', '暱稱需為 3–16 個中英文字、數字或底線。', 'muted'));
+  const hasNickname = Boolean(cloud.profile?.nicknameKey);
+  const nicknameHint = text('p', '暱稱需為 3–16 個中英文字、數字或底線。', 'muted');
   const form = document.createElement('form');
   const label = text('label', '遊戲暱稱', 'form-field'); label.htmlFor = 'nickname';
   const input = document.createElement('input'); input.id = 'nickname'; input.value = cloud.profile?.nickname || ''; input.maxLength = 32; input.minLength = 3; input.required = true; input.autocomplete = 'nickname';
@@ -1597,9 +1598,33 @@ function showProfile() {
     } catch (error) { status.textContent = cloud.cloudError(error); }
     finally { submit.disabled = false; }
   });
-  content.append(form, buildFootprintTools(), action('登出', async () => {
+  const logoutBtn = action('登出', async () => {
     try { await cloud.logout(); $('#modal').close(); } catch (error) { status.textContent = cloud.cloudError(error); }
-  }, 'text-button'));
+  }, 'text-button');
+  if (hasNickname) {
+    const divider = document.createElement('hr');
+    divider.className = 'footprint-divider';
+    content.append(
+      buildCollectionBar(),
+      buildFootprintTools(),
+      divider,
+      text('h3', '帳號與暱稱', 'footprint-section-title'),
+      nicknameHint,
+      form,
+      logoutBtn
+    );
+  } else {
+    const divider = document.createElement('hr');
+    divider.className = 'footprint-divider';
+    content.append(
+      nicknameHint,
+      form,
+      divider,
+      buildCollectionBar(),
+      buildFootprintTools(),
+      logoutBtn
+    );
+  }
   modal('你的專注足跡', content);
 }
 function showStats() {
@@ -2023,18 +2048,79 @@ function renderShapePreviewSvg(shapeId) {
   }
   return svg;
 }
+function buildCollectionBar() {
+  const bar = text('div', '', 'collection-bar');
+  bar.id = 'collection-bar';
+  bar.setAttribute('aria-label', '專注幣、盤面圖鑑與每日任務');
+
+  const unlockedTotal = FREE_SHAPES.length + (saved.unlockedShapes?.length || 0);
+  const allTotal = SHAPES.length;
+  const remainingLocked = LOCKABLE_SHAPES.length - (saved.unlockedShapes?.length || 0);
+  const canUnlock = (saved.coins || 0) >= CARTOON_UNLOCK_COST && remainingLocked > 0;
+
+  const coinsBtn = document.createElement('button');
+  coinsBtn.type = 'button';
+  coinsBtn.id = 'coins-button';
+  coinsBtn.className = `collection-pill${canUnlock ? ' can-unlock' : ''}`;
+  coinsBtn.setAttribute('aria-label', '開啟盤面圖鑑與專注幣');
+  const coinsMain = text('span', '', 'collection-pill-main');
+  const coinIcon = text('span', '🪙', 'coin-icon');
+  coinIcon.setAttribute('aria-hidden', 'true');
+  const coinsCount = text('strong', String(saved.coins || 0));
+  coinsCount.id = 'coins-count';
+  coinsMain.append(coinIcon, coinsCount, text('span', ' 幣', 'collection-pill-unit'));
+  const coinsSub = text('span', `圖鑑 ${unlockedTotal}/${allTotal}`, 'collection-pill-sub');
+  coinsSub.id = 'collection-progress';
+  const coinsCopy = text('span', '', 'collection-pill-copy');
+  coinsCopy.append(coinsMain, coinsSub);
+  const coinsArrow = text('span', '›', 'collection-pill-arrow');
+  coinsArrow.setAttribute('aria-hidden', 'true');
+  coinsBtn.append(coinsCopy, coinsArrow);
+  coinsBtn.addEventListener('click', () => showCollectionHub('shapes', { returnToProfile: true }));
+
+  const streak = sanitizeStreak(saved.streak);
+  const qState = sanitizeDailyQuestState(saved.dailyQuestState, daily.day);
+  const quests = dailyQuestsFor(daily.day);
+  const doneCount = quests.filter(q => qState.claimed.includes(q.id)).length;
+
+  const questsBtn = document.createElement('button');
+  questsBtn.type = 'button';
+  questsBtn.id = 'quests-button';
+  questsBtn.className = 'collection-pill quests-pill';
+  questsBtn.setAttribute('aria-label', '開啟每日任務與連勝獎勵');
+  const streakEl = text('strong', `🔥 ${streak.count}天`, 'collection-pill-main');
+  streakEl.id = 'streak-badge';
+  const questsSub = text('span', `任務 ${doneCount}/${quests.length}`, 'collection-pill-sub');
+  questsSub.id = 'quests-progress';
+  const questsCopy = text('span', '', 'collection-pill-copy');
+  questsCopy.append(streakEl, questsSub);
+  const questsArrow = text('span', '›', 'collection-pill-arrow');
+  questsArrow.setAttribute('aria-hidden', 'true');
+  questsBtn.append(questsCopy, questsArrow);
+  questsBtn.addEventListener('click', () => showCollectionHub('quests', { returnToProfile: true }));
+
+  bar.append(coinsBtn, questsBtn);
+  return bar;
+}
 function updateCollectionBar() {
   const coinsEl = $('#coins-count');
   const progressEl = $('#collection-progress');
   const coinsBtn = $('#coins-button');
   const streakEl = $('#streak-badge');
   const questsEl = $('#quests-progress');
+  const accountBtn = $('#account-button');
   const unlockedTotal = FREE_SHAPES.length + (saved.unlockedShapes?.length || 0);
   const allTotal = SHAPES.length;
   const remainingLocked = LOCKABLE_SHAPES.length - (saved.unlockedShapes?.length || 0);
+  const canUnlock = (saved.coins || 0) >= CARTOON_UNLOCK_COST && remainingLocked > 0;
   if (coinsEl) coinsEl.textContent = String(saved.coins || 0);
   if (progressEl) progressEl.textContent = `圖鑑 ${unlockedTotal}/${allTotal}`;
-  if (coinsBtn) coinsBtn.classList.toggle('can-unlock', (saved.coins || 0) >= CARTOON_UNLOCK_COST && remainingLocked > 0);
+  if (coinsBtn) coinsBtn.classList.toggle('can-unlock', canUnlock);
+  if (accountBtn) {
+    accountBtn.classList.toggle('has-unlock', canUnlock);
+    if (canUnlock) accountBtn.title = '專注幣已滿 50，點此解鎖新盤面！';
+    else accountBtn.removeAttribute('title');
+  }
   const streak = sanitizeStreak(saved.streak);
   if (streakEl) streakEl.textContent = `🔥 ${streak.count}天`;
   const qState = sanitizeDailyQuestState(saved.dailyQuestState, daily.day);
@@ -2062,7 +2148,10 @@ function buildRewardCard(reward) {
     meter.append(fill);
     card.append(meter);
     if (coins >= CARTOON_UNLOCK_COST) {
-      const btn = action(`✨ 專注幣已滿 ${CARTOON_UNLOCK_COST}！前往盤面圖鑑解鎖新角色 →`, () => showCollectionHub('shapes'), 'primary reward-unlock-cta');
+      const btn = action(`✨ 專注幣已滿 ${CARTOON_UNLOCK_COST}！前往盤面圖鑑解鎖新角色 →`, () => {
+        returningToResult = true;
+        showCollectionHub('shapes');
+      }, 'primary reward-unlock-cta');
       card.append(btn);
     } else {
       card.append(text('p', `再收集 ${CARTOON_UNLOCK_COST - coins} 專注幣即可解鎖下一款卡通盤面（尚有 ${remainingLocked} 款待解鎖）`, 'quest-card-sub'));
@@ -2070,7 +2159,7 @@ function buildRewardCard(reward) {
   }
   return card;
 }
-function showUnlockShapeModal(shapeId, returnToHub = false) {
+function showUnlockShapeModal(shapeId, returnToHub = false, returnToProfile = false) {
   const label = SHAPE_LABELS[shapeId] || shapeId;
   const coins = saved.coins || 0;
   const canAfford = coins >= CARTOON_UNLOCK_COST;
@@ -2098,7 +2187,7 @@ function showUnlockShapeModal(shapeId, returnToHub = false) {
       updateCollectionBar();
       sound(true);
       toast(`已解鎖並套用「${label}」！剩餘 ${saved.coins} 專注幣。`);
-      if (returnToHub) showCollectionHub('shapes');
+      if (returnToHub) showCollectionHub('shapes', { returnToProfile });
       else $('#modal').close();
     });
     unlockBtn.id = 'confirm-unlock-shape';
@@ -2106,13 +2195,13 @@ function showUnlockShapeModal(shapeId, returnToHub = false) {
   } else {
     content.append(
       text('p', `目前擁有 ${coins} 專注幣，還差 ${CARTOON_UNLOCK_COST - coins} 專注幣！通關每局 +${COIN_CLEAR_REWARD}、零失誤 +${COIN_ZERO_MISTAKE_BONUS}，每日任務每題 +15。`, 'claim'),
-      action('查看今日專注任務（快速賺幣）', () => showCollectionHub('quests'), 'secondary')
+      action('查看今日專注任務（快速賺幣）', () => showCollectionHub('quests', { returnToProfile }), 'secondary')
     );
   }
-  if (returnToHub) content.append(action('返回盤面圖鑑', () => showCollectionHub('shapes'), 'text-button'));
+  if (returnToHub) content.append(action('返回盤面圖鑑', () => showCollectionHub('shapes', { returnToProfile }), 'text-button'));
   modal(`解鎖「${label}」盤面`, content);
 }
-function showCollectionHub(activeTab = 'shapes') {
+function showCollectionHub(activeTab = 'shapes', { returnToProfile = false } = {}) {
   const content = text('div', '');
   const tabs = text('div', '', 'duel-hub-tabs');
   tabs.setAttribute('role', 'tablist');
@@ -2154,7 +2243,7 @@ function showCollectionHub(activeTab = 'shapes') {
               toast(`已切換為「${SHAPE_LABELS[id]}」盤面。`);
               $('#modal').close();
             } else {
-              showUnlockShapeModal(id, true);
+              showUnlockShapeModal(id, true, returnToProfile);
             }
           });
           grid.append(card);
@@ -2199,12 +2288,13 @@ function showCollectionHub(activeTab = 'shapes') {
   shapesTab.addEventListener('click', () => renderTab('shapes'));
   questsTab.addEventListener('click', () => renderTab('quests'));
   content.append(tabs, body);
+  if (returnToProfile) {
+    content.append(action('← 返回你的專注足跡', () => showAuth('account'), 'text-button'));
+  }
   renderTab(activeTab);
   modal('盤面圖鑑與專注幣', content);
   $('#modal').classList.add('collection-modal');
 }
-$('#coins-button')?.addEventListener('click', () => openTool(() => showCollectionHub('shapes')));
-$('#quests-button')?.addEventListener('click', () => openTool(() => showCollectionHub('quests')));
 function renderShapeSelectors() {
   for (const [index, fieldset] of [...document.querySelectorAll('#lobby .shapes')].entries()) {
     const legend = fieldset.querySelector('legend') || text('legend', '選擇盤面');
@@ -2301,6 +2391,7 @@ $('#modal').addEventListener('cancel', event => {
   if ($('#modal').dataset.dismissible === 'false') event.preventDefault();
 });
 $('#modal').addEventListener('close', () => {
+  if (returningToResult && duelSession?.room?.status === 'finished') { showDuelResult(duelSession.room); return; }
   if (returningToResult && game?.status === 'finished' && lastResult) { showResult(); return; }
   if (!returnToPause) return;
   returnToPause = false;
@@ -2368,6 +2459,8 @@ function attachDuelSession({ code, role }) {
     countdownRound: 0,
     countdownTimer: null,
     resultShownRound: 0,
+    notifiedRematchRound: 0,
+    rewardByRound: new Map(),
     prevOwners: {},
     optimisticClaims: new Map(),
     lockUntil: 0,
@@ -2595,11 +2688,11 @@ function onDuelSnapshot(serverRoom) {
     if (duelSession.resultShownRound !== view.round) {
       duelSession.resultShownRound = view.round;
       if (serverRoom.status === 'finished' && view.winner && serverRoom.forfeitBy == null) {
-        cloud.markDuelFinished?.(view.code);
+        cloud.markDuelFinished?.(view.code, view.round);
       }
       showDuelResult(view);
     } else {
-      updateDuelRematchButton(view);
+      updateDuelRematchButton(view, { notify: true });
     }
   }
 }
@@ -2681,16 +2774,37 @@ function showDuelWaiting(room) {
   );
   modal('等待好友加入', content, false);
 }
-function updateDuelRematchButton(room) {
-  const btn = $('#duel-rematch-btn');
-  if (!btn || !duelSession) return;
-  const myReady = duelSession.role === 'A' ? room.rematchA : room.rematchB;
-  const oppReady = duelSession.role === 'A' ? room.rematchB : room.rematchA;
-  btn.disabled = Boolean(myReady);
-  btn.textContent = myReady ? '已就緒 · 等待對手點擊再戰…' : oppReady ? '對手已就緒 · 立刻再戰一局！' : '再戰一局（同房換新盤）';
+function updateDuelRematchButton(room, { notify = false } = {}) {
+  if (!duelSession) return;
+  const myReady = duelSession.role === 'A' ? Boolean(room.rematchA) : Boolean(room.rematchB);
+  const oppReady = duelSession.role === 'A' ? Boolean(room.rematchB) : Boolean(room.rematchA);
+  let btn = $('#duel-rematch-btn');
+  if (!btn) {
+    if (oppReady && !myReady && !room.forfeitBy && room.guestUid) {
+      showDuelResult(room);
+      btn = $('#duel-rematch-btn');
+    } else {
+      return;
+    }
+  }
+  if (!btn) return;
+  btn.disabled = myReady;
+  btn.classList.toggle('is-opp-ready', oppReady && !myReady);
+  btn.textContent = myReady ? '已就緒 · 等待對手點擊再戰…' : oppReady ? '🔥 對手已就緒 · 點此立刻再戰！' : '再戰一局（同房換新盤）';
+  const inviteBanner = $('#duel-rematch-banner');
+  if (inviteBanner) {
+    inviteBanner.hidden = !(oppReady && !myReady);
+  }
+  if (notify && oppReady && !myReady && duelSession.notifiedRematchRound !== room.round) {
+    duelSession.notifiedRematchRound = room.round;
+    sound(true);
+    toast('🔥 對手邀請再戰一局！點擊「點此立刻再戰」開始新盤');
+    btn.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }
 }
 function showDuelResult(room) {
   if (!duelSession) return;
+  returningToResult = false;
   const role = duelSession.role;
   const iWon = room.winner === role;
   const isDraw = room.winner === 'draw';
@@ -2708,38 +2822,45 @@ function showDuelResult(room) {
   cardB.append(text('strong', String(room.scoreB || 0)), text('span', `${room.guestName || '粉方'}（珊瑚粉）`));
   cards.append(cardA, cardB);
   const elapsed = room.startedAt ? formatTime(Math.max(0, Date.now() - room.startedAt)) : '';
-  const duelReward = settleRunRewards(saved, {
-    id: `duel-${room.code}-r${room.round}`,
-    mode: 'duel',
-    forfeitBy: room.forfeitBy,
-    won: iWon
-  }, { day: daily.day });
-  if (duelReward.total > 0) {
-    persist();
-    cloud.syncCollection?.(saved).catch(() => {});
-    updateCollectionBar();
+  let duelReward = duelSession.rewardByRound?.get(room.round);
+  if (!duelReward) {
+    duelReward = settleRunRewards(saved, {
+      id: `duel-${room.code}-r${room.round}`,
+      mode: 'duel',
+      forfeitBy: room.forfeitBy,
+      won: iWon
+    }, { day: daily.day });
+    duelSession.rewardByRound?.set(room.round, duelReward);
+    if (duelReward.total > 0) {
+      persist();
+      cloud.syncCollection?.(saved).catch(() => {});
+      updateCollectionBar();
+    }
   }
   content.append(
     cards,
     text('p', `${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]}${elapsed ? ` · 耗時 ${elapsed}` : ''}`, 'muted')
   );
-  const duelRewardCard = buildRewardCard(duelReward);
-  if (duelRewardCard) content.append(duelRewardCard);
   if (!room.forfeitBy && room.guestUid) {
+    const inviteBanner = text('p', '🔥 對手已點擊再戰！按下方按鈕立即開啟下一局', 'duel-rematch-banner');
+    inviteBanner.id = 'duel-rematch-banner';
+    inviteBanner.hidden = true;
     const rematch = action('再戰一局（同房換新盤）', async () => {
       rematch.disabled = true;
       try { await cloud.requestDuelRematch(room.code, role); }
       catch (error) { rematch.disabled = false; toast(cloud.cloudError(error)); }
     });
     rematch.id = 'duel-rematch-btn';
-    content.append(rematch);
-    updateDuelRematchButton(room);
+    content.append(inviteBanner, rematch);
   }
+  const duelRewardCard = buildRewardCard(duelReward);
+  if (duelRewardCard) content.append(duelRewardCard);
   content.append(
     action('分享紅藍戰績圖', () => shareDuelResult(room), 'secondary'),
     action('返回大廳', () => exitDuel(false), 'text-button')
   );
   modal(headline, content, false);
+  updateDuelRematchButton(room, { notify: true });
 }
 async function shareDuelResult(room) {
   const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;

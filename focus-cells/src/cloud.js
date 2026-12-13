@@ -306,10 +306,17 @@ export async function claimDuelCell({ code, round, step, cellIndex, role }) {
     throw error;
   }
 }
-export async function markDuelFinished(code) {
+export async function markDuelFinished(code, round = null) {
   if (!rtdb || !rtdbSdk || !code) return;
   try {
-    await rtdbSdk.update(rtdbSdk.ref(rtdb, `fc_duels/${code}`), {
+    const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
+    if (round !== null) {
+      const snap = await rtdbSdk.get(roomRef);
+      if (!snap.exists()) return;
+      const data = snap.val();
+      if (data.round !== round || data.status !== 'playing') return;
+    }
+    await rtdbSdk.update(roomRef, {
       status: 'finished',
       updatedAt: rtdbSdk.serverTimestamp()
     });

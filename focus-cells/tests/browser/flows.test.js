@@ -445,8 +445,10 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
   ]);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
-  assert.equal(await page.locator('#coins-count').textContent(),'0');
-  assert.equal(await page.locator('#collection-progress').textContent(),'圖鑑 6/19');
+  await page.locator('#account-button').click();
+  assert.equal(await page.locator('#modal #coins-count').textContent(),'0');
+  assert.equal(await page.locator('#modal #collection-progress').textContent(),'圖鑑 6/19');
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
   assert.equal(await page.locator('#panel-classic [data-shape-group=geometry] [data-locked=false]').count(),6);
   assert.equal(await page.locator('#panel-classic [data-shape-group=cartoon] [data-locked=true]').count(),13);
   for(const id of ['heart','hexagon','octagram','brain','butterfly']){
@@ -470,23 +472,30 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
 });
 test('shape collection awards clear + zero-mistake + streak + first-clear + daily quest coins and unlocks cartoon shape for 50 coins',async t=>{
   const page=await pageFor(t);
+  assert.equal(await page.locator('#lobby #collection-bar').count(),0);
   await start(page,'pair');
   await matchPair(page);
   await page.clock.runFor(600);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   // First-ever zero-mistake clear = +10 clear + 5 zero-mistake + 15 first-clear + 5 day-1 streak + 15 zero-mistake quest = 50 coins!
   assert.match(await page.locator('.reward-head').textContent(),/\+50 專注幣/);
+  assert.equal(await page.locator('#account-button.has-unlock').count(),1);
   await page.locator('.reward-unlock-cta').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'盤面圖鑑與專注幣');
   await page.locator('[data-collection-shape=chiikawa]').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'解鎖「Chiikawa」盤面');
   await page.locator('#confirm-unlock-shape').click();
-  assert.equal(await page.locator('#coins-count').textContent(),'0');
-  assert.equal(await page.locator('#collection-progress').textContent(),'圖鑑 7/19');
+  assert.equal(await page.locator('#account-button.has-unlock').count(),0);
   assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'Chiikawa');
   assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('data-locked'),'false');
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#home-button').click();
+  await page.locator('#account-button').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'你的專注足跡');
+  assert.equal(await page.locator('#modal #coins-count').textContent(),'0');
+  assert.equal(await page.locator('#modal #collection-progress').textContent(),'圖鑑 7/19');
+  assert.equal(await page.locator('#modal #collection-bar').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#modal #stats-button').getBoundingClientRect().top),true);
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
   await start(page,'order');
   assert.equal(await page.locator('#board-cells .cell').count(),60);
 });
@@ -636,6 +645,11 @@ test('header coffee link opens Stripe support modal and profile modal houses sou
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#account-button').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'你的專注足跡');
+  assert.equal(await page.locator('#modal #collection-bar').count(),1);
+  await page.locator('#modal #coins-button').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'盤面圖鑑與專注幣');
+  await page.getByRole('button',{name:'← 返回你的專注足跡',exact:true}).click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'你的專注足跡');
   const soundBtn=page.locator('#modal #sound-button');
   assert.equal(await soundBtn.getAttribute('aria-pressed'),'true');
   await soundBtn.click();
@@ -676,10 +690,15 @@ test('1v1 turf duel creates 5-digit room, syncs 3s start, paints blue/pink terri
   assert.equal(await page.locator('#board .cell.duel-a').count(),31);
   assert.equal(await page.locator('#board .cell.duel-b').count(),1);
   assert.equal(await page.locator('#modal .result-preview .cell.duel-a').count(),31);
-  // Both players request rematch -> round 2 countdown begins in same room.
-  await page.locator('#duel-rematch-btn').click();
-  assert.match(await page.locator('#duel-rematch-btn').textContent(),/等待對手/);
+  // Rematch CTA sits above reward card so players never miss it on mobile screens.
+  assert.equal(await page.locator('#duel-rematch-btn').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#modal .reward-card').getBoundingClientRect().top),true);
+  // Opponent clicks rematch first -> banner & pulsing highlight alert Player A immediately.
   await page.evaluate(()=>window.__duelSim.opponentRematch('48291'));
+  assert.equal(await page.locator('#duel-rematch-banner').isVisible(),true);
+  assert.equal(await page.locator('#duel-rematch-btn.is-opp-ready').count(),1);
+  assert.match(await page.locator('#duel-rematch-btn').textContent(),/對手已就緒/);
+  // Player A clicks rematch -> round 2 countdown begins in same room.
+  await page.locator('#duel-rematch-btn').click();
   await page.clock.runFor(3200);
   assert.equal(await page.locator('#board .cell.duel-a').count(),0);
   assert.equal(await page.locator('#task strong').textContent(),'1');

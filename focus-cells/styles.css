@@ -2091,40 +2091,88 @@ dialog[open] {
   font-size: 12px;
   font-weight: 750;
 }
+.duel-rematch-banner {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff3d6, #ffdca8);
+  border: 1.5px solid #d9822b;
+  color: #7d3c0d;
+  font-size: 13.5px;
+  font-weight: 850;
+  line-height: 1.4;
+}
+#duel-rematch-btn.is-opp-ready {
+  background: linear-gradient(135deg, #f97316, #e11d48);
+  border: 1.5px solid #9f1239;
+  color: #fff;
+  box-shadow: 0 3px 0 #881337, 0 0 0 4px #f9731633;
+  animation: duel-rematch-pulse 1.2s ease-in-out infinite;
+}
+@keyframes duel-rematch-pulse {
+  0%, 100% { box-shadow: 0 3px 0 #881337, 0 0 0 3px #f9731638; }
+  50% { box-shadow: 0 3px 0 #881337, 0 0 0 8px #f9731614; }
+}
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 550px) {
   .duel-tug { grid-column: 1; grid-row: 3; margin: 0 12px 4px; min-height: 26px; padding: 5px 10px; }
 }
 
-/* Focus Coins bar, locked shape dropdown states, Shape Collection & Daily Quests modal. */
+/* Focus Coins bar (inside Footprint modal), locked shape dropdown states, Shape Collection & Daily Quests modal. */
+.account.has-unlock {
+  border-color: #c5962c;
+  background: linear-gradient(135deg, #fff8dc, #f9e6ad);
+  color: #7d4c00;
+  font-weight: 800;
+}
+.account.has-unlock::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e28d18;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
 .collection-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 16px 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 2px 0 10px;
 }
 .collection-pill {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 8px 14px;
-  border-radius: 999px;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 62px;
+  padding: 11px 14px;
+  border-radius: 14px;
   background: linear-gradient(135deg, #fffaf0, #f9ecc9);
   border: 1px solid #d6bf86;
   box-shadow: 0 2px 0 #decda2;
   color: var(--brown);
   font-size: 13.75px;
   font-weight: 800;
-  white-space: nowrap;
+  text-align: left;
   transition: border-color 140ms ease-out, transform 120ms ease-out;
 }
 .collection-pill:hover,
 .collection-pill:focus-visible {
   border-color: var(--brown);
+}
+.collection-pill-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.collection-pill-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  line-height: 1.2;
 }
 .collection-pill strong {
   font-size: 15.4px;
@@ -2132,8 +2180,24 @@ dialog[open] {
   color: #8a5600;
   font-variant-numeric: tabular-nums;
 }
-.collection-pill .pill-sep {
-  opacity: .5;
+.collection-pill-unit {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #8a5600;
+}
+.collection-pill-sub {
+  font-size: 13.75px;
+  font-weight: 750;
+  color: var(--brown);
+  line-height: 1.25;
+}
+.collection-pill-arrow {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--brown);
+  opacity: .55;
+  flex: none;
 }
 .collection-pill.can-unlock {
   background: linear-gradient(135deg, #fff5c7, #ffe082);
@@ -2142,6 +2206,14 @@ dialog[open] {
 .collection-pill.quests-pill {
   background: linear-gradient(135deg, #fffcf5, #efe7d6);
   border-color: #d2c2a7;
+}
+.collection-pill.quests-pill strong {
+  color: #7d3c0d;
+}
+@media (max-width: 360px) {
+  .collection-bar {
+    grid-template-columns: 1fr;
+  }
 }
 #lobby .shapes .shape-option.is-locked {
   background: #efeae0;
