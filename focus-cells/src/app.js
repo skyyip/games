@@ -4,13 +4,14 @@ import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
 import { buildSupportUrl, consumeTippedFlag } from './support.js';
 import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget, materializeDuelRoom } from './duel.js';
+import { COIN_CLEAR_REWARD, COIN_ZERO_MISTAKE_BONUS, CARTOON_UNLOCK_COST, COIN_FIRST_CLEAR_BONUS, COIN_PB_BONUS, FREE_SHAPES, LOCKABLE_SHAPES, ALL_EXPLORE_MODES, isShapeUnlocked, dailyQuestsFor, sanitizeDailyQuestState, sanitizeStreak, streakBonusFor, settleRunRewards, unlockShapeInState } from './collection.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
 let shape = 'circle', snakeMode = 'snake', chromaMode = 'chroma_single', peakScope = 'daily', game = null, cells = [], currentAdjacency = null, dailyDay = null, generation = 0;
 let lastResult = null, bannerTimeout, toastTimeout, audioContext, memorizeTimer = null, memorizeStartedAt = 0, blinkTimer = null, blinkPhaseStartedAt = 0, flashbackTimer = null;
 let returnToPause = false, timerFrame = null;
-let returningToResult = false, resultSaved = null, resultRank = null;
+let returningToResult = false, resultSaved = null, resultRank = null, lastReward = null;
 let duelSession = null, duelVariant = 'order', duelWinMode = 'majority';
 const geometryCache = new Map();
 const adjacencyCache = new Map();
@@ -346,6 +347,7 @@ function buildLabGroup(legendText, attrName, options, activeValue, cardNode, onS
 }
 function renderLobby() {
   refreshDaily();
+  updateCollectionBar();
   $('#mode-list').replaceChildren();
   $('#lab-mode-list').replaceChildren();
   $('#arcade-mode-list').replaceChildren();
@@ -1048,8 +1050,8 @@ function startGame(mode, isDaily = false) {
   $('#duel-tug').hidden = true;
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
-  shape = dailyPeak ? daily.peakShape : shape;
-  syncShapeUI();
+  shape = dailyPeak ? daily.peakShape : (isShapeUnlocked(shape, saved.unlockedShapes) ? shape : 'circle');
+  syncShapeUI(dailyPeak);
   dailyDay = dailyPeak ? daily.day : null;
   cells = geometry(shape);
   currentAdjacency = adjacency(shape);
@@ -1104,6 +1106,12 @@ function finishRun(token, outcome = {}) {
   clearBlinkTimers();
   lastResult = game.result(shape, dailyDay);
   resultSaved = record(lastResult);
+  lastReward = settleRunRewards(saved, lastResult, { day: daily.day, pb: resultSaved.pb, hadPreviousBest: resultSaved.hadPreviousBest });
+  if (lastReward.total > 0) {
+    persist();
+    cloud.syncCollection?.(saved).catch(() => {});
+  }
+  updateCollectionBar();
   if (!resultSaved.durable) toast('此瀏覽器無法保存紀錄。本局暫存於此頁面，離開前請分享戰績圖。');
   const fmt = v => String(v).replace('-', '−');
   banner(
@@ -1305,6 +1313,7 @@ function home() {
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
   $('#lobby').hidden = false;
   $('#play').hidden = true;
+  syncShapeUI();
   renderLobby(); renderPreview();
   banner('SMALL CELLS. BIG FOCUS.');
 }
@@ -1386,6 +1395,8 @@ function showResult() {
   const focus = text('div', ''); focus.append(text('strong', run.score), text('span', run.score >= 170 ? '心流掃描者 · Focus Score' : '專注探索者 · Focus Score'));
   const rank = text('div', ''); rank.append(text('strong', '—'), text('span', cloud.firebaseReady ? '正在查詢世界排名…' : '世界排行榜尚未開放'));
   metrics.append(focus, rank); content.append(metrics);
+  const rewardCard = buildRewardCard(lastReward);
+  if (rewardCard) content.append(rewardCard);
   if (cloud.firebaseReady) cloud.rankFor(run).then(estimate => {
     if (lastResult?.id === run.id) resultRank = estimate;
     rank.firstChild.textContent = `#${estimate.rank}`;
@@ -1975,7 +1986,8 @@ function closeShapeMenus(except = null) {
     fieldset.classList.remove('is-open');
   }
 }
-function syncShapeUI() {
+function syncShapeUI(allowLocked = false) {
+  if (!allowLocked && !duelSession && !game && !isShapeUnlocked(shape, saved.unlockedShapes)) shape = 'circle';
   const label = SHAPE_LABELS[shape] || '圓形';
   const groupLabel = shapeGroupLabel(shape);
   for (const trigger of document.querySelectorAll('#lobby .shape-trigger')) {
@@ -1988,9 +2000,210 @@ function syncShapeUI() {
     trigger.setAttribute('aria-label', `選擇盤面，目前為${label}（${groupLabel}）`);
   }
   for (const item of document.querySelectorAll('[data-shape]')) {
-    item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
+    const id = item.dataset.shape;
+    const unlocked = isShapeUnlocked(id, saved.unlockedShapes);
+    item.setAttribute('aria-pressed', String(id === shape));
+    item.dataset.locked = String(!unlocked);
+    item.classList.toggle('is-locked', !unlocked);
+    let tag = item.querySelector('.shape-lock-tag');
+    if (!unlocked) {
+      if (!tag) {
+        tag = text('small', `🔒 ${CARTOON_UNLOCK_COST}`, 'shape-lock-tag');
+        item.append(tag);
+      }
+    } else if (tag) {
+      tag.remove();
+    }
   }
 }
+function renderShapePreviewSvg(shapeId) {
+  const svg = svgNode('svg', { viewBox: '0 0 500 500', 'aria-hidden': 'true' });
+  for (const [i, cell] of geometry(shapeId).entries()) {
+    svg.append(svgNode('polygon', { points: cell.polygon.map(p => p.join(',')).join(' '), fill: i % 4 === 0 ? '#fffdf8' : PALETTE[i % 6], stroke: '#b9b5ab', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }));
+  }
+  return svg;
+}
+function updateCollectionBar() {
+  const coinsEl = $('#coins-count');
+  const progressEl = $('#collection-progress');
+  const coinsBtn = $('#coins-button');
+  const streakEl = $('#streak-badge');
+  const questsEl = $('#quests-progress');
+  const unlockedTotal = FREE_SHAPES.length + (saved.unlockedShapes?.length || 0);
+  const allTotal = SHAPES.length;
+  const remainingLocked = LOCKABLE_SHAPES.length - (saved.unlockedShapes?.length || 0);
+  if (coinsEl) coinsEl.textContent = String(saved.coins || 0);
+  if (progressEl) progressEl.textContent = `圖鑑 ${unlockedTotal}/${allTotal}`;
+  if (coinsBtn) coinsBtn.classList.toggle('can-unlock', (saved.coins || 0) >= CARTOON_UNLOCK_COST && remainingLocked > 0);
+  const streak = sanitizeStreak(saved.streak);
+  if (streakEl) streakEl.textContent = `🔥 ${streak.count}天`;
+  const qState = sanitizeDailyQuestState(saved.dailyQuestState, daily.day);
+  const quests = dailyQuestsFor(daily.day);
+  const doneCount = quests.filter(q => qState.claimed.includes(q.id)).length;
+  if (questsEl) questsEl.textContent = `任務 ${doneCount}/${quests.length}`;
+}
+function buildRewardCard(reward) {
+  if (!reward || !reward.total) return null;
+  const card = text('div', '', 'reward-card');
+  const head = text('div', '', 'reward-head');
+  head.append(text('span', `🪙 本局獲得 +${reward.total} 專注幣`), text('small', `餘額 ${saved.coins || 0}`));
+  const chips = text('div', '', 'reward-chips');
+  for (const item of reward.breakdown) {
+    chips.append(text('span', `${item.label} +${item.amount}`, 'reward-chip'));
+  }
+  card.append(head, chips);
+  const remainingLocked = LOCKABLE_SHAPES.length - (saved.unlockedShapes?.length || 0);
+  if (remainingLocked > 0) {
+    const coins = saved.coins || 0;
+    const pct = Math.min(100, Math.round((coins / CARTOON_UNLOCK_COST) * 100));
+    const meter = text('div', '', 'coin-meter');
+    const fill = document.createElement('div');
+    fill.style.width = `${pct}%`;
+    meter.append(fill);
+    card.append(meter);
+    if (coins >= CARTOON_UNLOCK_COST) {
+      const btn = action(`✨ 專注幣已滿 ${CARTOON_UNLOCK_COST}！前往盤面圖鑑解鎖新角色 →`, () => showCollectionHub('shapes'), 'primary reward-unlock-cta');
+      card.append(btn);
+    } else {
+      card.append(text('p', `再收集 ${CARTOON_UNLOCK_COST - coins} 專注幣即可解鎖下一款卡通盤面（尚有 ${remainingLocked} 款待解鎖）`, 'quest-card-sub'));
+    }
+  }
+  return card;
+}
+function showUnlockShapeModal(shapeId, returnToHub = false) {
+  const label = SHAPE_LABELS[shapeId] || shapeId;
+  const coins = saved.coins || 0;
+  const canAfford = coins >= CARTOON_UNLOCK_COST;
+  const content = text('div', '', 'center');
+  const previewWrap = text('div', '', 'unlock-preview-svg');
+  previewWrap.append(renderShapePreviewSvg(shapeId));
+  content.append(
+    previewWrap,
+    text('p', `卡通圖形 · 需花費 ${CARTOON_UNLOCK_COST} 專注幣永久解鎖`, 'muted')
+  );
+  const meter = text('div', '', 'coin-meter');
+  const fill = document.createElement('div');
+  fill.style.width = `${Math.min(100, Math.round((coins / CARTOON_UNLOCK_COST) * 100))}%`;
+  meter.append(fill);
+  content.append(meter);
+  if (canAfford) {
+    const unlockBtn = action(`🪙 花費 ${CARTOON_UNLOCK_COST} 專注幣解鎖「${label}」`, () => {
+      const res = unlockShapeInState(saved, shapeId);
+      if (!res.ok) { toast('專注幣不足或已解鎖。'); return; }
+      persist();
+      cloud.syncCollection?.(saved).catch(() => {});
+      shape = shapeId;
+      syncShapeUI();
+      renderPreview();
+      updateCollectionBar();
+      sound(true);
+      toast(`已解鎖並套用「${label}」！剩餘 ${saved.coins} 專注幣。`);
+      if (returnToHub) showCollectionHub('shapes');
+      else $('#modal').close();
+    });
+    unlockBtn.id = 'confirm-unlock-shape';
+    content.append(text('p', `目前擁有 ${coins} 專注幣，解鎖後剩餘 ${coins - CARTOON_UNLOCK_COST} 專注幣。`, 'muted'), unlockBtn);
+  } else {
+    content.append(
+      text('p', `目前擁有 ${coins} 專注幣，還差 ${CARTOON_UNLOCK_COST - coins} 專注幣！通關每局 +${COIN_CLEAR_REWARD}、零失誤 +${COIN_ZERO_MISTAKE_BONUS}，每日任務每題 +15。`, 'claim'),
+      action('查看今日專注任務（快速賺幣）', () => showCollectionHub('quests'), 'secondary')
+    );
+  }
+  if (returnToHub) content.append(action('返回盤面圖鑑', () => showCollectionHub('shapes'), 'text-button'));
+  modal(`解鎖「${label}」盤面`, content);
+}
+function showCollectionHub(activeTab = 'shapes') {
+  const content = text('div', '');
+  const tabs = text('div', '', 'duel-hub-tabs');
+  tabs.setAttribute('role', 'tablist');
+  const shapesTab = text('button', `盤面圖鑑（${FREE_SHAPES.length + (saved.unlockedShapes?.length || 0)}/${SHAPES.length}）`);
+  shapesTab.type = 'button'; shapesTab.setAttribute('role', 'tab');
+  const questsTab = text('button', '每日任務與獎勵');
+  questsTab.type = 'button'; questsTab.setAttribute('role', 'tab');
+  tabs.append(shapesTab, questsTab);
+  const body = text('div', '');
+  const renderTab = tab => {
+    shapesTab.setAttribute('aria-selected', String(tab === 'shapes'));
+    questsTab.setAttribute('aria-selected', String(tab === 'quests'));
+    body.replaceChildren();
+    const stat = text('div', '', 'collection-header-stat');
+    stat.append(text('span', '🪙 目前專注幣餘額'), text('strong', `${saved.coins || 0} 幣`));
+    body.append(stat);
+    if (tab === 'shapes') {
+      for (const group of SHAPE_GROUPS) {
+        const unlockedInGroup = group.shapes.filter(id => isShapeUnlocked(id, saved.unlockedShapes)).length;
+        const heading = text('h3', `${group.label}（${unlockedInGroup} / ${group.shapes.length}）`, 'footprint-section-title');
+        const grid = text('div', '', 'collection-grid');
+        for (const id of group.shapes) {
+          const unlocked = isShapeUnlocked(id, saved.unlockedShapes);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `collection-card${unlocked ? (id === shape ? ' is-active' : '') : ' is-locked'}`;
+          card.dataset.collectionShape = id;
+          const copy = text('span', '', 'collection-card-copy');
+          copy.append(
+            text('strong', SHAPE_LABELS[id]),
+            text('small', unlocked ? (id === shape ? '使用中' : '點擊套用') : `🔒 ${CARTOON_UNLOCK_COST} 專注幣`)
+          );
+          card.append(makeShapeIcon(id), copy);
+          card.addEventListener('click', () => {
+            if (unlocked) {
+              shape = id;
+              syncShapeUI();
+              renderPreview();
+              toast(`已切換為「${SHAPE_LABELS[id]}」盤面。`);
+              $('#modal').close();
+            } else {
+              showUnlockShapeModal(id, true);
+            }
+          });
+          grid.append(card);
+        }
+        body.append(heading, grid);
+      }
+    } else {
+      const streak = sanitizeStreak(saved.streak);
+      const checkedToday = streak.lastDay === daily.day;
+      const nextStreakBonus = streakBonusFor(checkedToday ? streak.count + 1 : streak.count + 1);
+      const streakBox = text('div', '', 'streak-banner');
+      streakBox.append(
+        text('strong', `🔥 連續專注打卡：${streak.count} 天`),
+        text('p', checkedToday
+          ? `今日已完成打卡！明天繼續通關可領取 +${nextStreakBonus} 專注幣（上限 +20 幣）。`
+          : `今日首局通關即領取 +${streakBonusFor(streak.lastDay ? streak.count + 1 : 1)} 專注幣連勝獎勵！`)
+      );
+      body.append(streakBox);
+      body.append(text('h3', `今日專注任務（${daily.day} UTC）`, 'footprint-section-title'));
+      const qState = sanitizeDailyQuestState(saved.dailyQuestState, daily.day);
+      for (const quest of dailyQuestsFor(daily.day)) {
+        const done = qState.claimed.includes(quest.id);
+        const cur = Math.min(quest.target, qState.counts[quest.id] || 0);
+        const card = text('div', '', `quest-card${done ? ' is-done' : ''}`);
+        const top = text('div', '', 'quest-card-top');
+        top.append(text('span', quest.title), text('span', done ? '已領取 ✓' : `+${quest.reward} 幣`, 'quest-reward-badge'));
+        const meter = text('div', '', 'coin-meter');
+        const fill = document.createElement('div');
+        fill.style.width = `${Math.round((cur / quest.target) * 100)}%`;
+        meter.append(fill);
+        card.append(top, meter, text('p', `進度：${cur} / ${quest.target}`, 'quest-card-sub'));
+        body.append(card);
+      }
+      const explored = saved.clearedModes?.length || 0;
+      const exploreCard = text('div', '', 'quest-card');
+      const exploreTop = text('div', '', 'quest-card-top');
+      exploreTop.append(text('span', `🧭 全模式首次通關探索（${explored} / ${ALL_EXPLORE_MODES.length}）`), text('span', `每模式 +${COIN_FIRST_CLEAR_BONUS} 幣`, 'quest-reward-badge'));
+      exploreCard.append(exploreTop, text('p', `常駐獎勵：通關 +${COIN_CLEAR_REWARD} 幣 · 單局零失誤 +${COIN_ZERO_MISTAKE_BONUS} 幣 · 刷新個人最佳（PB）+${COIN_PB_BONUS} 幣`, 'quest-card-sub'));
+      body.append(exploreCard);
+    }
+  };
+  shapesTab.addEventListener('click', () => renderTab('shapes'));
+  questsTab.addEventListener('click', () => renderTab('quests'));
+  content.append(tabs, body);
+  renderTab(activeTab);
+  modal('盤面圖鑑與專注幣', content);
+}
+$('#coins-button')?.addEventListener('click', () => openTool(() => showCollectionHub('shapes')));
+$('#quests-button')?.addEventListener('click', () => openTool(() => showCollectionHub('quests')));
 function renderShapeSelectors() {
   for (const [index, fieldset] of [...document.querySelectorAll('#lobby .shapes')].entries()) {
     const legend = fieldset.querySelector('legend') || text('legend', '選擇盤面');
@@ -2030,10 +2243,14 @@ function renderShapeSelectors() {
         button.setAttribute('aria-pressed', String(id === shape));
         button.append(makeShapeIcon(id), text('span', SHAPE_LABELS[id]));
         button.addEventListener('click', () => {
+          closeShapeMenus();
+          if (!isShapeUnlocked(id, saved.unlockedShapes)) {
+            showUnlockShapeModal(id, false);
+            return;
+          }
           shape = id;
           syncShapeUI();
           renderPreview();
-          closeShapeMenus();
           trigger.focus();
         });
         options.append(button);
@@ -2490,10 +2707,23 @@ function showDuelResult(room) {
   cardB.append(text('strong', String(room.scoreB || 0)), text('span', `${room.guestName || '粉方'}（珊瑚粉）`));
   cards.append(cardA, cardB);
   const elapsed = room.startedAt ? formatTime(Math.max(0, Date.now() - room.startedAt)) : '';
+  const duelReward = settleRunRewards(saved, {
+    id: `duel-${room.code}-r${room.round}`,
+    mode: 'duel',
+    forfeitBy: room.forfeitBy,
+    won: iWon
+  }, { day: daily.day });
+  if (duelReward.total > 0) {
+    persist();
+    cloud.syncCollection?.(saved).catch(() => {});
+    updateCollectionBar();
+  }
   content.append(
     cards,
     text('p', `${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]}${elapsed ? ` · 耗時 ${elapsed}` : ''}`, 'muted')
   );
+  const duelRewardCard = buildRewardCard(duelReward);
+  if (duelRewardCard) content.append(duelRewardCard);
   if (!room.forfeitBy && room.guestUid) {
     const rematch = action('再戰一局（同房換新盤）', async () => {
       rematch.disabled = true;
@@ -2641,7 +2871,7 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
   renderTab(activeTab);
   modal('好友 1v1 搶地', content);
 }
-updateSound(); updateSupportLink(); renderLobby(); renderPreview();
+updateSound(); updateSupportLink(); updateCollectionBar(); renderLobby(); renderPreview();
 if (consumeTippedFlag(location.search, next => history.replaceState(null, '', next + location.hash))) showTipThanks();
 const inviteDuelCode = normalizeRoomCode(new URLSearchParams(location.search).get('duel'));
 if (isValidRoomCode(inviteDuelCode)) {
@@ -2655,7 +2885,11 @@ cloud.initCloud(async (user, profile, error) => {
   $('#account-button').textContent = profile?.nickname || (user ? '設定暱稱' : '訪客 / 登入');
   updateSupportLink(user);
   if (error) { toast(cloud.cloudError(error)); return; }
-  if (profile) mergeCloud(profile);
+  if (profile) {
+    mergeCloud(profile);
+    syncShapeUI();
+    updateCollectionBar();
+  }
   renderLobby();
   if (user && !profile?.nicknameKey) openTool(showProfile);
   else if (user && $('#modal').open && $('#email')) {

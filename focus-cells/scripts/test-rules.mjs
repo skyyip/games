@@ -47,6 +47,31 @@ await check('client timestamp rejected',()=>assertFails(updateDoc(recordRef(alic
 await check('best score can improve',()=>assertSucceeds(updateDoc(recordRef(alice),{rawMs:9000,totalCs:900,updatedAt:serverTimestamp()})));
 await check('atomic rename preserves PB and updates public nickname',async()=>{const batch=writeBatch(alice);batch.set(doc(alice,'fc_names','專注旅人'),{uid:'alice',nickname:'專注旅人'});batch.delete(doc(alice,'fc_names','專注玩家'));batch.update(doc(alice,'fc_profiles','alice'),{nickname:'專注旅人',nicknameKey:'專注旅人'});batch.update(recordRef(alice),{nickname:'專注旅人',updatedAt:serverTimestamp()});await assertSucceeds(batch.commit());});
 await check('private history capped at 30',()=>assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{history:Array(31).fill({})})));
+await check('valid progression fields update succeeds on fc_profiles',async()=>{
+  await assertSucceeds(updateDoc(doc(alice,'fc_profiles','alice'),{
+    coins:250,
+    unlockedShapes:['chiikawa','hachiware'],
+    clearedModes:['order','snake','peak'],
+    streak:{count:5,lastDay:'2026-12-13'}
+  }));
+  await assertSucceeds(updateDoc(doc(alice,'fc_profiles','alice'),{
+    streak:{count:0,lastDay:null}
+  }));
+});
+await check('negative or out-of-range coins rejected on fc_profiles',async()=>{
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{coins:-1}));
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{coins:1000001}));
+});
+await check('oversized unlockedShapes and clearedModes rejected on fc_profiles',async()=>{
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{unlockedShapes:Array(14).fill('chiikawa')}));
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{clearedModes:Array(15).fill('order')}));
+});
+await check('malformed streak rejected on fc_profiles',async()=>{
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{streak:{count:2,lastDay:'2026/12/13'}}));
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{streak:{count:-1,lastDay:'2026-12-13'}}));
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{streak:{count:2}}));
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{streak:{count:2,lastDay:'2026-12-13',extra:1}}));
+});
 await check('unknown collections are denied',()=>assertFails(setDoc(doc(alice,'other','alice'),{value:1})));
 await check('profile cannot bypass nickname claim',()=>assertFails(setDoc(doc(bob,'fc_profiles','bob'),{nickname:'專注旅人',nicknameKey:'專注旅人'})));
 await check('another player cannot steal a nickname',()=>assertFails(claim(bob,'bob','專注旅人',true)));

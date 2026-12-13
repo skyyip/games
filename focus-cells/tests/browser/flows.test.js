@@ -252,9 +252,9 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   await page.locator('[data-chroma-difficulty=chroma_single]').click();
   assert.equal(await page.locator('#panel-lab [data-shape]').count(),19);
   await page.locator('#panel-lab .shape-trigger').click();
-  await page.locator('#panel-lab [data-shape=chiikawa]').click();
-  assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'Chiikawa');
+  await page.locator('#panel-lab [data-shape=hexagon]').click();
+  assert.equal(await page.locator('#panel-classic [data-shape=hexagon]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'六角蜂巢');
   await page.locator('#panel-lab .shape-trigger').click();
   await page.locator('#panel-lab [data-shape=heart]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
@@ -445,7 +445,11 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
   ]);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
-  for(const id of ['heart','hexagon','octagram','brain','butterfly','chiikawa','hachiware','usagi','rakko','momonga','kurimanju','shisa','furuhonya','ningyo','siren','hitoha','futaba','shimajiro']){
+  assert.equal(await page.locator('#coins-count').textContent(),'0');
+  assert.equal(await page.locator('#collection-progress').textContent(),'圖鑑 6/19');
+  assert.equal(await page.locator('#panel-classic [data-shape-group=geometry] [data-locked=false]').count(),6);
+  assert.equal(await page.locator('#panel-classic [data-shape-group=cartoon] [data-locked=true]').count(),13);
+  for(const id of ['heart','hexagon','octagram','brain','butterfly']){
     await page.locator('#panel-classic .shape-trigger').click();
     await page.locator(`#panel-classic [data-shape=${id}]`).click();
     assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
@@ -453,8 +457,36 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
     assert.equal(await page.locator(`#panel-arcade [data-shape=${id}]`).getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#preview polygon').count(),60);
   }
-  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'島二郎');
-  assert.equal(await page.locator('#panel-classic .shape-trigger-group').textContent(),'卡通圖形');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'蝴蝶');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-group').textContent(),'幾何圖形');
+  // Clicking a locked cartoon shape opens the preview-before-unlock modal instead of selecting it.
+  await page.locator('#panel-classic .shape-trigger').click();
+  await page.locator('#panel-classic [data-shape=chiikawa]').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'解鎖「Chiikawa」盤面');
+  assert.equal(await page.locator('.unlock-preview-svg polygon').count(),60);
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await start(page,'order');
+  assert.equal(await page.locator('#board-cells .cell').count(),60);
+});
+test('shape collection awards clear + zero-mistake + streak + first-clear + daily quest coins and unlocks cartoon shape for 50 coins',async t=>{
+  const page=await pageFor(t);
+  await start(page,'pair');
+  await matchPair(page);
+  await page.clock.runFor(600);
+  await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
+  // First-ever zero-mistake clear = +10 clear + 5 zero-mistake + 15 first-clear + 5 day-1 streak + 15 zero-mistake quest = 50 coins!
+  assert.match(await page.locator('.reward-head').textContent(),/\+50 專注幣/);
+  await page.locator('.reward-unlock-cta').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'盤面圖鑑與專注幣');
+  await page.locator('[data-collection-shape=chiikawa]').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'解鎖「Chiikawa」盤面');
+  await page.locator('#confirm-unlock-shape').click();
+  assert.equal(await page.locator('#coins-count').textContent(),'0');
+  assert.equal(await page.locator('#collection-progress').textContent(),'圖鑑 7/19');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'Chiikawa');
+  assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('data-locked'),'false');
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await page.locator('#home-button').click();
   await start(page,'order');
   assert.equal(await page.locator('#board-cells .cell').count(),60);
 });

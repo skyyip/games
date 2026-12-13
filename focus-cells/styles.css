@@ -2094,3 +2094,280 @@ dialog[open] {
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 550px) {
   .duel-tug { grid-column: 1; grid-row: 3; margin: 0 12px 4px; min-height: 26px; padding: 5px 10px; }
 }
+
+/* Focus Coins bar, locked shape dropdown states, Shape Collection & Daily Quests modal. */
+.collection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 16px 12px;
+}
+.collection-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fffaf0, #f9ecc9);
+  border: 1px solid #d6bf86;
+  box-shadow: 0 2px 0 #decda2;
+  color: var(--brown);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: border-color 140ms ease-out, transform 120ms ease-out;
+}
+.collection-pill:hover,
+.collection-pill:focus-visible {
+  border-color: var(--brown);
+}
+.collection-pill strong {
+  font-size: 14px;
+  font-weight: 900;
+  color: #8a5600;
+  font-variant-numeric: tabular-nums;
+}
+.collection-pill .pill-sep {
+  opacity: .5;
+}
+.collection-pill.can-unlock {
+  background: linear-gradient(135deg, #fff5c7, #ffe082);
+  border-color: #c5962c;
+}
+.collection-pill.quests-pill {
+  background: linear-gradient(135deg, #fffcf5, #efe7d6);
+  border-color: #d2c2a7;
+}
+#lobby .shapes .shape-option.is-locked {
+  background: #efeae0;
+  color: var(--muted);
+  border-style: dashed;
+  border-color: #cfc5b4;
+}
+#lobby .shapes .shape-option.is-locked:hover {
+  background: #f9eed4;
+  border-color: #c5962c;
+  color: var(--brown);
+}
+.shape-lock-tag {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #e5dac5;
+  color: var(--brown);
+  font-size: 11px;
+  font-weight: 800;
+  flex: none;
+}
+.collection-header-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff9e6, #f8e5b0);
+  border: 1px solid #d6bf86;
+  color: var(--brown);
+  font-size: 13px;
+  font-weight: 800;
+}
+.collection-header-stat strong {
+  font-size: 18px;
+  color: #7d4c00;
+}
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.collection-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffcf5;
+  border: 1px solid #d8cbb6;
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+.collection-card svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.collection-card-copy {
+  min-width: 0;
+  flex: 1;
+}
+.collection-card-copy strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collection-card-copy small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.collection-card.is-active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.collection-card.is-active small {
+  color: #dbeafe;
+}
+.collection-card.is-locked {
+  background: #f2ece0;
+  border-style: dashed;
+  color: var(--muted);
+}
+.collection-card.is-locked:hover {
+  background: #fdf2d6;
+  border-color: #c5962c;
+  color: var(--brown);
+}
+.unlock-preview-svg {
+  width: 170px;
+  height: 160px;
+  margin: 6px auto 12px;
+}
+.unlock-preview-svg svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 8px 10px #6b532b1c);
+}
+.coin-meter {
+  height: 10px;
+  border-radius: 999px;
+  background: #e7decb;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.coin-meter > div {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f5b935, #e28d18);
+  transition: width 220ms ease-out;
+}
+.reward-card {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffaf0, #f9ebbf);
+  border: 1px solid #d9be7c;
+  text-align: left;
+}
+.reward-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 850;
+  color: #7d4c00;
+}
+.reward-head small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brown);
+}
+.reward-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.reward-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fffdf7;
+  border: 1px solid #dfd0a9;
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--brown);
+}
+.reward-unlock-cta {
+  margin-top: 10px;
+  background: linear-gradient(135deg, #ffe082, #ffb74d);
+  border: 1.5px solid var(--brown);
+  color: var(--ink);
+  box-shadow: 0 3px 0 #7a5822;
+}
+.quest-card {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: #fffcf5;
+  border: 1px solid #dfd5c2;
+}
+.quest-card.is-done {
+  background: #edf9f1;
+  border-color: #9dd9b3;
+}
+.quest-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.quest-reward-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f9ebbf;
+  color: #7d4c00;
+  font-size: 11.5px;
+  font-weight: 850;
+  flex: none;
+}
+.quest-card.is-done .quest-reward-badge {
+  background: #c7f0d5;
+  color: var(--ink-success);
+}
+.quest-card-sub {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.streak-banner {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff5e6, #fde2c4);
+  border: 1px solid #e4b685;
+  color: #7d3c0d;
+}
+.streak-banner strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.streak-banner p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}

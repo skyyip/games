@@ -1,6 +1,7 @@
 import { firebaseConfig, firebaseReady } from './config.js';
 import { MODES, compareRecords, validNickname, nicknameKey, boardKey, isCurrentRun } from './game.js';
 import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig } from './duel.js';
+import { sanitizeUnlockedShapes, sanitizeClearedModes, sanitizeStreak } from './collection.js';
 export { firebaseReady };
 let auth, db, fs, sdk, rtdb, rtdbSdk;
 export let user = null;
@@ -108,6 +109,20 @@ export async function submitRun(run) {
     transaction.set(playerRef, { history, best: bestRuns, boards }, { merge: true });
   });
   if (user?.uid === uid) profile = (await fs.getDoc(playerRef)).data();
+}
+export async function syncCollection({ coins = 0, unlockedShapes = [], clearedModes = [], streak = null } = {}) {
+  if (!db || !user || !profile?.nicknameKey) return;
+  const uid = user.uid;
+  const playerRef = fs.doc(db, 'fc_profiles', uid);
+  const safeCoins = Number.isInteger(coins) && coins >= 0 ? Math.min(1000000, coins) : 0;
+  const payload = {
+    coins: safeCoins,
+    unlockedShapes: sanitizeUnlockedShapes(unlockedShapes),
+    clearedModes: sanitizeClearedModes(clearedModes),
+    streak: sanitizeStreak(streak)
+  };
+  await fs.setDoc(playerRef, payload, { merge: true });
+  if (user?.uid === uid && profile) profile = { ...profile, ...payload };
 }
 export async function leaderboard(mode, daily = null) {
   if (!db) { if (firebaseReady) throw new Error('排行榜尚未連線。請確認網路後重新整理，再嘗試開啟排行榜。'); return null; }
