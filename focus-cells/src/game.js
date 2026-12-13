@@ -1455,14 +1455,20 @@ export const NICKNAME_CHANGE_COOLDOWN_MS = NICKNAME_CHANGE_COOLDOWN_DAYS * 24 * 
 export function timestampToMs(value) {
   if (value == null) return null;
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
   if (typeof value.toMillis === 'function') {
     const ms = value.toMillis();
     return Number.isFinite(ms) ? ms : null;
   }
-  if (typeof value.seconds === 'number' && Number.isFinite(value.seconds)) {
-    const nanos = typeof value.nanoseconds === 'number' && Number.isFinite(value.nanoseconds) ? value.nanoseconds : 0;
-    return value.seconds * 1000 + Math.floor(nanos / 1e6);
+  const secs = typeof value.seconds === 'number' ? value.seconds : value._seconds;
+  if (typeof secs === 'number' && Number.isFinite(secs)) {
+    const rawNanos = typeof value.nanoseconds === 'number' ? value.nanoseconds : value._nanoseconds;
+    const nanos = typeof rawNanos === 'number' && Number.isFinite(rawNanos) ? rawNanos : 0;
+    return secs * 1000 + Math.floor(nanos / 1e6);
   }
   return null;
 }

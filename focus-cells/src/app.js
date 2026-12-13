@@ -1371,7 +1371,7 @@ function undoSnake() {
   applyOutcome(game.stepBack());
 }
 function modal(title, content, canClose = true) {
-  $('#modal').classList.remove('leaderboard-modal', 'collection-modal');
+  $('#modal').classList.remove('leaderboard-modal', 'collection-modal', 'duel-modal');
   const area = $('#modal-content');
   area.replaceChildren();
   const head = text('div', '', 'modal-head');
@@ -1637,7 +1637,7 @@ function showAuth(intent = 'account') {
   content.append(form, reset, errorArea);
   modal(showTools ? '你的專注足跡' : '登入並保存成績', content);
 }
-function showProfile() {
+function showProfile(initialNotice = '') {
   const content = text('div', '');
   const hasNickname = Boolean(cloud.profile?.nicknameKey);
   const cooldown = nicknameChangeStatus(cloud.profile);
@@ -1654,7 +1654,7 @@ function showProfile() {
   const form = document.createElement('form');
   const label = text('label', '遊戲暱稱', 'form-field'); label.htmlFor = 'nickname';
   const input = document.createElement('input'); input.id = 'nickname'; input.value = cloud.profile?.nickname || ''; input.maxLength = 32; input.minLength = 3; input.required = true; input.autocomplete = 'nickname';
-  const status = text('p', '', 'notice'); status.setAttribute('role', 'status');
+  const status = text('p', initialNotice, 'notice'); status.setAttribute('role', 'status');
   let lookupTimer;
   let lookupVersion = 0;
   if (canEditNickname) {
@@ -1705,10 +1705,12 @@ function showProfile() {
     clearTimeout(lookupTimer);
     lookupVersion++;
     submit.disabled = true; status.classList.remove('success');
+    let nicknameSaved = false;
     try {
       if (canEditNickname) {
         await cloud.setNickname(input.value.trim());
-        $('#account-button').textContent = cloud.profile.nickname;
+        nicknameSaved = true;
+        if (cloud.profile?.nickname) $('#account-button').textContent = cloud.profile.nickname;
       }
       // Claim the current result, plus the standard local personal bests.
       const runs = new Map([lastResult, saved.best[boardKey('peak', daily.day)], ...Object.keys(MODES).map(mode => saved.best[boardKey(mode)])].filter(isCurrentRun).map(run => [run.id, run]));
@@ -1717,7 +1719,15 @@ function showProfile() {
       boardCache.clear();
       toast(canEditNickname ? '暱稱與成績已同步。' : '本機紀錄已同步。');
       if (returningToResult && lastResult) showResult(); else $('#modal').close();
-    } catch (error) { status.textContent = cloud.cloudError(error); }
+    } catch (error) {
+      const msg = cloud.cloudError(error);
+      const nowLocked = Boolean(cloud.profile?.nicknameKey) && !nicknameChangeStatus(cloud.profile).canChange;
+      if (canEditNickname && (nicknameSaved || nowLocked)) {
+        showProfile(msg);
+      } else {
+        status.textContent = msg;
+      }
+    }
     finally { submit.disabled = false; }
   });
   const logoutBtn = action('登出', async () => {
@@ -1755,6 +1765,21 @@ function showProfile() {
     );
   }
   modal('你的專注足跡', content);
+  // Refresh profile from Firestore when opening the modal so cooldown lock & nickname stay in sync across tabs/devices.
+  if (cloud.user && typeof cloud.refreshProfile === 'function') {
+    const prevNickname = cloud.profile?.nickname || '';
+    const prevEditable = canEditNickname;
+    const prevNextAt = cooldown.nextChangeAt;
+    cloud.refreshProfile().then(fresh => {
+      if (!content.isConnected || !fresh) return;
+      const nextStatus = nicknameChangeStatus(fresh);
+      const nextEditable = !fresh.nicknameKey || nextStatus.canChange;
+      if (nextEditable !== prevEditable || nextStatus.nextChangeAt !== prevNextAt || (!prevNickname && fresh.nickname)) {
+        if (fresh.nickname) $('#account-button').textContent = fresh.nickname;
+        showProfile(status.textContent);
+      }
+    }).catch(() => {});
+  }
 }
 function showStats() {
   const content = text('div', '');
@@ -2944,6 +2969,7 @@ function showDuelWaiting(room) {
     action('取消房間', () => exitDuel(true), 'text-button')
   );
   modal('等待好友加入', content, false);
+  $('#modal').classList.add('duel-modal');
 }
 function updateDuelRematchButton(room, { notify = false } = {}) {
   if (!duelSession) return;
@@ -3031,6 +3057,7 @@ function showDuelResult(room) {
     action('返回大廳', () => exitDuel(false), 'text-button')
   );
   modal(headline, content, false);
+  $('#modal').classList.add('duel-modal');
   updateDuelRematchButton(room, { notify: true });
 }
 async function shareDuelResult(room) {
@@ -3073,6 +3100,7 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
   if (!cloud.firebaseReady) {
     content.append(text('p', '雲端連線尚未設定，暫時無法開啟即時 1v1 對戰。', 'muted'));
     modal('好友 1v1 搶地', content);
+    $('#modal').classList.add('duel-modal');
     return;
   }
   const tabs = text('div', '', 'duel-hub-tabs');
@@ -3164,6 +3192,7 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
   content.append(tabs, body, notice);
   renderTab(activeTab);
   modal('好友 1v1 搶地', content);
+  $('#modal').classList.add('duel-modal');
 }
 updateSound(); updateSupportLink(); updateCollectionBar(); renderLobby(); renderPreview();
 if (consumeTippedFlag(location.search, next => history.replaceState(null, '', next + location.hash))) showTipThanks();
@@ -3189,6 +3218,9 @@ cloud.initCloud(async (user, profile, error) => {
   updateCollectionBar();
   renderLobby();
   if (user && !profile?.nicknameKey) openTool(showProfile);
+  else if (user && $('#modal').open && $('#nickname')) {
+    showProfile();
+  }
   else if (user && $('#modal').open && $('#email')) {
     for (const run of [lastResult, saved.best[boardKey('peak', daily.day)], ...Object.keys(MODES).map(mode => saved.best[boardKey(mode)])].filter(Boolean)) await syncRun(run);
     await cloud.syncCollection?.(saved).catch(() => {});

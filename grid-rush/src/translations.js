@@ -2,6 +2,10 @@
 // Named placeholders preserve numbers and player names without interpreting HTML.
 export const messages = {
   "FocusCells": "腦力晶格",
+  "Favourite: FocusCells": "收藏：腦力晶格",
+  "1–2 players": "1–2 人",
+  "Visual focus": "視覺專注",
+  "Sixty stained-glass Voronoi cells across fourteen brain modes, nineteen collectible board shapes, daily challenges, and live 1v1 turf duels.": "60 格彩繪不規則晶格，收錄 14 種腦力專注玩法、19 款可收藏幾何與卡通盤面、每日全球同盤挑戰及好友即時 1v1 搶地。",
   "Hong Kong Millionaire": "香港百萬富翁",
   "Do You Really Get Them?": "你真的懂他／她／牠嗎？",
   "Relationship quiz": "關係求生問答",

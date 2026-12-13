@@ -714,6 +714,20 @@ test('1v1 turf duel creates 5-digit room, syncs 3s start, paints blue/pink terri
   assert.equal(await page.locator('#preview').isVisible(),true);
   await page.locator('#panel-arcade [data-mode=duel]').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'好友 1v1 搶地');
+  const duelFonts=await page.evaluate(()=>({
+    hasClass:document.querySelector('#modal').classList.contains('duel-modal'),
+    title:parseFloat(getComputedStyle(document.querySelector('#modal .modal-head h2')).fontSize),
+    tab:parseFloat(getComputedStyle(document.querySelector('#modal .duel-hub-tabs button')).fontSize),
+    choice:parseFloat(getComputedStyle(document.querySelector('#modal .duel-choice')).fontSize),
+    label:parseFloat(getComputedStyle(document.querySelector('#modal .form-field')).fontSize),
+    createBtn:parseFloat(getComputedStyle(document.querySelector('#duel-create-btn')).fontSize)
+  }));
+  assert.equal(duelFonts.hasClass,true);
+  assert.ok(Math.abs(duelFonts.title-26.565)<0.05);
+  assert.ok(Math.abs(duelFonts.tab-14.175)<0.05);
+  assert.ok(Math.abs(duelFonts.choice-13.125)<0.05);
+  assert.ok(Math.abs(duelFonts.label-13.86)<0.05);
+  assert.ok(Math.abs(duelFonts.createBtn-14.3)<0.05);
   await page.locator('#duel-create-btn').click();
   await page.locator('.duel-code-box strong').waitFor();
   assert.equal(await page.locator('.duel-code-box strong').textContent(),'48291');
@@ -799,7 +813,28 @@ export function cloudError(e){return e?.message||'error';}`;
   // Reopening profile immediately reflects the fresh 90-day cooldown.
   await unlocked.locator('#account-button').click();
   assert.equal(await unlocked.locator('#nickname').isDisabled(),true);
+  assert.equal(await unlocked.getByRole('button',{name:'隨機產生暱稱'}).count(),0);
   assert.match(await unlocked.locator('.nickname-cooldown-note').textContent(),/尚餘 90 天/);
+
+  // Stale in-memory profile refreshes from server on modal open -> locks input and hides random button.
+  const staleCloud=`export const firebaseReady=true;
+export let user={uid:'u2',email:'u2@example.com',isAnonymous:false};
+export let profile={nickname:'舊快取',nicknameKey:'舊快取'};
+export async function initCloud(onChange){await onChange(user,profile);}
+export async function refreshProfile(){profile={nickname:'舊快取',nicknameKey:'舊快取',nicknameChangedAt:{toMillis:()=>Date.now()-5*86400000}};return profile;}
+export async function checkNickname(){return true;}
+export async function setNickname(){}
+export async function submitRun(){}
+export async function syncCollection(){}
+export async function logout(){user=null;profile=null;}
+export async function leaderboard(){return [];}
+export function cloudError(e){return e?.message||'error';}`;
+  const stale=await pageFor(t,'2026-12-13T00:00:00Z',staleCloud);
+  await stale.locator('#account-button').click();
+  await stale.locator('.nickname-cooldown-note').waitFor();
+  assert.equal(await stale.locator('#nickname').isDisabled(),true);
+  assert.equal(await stale.getByRole('button',{name:'隨機產生暱稱'}).count(),0);
+  assert.match(await stale.locator('.nickname-cooldown-note').textContent(),/尚餘 85 天/);
 });
 
 test('page includes GTM-K72CNJRN loader/noscript fallback and Traditional Chinese OG tags',async t=>{

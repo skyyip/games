@@ -2572,6 +2572,32 @@ dialog[open] {
   font-weight: 700;
   line-height: 1.6;
 }
+/* Enlarge all text inside the 1v1 Turf Duel modal by 5%, keeping #duel-create-btn unchanged. */
+#modal.duel-modal #modal-content { font-size: 18.48px; }
+#modal.duel-modal .modal-head h2 { font-size: 26.565px; }
+#modal.duel-modal .modal-head button { font-size: 25.41px; }
+#modal.duel-modal .muted,
+#modal.duel-modal .text-button,
+#modal.duel-modal .form-field,
+#modal.duel-modal .claim,
+#modal.duel-modal .notice { font-size: 13.86px; }
+#modal.duel-modal .primary,
+#modal.duel-modal .secondary { font-size: 15.015px; }
+#modal.duel-modal #duel-create-btn { font-size: 14.3px; }
+#modal.duel-modal input { font-size: 18.48px; }
+#modal.duel-modal .duel-hub-tabs button { font-size: 14.175px; }
+#modal.duel-modal .duel-choice { font-size: 13.125px; }
+#modal.duel-modal .duel-code-box strong { font-size: 42px; }
+#modal.duel-modal .duel-code-box small { font-size: 12.6px; }
+#modal.duel-modal .duel-code-input { font-size: 31.5px !important; }
+#modal.duel-modal .duel-metric-card strong { font-size: 29.4px; }
+#modal.duel-modal .duel-metric-card span { font-size: 12.6px; }
+#modal.duel-modal .duel-rematch-banner { font-size: 14.175px; }
+#modal.duel-modal .reward-head { font-size: 14.175px; }
+#modal.duel-modal .reward-head small { font-size: 12.6px; }
+#modal.duel-modal .reward-chip { font-size: 12.075px; }
+#modal.duel-modal .quest-card-sub { font-size: 12.075px; }
+
 /* Isolate paint/layout for cards and promote continuous flame backdrop onto the compositor. */
 .mode-card,
 .duel-flame-frame,

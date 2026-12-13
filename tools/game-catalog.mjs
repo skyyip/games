@@ -3,7 +3,7 @@
 export const siteUrl = 'https://sky-playground.com/games/';
 export const games = [
   {
-    slug:'focus-cells',name:'FocusCells',zh:'腦力晶格',genre:'Puzzle',players:[1,1],topic:'Visual Focus Puzzle Game',guide:false,listed:false,languages:['zh-Hant'],
+    slug:'focus-cells',name:'FocusCells',zh:'腦力晶格',genre:'Puzzle',players:[1,2],topic:'Visual Focus Puzzle Game',guide:false,languages:['zh-Hant'],
     description:'Play FocusCells, a calming number puzzle with 60 stained-glass cells. Find numbers in order, hunt extremes or match the only pair across three board shapes.',
     intro:'A solo visual attention game with three modes, three Voronoi silhouettes, daily seeded challenges, local personal bests and shareable colour-filled results. Cloud accounts and rankings require Firebase setup.',
     chinese:'療癒紙感專注力遊戲。60格不規則晶格，提供順序尋數、極值獵手與唯一雙生三種模式，以及圓形、愛心與矩形盤面。',

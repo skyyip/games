@@ -43,6 +43,13 @@ export async function emailLogin(email, password, signup) {
 }
 export async function logout() { requireCloud(); await sdk.signOut(auth); }
 export async function resetPassword(email) { requireCloud(); await sdk.sendPasswordResetEmail(auth, email); }
+export async function refreshProfile() {
+  if (!db || !user) return profile;
+  const uid = user.uid;
+  const loaded = (await fs.getDoc(fs.doc(db, 'fc_profiles', uid))).data() || null;
+  if (user?.uid === uid) profile = loaded;
+  return profile;
+}
 export async function checkNickname(nickname) {
   requireCloud();
   if (!validNickname(nickname.trim())) return false;
@@ -58,6 +65,7 @@ export async function setNickname(value) {
   const key = nicknameKey(nickname);
   const playerRef = fs.doc(db, 'fc_profiles', uid);
   const claimRef = fs.doc(db, 'fc_names', key);
+  let changed = false;
   await fs.runTransaction(db, async transaction => {
     const [player, claim] = await Promise.all([transaction.get(playerRef), transaction.get(claimRef)]);
     const current = player.data() || {};
@@ -66,6 +74,7 @@ export async function setNickname(value) {
     if (!isInitial) {
       const status = nicknameChangeStatus(current);
       if (!status.canChange) {
+        if (user?.uid === uid) profile = current;
         throw new Error(`遊戲暱稱每 3 個月（90 天）可更改一次，下次可更改日期為 ${formatCooldownDate(status.nextChangeAt)}（尚餘 ${status.remainingDays} 天）。`);
       }
     }
@@ -84,8 +93,12 @@ export async function setNickname(value) {
     records.forEach((record, index) => {
       if (record.exists()) transaction.update(refs[index], { nickname, updatedAt: fs.serverTimestamp() });
     });
+    changed = true;
   });
-  if (user?.uid === uid) profile = (await fs.getDoc(playerRef)).data();
+  if (user?.uid === uid) {
+    const fresh = (await fs.getDoc(playerRef)).data() || null;
+    profile = fresh && changed && !fresh.nicknameChangedAt ? { ...fresh, nicknameChangedAt: Date.now() } : fresh;
+  }
 }
 export async function submitRun(run) {
   requireCloud();

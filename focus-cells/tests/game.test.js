@@ -908,6 +908,8 @@ test('nickname change enforces 90-day (3-month) cooldown with legacy & Timestamp
   assert.equal(timestampToMs(new Date(base)), base);
   assert.equal(timestampToMs({ toMillis: () => base }), base);
   assert.equal(timestampToMs({ seconds: Math.floor(base / 1000), nanoseconds: 500_000_000 }), base + 500);
+  assert.equal(timestampToMs({ _seconds: Math.floor(base / 1000), _nanoseconds: 250_000_000 }), base + 250);
+  assert.equal(timestampToMs(new Date(base).toISOString()), base);
 
   // Initial setup (no nicknameKey yet) and legacy profiles (no nicknameChangedAt) can change immediately.
   assert.equal(nicknameChangeStatus(null, base).canChange, true);
