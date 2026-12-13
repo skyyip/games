@@ -1,4 +1,4 @@
-import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, insideXY, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud, clearAccountUnlocks } from './storage.js';
 import * as cloud from './cloud.js';
@@ -10,8 +10,8 @@ const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
 let shape = 'circle', snakeMode = 'snake', chromaMode = 'chroma_single', peakScope = 'daily', game = null, cells = [], currentAdjacency = null, dailyDay = null, generation = 0;
 let lastResult = null, bannerTimeout, toastTimeout, audioContext, memorizeTimer = null, memorizeStartedAt = 0, blinkTimer = null, blinkPhaseStartedAt = 0, flashbackTimer = null;
-let returnToPause = false, timerFrame = null;
-let returningToResult = false, resultSaved = null, resultRank = null, lastReward = null;
+let returnToPause = false, timerFrame = null, liveAlertTimeout = null;
+let returningToResult = false, resultSaved = null, resultRank = null, lastReward = null, resultSyncState = 'idle', resultSyncMessage = '';
 let duelSession = null, duelVariant = 'order', duelWinMode = 'majority';
 const geometryCache = new Map();
 const adjacencyCache = new Map();
@@ -167,11 +167,28 @@ function showTipThanks() {
   );
   modal('謝謝你的贊助支持！☕', content);
 }
+function hideLiveAlert() {
+  clearTimeout(liveAlertTimeout);
+  liveAlertTimeout = null;
+  const el = $('#live-alert');
+  if (el) { el.hidden = true; el.textContent = ''; }
+}
+function showLiveAlert(message, sub = '') {
+  const el = $('#live-alert');
+  if (!el || $('#play')?.hidden) return;
+  clearTimeout(liveAlertTimeout);
+  el.textContent = sub ? `${message} · ${sub}` : message;
+  el.hidden = false;
+  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 2400);
+}
 function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false) {
   clearTimeout(bannerTimeout);
   $('#banner').textContent = message;
   $('#banner-sub').textContent = sub;
-  if (temporary) bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game.mode].name), 1200);
+  if (temporary) {
+    showLiveAlert(message, sub);
+    bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game?.mode]?.name || '視覺放鬆，大腦高速運轉。'), 2400);
+  }
 }
 function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.', snake: 'TRACE THE LIVING RIBBON.', snake_hard: 'FEEL THE EDGE IN THE MIST.', chroma_single: 'CLEAR THE NOISE.', chroma_cycle: 'RIDE THE SPECTRUM.', memory_fog: 'PAINT FROM MEMORY.', blink: 'SPOT THE SILENT SHIFT.', anomaly: 'BREAK THE PATTERN.', blitz: 'BEAT THE CLOCK.', peak: 'CHART THE LONGEST ASCENT.', fuse: 'TRIAGE UNDER FIRE.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
 function clearBlinkTimers() {
@@ -362,20 +379,34 @@ function renderLobby() {
   for (const [mode, info] of Object.entries(MODES)) {
     if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info, symbols[mode]));
   }
+  const labSection = (title, ...nodes) => {
+    const sec = text('section', '', 'lab-category');
+    sec.append(text('h3', title, 'lab-section-heading'), ...nodes);
+    return sec;
+  };
   $('#lab-mode-list').append(
-    buildModeCard('blitz', MODES.blitz, symbols.blitz),
-    buildModeCard('fuse', MODES.fuse, symbols.fuse),
-    buildLabGroup('細胞蛇行難度', 'data-snake-difficulty', [
-      { mode: 'snake', label: '標準', sub: '深坑＋假起點' },
-      { mode: 'snake_hard', label: '苦難', sub: '＋2 圈迷霧' }
-    ], snakeMode, buildModeCard(snakeMode, MODES[snakeMode], symbols[snakeMode]), mode => { snakeMode = mode; renderLobby(); }),
-    buildLabGroup('濾色專注玩法', 'data-chroma-difficulty', [
-      { mode: 'chroma_single', label: '單色濾鏡', sub: '指定色 1–20' },
-      { mode: 'chroma_cycle', label: '三色輪轉', sub: '藍→粉→黃' }
-    ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode], symbols[chromaMode]), mode => { chromaMode = mode; renderLobby(); }),
-    buildModeCard('memory_fog', MODES.memory_fog, symbols.memory_fog),
-    buildModeCard('blink', MODES.blink, symbols.blink),
-    buildModeCard('anomaly', MODES.anomaly, symbols.anomaly)
+    labSection(
+      '極速高壓',
+      buildModeCard('blitz', MODES.blitz, symbols.blitz),
+      buildModeCard('fuse', MODES.fuse, symbols.fuse)
+    ),
+    labSection(
+      '路徑與濾色',
+      buildLabGroup('細胞蛇行難度', 'data-snake-difficulty', [
+        { mode: 'snake', label: '標準', sub: '深坑＋假起點' },
+        { mode: 'snake_hard', label: '苦難', sub: '＋2 圈迷霧' }
+      ], snakeMode, buildModeCard(snakeMode, MODES[snakeMode], symbols[snakeMode]), mode => { snakeMode = mode; renderLobby(); }),
+      buildLabGroup('濾色專注玩法', 'data-chroma-difficulty', [
+        { mode: 'chroma_single', label: '單色濾鏡', sub: '指定色 1–20' },
+        { mode: 'chroma_cycle', label: '三色輪轉', sub: '藍→粉→黃' }
+      ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode], symbols[chromaMode]), mode => { chromaMode = mode; renderLobby(); })
+    ),
+    labSection(
+      '記憶與洞察',
+      buildModeCard('memory_fog', MODES.memory_fog, symbols.memory_fog),
+      buildModeCard('blink', MODES.blink, symbols.blink),
+      buildModeCard('anomaly', MODES.anomaly, symbols.anomaly)
+    )
   );
   const isDailyPeak = peakScope === 'daily';
   const peakCard = buildModeCard('peak', MODES.peak, symbols.peak, {
@@ -389,28 +420,29 @@ function renderLobby() {
   });
   const duelCard = document.createElement('button');
   duelCard.type = 'button';
-  duelCard.className = 'mode-card';
+  duelCard.className = 'mode-card duel-paper-card';
   duelCard.dataset.mode = 'duel';
   const duelCopy = text('span', '', 'mode-copy');
+  const duelHead = text('strong', '好友 1v1 搶地');
+  duelHead.append(text('em', 'LIVE 1v1', 'duel-seal-badge'));
   duelCopy.append(
-    text('strong', '好友 1v1 搶地'),
+    duelHead,
     text('p', '產生 5 位數房間碼 3 秒開戰！支援匿名對戰，晴空藍 vs 珊瑚粉即時搶佔 60 格領地。'),
     text('small', `${DUEL_VARIANT_LABELS.order} · ${DUEL_VARIANT_LABELS.blitz}`)
   );
   duelCard.append(text('span', '1v1', 'mode-symbol'), duelCopy, text('span', '挑戰好友', 'play-label'));
   duelCard.addEventListener('click', () => showDuelHub('create'));
-  const duelFrame = text('div', '', 'duel-flame-frame');
-  const duelEmbers = text('span', '', 'duel-embers');
-  duelEmbers.setAttribute('aria-hidden', 'true');
-  duelEmbers.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
-  duelFrame.append(duelEmbers, duelCard);
-  $('#arcade-mode-list').append(
-    duelFrame,
+  const arcadeNodes = [duelCard];
+  if (isDailyPeak) {
+    arcadeNodes.push(text('p', `☀ 今日攀峰同盤固定為「${shapeNames[daily.peakShape]}」（上方盤面選單適用於 1v1 搶地與自由盤）`, 'daily-shape-note'));
+  }
+  arcadeNodes.push(
     buildLabGroup('攀峰路徑模式', 'data-peak-scope', [
       { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
       { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
     ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); })
   );
+  $('#arcade-mode-list').append(...arcadeNodes);
 }
 function shapeViewBox(name) {
   let cached = viewBoxCache.get(name);
@@ -539,11 +571,27 @@ function renderSnakeRibbon(visible) {
   fuseRingEls.clear();
   const frag = document.createDocumentFragment();
   if (isChromaMode(game.mode)) {
-    for (const id of game.completed) {
-      const cell = cells[id];
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
       if (!cell) continue;
-      const outerR = Math.max(10, Math.min(18, cell.radius * 0.62));
-      frag.append(svgNode('polygon', { points: starPoints(cell.x, cell.y, outerR, outerR * 0.44), class: 'chroma-star' }));
+      if (game.completed.has(i)) {
+        const outerR = Math.max(10, Math.min(18, cell.radius * 0.62));
+        frag.append(svgNode('polygon', { points: starPoints(cell.x, cell.y, outerR, outerR * 0.44), class: 'chroma-star' }));
+      } else {
+        // Non-color geometric marker so color-vision-deficient players can distinguish blue/pink/yellow cells.
+        const colorKey = game.colors?.[i];
+        const info = CHROMA_COLORS[colorKey];
+        if (!info) continue;
+        const my = cell.y + Math.min(15, cell.radius * 0.54);
+        const mx = cell.x;
+        if (info.marker === 'circle') {
+          frag.append(svgNode('circle', { cx: mx, cy: my, r: '3.2', class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        } else if (info.marker === 'triangle') {
+          frag.append(svgNode('polygon', { points: `${mx},${my - 3.6} ${mx - 3.6},${my + 3} ${mx + 3.6},${my + 3}`, class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        } else {
+          frag.append(svgNode('polygon', { points: `${mx},${my - 3.8} ${mx + 3.8},${my} ${mx},${my + 3.8} ${mx - 3.8},${my}`, class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        }
+      }
     }
     layer.replaceChildren(frag);
     return;
@@ -908,9 +956,10 @@ function updateHUD() {
       task.style.setProperty('--chroma-bg', info.badgeBg);
       task.style.setProperty('--chroma-ink', info.badgeInk);
       task.style.setProperty('--chroma-border', info.stroke);
-      const swatch = text('span', '', 'chroma-swatch');
+      const swatch = text('span', info.symbol, 'chroma-swatch');
       swatch.style.setProperty('--swatch-fill', info.fill);
       swatch.style.setProperty('--swatch-stroke', info.stroke);
+      swatch.style.setProperty('--swatch-ink', info.badgeInk);
       swatch.setAttribute('aria-hidden', 'true');
       const nodes = [swatch, text('span', game.mode === 'chroma_single' ? `只點 ${info.short}` : info.short), text('strong', next)];
       if (game.mode === 'chroma_cycle') {
@@ -1141,6 +1190,8 @@ function startGame(mode, isDaily = false) {
   $('#modal').close();
   $('#play').classList.remove('is-duel');
   $('#duel-tug').hidden = true;
+  hideLiveAlert();
+  $('#pause-button').classList.remove('duel-leave-btn');
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
   shape = dailyPeak ? daily.peakShape : (isShapeUnlocked(shape, saved.unlockedShapes) ? shape : 'circle');
@@ -1197,6 +1248,7 @@ function finishRun(token, outcome = {}) {
   if (!game || lastResult) return;
   clearMemorizeTimer();
   clearBlinkTimers();
+  hideLiveAlert();
   lastResult = game.result(shape, dailyDay);
   resultSaved = record(lastResult);
   lastReward = settleRunRewards(saved, lastResult, { day: daily.day, pb: resultSaved.pb, hadPreviousBest: resultSaved.hadPreviousBest });
@@ -1402,6 +1454,8 @@ function home() {
   $('#modal').close();
   $('#play').classList.remove('is-duel');
   $('#duel-tug').hidden = true;
+  hideLiveAlert();
+  $('#pause-button').classList.remove('duel-leave-btn');
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
   $('#lobby').hidden = false;
@@ -1419,12 +1473,19 @@ function pauseGame() {
   generation++;
   if (!wasReady) game.pause();
   updateBoard(); updateHUD();
+  hideLiveAlert();
   $('#board-cover').hidden = false;
   $('#cover-label').textContent = '深呼吸，休息一下。';
   $('#countdown').textContent = '';
   const content = text('div', '', 'center');
+  const modeInfo = MODES[game.mode];
+  const ruleCard = text('div', '', 'pause-rule-card');
+  ruleCard.append(text('strong', modeInfo.name), text('p', modeInfo.rule));
+  const shortcutHint = isSnakeMode(game.mode) ? '快捷鍵：Z / Backspace 倒退一步' : isBlinkMode(game.mode) ? '快捷鍵：按住 F 鍵啟動記憶閃回' : '';
+  if (shortcutHint) ruleCard.append(text('small', shortcutHint));
+  content.append(ruleCard);
   content.append(text('p', `${isBlitzMode(game.mode) ? formatTime(game.remainingTime()) : formatTime(game.time() + game.penalty)} · ${$('#progress-label').textContent}`, 'muted'));
-  content.append(text('p', '暫停時不計時，數字已隱藏。重新開始會捨棄本局進度。', 'muted'));
+  content.append(text('p', '暫停時不計時，數字已隱藏。重新開始會捨棄本局進度。', 'muted pause-note'));
   content.append(action('繼續遊戲', () => {
     $('#modal').close();
     if (wasReady) countdown();
@@ -1445,9 +1506,11 @@ function resultPreview() {
   const svg = $('#board').cloneNode(true); svg.removeAttribute('id');
   for (const node of svg.querySelectorAll('[id]')) {
     if (node.id === 'snake-glow') node.id = 'snake-glow-preview';
+    else if (node.id === 'duel-b-hatch') node.id = 'duel-b-hatch-preview';
     else node.removeAttribute('id');
   }
   for (const node of svg.querySelectorAll('[filter="url(#snake-glow)"]')) node.setAttribute('filter', 'url(#snake-glow-preview)');
+  for (const node of svg.querySelectorAll('[fill="url(#duel-b-hatch)"]')) node.setAttribute('fill', 'url(#duel-b-hatch-preview)');
   for (const node of svg.querySelectorAll('[tabindex]')) { node.removeAttribute('tabindex'); node.removeAttribute('role'); }
   for (const label of svg.querySelectorAll('text')) label.setAttribute('font-size', Number(label.getAttribute('font-size')) * 1.1);
   svg.setAttribute('aria-hidden', 'true'); wrap.append(svg); return wrap;
@@ -1500,17 +1563,59 @@ function showResult() {
     claim.append(text('p', !resultSaved.durable ? '本局暫存於此頁面。請在離開前分享戰績圖，或登入嘗試保存成績。' : cloud.firebaseReady ? '本局已保存在此瀏覽器。登入後可提交成績，並同步跨裝置紀錄。' : '本局已保存在此瀏覽器，雲端功能尚未設定。'));
     claim.append(action('登入並認領成績', () => { returningToResult = true; showAuth('login'); }, 'secondary'));
     content.append(claim);
-  } else content.append(text('p', '雲端同步結果會以通知顯示。', 'muted'));
+  } else {
+    const syncWrap = text('div', '', 'result-sync-wrap');
+    syncWrap.id = 'result-sync-status';
+    renderSyncStatus(syncWrap, run);
+    content.append(syncWrap);
+  }
   content.append(action(isPeak && run.daily ? '再推演今日同盤' : '再玩一局', () => startGame(run.mode, !!run.daily)));
   const row = text('div', '', 'button-row');
   row.append(action('分享戰績圖', shareResult, 'secondary'), action(isPeak && run.daily ? '查看今日攀峰榜' : '查看世界排行榜', () => showLeaderboard(run.mode, run.daily), 'secondary'));
   content.append(row, action('返回大廳', home, 'text-button'));
   modal(isBlink ? (run.wavesCleared === BLINK_WAVES.length ? '神探洞察，5 波全破！' : '眨眼一瞬，真相揭曉。') : isFuse ? '引信排爆結算！' : isPeak ? (run.pathLength === run.optimalLength ? '登峰造極，完美神路徑！' : '山勢已盡，長龍留色。') : isBlitz ? '60 秒狂潮結算！' : isMemoryFog ? (run.clearedCells === 60 ? '完美大師，全盤綻放！' : '迷霧散去，記憶留色。') : '專注，留下了顏色。', content);
 }
+function renderSyncStatus(el, run) {
+  if (!el) return;
+  el.replaceChildren();
+  if (resultSyncState === 'synced') {
+    el.append(text('p', '✓ 成績已同步至世界排行榜', 'notice success'));
+  } else if (resultSyncState === 'error') {
+    el.append(
+      text('p', resultSyncMessage || '成績同步未完成，請重試。', 'notice'),
+      action('重試同步', () => syncRun(run), 'text-button')
+    );
+  } else if (resultSyncState === 'syncing') {
+    el.append(text('p', '☁ 正在同步成績至雲端…', 'muted'));
+  } else {
+    el.append(text('p', '本局已完成，等待同步。', 'muted'));
+  }
+}
 async function syncRun(run) {
   if (!cloud.user || !cloud.profile?.nicknameKey || !isCurrentRun(run)) return;
-  try { await cloud.submitRun(run); boardCache.clear(); toast('成績已同步至雲端。'); }
-  catch (error) { toast(cloud.cloudError(error)); }
+  const isCurrent = lastResult?.id === run.id;
+  if (isCurrent) {
+    resultSyncState = 'syncing';
+    resultSyncMessage = '';
+    renderSyncStatus($('#result-sync-status'), run);
+  }
+  try {
+    await cloud.submitRun(run);
+    boardCache.clear();
+    if (isCurrent) {
+      resultSyncState = 'synced';
+      renderSyncStatus($('#result-sync-status'), run);
+    }
+    toast('成績已同步至雲端。');
+  } catch (error) {
+    const msg = cloud.cloudError(error);
+    if (isCurrent) {
+      resultSyncState = 'error';
+      resultSyncMessage = msg;
+      renderSyncStatus($('#result-sync-status'), run);
+    }
+    toast(msg);
+  }
 }
 async function loadBoard(mode, day = null, refresh = false) {
   const key = `${mode}-${day}`;
@@ -1528,22 +1633,30 @@ async function showLeaderboard(mode = 'order', day = null) {
   const isFuse = isFuseMode(mode);
   day = isPeak ? day : null;
   const content = text('div', '', 'leaderboard-body');
+  const tabsWrap = text('div', '', 'tabs-scroll-wrap');
   const tabs = text('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', '排行榜模式');
   for (const [key, info] of Object.entries(MODES)) {
     const button = action(info.name, () => showLeaderboard(key, null), '');
     button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(mode === key)); tabs.append(button);
   }
+  const updateTabScrollCues = () => {
+    tabsWrap.classList.toggle('can-scroll-left', tabs.scrollLeft > 4);
+    tabsWrap.classList.toggle('can-scroll-right', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 4);
+  };
+  tabs.addEventListener('scroll', updateTabScrollCues, { passive: true });
+  tabsWrap.append(tabs);
   const status = text('p', '正在載入前 50 名成績…', 'muted center leaderboard-status');
+  const feedback = text('div', '', 'leaderboard-feedback');
   const list = text('ol', '', 'ranking');
-  content.append(tabs);
+  content.append(tabsWrap);
   if (isPeak) {
-    const scope = action(day ? '☀ 今日攀峰同盤榜 · ' + day + ' UTC · 切換總榜' : '查看今日攀峰同盤榜 ↗', () => {
+    const scope = action(day ? `☀ 今日攀峰同盤榜 · ${day}（${formatResetCountdown()}）· 切換總榜` : '查看今日攀峰同盤榜 ↗', () => {
       if (day) showLeaderboard('peak', null);
       else { refreshDaily(); showLeaderboard('peak', daily.day); }
     }, 'text-button');
     content.append(scope);
   }
-  content.append(status, list);
+  content.append(status, feedback, list);
   const self = text('div', '', 'self-rank');
   const best = saved.best[boardKey(mode, day)];
   self.textContent = best
@@ -1564,10 +1677,16 @@ async function showLeaderboard(mode = 'order', day = null) {
   modal('世界排行榜', content);
   $('#modal').classList.add('leaderboard-modal');
   tabs.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  updateTabScrollCues();
+  requestAnimationFrame(updateTabScrollCues);
   try {
     const rows = await loadBoard(mode, day);
     if (!content.isConnected) return;
-    status.textContent = rows === null ? '世界排行榜尚未開放。你可以繼續遊玩，成績會依瀏覽器的儲存狀態保留。' : rows.length ? (isMemoryFog ? '依填色格數高低排名（60/60 完美大師優先）。同格數比耗時與失誤。' : isBlink ? '依通關波數高低排名（5/5 全破優先）。同波數比含閃回罰時之總耗時。' : isBlitz ? '依 60 秒衝分總分高低排名。同分時先比失誤次數，再比達成時間。' : isPeak ? '依攀登最長格數高低排名。同格數時先比耗時，再比誤點與達成時間。' : isFuse ? '依引信排爆總分高低排名。同分時依達成時間排序。' : '每人保留最佳成績。同分時先比失誤次數，再比達成時間。') : '此模式尚無上榜紀錄。完成一局並登入，即可嘗試提交成績。';
+    feedback.replaceChildren();
+    status.textContent = rows === null ? '世界排行榜尚未開放。你可以繼續遊玩，成績會依瀏覽器的儲存狀態保留。' : rows.length ? (isMemoryFog ? '依填色格數高低排名（60/60 完美大師優先）。同格數比耗時與失誤。' : isBlink ? '依通關波數高低排名（5/5 全破優先）。同波數比含閃回罰時之總耗時。' : isBlitz ? '依 60 秒衝分總分高低排名。同分時先比失誤次數，再比達成時間。' : isPeak ? '依攀登最長格數高低排名。同格數時先比耗時，再比誤點與達成時間。' : isFuse ? '依引信排爆總分高低排名。同分時依達成時間排序。' : '每人保留最佳成績。同分時先比失誤次數，再比達成時間。') : '此模式尚無上榜紀錄。搶先完成一局並登入，成為榜首！';
+    if (rows && !rows.length) {
+      feedback.append(action(`立即挑戰「${MODES[mode].name}」`, () => startGame(mode, Boolean(day && isPeak)), 'secondary'));
+    }
     for (const [i, run] of (rows || []).entries()) {
       const item = text('li', '');
       const name = text('span', run.nickname, 'name'); name.append(text('small', new Date(run.achievedAt).toLocaleDateString('zh-TW')));
@@ -1587,7 +1706,10 @@ async function showLeaderboard(mode = 'order', day = null) {
       if (!isMemoryFog && !isBlink && !isBlitz && !isPeak && !isFuse) self.prepend(document.createTextNode(`距 Top 50 約 ${Math.max(0, (best.totalCs - rows[49].totalCs) / 100).toFixed(2)}s · `));
       if (cloud.user) cloud.rankFor(best).then(estimate => self.prepend(document.createTextNode(`#${estimate.rank} · `))).catch(() => {});
     }
-  } catch (error) { status.textContent = cloud.cloudError(error); content.append(action('重新載入排行榜', () => showLeaderboard(mode, day), 'secondary')); }
+  } catch (error) {
+    status.textContent = cloud.cloudError(error);
+    feedback.replaceChildren(action('重新載入排行榜', () => showLeaderboard(mode, day), 'secondary'));
+  }
 }
 function showAuth(intent = 'account') {
   if (cloud.user) { showProfile(); return; }
@@ -1617,24 +1739,59 @@ function showAuth(intent = 'account') {
   };
   const google = action('使用 Google 帳號繼續', () => execute(google, cloud.googleLogin));
   content.append(google);
+  let isSignup = false;
+  const authTabs = text('div', '', 'duel-hub-tabs auth-mode-tabs');
+  authTabs.setAttribute('role', 'tablist');
+  const loginTab = text('button', '電子郵件登入'); loginTab.type = 'button'; loginTab.setAttribute('role', 'tab'); loginTab.setAttribute('aria-selected', 'true');
+  const signupTab = text('button', '建立新帳號'); signupTab.type = 'button'; signupTab.setAttribute('role', 'tab'); signupTab.setAttribute('aria-selected', 'false');
+  authTabs.append(loginTab, signupTab);
   const form = document.createElement('form');
-  const email = document.createElement('input'); email.type = 'email'; email.required = true; email.id = 'email'; email.autocomplete = 'email';
+  const email = document.createElement('input'); email.type = 'email'; email.required = true; email.id = 'email'; email.autocomplete = 'email'; email.placeholder = 'name@example.com';
   const password = document.createElement('input'); password.type = 'password'; password.minLength = 6; password.required = true; password.id = 'password'; password.autocomplete = 'current-password';
+  const passWrap = text('div', '', 'password-wrap');
+  const togglePass = text('button', '顯示', 'password-toggle');
+  togglePass.type = 'button';
+  togglePass.setAttribute('aria-label', '顯示或隱藏密碼');
+  togglePass.addEventListener('click', () => {
+    const show = password.type === 'password';
+    password.type = show ? 'text' : 'password';
+    togglePass.textContent = show ? '隱藏' : '顯示';
+  });
+  passWrap.append(password, togglePass);
   const emailLabel = text('label', '電子郵件', 'form-field'); emailLabel.htmlFor = 'email';
   const passwordLabel = text('label', '密碼（至少 6 字元）', 'form-field'); passwordLabel.htmlFor = 'password';
-  const login = text('button', '使用電子郵件登入', 'secondary'); login.type = 'submit';
-  const signup = action('建立新帳號', () => { if (form.reportValidity()) execute(signup, () => cloud.emailLogin(email.value.trim(), password.value, true)); }, 'text-button');
-  form.addEventListener('submit', event => { event.preventDefault(); execute(login, () => cloud.emailLogin(email.value.trim(), password.value, false)); });
-  form.append(emailLabel, email, passwordLabel, password, login, signup);
+  const submitBtn = text('button', '使用電子郵件登入', 'secondary'); submitBtn.type = 'submit';
   const reset = action('忘記密碼', () => {
-    if (!email.reportValidity()) return;
+    const addr = email.value.trim();
+    if (!addr || !email.checkValidity()) {
+      errorArea.classList.remove('success');
+      errorArea.textContent = '請先在上方輸入完整的電子郵件地址，再點擊「忘記密碼」。';
+      email.focus();
+      return;
+    }
     execute(reset, async () => {
-      await cloud.resetPassword(email.value.trim());
+      await cloud.resetPassword(addr);
       errorArea.classList.add('success');
       errorArea.textContent = '若此電子郵件已註冊，將收到重設密碼郵件。請檢查收件匣及垃圾郵件。';
     });
   }, 'text-button');
-  content.append(form, reset, errorArea);
+  const syncAuthMode = nextSignup => {
+    isSignup = nextSignup;
+    loginTab.setAttribute('aria-selected', String(!isSignup));
+    signupTab.setAttribute('aria-selected', String(isSignup));
+    password.autocomplete = isSignup ? 'new-password' : 'current-password';
+    submitBtn.textContent = isSignup ? '建立新帳號' : '使用電子郵件登入';
+    reset.hidden = isSignup;
+    errorArea.textContent = '';
+  };
+  loginTab.addEventListener('click', () => syncAuthMode(false));
+  signupTab.addEventListener('click', () => syncAuthMode(true));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    execute(submitBtn, () => cloud.emailLogin(email.value.trim(), password.value, isSignup));
+  });
+  form.append(emailLabel, email, passwordLabel, passWrap, submitBtn);
+  content.append(authTabs, form, reset, errorArea);
   modal(showTools ? '你的專注足跡' : '登入並保存成績', content);
 }
 function showProfile(initialNotice = '') {
@@ -1783,17 +1940,30 @@ function showProfile(initialNotice = '') {
 }
 function showStats() {
   const content = text('div', '');
+  if (!saved.history.length) {
+    const empty = text('div', '', 'claim center');
+    empty.append(
+      text('p', '還沒有任何專注紀錄。先完成第一局，這裡就會自動繪製你的進步曲線與專注雷達圖！')
+    );
+    content.append(
+      empty,
+      action('前往大廳開始第一局', () => { $('#modal').close(); home(); })
+    );
+    if (!cloud.user) content.append(action('登入同步跨裝置紀錄', () => showAuth('login'), 'secondary'));
+    modal('看見自己的進步', content);
+    return;
+  }
   content.append(text('p', `${cloud.user ? '此瀏覽器與已載入的雲端紀錄' : '此瀏覽器紀錄'} · 最近 ${saved.history.length} 局。專注力分數為遊戲趣味指標。`, 'muted'));
+  const unplayed = [];
   for (const [mode, info] of Object.entries(MODES)) {
     const history = saved.history.filter(run => run.mode === mode && isCurrentRun(run));
+    if (!history.length) { unplayed.push([mode, info]); continue; }
     const row = text('div', '', 'stat-mode');
-    const summary = !history.length
-      ? '尚未挑戰'
-      : isMemoryFogMode(mode)
-        ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.clearedCells))}/60 格`
-        : isBlinkMode(mode)
-          ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.wavesCleared))}/${BLINK_WAVES.length} 波`
-          : isBlitzMode(mode)
+    const summary = isMemoryFogMode(mode)
+      ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.clearedCells))}/60 格`
+      : isBlinkMode(mode)
+        ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.wavesCleared))}/${BLINK_WAVES.length} 波`
+        : isBlitzMode(mode)
           ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.blitzPoints)).toLocaleString()} 分`
           : isPeakMode(mode)
             ? `${history.length} 局 · 最長 ${Math.max(...history.map(run => run.pathLength))} 格`
@@ -1801,11 +1971,20 @@ function showStats() {
               ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.fuseScore)).toLocaleString()} 分`
               : `${history.length} 局 · ${Math.round(history.reduce((sum, run) => sum + accuracy(run), 0) / history.length)}% 準確率`;
     row.append(text('strong', info.name), text('span', summary));
-    content.append(row);
-    if (history.length) content.append(chart(history, info.name));
+    content.append(row, chart(history, info.name));
   }
-  if (!saved.history.length) content.append(text('p', '先完成一局，這裡就會開始記錄你的進步。', 'center muted'));
-  if (saved.history.length) content.append(radar());
+  content.append(radar());
+  if (unplayed.length) {
+    const details = document.createElement('details');
+    details.className = 'stats-unplayed';
+    details.append(text('summary', `尚未挑戰的模式（${unplayed.length} 款）`));
+    for (const [mode, info] of unplayed) {
+      const row = text('div', '', 'stat-mode');
+      row.append(text('strong', info.name), action('去挑戰 →', () => startGame(mode, false), 'text-button stats-try-btn'));
+      details.append(row);
+    }
+    content.append(details);
+  }
   if (!cloud.user) content.append(action('登入同步跨裝置紀錄', () => showAuth('login'), 'secondary'));
   modal('看見自己的進步', content);
 }
@@ -2006,11 +2185,11 @@ async function shareResult() {
   }
   if (snakeSteps) drawShareSnakeRibbon(ctx, game.path, cells, currentAdjacency, ribbonTotal);
   ctx.restore();
-  ctx.fillStyle = '#1c56a3'; ctx.font = (isMemoryFogShare || isBlinkShare || isBlitzShare || isPeakShare || isFuseShare) ? 'bold 78px system-ui' : 'bold 96px system-ui';
-  ctx.fillText(isBlinkShare ? (run.wavesCleared === BLINK_WAVES.length ? `5/5 · ${((run.rawMs + run.penaltyMs) / 1000).toFixed(2)}s` : `WAVE ${run.wavesCleared}/${BLINK_WAVES.length}`) : isFuseShare ? `${run.fuseScore.toLocaleString()} PTS` : isPeakShare ? `${run.pathLength} CELLS` : isBlitzShare ? `${run.blitzPoints.toLocaleString()} PTS` : isMemoryFogShare ? (run.clearedCells === 60 ? '60 / 60 MASTER' : `WAVE ${run.wavesCleared} · ${run.clearedCells}/60`) : (run.totalCs / 100).toFixed(2) + 's', 540, 1130);
+  ctx.fillStyle = '#1c56a3'; ctx.font = (isMemoryFogShare || isBlinkShare || isBlitzShare || isPeakShare || isFuseShare) ? 'bold 76px system-ui' : 'bold 94px system-ui';
+  ctx.fillText(isBlinkShare ? (run.wavesCleared === BLINK_WAVES.length ? `全破 5/5 · ${((run.rawMs + run.penaltyMs) / 1000).toFixed(2)}s` : `通過 ${run.wavesCleared}/${BLINK_WAVES.length} 波`) : isFuseShare ? `${run.fuseScore.toLocaleString()} 分` : isPeakShare ? `${run.pathLength} 格` : isBlitzShare ? `${run.blitzPoints.toLocaleString()} 分` : isMemoryFogShare ? (run.clearedCells === 60 ? '完美大師 60/60' : `第 ${run.wavesCleared} 波 · ${run.clearedCells}/60`) : (run.totalCs / 100).toFixed(2) + 's', 540, 1130);
   ctx.fillStyle = '#6b532b'; ctx.font = '30px system-ui';
-  ctx.fillText(isBlinkShare ? `${MODES[run.mode].name} · ${run.flashbacks} FLASHBACKS · FOCUS ${run.score}` : isFuseShare ? `${MODES[run.mode].name} · ${run.defused} DEFUSED · MAX COMBO ${run.maxCombo}` : isPeakShare ? `${MODES[run.mode].name} · OPTIMAL ${run.optimalLength} · FOCUS ${run.score}` : isBlitzShare ? `${MODES[run.mode].name} · MAX COMBO ${run.maxCombo} · FOCUS ${run.score}` : isMemoryFogShare ? `${MODES[run.mode].name} · ${(run.rawMs / 1000).toFixed(2)}s · FOCUS ${run.score}` : `${MODES[run.mode].name} · FOCUS ${run.score} · ${run.mistakes} 次失誤`, 540, 1200);
-  ctx.font = '23px system-ui'; ctx.fillText(resultRank ? `世界預估第 ${resultRank.rank} 名 · ${run.daily || 'SMALL CELLS. BIG FOCUS.'}` : run.daily ? `DAILY ${run.daily} UTC` : 'SMALL CELLS. BIG FOCUS.', 540, 1280);
+  ctx.fillText(isBlinkShare ? `${MODES[run.mode].name} · ${run.flashbacks} 次閃回 · 專注指數 ${run.score}` : isFuseShare ? `${MODES[run.mode].name} · 拆彈 ${run.defused} 顆 · 最高 ${run.maxCombo} 連擊` : isPeakShare ? `${MODES[run.mode].name} · 本盤極限 ${run.optimalLength} 格 · 專注指數 ${run.score}` : isBlitzShare ? `${MODES[run.mode].name} · 最高 ${run.maxCombo} 連擊 · 專注指數 ${run.score}` : isMemoryFogShare ? `${MODES[run.mode].name} · ${(run.rawMs / 1000).toFixed(2)}s · 專注指數 ${run.score}` : `${MODES[run.mode].name} · 專注指數 ${run.score} · ${run.mistakes} 次失誤`, 540, 1200);
+  ctx.font = '23px system-ui'; ctx.fillText(resultRank ? `世界預估第 ${resultRank.rank} 名 · ${run.daily ? `每日同盤 ${run.daily}` : '腦力晶格 FocusCells'}` : run.daily ? `每日同盤 ${run.daily} · 腦力晶格 FocusCells` : '腦力晶格 FocusCells · 把片刻留給專注', 540, 1280);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) { toast('無法產生分享圖，請再次嘗試。'); return; }
   const file = new File([blob], 'focuscells-result.png', { type: 'image/png' });
@@ -2185,14 +2364,18 @@ function syncShapeUI(allowLocked = false) {
     item.dataset.locked = String(!unlocked);
     item.classList.toggle('is-locked', !unlocked);
     let tag = item.querySelector('.shape-lock-tag');
-    if (!unlocked) {
-      if (!tag) {
-        tag = text('small', `🔒 ${CARTOON_UNLOCK_COST}`, 'shape-lock-tag');
-        item.append(tag);
-      }
+    if (tag && !unlocked) {
+      tag.textContent = `🔒 ${CARTOON_UNLOCK_COST}`;
+    } else if (!unlocked) {
+      tag = text('small', `🔒 ${CARTOON_UNLOCK_COST}`, 'shape-lock-tag');
+      item.append(tag);
     } else if (tag) {
       tag.remove();
     }
+  }
+  const unlockedCartoon = saved.unlockedShapes?.length || 0;
+  for (const el of document.querySelectorAll('#lobby .shape-group[data-shape-group=cartoon] .shape-group-title small')) {
+    el.textContent = `${unlockedCartoon}/${LOCKABLE_SHAPES.length} · 免費 ${CARTOON_UNLOCK_COST} 幣（🪙 ${saved.coins || 0}）`;
   }
 }
 function renderShapePreviewSvg(shapeId) {
@@ -2283,6 +2466,10 @@ function updateCollectionBar() {
   const quests = dailyQuestsFor(daily.day);
   const doneCount = quests.filter(q => qState.claimed.includes(q.id)).length;
   if (questsEl) questsEl.textContent = `任務 ${doneCount}/${quests.length}`;
+  const unlockedCartoon = saved.unlockedShapes?.length || 0;
+  for (const el of document.querySelectorAll('#lobby .shape-group[data-shape-group=cartoon] .shape-group-title small')) {
+    el.textContent = `${unlockedCartoon}/${LOCKABLE_SHAPES.length} · 免費 ${CARTOON_UNLOCK_COST} 幣（🪙 ${saved.coins || 0}）`;
+  }
 }
 function buildRewardCard(reward) {
   if (!reward || !reward.total) return null;
@@ -2450,7 +2637,7 @@ function showCollectionHub(activeTab = 'shapes', { returnToProfile = false } = {
           : `今日首局通關即領取 +${streakBonusFor(streak.lastDay ? streak.count + 1 : 1)} 專注幣連勝獎勵！`)
       );
       body.append(streakBox);
-      body.append(text('h3', `今日專注任務（${daily.day} UTC）`, 'footprint-section-title'));
+      body.append(text('h3', `今日專注任務（${daily.day} · ${formatResetCountdown()}）`, 'footprint-section-title'));
       const qState = sanitizeDailyQuestState(saved.dailyQuestState, daily.day);
       for (const quest of dailyQuestsFor(daily.day)) {
         const done = qState.claimed.includes(quest.id);
@@ -2612,6 +2799,8 @@ async function exitDuel(forfeit = false) {
   $('#modal').close();
   $('#play').classList.remove('is-duel');
   $('#duel-tug').hidden = true;
+  hideLiveAlert();
+  $('#pause-button').classList.remove('duel-leave-btn');
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
   $('#lobby').hidden = false;
@@ -2664,6 +2853,20 @@ function renderDuelBoard() {
   const svg = $('#board');
   svg.setAttribute('viewBox', shapeViewBox(shape));
   svg.replaceChildren();
+  const defs = svgNode('defs');
+  const hatch = svgNode('pattern', {
+    id: 'duel-b-hatch',
+    width: 8,
+    height: 8,
+    patternUnits: 'userSpaceOnUse',
+    patternTransform: 'rotate(45)'
+  });
+  hatch.append(svgNode('line', {
+    x1: 0, y1: 0, x2: 0, y2: 8,
+    stroke: 'rgba(110, 16, 42, 0.24)',
+    'stroke-width': 2
+  }));
+  defs.append(hatch);
   const cellsLayer = svgNode('g', { id: 'board-cells' });
   const ribbonLayer = svgNode('g', { id: 'snake-ribbon', 'aria-hidden': 'true', 'pointer-events': 'none' });
   const labelsLayer = svgNode('g', { id: 'board-labels', 'aria-hidden': 'true' });
@@ -2675,9 +2878,11 @@ function renderDuelBoard() {
   fuseRingEls.clear();
   for (const [i, cell] of cells.entries()) {
     const group = svgNode('g', { class: 'cell', role: 'button', tabindex: '0', 'data-index': i });
-    const polygon = svgNode('polygon', { points: cell.pointsStr || cell.polygon.map(point => point.join(',')).join(' ') });
+    const pts = cell.pointsStr || cell.polygon.map(point => point.join(',')).join(' ');
+    const polygon = svgNode('polygon', { points: pts });
+    const hatchOverlay = svgNode('polygon', { class: 'duel-hatch', points: pts, fill: 'url(#duel-b-hatch)', 'pointer-events': 'none' });
     const label = svgNode('text', { class: 'cell-label', 'data-index': i, x: cell.x, y: cell.y, 'font-size': fontSize(duelSession.values[i] ?? 11, cell) });
-    group.append(polygon);
+    group.append(polygon, hatchOverlay);
     group.addEventListener('click', () => clickCell(i));
     group.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); clickCell(i); }
@@ -2689,7 +2894,7 @@ function renderDuelBoard() {
   }
   cellsLayer.append(cellsFrag);
   labelsLayer.append(labelsFrag);
-  svg.append(cellsLayer, ribbonLayer, labelsLayer);
+  svg.append(defs, cellsLayer, ribbonLayer, labelsLayer);
   updateDuelBoard();
 }
 function updateDuelBoard(newlyClaimed = []) {
@@ -2835,7 +3040,8 @@ function onDuelSnapshot(serverRoom) {
     $('#play').hidden = false;
     $('#play').classList.add('is-duel');
     $('#duel-tug').hidden = false;
-    $('#pause-button').textContent = '✕';
+    $('#pause-button').classList.add('duel-leave-btn');
+    $('#pause-button').textContent = '離開';
     $('#pause-button').setAttribute('aria-label', '離開 1v1 房間');
     $('#timer').textContent = '00:00.00';
     $('#penalty').textContent = '';
@@ -3053,7 +3259,7 @@ function showDuelResult(room) {
   const duelRewardCard = buildRewardCard(duelReward);
   if (duelRewardCard) content.append(duelRewardCard);
   content.append(
-    action('分享紅藍戰績圖', () => shareDuelResult(room), 'secondary'),
+    action('分享藍粉戰績圖', () => shareDuelResult(room), 'secondary'),
     action('返回大廳', () => exitDuel(false), 'text-button')
   );
   modal(headline, content, false);
@@ -3064,7 +3270,7 @@ async function shareDuelResult(room) {
   const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#f5efe1'; ctx.fillRect(0, 0, 1080, 1350);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#6b532b'; ctx.font = 'bold 42px system-ui'; ctx.fillText('FocusCells · 好友 1v1 搶地', 540, 100);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#6b532b'; ctx.font = 'bold 42px system-ui'; ctx.fillText('腦力晶格 FocusCells · 好友 1v1 搶地', 540, 100);
   ctx.font = '26px system-ui'; ctx.fillText(`${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]}`, 540, 155);
   ctx.save(); ctx.translate(115, 220); ctx.scale(1.7, 1.7);
   const owners = room.owners || {};
@@ -3081,16 +3287,16 @@ async function shareDuelResult(room) {
   ctx.fillStyle = '#6b532b'; ctx.font = '30px system-ui';
   ctx.fillText(`${room.hostName || '藍方'}（晴空藍） vs ${room.guestName || '粉方'}（珊瑚粉）`, 540, 1200);
   ctx.font = '23px system-ui';
-  ctx.fillText(`ROOM ${room.code} · 1V1 TURF DUEL`, 540, 1275);
+  ctx.fillText(`房號 ${room.code} · 好友 1v1 搶地`, 540, 1275);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) { toast('無法產生戰績圖，請再試一次。'); return; }
   const file = new File([blob], `focuscells-duel-${room.code}.png`, { type: 'image/png' });
   try {
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ title: 'FocusCells 1v1 搶地戰績', files: [file] });
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ title: '腦力晶格 1v1 搶地戰績', files: [file] });
     else {
       const link = document.createElement('a'); const url = URL.createObjectURL(blob);
       link.href = url; link.download = file.name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast('紅藍戰績圖已下載。');
+      toast('藍粉戰績圖已下載。');
     }
   } catch (error) { if (error.name !== 'AbortError') toast('分享未完成，請再次嘗試。'); }
 }
@@ -3116,7 +3322,30 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
     notice.textContent = '';
     body.replaceChildren();
     if (mode === 'create') {
-      body.append(text('p', `目前盤面：${SHAPE_LABELS[shape]}（可在大廳下拉選單切換）。支援匿名對戰，免登入即刻開打！`, 'muted'));
+      body.append(text('p', '支援匿名對戰，免登入即刻開打！可直接在下方切換已解鎖盤面。', 'muted'));
+      const sLabel = text('label', `對戰盤面（目前：${SHAPE_LABELS[shape]}）`, 'form-field');
+      const sRow = text('div', '', 'duel-shape-picker');
+      sRow.setAttribute('role', 'group');
+      sRow.setAttribute('aria-label', '選擇 1v1 對戰盤面');
+      const unlockedList = SHAPES.filter(id => isShapeUnlocked(id, saved.unlockedShapes));
+      for (const id of unlockedList) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'duel-shape-chip';
+        b.dataset.duelShape = id;
+        b.setAttribute('aria-pressed', String(shape === id));
+        b.append(makeShapeIcon(id), text('span', SHAPE_LABELS[id]));
+        b.addEventListener('click', () => {
+          shape = id;
+          syncShapeUI();
+          renderPreview();
+          sLabel.textContent = `對戰盤面（目前：${SHAPE_LABELS[shape]}）`;
+          for (const item of sRow.querySelectorAll('button')) {
+            item.setAttribute('aria-pressed', String(item.dataset.duelShape === shape));
+          }
+        });
+        sRow.append(b);
+      }
       const vLabel = text('label', '搶地玩法', 'form-field');
       const vRow = text('div', '', 'duel-choice-row');
       for (const id of ['order', 'blitz']) {
@@ -3154,7 +3383,7 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
         }
       });
       createBtn.id = 'duel-create-btn';
-      body.append(vLabel, vRow, wLabel, wRow, nameLabel, nameInput, createBtn);
+      body.append(sLabel, sRow, vLabel, vRow, wLabel, wRow, nameLabel, nameInput, createBtn);
     } else {
       body.append(text('p', '輸入好友提供的 5 位數房間碼，雙方 3 秒內同步開打（支援匿名加入）。', 'muted'));
       const form = document.createElement('form');

@@ -54,9 +54,9 @@ export const BLINK_FLASHBACK_PENALTY_MS = 1500;
 export const BLINK_RANK_UNIT = 10000000;
 export const CHROMA_ORDER = ['blue', 'pink', 'yellow'];
 export const CHROMA_COLORS = {
-  blue: { name: '藍色', short: '藍', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
-  pink: { name: '粉色', short: '粉', fill: '#F4A9EE', stroke: '#d68bd0', badgeBg: '#fce6fa', badgeInk: '#75246f' },
-  yellow: { name: '黃色', short: '黃', fill: '#FBF068', stroke: '#d9cc52', badgeBg: '#fff7b8', badgeInk: '#6e5200' }
+  blue: { name: '藍色', short: '藍', symbol: '●', marker: 'circle', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
+  pink: { name: '粉色', short: '粉', symbol: '▲', marker: 'triangle', fill: '#F4A9EE', stroke: '#d68bd0', badgeBg: '#fce6fa', badgeInk: '#75246f' },
+  yellow: { name: '黃色', short: '黃', symbol: '◆', marker: 'diamond', fill: '#FBF068', stroke: '#d9cc52', badgeBg: '#fff7b8', badgeInk: '#6e5200' }
 };
 export const MODES = {
   // 經典核心
@@ -1487,6 +1487,17 @@ export function nicknameChangeStatus(profile, nowMs = Date.now()) {
 }
 export function formatCooldownDate(ms) {
   return new Date(ms).toLocaleDateString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' });
+}
+export function formatResetCountdown(nowMs = Date.now()) {
+  const nextUtcMidnight = Date.UTC(
+    new Date(nowMs).getUTCFullYear(),
+    new Date(nowMs).getUTCMonth(),
+    new Date(nowMs).getUTCDate() + 1
+  );
+  const diffMin = Math.max(1, Math.ceil((nextUtcMidnight - nowMs) / 60000));
+  const hours = Math.floor(diffMin / 60);
+  const mins = diffMin % 60;
+  return hours > 0 ? `距每日重置尚餘 ${hours} 小時` : `距每日重置尚餘 ${mins} 分鐘`;
 }
 
 export function boardKey(mode, daily = null) {

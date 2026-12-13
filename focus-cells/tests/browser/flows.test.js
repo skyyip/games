@@ -268,8 +268,8 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-arcade [data-mode=peak]:visible').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=blitz]').count(),0);
   assert.equal(await page.locator('#panel-arcade [data-mode=fuse]').count(),0);
-  assert.equal(await page.locator('#panel-arcade .duel-flame-frame [data-mode=duel]:visible').count(),1);
-  assert.equal(await page.locator('#panel-arcade .duel-flame-frame').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#panel-arcade [data-mode=peak]').getBoundingClientRect().top),true);
+  assert.equal(await page.locator('#panel-arcade .duel-paper-card[data-mode=duel]:visible').count(),1);
+  assert.equal(await page.locator('#panel-arcade .duel-paper-card[data-mode=duel]').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#panel-arcade [data-mode=peak]').getBoundingClientRect().top),true);
   assert.equal(await page.locator('#daily-button').count(),0);
 });
 test('lobby enlarged font sizes (+5%) and landing footer all-games link behave cleanly',async t=>{
@@ -859,4 +859,63 @@ test('page includes GTM-K72CNJRN loader/noscript fallback and Traditional Chines
   assert.match(meta.ogAlt,/腦力晶格/);
   assert.equal(meta.twTitle,meta.ogTitle);
   assert.equal(meta.twDesc,meta.ogDesc);
+});
+
+test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline picker, live alert, pause rule card, auth tabs, desktop preview & Hachiware fit',async t=>{
+  const page=await pageFor(t,'2026-12-13T12:00:00Z',duelCloud);
+  // Desktop 1280x800: preview never collapses & Hachiware fits without truncation.
+  await page.setViewportSize({width:1280,height:800});
+  const previewH=await page.locator('#preview').evaluate(el=>el.getBoundingClientRect().height);
+  assert.ok(previewH>=110,`Expected desktop #preview height >= 110, got ${previewH}`);
+  await page.locator('#panel-classic .shape-trigger').click();
+  const hachiFit=await page.locator('#panel-classic .shape-option[data-shape="hachiware"] span').evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+  assert.equal(hachiFit,true,'Expected Hachiware label not to truncate');
+  await page.keyboard.press('Escape');
+  // Header uses crisp SVG icons for support & leaderboard.
+  assert.equal(await page.locator('.topbar #support-button svg.nav-svg').count(),1);
+  assert.equal(await page.locator('.topbar #leader-button svg.nav-svg').count(),1);
+  // Brain Lab groups modes into 3 categories.
+  await page.locator('[data-lobby-tab=lab]').click();
+  assert.deepEqual(await page.locator('#lab-mode-list .lab-section-heading').allTextContents(),['極速高壓','路徑與濾色','記憶與洞察']);
+  // Arcade tab uses paper-native 1v1 card (no flame wrapper) + daily Peak shape note + inline shape picker inside 1v1 modal.
+  await page.locator('[data-lobby-tab=arcade]').click();
+  assert.equal(await page.locator('.duel-flame-frame').count(),0);
+  assert.equal(await page.locator('#arcade-mode-list .duel-paper-card').count(),1);
+  assert.equal(await page.locator('#arcade-mode-list .daily-shape-note').count(),1);
+  await page.locator('#panel-arcade [data-mode=duel]').click();
+  assert.ok(await page.locator('#modal .duel-shape-picker .duel-shape-chip').count()>=6);
+  await page.locator('#modal .duel-shape-chip[data-duel-shape="heart"]').click();
+  assert.equal(await page.locator('#modal .duel-shape-chip[data-duel-shape="heart"]').getAttribute('aria-pressed'),'true');
+  await page.locator('#duel-create-btn').click();
+  await page.locator('.duel-code-box strong').waitFor();
+  await page.evaluate(()=>window.__duelSim.guestJoin('48291','粉方好友'));
+  await page.clock.runFor(3200);
+  assert.equal(await page.locator('#pause-button.duel-leave-btn').textContent(),'離開');
+  assert.equal(await page.locator('#board pattern#duel-b-hatch').count(),1);
+  await page.locator('#pause-button').click();
+  await page.getByRole('button',{name:'確認離開（棄權）'}).click();
+  // Chroma Filter renders 60 CVD markers + swatch symbol, live alert on error, and pause rule card.
+  await start(page,'chroma_single');
+  assert.equal(await page.locator('#snake-ribbon .chroma-cvd-mark').count(),60);
+  assert.ok(['●','▲','◆'].includes((await page.locator('#task .chroma-swatch').textContent()).trim()));
+  const wrongIdx=await page.evaluate(()=>[...document.querySelectorAll('#board-labels text')].findIndex(el=>el.textContent==='2'));
+  await page.locator('.cell').nth(wrongIdx).dispatchEvent('click');
+  assert.equal(await page.locator('#live-alert').isVisible(),true);
+  await page.locator('#pause-button').click();
+  assert.equal(await page.locator('#modal .pause-rule-card strong').textContent(),'濾色專注(單色)');
+  await page.getByRole('button',{name:'返回大廳'}).click();
+  // Auth modal separates Login/Signup tabs and toggles password visibility.
+  await page.locator('#account-button').click();
+  assert.equal(await page.locator('#modal .auth-mode-tabs [role=tab]').count(),2);
+  assert.equal(await page.locator('#password').getAttribute('type'),'password');
+  await page.locator('#modal .password-toggle').click();
+  assert.equal(await page.locator('#password').getAttribute('type'),'text');
+  await page.locator('#modal .auth-mode-tabs [role=tab]').nth(1).click();
+  assert.equal(await page.locator('#password').getAttribute('autocomplete'),'new-password');
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  // Leaderboard exposes horizontal scroll edge cues on narrow mobile screens.
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#leader-button').click();
+  await page.locator('#modal .tabs-scroll-wrap').waitFor();
+  assert.equal(await page.locator('#modal .tabs-scroll-wrap.can-scroll-right').count(),1);
 });
