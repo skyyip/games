@@ -92,6 +92,7 @@ test('three-round scores use fresh boards and exclude five-round saves', () => {
   assert.ok(!isCurrentRun(null));
   assert.equal(boardKey('order'), 'order');
   assert.equal(boardKey('snake'), 'snake');
+  assert.equal(boardKey('snake_hard'), 'snake_hard');
   assert.equal(nicknameKey(' Focus_123 '), nicknameKey('focus_123'));
 });
 
@@ -113,15 +114,31 @@ for (const shape of ['circle', 'heart', 'rectangle']) test(`${shape} Voronoi adj
   assert.equal(visited.size, 60);
 });
 
-test('snake generator builds a valid 1..30 adjacent path with unique 1 and dead-end decoys over 100 seeds', () => {
+test('hardcore snake generator builds 3 start 1s, >=2 deep 6-8 step traps, >=2 three-way junctions, and 0 winning fake starts over 100 seeds', () => {
   const shapes = ['circle', 'heart', 'rectangle'];
   const adjacencies = Object.fromEntries(shapes.map(s => [s, buildAdjacency(makeCells(s, seededRandom(`focuscells-v1-${s}`)))]));
+  const canReach30 = (neighbors, values, start) => {
+    const vis = new Uint8Array(60);
+    vis[start] = 1;
+    const dfs = (u, next) => {
+      if (next > SNAKE_LENGTH) return true;
+      for (const v of neighbors[u]) if (!vis[v] && values[v] === next) {
+        vis[v] = 1;
+        if (dfs(v, next + 1)) return true;
+        vis[v] = 0;
+      }
+      return false;
+    };
+    return dfs(start, 2);
+  };
   for (let seed = 0; seed < 100; seed++) {
     const adj = adjacencies[shapes[seed % 3]];
     const board = makeBoard('snake', seededRandom(`snake-${seed}`), adj);
     assert.equal(board.values.length, 60);
     assert.ok(board.values.every(n => Number.isInteger(n) && n >= 1 && n <= SNAKE_LENGTH));
-    assert.equal(board.values.filter(n => n === 1).length, 1);
+    assert.equal(board.values.filter(n => n === 1).length, 3, `Expected 3 start 1s on seed ${seed}`);
+    assert.equal(board.startCandidates.length, 3);
+    assert.equal(board.fakeStarts.length, 2);
     assert.equal(board.solution.length, SNAKE_LENGTH);
     assert.equal(new Set(board.solution).size, SNAKE_LENGTH);
     assert.equal(board.startIndex, board.solution[0]);
@@ -129,7 +146,20 @@ test('snake generator builds a valid 1..30 adjacent path with unique 1 and dead-
       assert.equal(board.values[board.solution[k]], k + 1);
       if (k > 0) assert.ok(adj.neighbors[board.solution[k - 1]].includes(board.solution[k]));
     }
-    assert.ok(board.falseBranches.length >= 1, `Expected false branches on seed ${seed}`);
+    assert.equal(canReach30(adj.neighbors, board.values, board.solution[0]), true);
+    for (const fake of board.fakeStarts) {
+      assert.ok(fake.length >= 3 && fake.length <= 4);
+      assert.equal(canReach30(adj.neighbors, board.values, fake[0]), false, `Fake start reached 30 on seed ${seed}`);
+      const tip = fake[fake.length - 1];
+      assert.ok(!adj.neighbors[tip].some(nb => board.values[nb] === board.values[tip] + 1));
+    }
+    const deepTraps = board.falseBranches.filter(b => b.length >= 6 && b.length <= 8);
+    assert.ok(deepTraps.length >= 2, `Expected >=2 deep 6-8 step traps on seed ${seed}, got ${deepTraps.length}`);
+    assert.ok(board.threeWayCount >= 2, `Expected >=2 three-way junctions on seed ${seed}`);
+    const graphThreeWays = board.solution.slice(0, -1).filter((cell, k) =>
+      adj.neighbors[cell].filter(nb => board.values[nb] === k + 2).length >= 3
+    ).length;
+    assert.ok(graphThreeWays >= 2, `Expected >=2 nodes with >=3 adjacent next-step options on seed ${seed}, got ${graphThreeWays}`);
     for (const branch of board.falseBranches) {
       const tip = branch[branch.length - 1];
       const tipValue = board.values[tip];
@@ -138,55 +168,48 @@ test('snake generator builds a valid 1..30 adjacent path with unique 1 and dead-
   }
 });
 
-test('snake game enforces adjacency, handles dead ends, backtracks with penalties, and finishes cleanly', () => {
+test('snake standard supports multi-start selection, rewinding to 0/30, no auto dead-end flag, and clean completion', () => {
   const cells = makeCells('heart', seededRandom('focuscells-v1-heart'));
   const adj = buildAdjacency(cells);
   let clock = 0;
   const game = new Game('snake', seededRandom('snake-play-test'), () => clock, { adjacency: adj });
-  assert.deepEqual(game.path, [game.startIndex]);
-  assert.equal(game.next, 2);
-  assert.equal(game.click(game.solution[1]).type, 'ignored');
+  assert.deepEqual(game.path, []);
+  assert.equal(game.next, 1);
+  assert.equal(game.click(game.solution[0]).type, 'ignored');
   game.start();
   clock = 500;
-  // Tapping 1 while at start does nothing.
-  assert.equal(game.click(game.startIndex).type, 'ignored');
-  // Non-adjacent tap incurs +2s penalty with not-adjacent reason.
-  const far = game.solution.find(id => id !== game.startIndex && !adj.neighbors[game.startIndex].includes(id));
+  // Clicking non-1 before selecting a start incurs +2s error.
+  const nonStart = game.solution[1];
+  const needStart = game.click(nonStart);
+  assert.equal(needStart.type, 'error');
+  assert.equal(needStart.reason, 'need-start');
+  assert.equal(game.penalty, 2000);
+  // Enter a fake start branch to its dead end: no auto deadEnd alert flag is emitted.
+  const fake = game.fakeStarts[0];
+  for (const id of fake) {
+    const stepOut = game.click(id);
+    assert.equal(stepOut.type, 'correct');
+    assert.equal('deadEnd' in stepOut, false);
+  }
+  assert.equal(game.path.length, fake.length);
+  // Rewind to the fake start '1', then stepBack one more time to return to 0/30.
+  const toStart = game.click(fake[0]);
+  assert.equal(toStart.type, 'backtrack');
+  assert.equal(toStart.steps, fake.length - 1);
+  assert.equal(game.path.length, 1);
+  const backToZero = game.stepBack();
+  assert.equal(backToZero.type, 'backtrack');
+  assert.equal(backToZero.steps, 1);
+  assert.deepEqual(game.path, []);
+  assert.equal(game.next, 1);
+  // Select the true start '1', verify non-adjacent tap error, then complete to 30.
+  assert.equal(game.click(game.solution[0]).type, 'correct');
+  const far = game.solution.find(id => id !== game.solution[0] && !adj.neighbors[game.solution[0]].includes(id));
   const farOut = game.click(far);
   assert.equal(farOut.type, 'error');
   assert.equal(farOut.reason, 'not-adjacent');
-  assert.equal(game.penalty, 2000);
-  // Step forward 3 cells along the true path (2, 3, 4).
-  for (let k = 1; k <= 3; k++) {
-    const out = game.click(game.solution[k]);
-    assert.equal(out.type, 'correct');
-  }
-  assert.equal(game.path.length, 4);
-  assert.equal(game.next, 5);
-  // Click head to step back 1 cell (+2s).
-  const backOne = game.click(game.solution[3]);
-  assert.equal(backOne.type, 'backtrack');
-  assert.equal(backOne.steps, 1);
-  assert.equal(game.path.length, 3);
-  assert.equal(game.next, 4);
-  // Click cell 1 to rewind 2 steps (+4s).
-  const backTwo = game.click(game.startIndex);
-  assert.equal(backTwo.type, 'backtrack');
-  assert.equal(backTwo.steps, 2);
-  assert.equal(game.path.length, 1);
-  assert.equal(game.mistakes, 4);
-  assert.equal(game.penalty, 8000);
-  // Step into a false branch and verify dead-end detection + stepBack recovery.
-  const branch = game.falseBranches[0];
-  const anchorStep = game.values[branch[0]] - 2;
-  for (let k = 1; k <= anchorStep; k++) assert.equal(game.click(game.solution[k]).type, 'correct');
-  for (const id of branch) assert.equal(game.click(id).type, 'correct');
-  assert.equal(game.isDeadEnd(), true);
-  for (let i = 0; i < branch.length; i++) assert.equal(game.stepBack().type, 'backtrack');
-  assert.equal(game.isDeadEnd(), false);
-  // Complete the remaining solution path to 30.
   clock = 4500;
-  for (let k = anchorStep + 1; k < SNAKE_LENGTH; k++) {
+  for (let k = 1; k < SNAKE_LENGTH; k++) {
     const out = game.click(game.solution[k]);
     assert.equal(out.type, k === SNAKE_LENGTH - 1 ? 'finish' : 'correct');
   }
@@ -195,5 +218,45 @@ test('snake game enforces adjacency, handles dead ends, backtracks with penaltie
   assert.equal(run.mode, 'snake');
   assert.equal(run.rawMs, 4500);
   assert.equal(run.penaltyMs, run.mistakes * 2000);
+  assert.ok(isCurrentRun(run));
+});
+
+test('snake_hard applies 2-ring Voronoi fog, ignores fog taps, and reveals full board on finish', () => {
+  const cells = makeCells('circle', seededRandom('focuscells-v1-circle'));
+  const adj = buildAdjacency(cells);
+  let clock = 0;
+  const game = new Game('snake_hard', seededRandom('snake-hard-test'), () => clock, { adjacency: adj });
+  assert.equal(game.visibleRings(), null);
+  game.start();
+  // Before picking a start 1, only start candidates (ring 0) and their 1-hop neighbors (ring 1) are visible.
+  const preRings = game.visibleRings();
+  for (const s of game.startCandidates) {
+    assert.equal(preRings.get(s), 0);
+    for (const nb of adj.neighbors[s]) assert.ok(preRings.get(nb) <= 1);
+  }
+  const fogCellPre = Array.from({ length: 60 }, (_, i) => i).find(i => !preRings.has(i));
+  assert.ok(fogCellPre !== undefined);
+  assert.equal(game.click(fogCellPre).type, 'ignored');
+  assert.equal(game.mistakes, 0);
+  // Pick true start 1 -> 2-ring lantern expands around head.
+  assert.equal(game.click(game.solution[0]).type, 'correct');
+  const activeRings = game.visibleRings();
+  assert.equal(activeRings.get(game.solution[0]), 0);
+  assert.equal(activeRings.get(game.solution[1]), 1);
+  assert.ok(activeRings.get(game.solution[2]) <= 2);
+  const fogCellActive = Array.from({ length: 60 }, (_, i) => i).find(i => !activeRings.has(i));
+  assert.ok(fogCellActive !== undefined);
+  assert.equal(game.click(fogCellActive).type, 'ignored');
+  assert.equal(game.mistakes, 0);
+  // Complete 2..30 -> fog lifts completely.
+  clock = 6000;
+  for (let k = 1; k < SNAKE_LENGTH; k++) {
+    const out = game.click(game.solution[k]);
+    assert.equal(out.type, k === SNAKE_LENGTH - 1 ? 'finish' : 'correct');
+  }
+  assert.equal(game.visibleRings(), null);
+  const run = game.result('circle');
+  assert.equal(run.mode, 'snake_hard');
+  assert.equal(run.mistakes, 0);
   assert.ok(isCurrentRun(run));
 });

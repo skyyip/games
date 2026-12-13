@@ -80,5 +80,9 @@ await check('valid snake run accepted on snake board',()=>assertSucceeds(setDoc(
 await check('snake rejects wrong penalty arithmetic',()=>assertFails(setDoc(doc(alice,'fc_boards','snake','records','alice'),{...snake,rawMs:8000,penaltyMs:3000,totalCs:1100,mistakes:1})));
 await check('snake rejects impossible speed under 2000ms',()=>assertFails(setDoc(doc(alice,'fc_boards','snake','records','alice'),{...snake,rawMs:1500,penaltyMs:0,totalCs:150,mistakes:0})));
 await check('snake rejects unexpected rounds field',()=>assertFails(setDoc(doc(alice,'fc_boards','snake','records','alice'),{...snake,rounds:3,rawMs:7000,totalCs:900})));
+const snakeHard={...snake,mode:'snake_hard',rawMs:14000,penaltyMs:2000,totalCs:1600,mistakes:1};
+await check('valid snake_hard run accepted on snake_hard board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','snake_hard','records','alice'),snakeHard)));
+await check('snake_hard rejects wrong board name',()=>assertFails(setDoc(doc(alice,'fc_boards','snake','records','alice'),{...snakeHard,rawMs:7000,totalCs:900})));
+await check('snake_hard rejects impossible speed under 2000ms',()=>assertFails(setDoc(doc(alice,'fc_boards','snake_hard','records','alice'),{...snakeHard,rawMs:1800,penaltyMs:0,totalCs:180,mistakes:0})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

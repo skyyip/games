@@ -4,8 +4,10 @@ export const MODES = {
   order: { name: '順序尋數', english: 'Find your flow', rule: '依序點選 1–60，點錯加 2 秒。', penalty: 2000, category: 'classic' },
   extreme: { name: '極值獵手', english: 'A little perspective', rule: '連闖 3 關最大／最小值，點錯加 3 秒。', penalty: 3000, category: 'classic' },
   pair: { name: '唯一雙生', english: 'Two of a kind', rule: '找出唯一相同的兩格，配錯加 3 秒。', penalty: 3000, category: 'classic' },
-  snake: { name: '細胞蛇行', english: 'Voronoi Snake', rule: '從高亮 1 沿相鄰邊界接龍至 30，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab' }
+  snake: { name: '細胞蛇行(標準)', english: 'Voronoi Snake · Standard', rule: '3 個起點 1 含三岔路與 6–8 步深坑，接龍至 30，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'standard' },
+  snake_hard: { name: '細胞蛇行(苦難)', english: 'Voronoi Snake · Torment', rule: '標準硬核迷宮＋2 圈局部視野迷霧，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'hard' }
 };
+export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_hard'; }
 export const PALETTE = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FAD4DE', '#B8C8FF'];
 export function seededRandom(seed) {
   let state = 2166136261;
@@ -35,14 +37,18 @@ function findSnakePath(neighbors, length, random) {
     let steps = 0;
     const dfs = current => {
       if (path.length === length) return true;
-      if (++steps > 2500) return false;
+      if (++steps > 3000) return false;
       const candidates = [];
       for (const nb of neighbors[current]) {
         if (visited[nb]) continue;
-        let deg = 0;
-        for (const next of neighbors[nb]) if (!visited[next]) deg++;
-        // Mild Warnsdorff bias with random jitter creates organic meandering trails.
-        candidates.push({ nb, score: deg + random() * 2.5 });
+        let freeDeg = 0, touchPath = 0;
+        for (const next of neighbors[nb]) {
+          if (visited[next]) touchPath++;
+          else freeDeg++;
+        }
+        if (freeDeg === 0 && path.length < length - 1) continue;
+        // Strong coiling keeps the 30-cell path compact so unused pockets support 6-8 step deep traps.
+        candidates.push({ nb, score: freeDeg - touchPath * 1.8 + random() * 1.8 });
       }
       candidates.sort((a, b) => a.score - b.score);
       for (const { nb } of candidates) {
@@ -58,90 +64,195 @@ function findSnakePath(neighbors, length, random) {
   }
   throw new Error('Could not build a Voronoi Snake path on the provided adjacency graph.');
 }
+function canReachSnakeTarget(neighbors, values, start, targetLength = SNAKE_LENGTH) {
+  if (values[start] !== 1) return false;
+  const visited = new Uint8Array(neighbors.length);
+  visited[start] = 1;
+  const dfs = (current, nextVal) => {
+    if (nextVal > targetLength) return true;
+    for (const nb of neighbors[current]) {
+      if (!visited[nb] && values[nb] === nextVal) {
+        visited[nb] = 1;
+        if (dfs(nb, nextVal + 1)) return true;
+        visited[nb] = 0;
+      }
+    }
+    return false;
+  };
+  return dfs(start, 2);
+}
 export function makeSnakeBoard(random = Math.random, adjacency = null) {
   const neighbors = adjacency?.neighbors;
   if (!Array.isArray(neighbors) || neighbors.length !== 60) {
     throw new Error('Voronoi Snake requires a 60-cell adjacency graph.');
   }
-  const solution = findSnakePath(neighbors, SNAKE_LENGTH, random);
-  const values = new Array(60).fill(null);
-  const pathIndex = new Map();
-  solution.forEach((cell, i) => {
-    values[cell] = i + 1;
-    pathIndex.set(cell, i);
-  });
-  const deadEndTips = new Set();
-  const falseBranches = [];
-  const hasAdjacentValue = (cell, target) => neighbors[cell].some(nb => values[nb] === target);
-  const unblocksDeadEnd = (cell, value) => neighbors[cell].some(nb => deadEndTips.has(nb) && values[nb] + 1 === value);
-  // Prioritize a decoy near 1 and spread 1-2 step dead-end branches across the trail.
-  const anchors = [0, ...shuffle(Array.from({ length: SNAKE_LENGTH - 3 }, (_, i) => i + 1), random)];
-  for (const k of anchors) {
-    if (falseBranches.length >= 8) break;
-    const anchor = solution[k];
-    const nextValue = k + 2;
-    const trueNext = solution[k + 1];
-    const trueNext2 = k + 2 < SNAKE_LENGTH ? solution[k + 2] : -1;
-    const firstCandidates = shuffle(neighbors[anchor].filter(u =>
-      values[u] === null
-      && (trueNext2 === -1 || !neighbors[u].includes(trueNext2))
-      && !hasAdjacentValue(u, nextValue + 1)
-      && !unblocksDeadEnd(u, nextValue)
-    ), random);
-    if (!firstCandidates.length) continue;
-    const u = firstCandidates[0];
-    let extended = null;
-    if (k <= SNAKE_LENGTH - 4 && (falseBranches.length < 4 || random() < 0.6)) {
-      const next2Value = k + 3;
-      const trueNext3 = k + 3 < SNAKE_LENGTH ? solution[k + 3] : -1;
-      const secondCandidates = shuffle(neighbors[u].filter(v =>
-        v !== anchor
-        && values[v] === null
-        && !neighbors[v].includes(trueNext)
-        && (trueNext3 === -1 || !neighbors[v].includes(trueNext3))
-        && !hasAdjacentValue(v, next2Value + 1)
-        && !unblocksDeadEnd(v, next2Value)
+  let bestBoard = null;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const solution = findSnakePath(neighbors, SNAKE_LENGTH, random);
+    const values = new Array(60).fill(null);
+    const onTrue = new Map();
+    solution.forEach((cell, i) => {
+      values[cell] = i + 1;
+      onTrue.set(cell, i);
+    });
+    const deadEndTips = new Set();
+    const fakeStarts = [];
+    const falseBranches = [];
+    const forbiddenFor = (cell, val) => {
+      for (const nb of neighbors[cell]) {
+        const nv = values[nb];
+        if (nv === null) continue;
+        if (deadEndTips.has(nb) && nv + 1 === val) return true;
+        if (onTrue.has(nb) && nv === val + 1) return true;
+      }
+      return false;
+    };
+    // Backtracking DFS carver reliably digs 6-8 step dead-end abyss tunnels inside unused Voronoi pockets.
+    const findChain = (startCell, baseVal, minLen, maxLen, kIdx) => {
+      const chain = [startCell];
+      const usedLocal = new Set([startCell]);
+      let steps = 0;
+      let best = null;
+      const dfs = (prev, depth) => {
+        if (depth >= minLen) {
+          const tipVal = baseVal + depth - 1;
+          if (!neighbors[prev].some(nb => values[nb] === tipVal + 1)) {
+            if (!best || chain.length > best.length) best = [...chain];
+            if (depth === maxLen) return true;
+          }
+        }
+        if (depth >= maxLen || ++steps > 900) return false;
+        const val = baseVal + depth;
+        const cands = shuffle(neighbors[prev].filter(v =>
+          values[v] === null
+          && !usedLocal.has(v)
+          && !forbiddenFor(v, val)
+          && !neighbors[v].some(nb => values[nb] === val + 1)
+          && (kIdx < 0
+            ? !neighbors[v].some(nb => onTrue.has(nb) && onTrue.get(nb) === val)
+            : !neighbors[v].includes(solution[kIdx + depth]))
+        ), random);
+        cands.sort((a, b) => {
+          const da = neighbors[a].filter(n => values[n] === null && !usedLocal.has(n)).length;
+          const db = neighbors[b].filter(n => values[n] === null && !usedLocal.has(n)).length;
+          return (db - da) + (random() - 0.5) * 1.2;
+        });
+        for (const v of cands) {
+          usedLocal.add(v);
+          chain.push(v);
+          if (dfs(v, depth + 1)) return true;
+          chain.pop();
+          usedLocal.delete(v);
+        }
+        return false;
+      };
+      dfs(startCell, 1);
+      return best;
+    };
+    // 1. Build >= 2 explicit 3-way junctions, each pairing a 6-8 step deep trap + 1-2 step sibling.
+    let threeWayCount = 0;
+    const deepAnchorOrder = shuffle(Array.from({ length: SNAKE_LENGTH - 7 }, (_, i) => i), random);
+    for (const k of deepAnchorOrder) {
+      if (threeWayCount >= 2) break;
+      const anchor = solution[k];
+      const baseVal = k + 2;
+      const cands = shuffle(neighbors[anchor].filter(u =>
+        values[u] === null && !forbiddenFor(u, baseVal) && !neighbors[u].some(nb => values[nb] === baseVal + 1)
       ), random);
-      if (secondCandidates.length) extended = secondCandidates[0];
-    }
-    values[u] = nextValue;
-    if (extended !== null) {
-      values[extended] = nextValue + 1;
-      deadEndTips.add(extended);
-      falseBranches.push([u, extended]);
-    } else {
-      deadEndTips.add(u);
-      falseBranches.push([u]);
-    }
-  }
-  const emptyCells = shuffle(values.map((v, i) => v === null ? i : -1).filter(i => i !== -1), random);
-  for (const cell of emptyCells) {
-    const forbidden = new Set([1]);
-    const preferred = new Set();
-    for (const nb of neighbors[cell]) {
-      const nv = values[nb];
-      if (nv === null) continue;
-      if (deadEndTips.has(nb)) forbidden.add(nv + 1);
-      if (pathIndex.has(nb)) {
-        const idx = pathIndex.get(nb);
-        // Avoid accidental bypasses back onto the true path.
-        if (idx + 2 < SNAKE_LENGTH && neighbors[cell].includes(solution[idx + 2])) forbidden.add(nv + 1);
-      }
-      for (let delta = -3; delta <= 3; delta++) {
-        const candidate = nv + delta;
-        if (candidate >= 2 && candidate <= SNAKE_LENGTH) preferred.add(candidate);
+      if (cands.length < 2) continue;
+      for (const u of cands) {
+        const desiredMax = Math.min(6 + Math.floor(random() * 3), SNAKE_LENGTH - 1 - k);
+        if (desiredMax < 6) continue;
+        const deep = findChain(u, baseVal, 6, desiredMax, k);
+        if (!deep) continue;
+        deep.forEach((c, idx) => { values[c] = baseVal + idx; });
+        const sibling = cands.find(s =>
+          s !== u && values[s] === null && !forbiddenFor(s, baseVal) && !neighbors[s].some(nb => values[nb] === baseVal + 1)
+        );
+        if (sibling !== undefined) {
+          const sib = findChain(sibling, baseVal, 1, Math.min(2, SNAKE_LENGTH - 1 - k), k);
+          if (sib) {
+            deadEndTips.add(deep[deep.length - 1]);
+            falseBranches.push(deep);
+            sib.forEach((c, idx) => { values[c] = baseVal + idx; });
+            deadEndTips.add(sib[sib.length - 1]);
+            falseBranches.push(sib);
+            threeWayCount++;
+            break;
+          }
+        }
+        deep.forEach(c => { values[c] = null; });
       }
     }
-    const pool = [...preferred].filter(v => !forbidden.has(v));
-    const fallback = Array.from({ length: SNAKE_LENGTH - 1 }, (_, i) => i + 2).filter(v => !forbidden.has(v));
-    const choices = pool.length ? pool : fallback.length ? fallback : [2];
-    values[cell] = choices[Math.floor(random() * choices.length)];
+    // 2. Build 2 decoy start '1' branches (3-4 steps each) isolated from the true trail.
+    const freeStarts = shuffle(
+      Array.from({ length: 60 }, (_, i) => i).filter(i =>
+        values[i] === null && !neighbors[i].includes(solution[0]) && !neighbors[i].includes(solution[1])
+      ),
+      random
+    );
+    for (const s of freeStarts) {
+      if (fakeStarts.length >= 2) break;
+      if (values[s] !== null || forbiddenFor(s, 1)) continue;
+      if (neighbors[s].some(nb => onTrue.has(nb) && onTrue.get(nb) === 1)) continue;
+      const chain = findChain(s, 1, 3, random() < 0.5 ? 4 : 3, -1);
+      if (chain && chain.length >= 3) {
+        chain.forEach((c, idx) => { values[c] = idx + 1; });
+        deadEndTips.add(chain[chain.length - 1]);
+        fakeStarts.push(chain);
+      }
+    }
+    // 3. Add remaining 1-2 step decoy lures up to 10 total branches.
+    for (const k of shuffle(Array.from({ length: SNAKE_LENGTH - 2 }, (_, i) => i), random)) {
+      if (falseBranches.length >= 10) break;
+      const anchor = solution[k];
+      const baseVal = k + 2;
+      const cands = shuffle(neighbors[anchor].filter(u =>
+        values[u] === null && !forbiddenFor(u, baseVal) && !neighbors[u].some(nb => values[nb] === baseVal + 1)
+      ), random);
+      if (!cands.length) continue;
+      const ch = findChain(cands[0], baseVal, 1, Math.min(2, SNAKE_LENGTH - 1 - k), k);
+      if (ch) {
+        ch.forEach((c, idx) => { values[c] = baseVal + idx; });
+        deadEndTips.add(ch[ch.length - 1]);
+        falseBranches.push(ch);
+      }
+    }
+    // 4. Fill remaining empty cells with close-range distractors (never '1', never unblocking traps).
+    const emptyCells = shuffle(values.map((v, i) => v === null ? i : -1).filter(i => i !== -1), random);
+    for (const cell of emptyCells) {
+      const forbidden = new Set([1]);
+      const preferred = new Set();
+      for (const nb of neighbors[cell]) {
+        const nv = values[nb];
+        if (nv === null) continue;
+        if (deadEndTips.has(nb) || onTrue.has(nb)) forbidden.add(nv + 1);
+        for (let delta = -3; delta <= 3; delta++) {
+          const candidate = nv + delta;
+          if (candidate >= 2 && candidate <= SNAKE_LENGTH) preferred.add(candidate);
+        }
+      }
+      const pool = [...preferred].filter(v => !forbidden.has(v));
+      const fallback = Array.from({ length: SNAKE_LENGTH - 1 }, (_, i) => i + 2).filter(v => !forbidden.has(v));
+      const choices = pool.length ? pool : fallback.length ? fallback : [2];
+      values[cell] = choices[Math.floor(random() * choices.length)];
+    }
+    const startCandidates = [solution[0], ...fakeStarts.map(ch => ch[0])];
+    const deepCount = falseBranches.filter(b => b.length >= 6 && b.length <= 8).length;
+    const graphThreeWays = solution.slice(0, -1).filter((cell, k) =>
+      neighbors[cell].filter(nb => values[nb] === k + 2).length >= 3
+    ).length;
+    const validStarts = canReachSnakeTarget(neighbors, values, solution[0]) && fakeStarts.every(ch => !canReachSnakeTarget(neighbors, values, ch[0]));
+    const board = { values, direction: null, startIndex: solution[0], startCandidates, fakeStarts, solution, falseBranches, threeWayCount };
+    if (validStarts) bestBoard = board;
+    if (validStarts && fakeStarts.length >= 2 && deepCount >= 2 && threeWayCount >= 2 && graphThreeWays >= 2) return board;
   }
-  return { values, direction: null, startIndex: solution[0], solution, falseBranches };
+  if (bestBoard) return bestBoard;
+  throw new Error('Could not build a valid Voronoi Snake board.');
 }
 export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
-  if (mode === 'snake') return makeSnakeBoard(random, adjacency);
+  if (isSnakeMode(mode)) return makeSnakeBoard(random, adjacency);
   const numbers = new Set();
   let direction = null;
   if (mode === 'extreme') {
@@ -180,6 +291,7 @@ export class Game {
     this.selected = null;
     this.path = [];
     this.startIndex = null;
+    this.startCandidates = [];
     this.completed = new Set();
     this.excluded = new Set();
     this.newBoard();
@@ -188,32 +300,45 @@ export class Game {
     Object.assign(this, makeBoard(this.mode, this.random, this.adjacency));
     this.completed.clear();
     this.excluded.clear();
-    if (this.mode === 'snake') {
-      this.path = [this.startIndex];
-      this.completed.add(this.startIndex);
-      this.next = 2;
-    } else {
-      this.path = [];
-      this.next = 1;
-    }
+    this.path = [];
+    this.next = 1;
   }
   start() { if (['ready', 'paused', 'transition'].includes(this.status)) { this.startedAt = this.now(); this.status = 'playing'; } }
   time() { return this.elapsed + (this.status === 'playing' ? this.now() - this.startedAt : 0); }
   freeze(status) { this.elapsed = this.time(); this.status = status; }
   pause() { if (this.status === 'playing') this.freeze('paused'); }
   neighborsOf(index) { return this.adjacency?.neighbors?.[index] || []; }
-  isDeadEnd() {
-    if (this.mode !== 'snake' || this.status !== 'playing' || !this.path.length || this.path.length >= SNAKE_LENGTH) return false;
+  visibleRings() {
+    if (this.mode !== 'snake_hard' || this.status !== 'playing') return null;
+    const rings = new Map();
+    if (this.path.length === 0) {
+      for (const start of this.startCandidates || []) {
+        rings.set(start, 0);
+        for (const nb of this.neighborsOf(start)) if (!rings.has(nb)) rings.set(nb, 1);
+      }
+      return rings;
+    }
+    for (const id of this.path) rings.set(id, 0);
     const head = this.path[this.path.length - 1];
-    return !this.neighborsOf(head).some(nb => !this.completed.has(nb) && this.values[nb] === this.next);
+    const ring1 = [];
+    for (const nb of this.neighborsOf(head)) {
+      if (!rings.has(nb)) rings.set(nb, 1);
+      ring1.push(nb);
+    }
+    for (const u of ring1) {
+      for (const nb of this.neighborsOf(u)) {
+        if (!rings.has(nb)) rings.set(nb, 2);
+      }
+    }
+    return rings;
   }
   rewindTo(pathIndex) {
-    if (this.status !== 'playing' || this.mode !== 'snake') return { type: 'ignored' };
-    if (!Number.isInteger(pathIndex) || pathIndex < 0 || pathIndex >= this.path.length - 1) return { type: 'ignored' };
+    if (this.status !== 'playing' || !isSnakeMode(this.mode)) return { type: 'ignored' };
+    if (!Number.isInteger(pathIndex) || pathIndex < -1 || pathIndex >= this.path.length - 1) return { type: 'ignored' };
     const removed = this.path.splice(pathIndex + 1);
     removed.forEach(id => this.completed.delete(id));
     const steps = removed.length;
-    const penalty = steps * MODES.snake.penalty;
+    const penalty = steps * MODES[this.mode].penalty;
     this.mistakes += steps;
     this.combo = 0;
     this.penalty += penalty;
@@ -225,10 +350,24 @@ export class Game {
   }
   click(index) {
     if (this.status !== 'playing' || !Number.isInteger(index) || index < 0 || index >= 60) return { type: 'ignored' };
-    if (this.mode === 'snake') {
+    if (isSnakeMode(this.mode)) {
+      const rings = this.visibleRings();
+      if (rings && !rings.has(index)) return { type: 'ignored' };
+      if (this.path.length === 0) {
+        if (this.values[index] !== 1) {
+          this.mistakes++;
+          this.combo = 0;
+          this.penalty += MODES[this.mode].penalty;
+          return { type: 'error', ids: [index], penalty: MODES[this.mode].penalty, reason: 'need-start' };
+        }
+        this.path.push(index);
+        this.completed.add(index);
+        this.combo++;
+        this.next = 2;
+        return { type: 'correct', ids: [index] };
+      }
       const pos = this.path.indexOf(index);
       if (pos !== -1) {
-        if (this.path.length === 1) return { type: 'ignored' };
         return pos === this.path.length - 1 ? this.rewindTo(this.path.length - 2) : this.rewindTo(pos);
       }
       const head = this.path[this.path.length - 1];
@@ -236,8 +375,8 @@ export class Game {
       if (!adjacent || this.values[index] !== this.next) {
         this.mistakes++;
         this.combo = 0;
-        this.penalty += MODES.snake.penalty;
-        return { type: 'error', ids: [index], penalty: MODES.snake.penalty, reason: adjacent ? 'wrong-number' : 'not-adjacent' };
+        this.penalty += MODES[this.mode].penalty;
+        return { type: 'error', ids: [index], penalty: MODES[this.mode].penalty, reason: adjacent ? 'wrong-number' : 'not-adjacent' };
       }
       this.path.push(index);
       this.completed.add(index);
@@ -247,7 +386,7 @@ export class Game {
         this.freeze('finished');
         return { type: 'finish', ids: [index] };
       }
-      return { type: 'correct', ids: [index], deadEnd: this.isDeadEnd() };
+      return { type: 'correct', ids: [index] };
     }
     if (this.completed.has(index) || this.excluded.has(index)) return { type: 'ignored' };
     const value = this.values[index];
@@ -286,7 +425,7 @@ export class Game {
   result(shape, daily = null) {
     const rawMs = Math.round(this.time());
     const totalCs = Math.round((rawMs + this.penalty) / 10);
-    const benchmark = { order: 150, extreme: 45, pair: 45, snake: 75 }[this.mode];
+    const benchmark = { order: 150, extreme: 45, pair: 45, snake: 115, snake_hard: 150 }[this.mode];
     const score = Math.max(80, Math.min(200, Math.round(200 - totalCs / 100 / benchmark * 70 - this.mistakes * 3)));
     const run = { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: this.penalty, totalCs, mistakes: this.mistakes, score, achievedAt: Date.now() };
     if (this.mode === 'extreme') run.rounds = EXTREME_ROUNDS;

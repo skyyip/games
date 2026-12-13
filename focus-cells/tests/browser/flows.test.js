@@ -27,7 +27,10 @@ async function pageFor(t,time='2026-12-12T12:00:00Z'){
   return page;
 }
 async function start(page,mode){
-  if(mode==='snake')await page.locator('[data-lobby-tab=lab]').click();
+  if(mode==='snake'||mode==='snake_hard'){
+    await page.locator('[data-lobby-tab=lab]').click();
+    await page.locator(`[data-snake-difficulty=${mode}]`).click();
+  }
   await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
 }
 async function matchPair(page){
@@ -133,9 +136,9 @@ test('pair search stays neutral after two minutes and shows completion only for 
   assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'100%');
   assert.equal(await page.locator('#progress-label').textContent(),'配對完成');
 });
-test('all four modes fit the landscape viewport, including their full footer copy',async t=>{
+test('all five modes fit the landscape viewport, including their full footer copy',async t=>{
   const page=await pageFor(t);await page.setViewportSize({width:667,height:375});
-  for(const mode of ['order','extreme','pair','snake']){
+  for(const mode of ['order','extreme','pair','snake','snake_hard']){
     await start(page,mode);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),375,`${mode} footer overflows landscape viewport`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
@@ -144,7 +147,7 @@ test('all four modes fit the landscape viewport, including their full footer cop
     await page.locator('[data-lobby-tab=classic]').click();
   }
 });
-test('lobby categories separate playable classics, Brain Lab Voronoi Snake, and daily challenge',async t=>{
+test('lobby categories separate playable classics, Brain Lab Voronoi Snake difficulties, and daily challenge',async t=>{
   const page=await pageFor(t);
   assert.equal(await page.locator('[data-lobby-tab]').count(),3);
   assert.equal(await page.locator('[data-mode]:visible').count(),3);
@@ -152,6 +155,9 @@ test('lobby categories separate playable classics, Brain Lab Voronoi Snake, and 
   await page.locator('[data-lobby-tab=lab]').click();
   assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),5);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
+  await page.locator('[data-snake-difficulty=snake_hard]').click();
+  assert.equal(await page.locator('#panel-lab [data-mode=snake_hard]:visible').count(),1);
+  await page.locator('[data-snake-difficulty=snake]').click();
   assert.equal(await page.locator('#panel-lab [data-shape]').count(),3);
   await page.locator('#panel-lab [data-shape=heart]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
@@ -182,18 +188,18 @@ test('lobby enlarged font sizes (+5%) and landing footer all-games link behave c
   await start(page,'order');
   assert.equal(await page.locator('.kraft .playground-home').isVisible(),false);
 });
-test('voronoi snake renders glowing ribbon, supports undo backtrack, finishes, and joins 4-tab leaderboard',async t=>{
+test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab split leaderboards',async t=>{
   const page=await pageFor(t);
   await page.locator('[data-lobby-tab=lab]').click();
   await page.locator('#panel-lab [data-shape=heart]').click();
   await page.locator('[data-mode=snake]').click();
   await page.clock.runFor(3100);
-  assert.equal(await page.locator('#progress-label').textContent(),'1 / 30');
-  assert.equal(await page.locator('.cell.snake-head').count(),1);
+  assert.equal(await page.locator('#progress-label').textContent(),'0 / 30');
+  assert.equal(await page.locator('.cell.snake-start').count(),3);
   assert.equal(await page.locator('#undo-button').isVisible(),true);
   assert.equal(await page.locator('#undo-button').isDisabled(),true);
   // Solve the board directly from rendered SVG polygons and values via adjacency.
-  const solution=await page.evaluate(()=>{
+  const solved=await page.evaluate(()=>{
     const cells=[...document.querySelectorAll('#board-cells .cell')].map((el,i)=>({
       i,
       val:Number(document.querySelectorAll('#board-labels text')[i].textContent),
@@ -213,40 +219,58 @@ test('voronoi snake renders glowing ribbon, supports undo backtrack, finishes, a
       }
       if(shared){adj[i].push(j);adj[j].push(i);}
     }
-    const start=cells.findIndex(c=>c.val===1);
-    const path=[start],used=new Set([start]);
-    const dfs=(u,next)=>{
-      if(next>30)return true;
-      for(const v of adj[u])if(!used.has(v)&&cells[v].val===next){
-        used.add(v);path.push(v);
-        if(dfs(v,next+1))return true;
-        path.pop();used.delete(v);
-      }
-      return false;
-    };
-    dfs(start,2);
-    return path;
+    const starts=cells.filter(c=>c.val===1).map(c=>c.i);
+    let solution=[];
+    for(const start of starts){
+      const path=[start],used=new Set([start]);
+      const dfs=(u,next)=>{
+        if(next>30)return true;
+        for(const v of adj[u])if(!used.has(v)&&cells[v].val===next){
+          used.add(v);path.push(v);
+          if(dfs(v,next+1))return true;
+          path.pop();used.delete(v);
+        }
+        return false;
+      };
+      if(dfs(start,2)){solution=path;break;}
+    }
+    const fakeStart=starts.find(id=>id!==solution[0]);
+    return {solution,fakeStart};
   });
-  assert.equal(solution.length,30);
-  // Step to 2, verify ribbon renders and undo works (+2s penalty).
-  await page.locator('.cell').nth(solution[1]).dispatchEvent('click');
-  assert.equal(await page.locator('#progress-label').textContent(),'2 / 30');
-  assert.ok(await page.locator('#snake-ribbon path').count()>=3);
+  assert.equal(solved.solution.length,30);
+  // Pick a fake start 1, then undo all the way back to 0 / 30.
+  await page.locator('.cell').nth(solved.fakeStart).dispatchEvent('click');
+  assert.equal(await page.locator('#progress-label').textContent(),'1 / 30');
   assert.equal(await page.locator('#undo-button').isDisabled(),false);
   await page.locator('#undo-button').click();
-  assert.equal(await page.locator('#progress-label').textContent(),'1 / 30');
+  assert.equal(await page.locator('#progress-label').textContent(),'0 / 30');
+  assert.equal(await page.locator('.cell.snake-start').count(),3);
   assert.equal(await page.locator('#mistakes').textContent(),'1 次失誤');
-  // Complete 2..30.
-  for(let k=1;k<30;k++)await page.locator('.cell').nth(solution[k]).dispatchEvent('click');
+  // Complete true 1..30.
+  for(let k=0;k<30;k++)await page.locator('.cell').nth(solved.solution[k]).dispatchEvent('click');
   await page.clock.runFor(500);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),4);
+  assert.equal(await page.locator('.tabs button').count(),5);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
+  await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#stats-button').click();
   assert.equal(await page.locator('.radar text').count(),4);
+});
+test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
+  const page=await pageFor(t);
+  await start(page,'snake_hard');
+  assert.equal(await page.locator('#progress-label').textContent(),'0 / 30');
+  assert.equal(await page.locator('.cell.snake-start').count(),3);
+  assert.ok(await page.locator('.cell.snake-fog').count()>10);
+  await page.locator('.cell.snake-fog').first().dispatchEvent('click');
+  assert.equal(await page.locator('#mistakes').textContent(),'0 次失誤');
+  await page.locator('.cell.snake-start').first().dispatchEvent('click');
+  assert.equal(await page.locator('#progress-label').textContent(),'1 / 30');
+  assert.ok(await page.locator('.cell.snake-ring-2').count()>0);
 });
 test('leaderboards show each recorded shape above its mistake count',async t=>{
   const page=await pageFor(t);
