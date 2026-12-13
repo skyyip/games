@@ -115,11 +115,11 @@ async function start(page,mode){
   } else if(mode==='chroma_single'||mode==='chroma_cycle'){
     await page.locator('[data-lobby-tab=lab]').click();
     await page.locator(`[data-chroma-difficulty=${mode}]`).click();
-  } else if(mode==='memory_fog'||mode==='blink'||mode==='anomaly'){
+  } else if(mode==='memory_fog'||mode==='blink'||mode==='anomaly'||mode==='blitz'||mode==='fuse'){
     await page.locator('[data-lobby-tab=lab]').click();
-  } else if(mode==='blitz'||mode==='peak'||mode==='fuse'){
+  } else if(mode==='peak'){
     await page.locator('[data-lobby-tab=arcade]').click();
-  assert.equal(await page.locator('#preview').isVisible(),true);
+    assert.equal(await page.locator('#preview').isVisible(),true);
   }
   await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
 }
@@ -244,6 +244,8 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-lab [data-mode=memory_fog]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=blink]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=anomaly]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-mode=blitz]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-mode=fuse]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake_hard]').click();
   assert.equal(await page.locator('#panel-lab [data-mode=snake_hard]:visible').count(),1);
   await page.locator('[data-chroma-difficulty=chroma_cycle]').click();
@@ -263,8 +265,8 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#preview').isVisible(),true);
   assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),0);
   assert.equal(await page.locator('#panel-arcade [data-mode=peak]:visible').count(),1);
-  assert.equal(await page.locator('#panel-arcade [data-mode=blitz]:visible').count(),1);
-  assert.equal(await page.locator('#panel-arcade [data-mode=fuse]:visible').count(),1);
+  assert.equal(await page.locator('#panel-arcade [data-mode=blitz]').count(),0);
+  assert.equal(await page.locator('#panel-arcade [data-mode=fuse]').count(),0);
   assert.equal(await page.locator('#panel-arcade [data-mode=duel]:visible').count(),1);
   assert.equal(await page.locator('#daily-button').count(),0);
 });

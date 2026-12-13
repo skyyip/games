@@ -367,7 +367,9 @@ function renderLobby() {
     ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode], symbols[chromaMode]), mode => { chromaMode = mode; renderLobby(); }),
     buildModeCard('memory_fog', MODES.memory_fog, symbols.memory_fog),
     buildModeCard('blink', MODES.blink, symbols.blink),
-    buildModeCard('anomaly', MODES.anomaly, symbols.anomaly)
+    buildModeCard('anomaly', MODES.anomaly, symbols.anomaly),
+    buildModeCard('blitz', MODES.blitz, symbols.blitz),
+    buildModeCard('fuse', MODES.fuse, symbols.fuse)
   );
   const isDailyPeak = peakScope === 'daily';
   const peakCard = buildModeCard('peak', MODES.peak, symbols.peak, {
@@ -396,8 +398,6 @@ function renderLobby() {
       { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
       { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
     ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); }),
-    buildModeCard('blitz', MODES.blitz, symbols.blitz),
-    buildModeCard('fuse', MODES.fuse, symbols.fuse),
     duelCard
   );
 }

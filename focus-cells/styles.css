@@ -878,18 +878,28 @@ dialog[open] {
 }
 #lab-mode-list .mode-card[data-mode=anomaly] .mode-copy strong,
 #lab-mode-list .mode-card[data-mode=anomaly] .mode-copy small { color: #0c5950; }
-#panel-arcade .shapes { margin-top: 0; margin-bottom: 14px; }
-#arcade-mode-list { padding-bottom: 22px; }
-#arcade-mode-list .mode-card[data-mode=blitz] {
+#lab-mode-list .mode-card[data-mode=blitz] {
   background: linear-gradient(125deg, color-mix(in srgb, #fbf068 38%, #fffcf5), color-mix(in srgb, #ffbe98 34%, #fffcf5) 55%, color-mix(in srgb, #fad4de 36%, #fffcf5));
 }
-#arcade-mode-list .mode-card[data-mode=blitz] .mode-symbol {
+#lab-mode-list .mode-card[data-mode=blitz] .mode-symbol {
   background: linear-gradient(135deg, #f79d3e, #e85d48);
   color: #fff;
   font-size: 16px;
 }
-#arcade-mode-list .mode-card[data-mode=blitz] .mode-copy strong,
-#arcade-mode-list .mode-card[data-mode=blitz] .mode-copy small { color: #8a2e16; }
+#lab-mode-list .mode-card[data-mode=blitz] .mode-copy strong,
+#lab-mode-list .mode-card[data-mode=blitz] .mode-copy small { color: #8a2e16; }
+#lab-mode-list .mode-card[data-mode=fuse] {
+  background: linear-gradient(125deg, color-mix(in srgb, #ffd97d 36%, #fffcf5), color-mix(in srgb, #ffb49a 34%, #fffcf5) 55%, color-mix(in srgb, #f8b4be 34%, #fffcf5));
+}
+#lab-mode-list .mode-card[data-mode=fuse] .mode-symbol {
+  background: linear-gradient(135deg, #ea580c, #dc2626 60%, #991b1b);
+  color: #fff;
+  font-size: 15px;
+}
+#lab-mode-list .mode-card[data-mode=fuse] .mode-copy strong,
+#lab-mode-list .mode-card[data-mode=fuse] .mode-copy small { color: #8c2418; }
+#panel-arcade .shapes { margin-top: 0; margin-bottom: 14px; }
+#arcade-mode-list { padding-bottom: 22px; }
 #arcade-mode-list .mode-card[data-mode=peak] {
   background: linear-gradient(125deg, color-mix(in srgb, #82e8bc 34%, #fffcf5), color-mix(in srgb, #7de6f5 28%, #fffcf5) 55%, color-mix(in srgb, #fbf068 32%, #fffcf5));
 }
@@ -900,16 +910,6 @@ dialog[open] {
 }
 #arcade-mode-list .mode-card[data-mode=peak] .mode-copy strong,
 #arcade-mode-list .mode-card[data-mode=peak] .mode-copy small { color: #165949; }
-#arcade-mode-list .mode-card[data-mode=fuse] {
-  background: linear-gradient(125deg, color-mix(in srgb, #ffd97d 36%, #fffcf5), color-mix(in srgb, #ffb49a 34%, #fffcf5) 55%, color-mix(in srgb, #f8b4be 34%, #fffcf5));
-}
-#arcade-mode-list .mode-card[data-mode=fuse] .mode-symbol {
-  background: linear-gradient(135deg, #ea580c, #dc2626 60%, #991b1b);
-  color: #fff;
-  font-size: 15px;
-}
-#arcade-mode-list .mode-card[data-mode=fuse] .mode-copy strong,
-#arcade-mode-list .mode-card[data-mode=fuse] .mode-copy small { color: #8c2418; }
 
 #timer.urgent { color: #bd3037; }
 #penalty .bonus { color: #0f6b47; }

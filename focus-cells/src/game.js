@@ -69,9 +69,9 @@ export const MODES = {
   memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' },
   blink: { name: '瞬息變臉', english: 'Blink Morph', rule: '看 2.5 秒閃 0.3 秒，抓出唯一變異數字！5 波由 12 擴至 60 格，3 次失誤額度，閃回 +1.5 秒。', penalty: BLINK_FLASHBACK_PENALTY_MS, category: 'lab', family: 'blink', kind: 'detective' },
   anomaly: { name: '異類獵手', english: 'Anomaly Hunt', rule: '連闖 3 題！每題 60 格隨機出題，59 格守同一規則，抓出唯一破例異類，點錯加 3 秒。', penalty: 3000, category: 'lab', family: 'anomaly' },
-  blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'arcade', family: 'blitz', kind: 'score' },
+  blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'lab', family: 'blitz', kind: 'score' },
   peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' },
-  fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從 3–6 個燃燒晶格中專點最小（每 10 彈切換最大），冷卻 5 秒換新數。', penalty: 0, category: 'arcade', family: 'fuse', kind: 'triage' }
+  fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從 3–6 個燃燒晶格中專點最小（每 10 彈切換最大），冷卻 5 秒換新數。', penalty: 0, category: 'lab', family: 'fuse', kind: 'triage' }
 };
 export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_hard'; }
 export function isChromaMode(mode) { return mode === 'chroma_single' || mode === 'chroma_cycle'; }
