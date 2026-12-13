@@ -1278,7 +1278,7 @@ function undoSnake() {
   applyOutcome(game.stepBack());
 }
 function modal(title, content, canClose = true) {
-  $('#modal').classList.remove('leaderboard-modal');
+  $('#modal').classList.remove('leaderboard-modal', 'collection-modal');
   const area = $('#modal-content');
   area.replaceChildren();
   const head = text('div', '', 'modal-head');
@@ -2201,6 +2201,7 @@ function showCollectionHub(activeTab = 'shapes') {
   content.append(tabs, body);
   renderTab(activeTab);
   modal('盤面圖鑑與專注幣', content);
+  $('#modal').classList.add('collection-modal');
 }
 $('#coins-button')?.addEventListener('click', () => openTool(() => showCollectionHub('shapes')));
 $('#quests-button')?.addEventListener('click', () => openTool(() => showCollectionHub('quests')));

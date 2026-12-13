@@ -182,10 +182,11 @@ export async function createDuelRoom({ variant = 'order', winMode = 'majority', 
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = generateRoomCode();
     const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
+    const snap = await rtdbSdk.get(roomRef);
+    if (snap.exists() && !isExpiredRtdbRoom(snap.val())) continue;
     const seed = makeDuelSeed(code, 1);
-    const result = await rtdbSdk.runTransaction(roomRef, existing => {
-      if (existing && !isExpiredRtdbRoom(existing)) return;
-      return {
+    try {
+      await rtdbSdk.set(roomRef, {
         code,
         status: 'waiting',
         variant,
@@ -199,9 +200,13 @@ export async function createDuelRoom({ variant = 'order', winMode = 'majority', 
         rematchB: false,
         createdAt: rtdbSdk.serverTimestamp(),
         updatedAt: rtdbSdk.serverTimestamp()
-      };
-    });
-    if (result.committed) return { code, role: 'A', uid };
+      });
+      return { code, role: 'A', uid };
+    } catch (error) {
+      const msg = `${error?.code || ''} ${error?.message || ''}`;
+      if (/PERMISSION_DENIED|permission_denied/i.test(msg)) continue;
+      throw error;
+    }
   }
   throw new Error('目前房間較擁擠，請再試一次。');
 }
@@ -221,20 +226,25 @@ export async function joinDuelRoom({ code, guestName = '' }) {
   if (currentData.guestUid === uid && currentData.status !== 'finished' && !currentData.forfeitBy) {
     return { code, role: 'B', uid, rejoined: true };
   }
-  if (currentData.status !== 'waiting' || currentData.guestUid) {
+  if (currentData.status !== 'waiting' || currentData.guestUid || currentData.forfeitBy) {
     throw new Error('這個房間已經滿員或對戰已結束。');
   }
-  const result = await rtdbSdk.runTransaction(roomRef, existing => {
-    if (!existing || existing.status !== 'waiting' || existing.guestUid) return;
-    return {
-      ...existing,
+  try {
+    // Atomic server-side first-joiner-wins enforced by RTDB .write rule
+    // (avoids RTDB runTransaction aborting on initial null local cache).
+    await rtdbSdk.update(roomRef, {
       guestUid: uid,
       guestName: displayName,
       status: 'countdown',
       updatedAt: rtdbSdk.serverTimestamp()
-    };
-  });
-  if (!result.committed) throw new Error('這個房間已經滿員或對戰已結束。');
+    });
+  } catch (error) {
+    const msg = `${error?.code || ''} ${error?.message || ''}`;
+    if (/PERMISSION_DENIED|permission_denied/i.test(msg)) {
+      throw new Error('這個房間已經滿員或對戰已結束。');
+    }
+    throw error;
+  }
   return { code, role: 'B', uid, rejoined: false };
 }
 export function subscribeDuelRoom(code, role, onUpdate, onError) {

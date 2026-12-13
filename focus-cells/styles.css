@@ -2117,7 +2117,7 @@ dialog[open] {
   border: 1px solid #d6bf86;
   box-shadow: 0 2px 0 #decda2;
   color: var(--brown);
-  font-size: 12.5px;
+  font-size: 13.75px;
   font-weight: 800;
   white-space: nowrap;
   transition: border-color 140ms ease-out, transform 120ms ease-out;
@@ -2127,7 +2127,7 @@ dialog[open] {
   border-color: var(--brown);
 }
 .collection-pill strong {
-  font-size: 14px;
+  font-size: 15.4px;
   font-weight: 900;
   color: #8a5600;
   font-variant-numeric: tabular-nums;
@@ -2371,3 +2371,18 @@ dialog[open] {
   font-size: 12px;
   line-height: 1.6;
 }
+
+/* Enlarge all text inside the Shape Collection & Focus Coins modal by 5%. */
+#modal.collection-modal .modal-head h2 { font-size: 26.565px; }
+#modal.collection-modal .modal-head button { font-size: 25.41px; }
+#modal.collection-modal .duel-hub-tabs button { font-size: 14.175px; }
+#modal.collection-modal .collection-header-stat { font-size: 13.65px; }
+#modal.collection-modal .collection-header-stat strong { font-size: 18.9px; }
+#modal.collection-modal .footprint-section-title { font-size: 15.75px; }
+#modal.collection-modal .collection-card-copy strong { font-size: 13.65px; }
+#modal.collection-modal .collection-card-copy small { font-size: 11.55px; }
+#modal.collection-modal .streak-banner strong { font-size: 15.75px; }
+#modal.collection-modal .streak-banner p { font-size: 12.6px; }
+#modal.collection-modal .quest-card-top { font-size: 13.65px; }
+#modal.collection-modal .quest-reward-badge { font-size: 12.075px; }
+#modal.collection-modal .quest-card-sub { font-size: 12.075px; }
