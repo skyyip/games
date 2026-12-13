@@ -143,6 +143,13 @@ await check('new board silhouettes accepted by rules',async()=>{
     await assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:shapes[i],rawMs,totalCs:(rawMs+3000)/10}));
   }
 });
+await check('new chiikawa character silhouettes accepted on fc_boards',async()=>{
+  const shapes=['momonga','kurimanju','shisa','furuhonya','ningyo','siren','hitoha','futaba','shimajiro'];
+  for(let i=0;i<shapes.length;i++){
+    const rawMs=9900-i*100;
+    await assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:shapes[i],rawMs,totalCs:(rawMs+3000)/10}));
+  }
+});
 await check('removed rectangle board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'rectangle',rawMs:8500,totalCs:1150})));
 await check('removed cat board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'cat',rawMs:8400,totalCs:1140})));
 await check('removed dog board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'dog',rawMs:8200,totalCs:1120})));
@@ -325,6 +332,20 @@ await check('host can cancel waiting duel room and finished code can be reused',
   await assertFails(updateDoc(duelRef(bob,'34567'),{status:'finished',forfeitBy:'A',updatedAt:serverTimestamp()}));
   await assertSucceeds(updateDoc(duelRef(alice,'34567'),{status:'finished',forfeitBy:'A',updatedAt:serverTimestamp()}));
   await assertSucceeds(setDoc(duelRef(charlie,'34567'),makeDuel('34567','charlie','Charlie')));
+});
+await check('new chiikawa character silhouettes accepted on fc_duels',async()=>{
+  const shapes=['momonga','kurimanju','shisa','furuhonya','ningyo','siren','hitoha','futaba','shimajiro'];
+  for(let i=0;i<shapes.length;i++){
+    const code=String(45001+i);
+    await assertSucceeds(setDoc(duelRef(alice,code),makeDuel(code,'alice','Alice',{shape:shapes[i]})));
+  }
+});
+await check('removed and unknown board shapes rejected on fc_duels',async()=>{
+  const badShapes=['rectangle','cat','dog','star'];
+  for(let i=0;i<badShapes.length;i++){
+    const code=String(45101+i);
+    await assertFails(setDoc(duelRef(alice,code),makeDuel(code,'alice','Alice',{shape:badShapes[i]})));
+  }
 });
 
 console.log(`${count} security checks passed.`);

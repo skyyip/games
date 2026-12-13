@@ -82,7 +82,7 @@ service cloud.firestore {
               && 'fuseScore' in d && d.fuseScore is int && d.fuseScore >= d.defused * 100 && d.fuseScore <= d.defused * 450 && d.fuseScore <= 1000000)
             : (!('fuseScore' in d) && !('defused' in d)))
           && (d.mode in ['blitz', 'fuse'] || !('maxCombo' in d))
-          && d.shape in ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain']
+          && d.shape in ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro']
           && ((d.daily == null && board == format) || (d.mode == 'peak' && d.daily is string && d.daily.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && board == 'daily_' + d.daily + '_peak'))
           && d.rawMs is int && d.rawMs >= floor && d.rawMs <= 86400000
           && (d.mode == 'memory_fog'
@@ -139,7 +139,7 @@ service cloud.firestore {
     //   - status: string (required, 'waiting' | 'countdown' | 'playing' | 'finished')
     //   - variant: string (required, immutable after create, 'order' | 'blitz')
     //   - winMode: string (required, immutable after create, 'majority' | 'full')
-    //   - shape: string (required, immutable after create, 10 valid board shapes)
+    //   - shape: string (required, immutable after create, 19 valid board shapes)
     //   - seed: string (required, 6..80 chars, rotates on rematch round reset)
     //   - round: int (required, 1..999, increments by 1 on rematch reset)
     //   - hostUid: string (required, immutable after create, 1..128 chars)
@@ -179,7 +179,7 @@ service cloud.firestore {
           && d.status in ['waiting', 'countdown', 'playing', 'finished']
           && d.variant in ['order', 'blitz']
           && d.winMode in ['majority', 'full']
-          && d.shape in ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain']
+          && d.shape in ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro']
           && d.seed is string && d.seed.size() >= 6 && d.seed.size() <= 80
           && d.round is int && d.round >= 1 && d.round <= 999
           && d.hostUid is string && d.hostUid.size() >= 1 && d.hostUid.size() <= 128

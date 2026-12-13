@@ -881,11 +881,11 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, randomly pic
   assert.equal(isCurrentRun({ ...run, daily: '2026-12-13' }), false);
   assert.deepEqual(SHAPE_GROUPS, [
     { id: 'geometry', label: '幾何圖形', shapes: ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'] },
-    { id: 'cartoon', label: '卡通圖形', shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko'] }
+    { id: 'cartoon', label: '卡通圖形', shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro'] }
   ]);
-  assert.deepEqual(SHAPES, ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly', 'chiikawa', 'hachiware', 'usagi', 'rakko']);
+  assert.deepEqual(SHAPES, ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro']);
   assert.equal(SHAPES[0], 'circle');
-  for (const s of ['chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain']) {
+  for (const s of ['chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro', 'hexagon', 'octagram', 'butterfly', 'brain']) {
     assert.ok(isCurrentRun({ ...run, shape: s }));
     const adj = buildAdjacency(makeCells(s, seededRandom(`focuscells-v1-${s}`)));
     const sn = makeBoard('snake', seededRandom(`sn-${s}`), adj);

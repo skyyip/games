@@ -113,12 +113,22 @@
   width: min(344px, calc(100vw - 32px));
   max-height: min(390px, 60dvh);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c5b79d transparent;
+  -webkit-overflow-scrolling: touch;
   padding: 12px;
   border-radius: 18px;
   background: #fffcf5;
   border: 1px solid #d2c2a7;
   box-shadow: 0 16px 38px #42341e2b;
   z-index: 30;
+}
+#lobby .shapes .shape-menu::-webkit-scrollbar {
+  width: 6px;
+}
+#lobby .shapes .shape-menu::-webkit-scrollbar-thumb {
+  background: #c5b79d;
+  border-radius: 999px;
 }
 #lobby .shapes .shape-group + .shape-group {
   margin-top: 12px;

@@ -237,7 +237,7 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_cycle]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake]').click();
   await page.locator('[data-chroma-difficulty=chroma_single]').click();
-  assert.equal(await page.locator('#panel-lab [data-shape]').count(),10);
+  assert.equal(await page.locator('#panel-lab [data-shape]').count(),19);
   await page.locator('#panel-lab .shape-trigger').click();
   await page.locator('#panel-lab [data-shape=chiikawa]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('aria-pressed'),'true');
@@ -417,13 +417,22 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
         {id:'chiikawa',hasIcon:true,label:'Chiikawa'},
         {id:'hachiware',hasIcon:true,label:'Hachiware'},
         {id:'usagi',hasIcon:true,label:'Usagi'},
-        {id:'rakko',hasIcon:true,label:'海獺師傅'}
+        {id:'rakko',hasIcon:true,label:'海獺師傅'},
+        {id:'momonga',hasIcon:true,label:'飛鼠'},
+        {id:'kurimanju',hasIcon:true,label:'栗子饅頭'},
+        {id:'shisa',hasIcon:true,label:'獅薩'},
+        {id:'furuhonya',hasIcon:true,label:'古本屋'},
+        {id:'ningyo',hasIcon:true,label:'人魚'},
+        {id:'siren',hasIcon:true,label:'賽蓮'},
+        {id:'hitoha',hasIcon:true,label:'一葉'},
+        {id:'futaba',hasIcon:true,label:'二葉'},
+        {id:'shimajiro',hasIcon:true,label:'島二郎'}
       ]
     }
   ]);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
-  for(const id of ['heart','hexagon','octagram','brain','butterfly','chiikawa','hachiware','usagi','rakko']){
+  for(const id of ['heart','hexagon','octagram','brain','butterfly','chiikawa','hachiware','usagi','rakko','momonga','kurimanju','shisa','furuhonya','ningyo','siren','hitoha','futaba','shimajiro']){
     await page.locator('#panel-classic .shape-trigger').click();
     await page.locator(`#panel-classic [data-shape=${id}]`).click();
     assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
@@ -431,7 +440,7 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
     assert.equal(await page.locator(`#panel-arcade [data-shape=${id}]`).getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#preview polygon').count(),60);
   }
-  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'海獺師傅');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'島二郎');
   assert.equal(await page.locator('#panel-classic .shape-trigger-group').textContent(),'卡通圖形');
   await start(page,'order');
   assert.equal(await page.locator('#board-cells .cell').count(),60);
