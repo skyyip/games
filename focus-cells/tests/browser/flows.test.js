@@ -152,7 +152,7 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('[data-mode]:visible').count(),3);
   assert.equal(await page.locator('#lobby .intro p').count(),0);
   await page.locator('[data-lobby-tab=lab]').click();
-  assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),2);
+  assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),0);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=memory_fog]:visible').count(),1);
@@ -450,12 +450,14 @@ test('blink morph studies 12 cells, blinks 0.3s, morphs 1 cell, supports +1.5s f
   await page.clock.runFor(900);
   assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),20);
 });
-test('anomaly hunt runs 6 unique 59:1 rounds and finishes cleanly',async t=>{
+test('anomaly hunt runs 3 unique random 59:1 rounds and finishes cleanly',async t=>{
   const page=await pageFor(t);
   await start(page,'anomaly');
-  for(let r=1;r<=6;r++){
-    assert.equal(await page.locator('#progress-label').textContent(),`第 ${r} / 6 題`);
+  const seen=new Set();
+  for(let r=1;r<=3;r++){
+    assert.equal(await page.locator('#progress-label').textContent(),`第 ${r} / 3 題`);
     const prompt=await page.locator('#task strong').textContent();
+    seen.add(prompt);
     const targetIdx=await page.evaluate(rule=>{
       const vals=[...document.querySelectorAll('#board-labels text')].map(el=>Number(el.textContent.replace('−','-')));
       const isPal=v=>{const s=String(v);return s.length===3&&s[0]===s[2];};
@@ -469,6 +471,7 @@ test('anomaly hunt runs 6 unique 59:1 rounds and finishes cleanly',async t=>{
     await page.locator('.cell').nth(targetIdx).dispatchEvent('click');
     await page.clock.runFor(500);
   }
+  assert.equal(seen.size,3);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{

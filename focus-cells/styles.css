@@ -761,7 +761,7 @@ dialog[open] {
 
 #panel-lab .panel-description { margin-bottom: 12px; }
 #panel-lab .shapes { margin-top: 0; margin-bottom: 14px; }
-#panel-lab .upcoming-list { padding-top: 10px; }
+#lab-mode-list { padding-bottom: 22px; }
 .lab-game-group { display: grid; gap: 6px; }
 .lab-subtabs {
   border: 0;

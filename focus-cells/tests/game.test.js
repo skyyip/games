@@ -813,7 +813,7 @@ test('blink morph expands 12->20->30->45->60 centrally, morphs exactly 1 cell, s
   assert.equal(isCurrentRun({ ...clearRun, mistakes: 3 }), false);
 });
 
-test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core families in 6 unique rounds, and penalizes +3s', () => {
+test('anomaly hunt generates strict 59:1 boards across all 8 rules, randomly picks 3 unique rounds, and penalizes +3s', () => {
   const isPal3 = v => { const s = String(v); return s.length === 3 && s[0] === s[2]; };
   const predicates = {
     missing_minus: v => v > 0,
@@ -834,16 +834,20 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core 
       assert.deepEqual(matches, [b.anomalyIndex], `Expected unique anomaly for ${type}`);
     }
   }
-  // Every 6-round sequence has 6 unique rules covering sign, parity, and palindrome families.
-  for (let s = 0; s < 30; s++) {
+  // Every 3-round sequence picks 3 unique random rules across all 8 types.
+  assert.equal(ANOMALY_ROUNDS, 3);
+  const seenRules = new Set();
+  for (let s = 0; s < 60; s++) {
     const seq = pickAnomalySequence(seededRandom(`seq-${s}`));
     assert.equal(seq.length, ANOMALY_ROUNDS);
     assert.equal(new Set(seq).size, ANOMALY_ROUNDS);
-    assert.ok(seq.includes('missing_minus') || seq.includes('lone_minus'));
-    assert.ok(seq.includes('lone_odd') || seq.includes('lone_even'));
-    assert.ok(seq.includes('broken_palindrome') || seq.includes('lone_palindrome'));
+    for (const type of seq) {
+      assert.ok(ANOMALY_TYPES.includes(type));
+      seenRules.add(type);
+    }
   }
-  // Full 6-round run with 1 wrong tap (+3s & excluded), zero transition clock bleed, clean finish.
+  assert.equal(seenRules.size, ANOMALY_TYPES.length);
+  // Full 3-round run with 1 wrong tap (+3s & excluded), zero transition clock bleed, clean finish.
   let clock = 0;
   const game = new Game('anomaly', seededRandom('anom-run-1'), () => clock);
   game.start();
@@ -867,12 +871,12 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core 
     }
   }
   assert.equal(game.status, 'finished');
-  assert.equal(game.time(), 6000);
+  assert.equal(game.time(), 3000);
   const run = game.result('circle');
   assert.equal(run.mode, 'anomaly');
   assert.equal(run.mistakes, 1);
   assert.equal(run.penaltyMs, 3000);
-  assert.equal(run.totalCs, 900);
+  assert.equal(run.totalCs, 600);
   assert.ok(isCurrentRun(run));
   assert.equal(isCurrentRun({ ...run, daily: '2026-12-13' }), false);
   assert.deepEqual(SHAPE_GROUPS, [
