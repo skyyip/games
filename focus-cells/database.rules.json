@@ -29,7 +29,10 @@
         "claims": {
           "$roundKey": {
             "$step": {
-              ".validate": "!data.exists() && $roundKey === ('r' + root.child('fc_duels/' + $code + '/round').val()) && $step.matches(/^([1-9]|[1-5][0-9]|60)$/) && root.child('fc_duels/' + $code + '/status').val() === 'playing' && !root.child('fc_duels/' + $code + '/forfeitBy').exists() && newData.hasChildren(['cell', 'by', 'at']) && newData.child('cell').isNumber() && newData.child('cell').val() >= 0 && newData.child('cell').val() <= 59 && newData.child('cell').val() % 1 === 0 && ((newData.child('by').val() === 'A' && root.child('fc_duels/' + $code + '/hostUid').val() === auth.uid) || (newData.child('by').val() === 'B' && root.child('fc_duels/' + $code + '/guestUid').val() === auth.uid)) && newData.child('at').isNumber()",
+              ".validate": "!data.exists() && $roundKey === ('r' + root.child('fc_duels/' + $code + '/round').val()) && $step.matches(/^([1-9]|[1-5][0-9]|60)$/) && root.child('fc_duels/' + $code + '/status').val() === 'playing' && !root.child('fc_duels/' + $code + '/forfeitBy').exists() && newData.hasChildren(['cell', 'by', 'at'])",
+              "cell": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 59 && newData.val() % 1 === 0" },
+              "by": { ".validate": "(newData.val() === 'A' && root.child('fc_duels/' + $code + '/hostUid').val() === auth.uid) || (newData.val() === 'B' && root.child('fc_duels/' + $code + '/guestUid').val() === auth.uid)" },
+              "at": { ".validate": "newData.isNumber()" },
               "$other": { ".validate": false }
             }
           }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   DUEL_MAJORITY,
   generateRoomCode,
@@ -124,4 +125,17 @@ test('materializeDuelRoom derives scores, optimistic overlay, win detection, and
   const forfeited = materializeDuelRoom({ ...raw, forfeitBy: 'B' });
   assert.equal(forfeited.status, 'finished');
   assert.equal(forfeited.winner, 'A');
+});
+
+test('RTDB database.rules.json declares explicit child rules alongside every $other false guard', () => {
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
+  const roomRule = rules.rules.fc_duels.$code;
+  for (const key of ['code', 'status', 'variant', 'winMode', 'shape', 'seed', 'round', 'hostUid', 'hostName', 'guestUid', 'guestName', 'startedAt', 'forfeitBy', 'rematchA', 'rematchB', 'createdAt', 'updatedAt', 'claims']) {
+    assert.ok(key in roomRule, `Missing explicit room key in database.rules.json: ${key}`);
+  }
+  const stepRule = roomRule.claims.$roundKey.$step;
+  for (const key of ['cell', 'by', 'at']) {
+    assert.ok(key in stepRule, `Missing explicit claim key in database.rules.json: ${key}`);
+  }
+  assert.equal(stepRule.$other['.validate'], false);
 });
