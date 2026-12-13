@@ -1,17 +1,21 @@
 export const EXTREME_ROUNDS = 3;
 export const ANOMALY_ROUNDS = 6;
-export const SHAPES = ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain'];
+export const SHAPE_GROUPS = [
+  { id: 'geometry', label: '幾何圖形', shapes: ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'] },
+  { id: 'cartoon', label: '卡通圖形', shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko'] }
+];
+export const SHAPES = SHAPE_GROUPS.flatMap(group => group.shapes);
 export const SHAPE_LABELS = {
   circle: '圓形',
   heart: '愛心',
+  hexagon: '六角蜂巢',
+  octagram: '八芒星',
+  brain: '大腦',
+  butterfly: '蝴蝶',
   chiikawa: 'Chiikawa',
   hachiware: 'Hachiware',
   usagi: 'Usagi',
-  rakko: '海獺師傅',
-  hexagon: '六角蜂巢',
-  octagram: '八芒星',
-  butterfly: '蝴蝶',
-  brain: '大腦'
+  rakko: '海獺師傅'
 };
 export const SNAKE_LENGTH = 30;
 export const CHROMA_LENGTH = 20;

@@ -1,4 +1,4 @@
-import { Game, MODES, SHAPES, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
@@ -1020,7 +1020,7 @@ function startGame(mode, isDaily = false) {
   generation++;
   $('#modal').close();
   shape = dailyPeak ? daily.peakShape : shape;
-  for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
+  syncShapeUI();
   dailyDay = dailyPeak ? daily.day : null;
   cells = geometry(shape);
   currentAdjacency = adjacency(shape);
@@ -1845,6 +1845,7 @@ $('#support-button').addEventListener('click', event => {
 $('#leader-button').addEventListener('click', () => openTool(() => showLeaderboard()));
 $('#account-button').addEventListener('click', () => openTool(() => showAuth('account')));
 for (const button of document.querySelectorAll('[data-lobby-tab]')) button.addEventListener('click', () => {
+  closeShapeMenus();
   for (const tab of document.querySelectorAll('[data-lobby-tab]')) {
     const selected = tab === button;
     tab.setAttribute('aria-selected', String(selected));
@@ -1878,27 +1879,127 @@ const SHAPE_ICON_SPECS = {
     ['path', { d: 'M12 6.5c-1.3-1.7-4.3-1.5-5.3.7-2.2.4-3.4 2.7-2.4 4.8-1.2 1.7-.4 4.4 1.8 5 .9 2.2 4.2 2.6 5.9.8 1.7 1.8 5 1.4 5.9-.8 2.2-.6 3-3.3 1.8-5 1-2.1-.2-4.4-2.4-4.8-1-2.2-4-2.4-5.3-.7Z' }]
   ]
 };
-function renderShapeSelectors() {
+function makeShapeIcon(id) {
+  const icon = svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  for (const [tag, attrs] of SHAPE_ICON_SPECS[id] || []) icon.append(svgNode(tag, attrs));
+  return icon;
+}
+function shapeGroupLabel(id) {
+  return SHAPE_GROUPS.find(group => group.shapes.includes(id))?.label || '';
+}
+function closeShapeMenus(except = null) {
   for (const fieldset of document.querySelectorAll('#lobby .shapes')) {
-    const legend = fieldset.querySelector('legend') || text('legend', '選擇盤面');
-    fieldset.replaceChildren(legend);
-    for (const id of SHAPES) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.shape = id;
-      button.setAttribute('aria-pressed', String(id === shape));
-      const icon = svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
-      for (const [tag, attrs] of SHAPE_ICON_SPECS[id] || []) icon.append(svgNode(tag, attrs));
-      button.append(icon, text('span', SHAPE_LABELS[id]));
-      button.addEventListener('click', () => {
-        shape = id;
-        for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
-        renderPreview();
-      });
-      fieldset.append(button);
-    }
+    if (fieldset === except) continue;
+    const trigger = fieldset.querySelector('.shape-trigger');
+    const menu = fieldset.querySelector('.shape-menu');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    if (menu) menu.hidden = true;
+    fieldset.classList.remove('is-open');
   }
 }
+function syncShapeUI() {
+  const label = SHAPE_LABELS[shape] || '圓形';
+  const groupLabel = shapeGroupLabel(shape);
+  for (const trigger of document.querySelectorAll('#lobby .shape-trigger')) {
+    const current = trigger.querySelector('.shape-trigger-current');
+    if (current) {
+      current.replaceChildren(makeShapeIcon(shape), text('span', label, 'shape-trigger-label'));
+    }
+    const badge = trigger.querySelector('.shape-trigger-group');
+    if (badge) badge.textContent = groupLabel;
+    trigger.setAttribute('aria-label', `選擇盤面，目前為${label}（${groupLabel}）`);
+  }
+  for (const item of document.querySelectorAll('[data-shape]')) {
+    item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
+  }
+}
+function renderShapeSelectors() {
+  for (const [index, fieldset] of [...document.querySelectorAll('#lobby .shapes')].entries()) {
+    const legend = fieldset.querySelector('legend') || text('legend', '選擇盤面');
+    fieldset.replaceChildren(legend);
+    const menuId = `shape-menu-${index}`;
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'shape-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', menuId);
+    const current = text('div', '', 'shape-trigger-current');
+    const groupBadge = text('em', '', 'shape-trigger-group');
+    const chevron = svgNode('svg', { viewBox: '0 0 24 24', class: 'shape-chevron', 'aria-hidden': 'true' });
+    chevron.append(svgNode('path', { d: 'm6 9 6 6 6-6' }));
+    const meta = text('div', '', 'shape-trigger-meta');
+    meta.append(groupBadge, chevron);
+    trigger.append(current, meta);
+    const menu = document.createElement('div');
+    menu.id = menuId;
+    menu.className = 'shape-menu';
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-label', '選擇盤面');
+    menu.hidden = true;
+    for (const group of SHAPE_GROUPS) {
+      const section = document.createElement('section');
+      section.className = 'shape-group';
+      section.dataset.shapeGroup = group.id;
+      const heading = text('div', group.label, 'shape-group-title');
+      heading.append(text('small', String(group.shapes.length)));
+      const options = text('div', '', 'shape-options');
+      for (const id of group.shapes) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'shape-option';
+        button.dataset.shape = id;
+        button.setAttribute('aria-pressed', String(id === shape));
+        button.append(makeShapeIcon(id), text('span', SHAPE_LABELS[id]));
+        button.addEventListener('click', () => {
+          shape = id;
+          syncShapeUI();
+          renderPreview();
+          closeShapeMenus();
+          trigger.focus();
+        });
+        options.append(button);
+      }
+      section.append(heading, options);
+      menu.append(section);
+    }
+    trigger.addEventListener('click', () => {
+      const opening = menu.hidden;
+      closeShapeMenus(opening ? fieldset : null);
+      menu.hidden = !opening;
+      trigger.setAttribute('aria-expanded', String(opening));
+      fieldset.classList.toggle('is-open', opening);
+    });
+    menu.addEventListener('keydown', event => {
+      const items = [...menu.querySelectorAll('.shape-option')];
+      const idx = items.indexOf(document.activeElement);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeShapeMenus();
+        trigger.focus();
+      } else if (event.key === 'ArrowDown' && items.length) {
+        event.preventDefault();
+        items[(idx + 1 + items.length) % items.length].focus();
+      } else if (event.key === 'ArrowUp' && items.length) {
+        event.preventDefault();
+        items[(idx - 1 + items.length) % items.length].focus();
+      }
+    });
+    fieldset.append(trigger, menu);
+  }
+  syncShapeUI();
+}
+document.addEventListener('click', event => {
+  if (!event.target.closest('#lobby .shapes')) closeShapeMenus();
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const openFieldset = document.querySelector('#lobby .shapes.is-open');
+  if (!openFieldset) return;
+  const trigger = openFieldset.querySelector('.shape-trigger');
+  closeShapeMenus();
+  trigger?.focus();
+});
 renderShapeSelectors();
 $('#modal').addEventListener('cancel', event => {
   if ($('#modal').dataset.dismissible === 'false') event.preventDefault();

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -875,7 +875,12 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core 
   assert.equal(run.totalCs, 900);
   assert.ok(isCurrentRun(run));
   assert.equal(isCurrentRun({ ...run, daily: '2026-12-13' }), false);
-  assert.deepEqual(SHAPES, ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain']);
+  assert.deepEqual(SHAPE_GROUPS, [
+    { id: 'geometry', label: '幾何圖形', shapes: ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'] },
+    { id: 'cartoon', label: '卡通圖形', shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko'] }
+  ]);
+  assert.deepEqual(SHAPES, ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly', 'chiikawa', 'hachiware', 'usagi', 'rakko']);
+  assert.equal(SHAPES[0], 'circle');
   for (const s of ['chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain']) {
     assert.ok(isCurrentRun({ ...run, shape: s }));
     const adj = buildAdjacency(makeCells(s, seededRandom(`focuscells-v1-${s}`)));

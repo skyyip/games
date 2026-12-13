@@ -165,10 +165,14 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   await page.locator('[data-snake-difficulty=snake]').click();
   await page.locator('[data-chroma-difficulty=chroma_single]').click();
   assert.equal(await page.locator('#panel-lab [data-shape]').count(),10);
+  await page.locator('#panel-lab .shape-trigger').click();
   await page.locator('#panel-lab [data-shape=chiikawa]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'Chiikawa');
+  await page.locator('#panel-lab .shape-trigger').click();
   await page.locator('#panel-lab [data-shape=heart]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'愛心');
   await page.locator('[data-lobby-tab=arcade]').click();
   assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=peak]:visible').count(),1);
@@ -183,7 +187,7 @@ test('lobby enlarged font sizes (+5%) and landing footer all-games link behave c
     tab:parseFloat(getComputedStyle(document.querySelector('.lobby-tabs button')).fontSize),
     modeStrong:parseFloat(getComputedStyle(document.querySelector('#lobby .mode-copy strong')).fontSize),
     playLabel:parseFloat(getComputedStyle(document.querySelector('#lobby .play-label')).fontSize),
-    shapeSpan:parseFloat(getComputedStyle(document.querySelector('#lobby .shapes button span')).fontSize),
+    shapeSpan:parseFloat(getComputedStyle(document.querySelector('#lobby .shapes .shape-option span')).fontSize),
     backHref:document.querySelector('.kraft .playground-home')?.getAttribute('href'),
     backText:document.querySelector('.kraft .playground-home')?.textContent.trim()
   }));
@@ -200,6 +204,7 @@ test('lobby enlarged font sizes (+5%) and landing footer all-games link behave c
 test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab split leaderboards',async t=>{
   const page=await pageFor(t);
   await page.locator('[data-lobby-tab=lab]').click();
+  await page.locator('#panel-lab .shape-trigger').click();
   await page.locator('#panel-lab [data-shape=heart]').click();
   await page.locator('[data-mode=snake]').click();
   await page.clock.runFor(3100);
@@ -301,20 +306,58 @@ test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and compl
   await page.clock.runFor(500);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
-test('all 10 ordered silhouettes omit removed shapes, render 60 Voronoi cells, and sync across lobby tabs',async t=>{
+test('categorized shape dropdown groups geometry and cartoon shapes with icons, defaults to circle, and syncs across tabs',async t=>{
   const page=await pageFor(t);
-  const expected=['circle','heart','chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain'];
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'圓形');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-group').textContent(),'幾何圖形');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-current svg').count(),1);
+  assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
   assert.equal(await page.locator('[data-shape=rectangle]').count(),0);
   assert.equal(await page.locator('[data-shape=cat]').count(),0);
   assert.equal(await page.locator('[data-shape=dog]').count(),0);
-  const order=await page.locator('#panel-classic .shapes button').evaluateAll(els=>els.map(el=>el.dataset.shape));
-  assert.deepEqual(order,expected);
-  for(const id of ['chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain']){
+  await page.locator('#panel-classic .shape-trigger').click();
+  assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),true);
+  const groups=await page.locator('#panel-classic .shape-group').evaluateAll(els=>els.map(el=>({
+    id:el.dataset.shapeGroup,
+    title:el.querySelector('.shape-group-title').firstChild.textContent,
+    shapes:[...el.querySelectorAll('[data-shape]')].map(btn=>({id:btn.dataset.shape,hasIcon:btn.querySelectorAll('svg').length===1,label:btn.querySelector('span').textContent}))
+  })));
+  assert.deepEqual(groups,[
+    {
+      id:'geometry',
+      title:'幾何圖形',
+      shapes:[
+        {id:'circle',hasIcon:true,label:'圓形'},
+        {id:'heart',hasIcon:true,label:'愛心'},
+        {id:'hexagon',hasIcon:true,label:'六角蜂巢'},
+        {id:'octagram',hasIcon:true,label:'八芒星'},
+        {id:'brain',hasIcon:true,label:'大腦'},
+        {id:'butterfly',hasIcon:true,label:'蝴蝶'}
+      ]
+    },
+    {
+      id:'cartoon',
+      title:'卡通圖形',
+      shapes:[
+        {id:'chiikawa',hasIcon:true,label:'Chiikawa'},
+        {id:'hachiware',hasIcon:true,label:'Hachiware'},
+        {id:'usagi',hasIcon:true,label:'Usagi'},
+        {id:'rakko',hasIcon:true,label:'海獺師傅'}
+      ]
+    }
+  ]);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
+  for(const id of ['heart','hexagon','octagram','brain','butterfly','chiikawa','hachiware','usagi','rakko']){
+    await page.locator('#panel-classic .shape-trigger').click();
     await page.locator(`#panel-classic [data-shape=${id}]`).click();
+    assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
     assert.equal(await page.locator(`#panel-lab [data-shape=${id}]`).getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator(`#panel-arcade [data-shape=${id}]`).getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#preview polygon').count(),60);
   }
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'海獺師傅');
+  assert.equal(await page.locator('#panel-classic .shape-trigger-group').textContent(),'卡通圖形');
   await start(page,'order');
   assert.equal(await page.locator('#board-cells .cell').count(),60);
 });
