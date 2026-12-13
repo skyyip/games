@@ -1447,6 +1447,38 @@ export function formatTime(ms) {
 export function validNickname(value) {
   return /^[\p{Script=Han}A-Za-z0-9_]{3,16}$/u.test(value) && !/(fuck|shit|屌|操你|幹你)/i.test(value);
 }
+export const NICKNAME_CHANGE_COOLDOWN_DAYS = 90;
+export const NICKNAME_CHANGE_COOLDOWN_MS = NICKNAME_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+export function timestampToMs(value) {
+  if (value == null) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
+  if (typeof value.toMillis === 'function') {
+    const ms = value.toMillis();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (typeof value.seconds === 'number' && Number.isFinite(value.seconds)) {
+    const nanos = typeof value.nanoseconds === 'number' && Number.isFinite(value.nanoseconds) ? value.nanoseconds : 0;
+    return value.seconds * 1000 + Math.floor(nanos / 1e6);
+  }
+  return null;
+}
+export function nicknameChangeStatus(profile, nowMs = Date.now()) {
+  if (!profile?.nicknameKey) {
+    return { canChange: true, lastChangedAt: null, nextChangeAt: null, remainingMs: 0, remainingDays: 0 };
+  }
+  const lastChangedAt = timestampToMs(profile.nicknameChangedAt);
+  if (lastChangedAt === null) {
+    return { canChange: true, lastChangedAt: null, nextChangeAt: null, remainingMs: 0, remainingDays: 0 };
+  }
+  const nextChangeAt = lastChangedAt + NICKNAME_CHANGE_COOLDOWN_MS;
+  const remainingMs = Math.max(0, nextChangeAt - nowMs);
+  const remainingDays = remainingMs > 0 ? Math.ceil(remainingMs / (24 * 60 * 60 * 1000)) : 0;
+  return { canChange: remainingMs === 0, lastChangedAt, nextChangeAt, remainingMs, remainingDays };
+}
+export function formatCooldownDate(ms) {
+  return new Date(ms).toLocaleDateString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' });
+}
 
 export function boardKey(mode, daily = null) {
   const format = mode === 'extreme' ? 'extreme3' : mode;

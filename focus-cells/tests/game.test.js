@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, NICKNAME_CHANGE_COOLDOWN_DAYS, NICKNAME_CHANGE_COOLDOWN_MS, timestampToMs, nicknameChangeStatus, formatCooldownDate, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -897,4 +897,37 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, randomly pic
   assert.equal(isCurrentRun({ ...run, shape: 'cat' }), false);
   assert.equal(isCurrentRun({ ...run, shape: 'dog' }), false);
   assert.equal(isCurrentRun({ ...run, shape: 'star' }), false);
+});
+
+test('nickname change enforces 90-day (3-month) cooldown with legacy & Timestamp support', () => {
+  assert.equal(NICKNAME_CHANGE_COOLDOWN_DAYS, 90);
+  assert.equal(NICKNAME_CHANGE_COOLDOWN_MS, 90 * 24 * 60 * 60 * 1000);
+  const base = Date.UTC(2026, 11, 13, 0, 0, 0);
+  assert.equal(timestampToMs(null), null);
+  assert.equal(timestampToMs(base), base);
+  assert.equal(timestampToMs(new Date(base)), base);
+  assert.equal(timestampToMs({ toMillis: () => base }), base);
+  assert.equal(timestampToMs({ seconds: Math.floor(base / 1000), nanoseconds: 500_000_000 }), base + 500);
+
+  // Initial setup (no nicknameKey yet) and legacy profiles (no nicknameChangedAt) can change immediately.
+  assert.equal(nicknameChangeStatus(null, base).canChange, true);
+  assert.equal(nicknameChangeStatus({}, base).canChange, true);
+  assert.equal(nicknameChangeStatus({ nickname: '專注玩家', nicknameKey: '專注玩家' }, base).canChange, true);
+
+  // Right after setting/changing nickname: locked for 90 days.
+  const fresh = nicknameChangeStatus({ nickname: '專注玩家', nicknameKey: '專注玩家', nicknameChangedAt: { toMillis: () => base } }, base + 1000);
+  assert.equal(fresh.canChange, false);
+  assert.equal(fresh.remainingDays, 90);
+  assert.equal(fresh.nextChangeAt, base + NICKNAME_CHANGE_COOLDOWN_MS);
+  assert.match(formatCooldownDate(fresh.nextChangeAt), /2027/);
+
+  // 89 days and 23 hours later: still locked with 1 remaining day.
+  const almost = nicknameChangeStatus({ nickname: '專注玩家', nicknameKey: '專注玩家', nicknameChangedAt: base }, base + NICKNAME_CHANGE_COOLDOWN_MS - 3600 * 1000);
+  assert.equal(almost.canChange, false);
+  assert.equal(almost.remainingDays, 1);
+
+  // Exactly 90 days later: unlocked.
+  const ready = nicknameChangeStatus({ nickname: '專注玩家', nicknameKey: '專注玩家', nicknameChangedAt: base }, base + NICKNAME_CHANGE_COOLDOWN_MS);
+  assert.equal(ready.canChange, true);
+  assert.equal(ready.remainingDays, 0);
 });

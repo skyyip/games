@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, getDocs, collection, query, limit, orderBy, serverTimestamp, writeBatch, runTransaction, deleteDoc } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, getDocs, collection, query, limit, orderBy, serverTimestamp, Timestamp, deleteField, writeBatch, runTransaction, deleteDoc } = require('firebase/firestore');
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Run through firebase emulators:exec --project demo-focus-cells --only firestore.');
 const env = await initializeTestEnvironment({projectId:'demo-focus-cells',firestore:{host:'127.0.0.1',port:8090,rules:await readFile('firestore.rules','utf8')}});
 const db=uid=>uid?env.authenticatedContext(uid).firestore():env.unauthenticatedContext().firestore();
@@ -15,7 +15,7 @@ async function claim(database, uid, name, ignoreTaken=false) {
     if(!ignoreTaken && taken.exists() && taken.data().uid!==uid) throw new Error('taken');
     const previous=player.data()?.nicknameKey;
     transaction.set(target,{uid,nickname:name});
-    transaction.set(profile,{nickname:name,nicknameKey:key},{merge:true});
+    transaction.set(profile,{nickname:name,nicknameKey:key,nicknameChangedAt:serverTimestamp()},{merge:true});
     if(previous && previous!==key) transaction.delete(doc(database,'fc_names',previous));
   });
 }
@@ -45,7 +45,31 @@ await check('impossible speed rejected',()=>assertFails(updateDoc(recordRef(alic
 await check('future achievement rejected',()=>assertFails(updateDoc(recordRef(alice),{rawMs:9000,totalCs:900,achievedAt:Date.now()+900000,updatedAt:serverTimestamp()})));
 await check('client timestamp rejected',()=>assertFails(updateDoc(recordRef(alice),{rawMs:9000,totalCs:900,updatedAt:1})));
 await check('best score can improve',()=>assertSucceeds(updateDoc(recordRef(alice),{rawMs:9000,totalCs:900,updatedAt:serverTimestamp()})));
-await check('atomic rename preserves PB and updates public nickname',async()=>{const batch=writeBatch(alice);batch.set(doc(alice,'fc_names','專注旅人'),{uid:'alice',nickname:'專注旅人'});batch.delete(doc(alice,'fc_names','專注玩家'));batch.update(doc(alice,'fc_profiles','alice'),{nickname:'專注旅人',nicknameKey:'專注旅人'});batch.update(recordRef(alice),{nickname:'專注旅人',updatedAt:serverTimestamp()});await assertSucceeds(batch.commit());});
+await check('rename blocked within 90-day cooldown',()=>assertFails(claim(alice,'alice','專注旅人')));
+await check('re-stamping nicknameChangedAt without changing nickname rejected',()=>assertFails(claim(alice,'alice','專注玩家')));
+await check('forging or deleting nicknameChangedAt rejected',async()=>{
+  const past=Timestamp.fromMillis(Date.now()-91*24*60*60*1000);
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{nicknameChangedAt:past}));
+  await assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{nicknameChangedAt:deleteField()}));
+});
+await check('atomic rename succeeds after 90-day cooldown and updates public nickname',async()=>{
+  const expired=Timestamp.fromMillis(Date.now()-91*24*60*60*1000);
+  await env.withSecurityRulesDisabled(async context=>updateDoc(doc(context.firestore(),'fc_profiles','alice'),{nicknameChangedAt:expired}));
+  const batch=writeBatch(alice);
+  batch.set(doc(alice,'fc_names','專注旅人'),{uid:'alice',nickname:'專注旅人'});
+  batch.delete(doc(alice,'fc_names','專注玩家'));
+  batch.update(doc(alice,'fc_profiles','alice'),{nickname:'專注旅人',nicknameKey:'專注旅人',nicknameChangedAt:serverTimestamp()});
+  batch.update(recordRef(alice),{nickname:'專注旅人',updatedAt:serverTimestamp()});
+  await assertSucceeds(batch.commit());
+});
+await check('legacy profile without nicknameChangedAt can rename once then enters 90-day cooldown',async()=>{
+  await env.withSecurityRulesDisabled(async context=>{
+    await setDoc(doc(context.firestore(),'fc_profiles','legacy'),{nickname:'舊版玩家',nicknameKey:'舊版玩家'});
+    await setDoc(doc(context.firestore(),'fc_names','舊版玩家'),{uid:'legacy',nickname:'舊版玩家'});
+  });
+  await assertSucceeds(claim(db('legacy'),'legacy','新版玩家'));
+  await assertFails(claim(db('legacy'),'legacy','再改一次'));
+});
 await check('private history capped at 30',()=>assertFails(updateDoc(doc(alice,'fc_profiles','alice'),{history:Array(31).fill({})})));
 await check('valid progression fields update succeeds on fc_profiles',async()=>{
   await assertSucceeds(updateDoc(doc(alice,'fc_profiles','alice'),{
@@ -83,7 +107,10 @@ await check('claim cannot be released while in use',()=>assertFails(deleteDoc(do
 await check('another player cannot delete a claim',()=>assertFails(deleteDoc(doc(bob,'fc_names','專注旅人'))));
 await check('rename releases previous nickname',()=>assertSucceeds(claim(bob,'bob','專注玩家')));
 await check('case variants share one nickname',async()=>{
+  const expired=Timestamp.fromMillis(Date.now()-91*24*60*60*1000);
+  await env.withSecurityRulesDisabled(async context=>updateDoc(doc(context.firestore(),'fc_profiles','bob'),{nicknameChangedAt:expired}));
   await assertSucceeds(claim(bob,'bob','Focus_123'));
+  await assertFails(claim(bob,'bob','focus_123'));
   await assertFails(claim(alice,'alice','focus_123',true));
 });
 await check('simultaneous claims have exactly one winner',async()=>{

@@ -717,3 +717,40 @@ test('compact game controls preserve 10px board insets on a phone',async t=>{
   assert.ok(metrics.diameter>=350);
   assert.equal(metrics.timer,23.465);assert.equal(metrics.track,19);assert.equal(metrics.top,'0px');assert.equal(metrics.task,35);assert.equal(metrics.scroll,375);
 });
+
+test('profile modal enforces 3-month (90-day) nickname change cooldown and unlocks after 90 days',async t=>{
+  const makeAuthCloud=(changedOffsetDays)=>`export const firebaseReady=true;
+export let user={uid:'u1',email:'u1@example.com',isAnonymous:false};
+export let profile={nickname:'專注玩家',nicknameKey:'專注玩家',nicknameChangedAt:{toMillis:()=>Date.now()-(${changedOffsetDays})*86400000}};
+export async function initCloud(onChange){await onChange(user,profile);}
+export async function checkNickname(){return true;}
+export async function setNickname(v){profile={...profile,nickname:v,nicknameKey:v.toLowerCase(),nicknameChangedAt:{toMillis:()=>Date.now()}};}
+export async function submitRun(){}
+export async function syncCollection(){}
+export async function logout(){user=null;profile=null;}
+export async function leaderboard(){return [];}
+export function cloudError(e){return e?.message||'error';}`;
+
+  // 10 days after last change -> locked for 80 more days.
+  const locked=await pageFor(t,'2026-12-13T00:00:00Z',makeAuthCloud(10));
+  assert.equal(await locked.locator('#account-button').textContent(),'專注玩家');
+  await locked.locator('#account-button').click();
+  assert.equal(await locked.locator('#nickname').isDisabled(),true);
+  assert.equal(await locked.locator('#nickname').inputValue(),'專注玩家');
+  assert.match(await locked.locator('.nickname-cooldown-note').textContent(),/尚餘 80 天/);
+  assert.equal(await locked.getByRole('button',{name:'隨機產生暱稱'}).count(),0);
+  assert.equal(await locked.getByRole('button',{name:'同步本機紀錄'}).isVisible(),true);
+
+  // 91 days after last change -> editable and updates nickname cleanly.
+  const unlocked=await pageFor(t,'2026-12-13T00:00:00Z',makeAuthCloud(91));
+  await unlocked.locator('#account-button').click();
+  assert.equal(await unlocked.locator('#nickname').isDisabled(),false);
+  assert.equal(await unlocked.locator('.nickname-cooldown-note').count(),0);
+  await unlocked.locator('#nickname').fill('新專注旅人');
+  await unlocked.getByRole('button',{name:'儲存暱稱並同步紀錄'}).click();
+  assert.equal(await unlocked.locator('#account-button').textContent(),'新專注旅人');
+  // Reopening profile immediately reflects the fresh 90-day cooldown.
+  await unlocked.locator('#account-button').click();
+  assert.equal(await unlocked.locator('#nickname').isDisabled(),true);
+  assert.match(await unlocked.locator('.nickname-cooldown-note').textContent(),/尚餘 90 天/);
+});

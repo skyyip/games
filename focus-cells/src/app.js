@@ -1,4 +1,4 @@
-import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
@@ -1552,39 +1552,65 @@ function showAuth(intent = 'account') {
 function showProfile() {
   const content = text('div', '');
   const hasNickname = Boolean(cloud.profile?.nicknameKey);
-  const nicknameHint = text('p', '暱稱需為 3–16 個中英文字、數字或底線。', 'muted');
+  const cooldown = nicknameChangeStatus(cloud.profile);
+  const canEditNickname = !hasNickname || cooldown.canChange;
+  const nicknameHint = text(
+    'p',
+    !hasNickname
+      ? '暱稱需為 3–16 個中英文字、數字或底線。設定後每 3 個月（90 天）可更改一次。'
+      : canEditNickname
+        ? '暱稱需為 3–16 個中英文字、數字或底線。每 3 個月（90 天）可更改一次。'
+        : '遊戲暱稱每 3 個月（90 天）可更改一次。',
+    'muted'
+  );
   const form = document.createElement('form');
   const label = text('label', '遊戲暱稱', 'form-field'); label.htmlFor = 'nickname';
   const input = document.createElement('input'); input.id = 'nickname'; input.value = cloud.profile?.nickname || ''; input.maxLength = 32; input.minLength = 3; input.required = true; input.autocomplete = 'nickname';
   const status = text('p', '', 'notice'); status.setAttribute('role', 'status');
   let lookupTimer;
   let lookupVersion = 0;
-  input.addEventListener('input', () => {
-    clearTimeout(lookupTimer);
-    const version = ++lookupVersion;
-    input.setCustomValidity('');
-    const nickname = input.value.trim();
-    status.classList.remove('success');
-    if (!validNickname(nickname)) {
-      input.setCustomValidity('暱稱需為 3–16 個中英文字、數字或底線。');
-      status.textContent = '此暱稱無法使用，請調整後再試。';
-      return;
-    }
-    status.textContent = '正在確認暱稱是否可用…';
-    lookupTimer = setTimeout(async () => {
-      try {
-        const available = await cloud.checkNickname(nickname);
-        if (version !== lookupVersion || !input.isConnected) return;
-        input.setCustomValidity(available ? '' : '此暱稱已有人使用，請選擇其他暱稱。');
-        status.classList.toggle('success', available);
-        status.textContent = available ? '✓ 此暱稱可使用，儲存時會再次確認。' : '此暱稱已有人使用，請選擇其他暱稱。';
-      } catch (error) {
-        if (version === lookupVersion && input.isConnected) status.textContent = '暫時無法檢查暱稱，儲存時會再次確認。';
+  if (canEditNickname) {
+    input.addEventListener('input', () => {
+      clearTimeout(lookupTimer);
+      const version = ++lookupVersion;
+      input.setCustomValidity('');
+      const nickname = input.value.trim();
+      status.classList.remove('success');
+      if (hasNickname && nickname === cloud.profile?.nickname) {
+        status.classList.add('success');
+        status.textContent = '目前使用中的暱稱，儲存將僅同步紀錄。';
+        return;
       }
-    }, 250);
-  });
-  const submit = text('button', '儲存暱稱並同步紀錄', 'primary'); submit.type = 'submit';
-  form.append(label, input, action('隨機產生暱稱', () => { input.value = '專注旅人_' + Math.floor(1000 + Math.random() * 9000); input.dispatchEvent(new Event('input')); }, 'text-button'), submit, status);
+      if (!validNickname(nickname)) {
+        input.setCustomValidity('暱稱需為 3–16 個中英文字、數字或底線。');
+        status.textContent = '此暱稱無法使用，請調整後再試。';
+        return;
+      }
+      status.textContent = '正在確認暱稱是否可用…';
+      lookupTimer = setTimeout(async () => {
+        try {
+          const available = await cloud.checkNickname(nickname);
+          if (version !== lookupVersion || !input.isConnected) return;
+          input.setCustomValidity(available ? '' : '此暱稱已有人使用，請選擇其他暱稱。');
+          status.classList.toggle('success', available);
+          status.textContent = available ? '✓ 此暱稱可使用，儲存時會再次確認。' : '此暱稱已有人使用，請選擇其他暱稱。';
+        } catch (error) {
+          if (version === lookupVersion && input.isConnected) status.textContent = '暫時無法檢查暱稱，儲存時會再次確認。';
+        }
+      }, 250);
+    });
+  } else {
+    input.disabled = true;
+    input.readOnly = true;
+  }
+  const submit = text('button', canEditNickname ? '儲存暱稱並同步紀錄' : '同步本機紀錄', canEditNickname ? 'primary' : 'secondary');
+  submit.type = 'submit';
+  if (canEditNickname) {
+    form.append(label, input, action('隨機產生暱稱', () => { input.value = '專注旅人_' + Math.floor(1000 + Math.random() * 9000); input.dispatchEvent(new Event('input')); }, 'text-button'), submit, status);
+  } else {
+    const cooldownNote = text('p', `下次可更改日期：${formatCooldownDate(cooldown.nextChangeAt)}（尚餘 ${cooldown.remainingDays} 天）`, 'nickname-cooldown-note');
+    form.append(label, input, cooldownNote, submit, status);
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (submit.disabled) return;
@@ -1592,13 +1618,15 @@ function showProfile() {
     lookupVersion++;
     submit.disabled = true; status.classList.remove('success');
     try {
-      await cloud.setNickname(input.value.trim());
-      $('#account-button').textContent = cloud.profile.nickname;
-      // Claim the current result, plus the three standard local personal bests.
+      if (canEditNickname) {
+        await cloud.setNickname(input.value.trim());
+        $('#account-button').textContent = cloud.profile.nickname;
+      }
+      // Claim the current result, plus the standard local personal bests.
       const runs = new Map([lastResult, saved.best[boardKey('peak', daily.day)], ...Object.keys(MODES).map(mode => saved.best[boardKey(mode)])].filter(isCurrentRun).map(run => [run.id, run]));
       for (const run of runs.values()) await cloud.submitRun(run);
       boardCache.clear();
-      toast('暱稱與成績已同步。');
+      toast(canEditNickname ? '暱稱與成績已同步。' : '本機紀錄已同步。');
       if (returningToResult && lastResult) showResult(); else $('#modal').close();
     } catch (error) { status.textContent = cloud.cloudError(error); }
     finally { submit.disabled = false; }

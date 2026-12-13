@@ -1,5 +1,5 @@
 import { firebaseConfig, firebaseReady } from './config.js';
-import { MODES, compareRecords, validNickname, nicknameKey, boardKey, isCurrentRun } from './game.js';
+import { MODES, compareRecords, validNickname, nicknameKey, nicknameChangeStatus, formatCooldownDate, boardKey, isCurrentRun } from './game.js';
 import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig } from './duel.js';
 import { sanitizeUnlockedShapes, sanitizeClearedModes, sanitizeStreak } from './collection.js';
 export { firebaseReady };
@@ -63,8 +63,16 @@ export async function setNickname(value) {
   const claimRef = fs.doc(db, 'fc_names', key);
   await fs.runTransaction(db, async transaction => {
     const [player, claim] = await Promise.all([transaction.get(playerRef), transaction.get(claimRef)]);
-    if (claim.exists() && claim.data().uid !== uid) throw new Error('此暱稱已有人使用，請選擇其他暱稱。');
     const current = player.data() || {};
+    const isInitial = !player.exists() || !current.nicknameKey;
+    if (!isInitial && current.nickname === nickname && current.nicknameKey === key) return;
+    if (!isInitial) {
+      const status = nicknameChangeStatus(current);
+      if (!status.canChange) {
+        throw new Error(`遊戲暱稱每 3 個月（90 天）可更改一次，下次可更改日期為 ${formatCooldownDate(status.nextChangeAt)}（尚餘 ${status.remainingDays} 天）。`);
+      }
+    }
+    if (claim.exists() && claim.data().uid !== uid) throw new Error('此暱稱已有人使用，請選擇其他暱稱。');
     let previousRef = null;
     let previous = null;
     if (current.nicknameKey && current.nicknameKey !== key) {
@@ -74,7 +82,7 @@ export async function setNickname(value) {
     const refs = [...new Set(current.boards || [])].map(board => fs.doc(db, 'fc_boards', board, 'records', uid));
     const records = await Promise.all(refs.map(ref => transaction.get(ref)));
     transaction.set(claimRef, { uid, nickname });
-    transaction.set(playerRef, { nickname, nicknameKey: key }, { merge: true });
+    transaction.set(playerRef, { nickname, nicknameKey: key, nicknameChangedAt: fs.serverTimestamp() }, { merge: true });
     if (previous?.exists() && previous.data().uid === uid) transaction.delete(previousRef);
     records.forEach((record, index) => {
       if (record.exists()) transaction.update(refs[index], { nickname, updatedAt: fs.serverTimestamp() });

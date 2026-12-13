@@ -27,10 +27,30 @@ service cloud.firestore {
       allow delete: if signedIn(resource.data.uid)
         && getAfter(/databases/$(database)/documents/fc_profiles/$(request.auth.uid)).data.nicknameKey != key;
     }
+    // ===============================================================
+    // Assumed Data Model: fc_profiles/{uid}
+    // ===============================================================
+    // Collection: fc_profiles
+    // Document ID: {uid} - Firebase Auth UID of the profile owner
+    // Fields (exact 10-key whitelist):
+    //   - nickname: string (required, 3..16 chars, matches fc_names/{nicknameKey}.nickname)
+    //   - nicknameKey: string (required, == nickname.lower(), claimed in fc_names/{nicknameKey})
+    //   - nicknameChangedAt: timestamp (required on create and any nickname change, == request.time;
+    //       optional on legacy profiles until first rename; immutable when nickname is unchanged;
+    //       enforces 90-day cooldown via duration.value(90, 'd') on subsequent nickname changes)
+    //   - best: map (optional, size <= 200)
+    //   - history: list (optional, size <= 30)
+    //   - boards: list (optional, size <= 200)
+    //   - coins: int (optional, 0..1000000)
+    //   - unlockedShapes: list (optional, size <= 13)
+    //   - clearedModes: list (optional, size <= 14)
+    //   - streak: map{count: int 0..10000, lastDay: string YYYY-MM-DD | null} (optional)
+    // ===============================================================
     match /fc_profiles/{uid} {
       function validProfile(d) {
-        return d.keys().hasOnly(['nickname', 'nicknameKey', 'best', 'history', 'boards', 'coins', 'unlockedShapes', 'clearedModes', 'streak'])
+        return d.keys().hasOnly(['nickname', 'nicknameKey', 'nicknameChangedAt', 'best', 'history', 'boards', 'coins', 'unlockedShapes', 'clearedModes', 'streak'])
           && ownedName(uid, d)
+          && (!('nicknameChangedAt' in d) || d.nicknameChangedAt is timestamp)
           && (!('history' in d) || (d.history is list && d.history.size() <= 30))
           && (!('best' in d) || (d.best is map && d.best.size() <= 200))
           && (!('boards' in d) || (d.boards is list && d.boards.size() <= 200))
@@ -43,14 +63,33 @@ service cloud.firestore {
             && d.streak.count is int && d.streak.count >= 0 && d.streak.count <= 10000
             && (d.streak.lastDay == null || (d.streak.lastDay is string && d.streak.lastDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))));
       }
+      function nicknameUnchanged(prev, next) {
+        return ('nickname' in prev)
+          && ('nicknameKey' in prev)
+          && next.nickname == prev.nickname
+          && next.nicknameKey == prev.nicknameKey;
+      }
+      function validNicknameChange(prev, next) {
+        return ('nicknameChangedAt' in next)
+          && next.nicknameChangedAt == request.time
+          && (!('nicknameKey' in prev)
+            || ((!('nicknameChangedAt' in prev)
+                || (prev.nicknameChangedAt is timestamp
+                  && request.time >= prev.nicknameChangedAt + duration.value(90, 'd')))
+              && (prev.nicknameKey == next.nicknameKey
+                || !existsAfter(/databases/$(database)/documents/fc_names/$(prev.nicknameKey)))));
+      }
       allow get: if signedIn(uid);
       allow list, delete: if false;
-      allow create, update: if signedIn(uid)
+      allow create: if signedIn(uid)
         && validProfile(request.resource.data)
-        && (!exists(/databases/$(database)/documents/fc_profiles/$(uid))
-          || !('nicknameKey' in resource.data)
-          || resource.data.nicknameKey == request.resource.data.nicknameKey
-          || !existsAfter(/databases/$(database)/documents/fc_names/$(resource.data.nicknameKey)));
+        && ('nicknameChangedAt' in request.resource.data)
+        && request.resource.data.nicknameChangedAt == request.time;
+      allow update: if signedIn(uid)
+        && validProfile(request.resource.data)
+        && (nicknameUnchanged(resource.data, request.resource.data)
+          ? !request.resource.data.diff(resource.data).affectedKeys().hasAny(['nicknameChangedAt'])
+          : validNicknameChange(resource.data, request.resource.data));
     }
     match /fc_boards/{board}/records/{uid} {
       function validRun() {
