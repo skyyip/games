@@ -147,5 +147,185 @@ await check('removed rectangle board shape rejected by rules',()=>assertFails(se
 await check('removed cat board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'cat',rawMs:8400,totalCs:1140})));
 await check('removed dog board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'dog',rawMs:8200,totalCs:1120})));
 await check('unknown board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'star',rawMs:8000,totalCs:1100})));
+
+// === fc_duels/{code} real-time 2-player duel rules ===
+const charlie=db('charlie');
+const duelRef=(database,code='12345')=>doc(database,'fc_duels',code);
+const makeDuel=(code='12345',hostUid='alice',hostName='Alice',overrides={})=>({
+  code,
+  status:'waiting',
+  variant:'order',
+  winMode:'majority',
+  shape:'circle',
+  seed:'seed-round-1',
+  round:1,
+  hostUid,
+  hostName,
+  guestUid:null,
+  guestName:null,
+  owners:{},
+  scoreA:0,
+  scoreB:0,
+  step:1,
+  lastClaim:null,
+  winner:null,
+  forfeitBy:null,
+  rematchA:false,
+  rematchB:false,
+  startedAt:null,
+  createdAt:serverTimestamp(),
+  updatedAt:serverTimestamp(),
+  ...overrides
+});
+await check('duels cannot be enumerated via list query',()=>assertFails(getDocs(collection(alice,'fc_duels'))));
+await check('unauthenticated guest cannot read or create duel room',async()=>{
+  await assertFails(getDoc(duelRef(guest,'12345')));
+  await assertFails(setDoc(duelRef(guest,'12345'),makeDuel()));
+});
+await check('duel rejects non-5-digit room code',()=>assertFails(setDoc(duelRef(alice,'abcde'),makeDuel('abcde'))));
+await check('duel rejects forging another hostUid on create',()=>assertFails(setDoc(duelRef(alice,'12345'),makeDuel('12345','bob','Bob'))));
+await check('duel rejects extraneous fields on create',()=>assertFails(setDoc(duelRef(alice,'12345'),{...makeDuel(),extra:'nope'})));
+await check('host can create valid waiting duel room',()=>assertSucceeds(setDoc(duelRef(alice,'12345'),makeDuel())));
+await check('authenticated user can read 5-digit duel room',()=>assertSucceeds(getDoc(duelRef(bob,'12345'))));
+await check('duel room cannot be deleted',()=>assertFails(deleteDoc(duelRef(alice,'12345'))));
+await check('host cannot join own waiting duel room',()=>assertFails(updateDoc(duelRef(alice,'12345'),{guestUid:'alice',guestName:'Alice',status:'countdown',startedAt:null,updatedAt:serverTimestamp()})));
+await check('guest cannot tamper with settings while joining duel',()=>assertFails(updateDoc(duelRef(bob,'12345'),{guestUid:'bob',guestName:'Bob',status:'countdown',startedAt:null,winMode:'full',updatedAt:serverTimestamp()})));
+await check('guest can join waiting duel room',()=>assertSucceeds(updateDoc(duelRef(bob,'12345'),{guestUid:'bob',guestName:'Bob',status:'countdown',startedAt:null,updatedAt:serverTimestamp()})));
+await check('third party cannot hijack duel in countdown',async()=>{
+  await assertFails(updateDoc(duelRef(charlie,'12345'),{guestUid:'charlie',guestName:'Charlie',status:'countdown',startedAt:null,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(duelRef(charlie,'12345'),{status:'playing',startedAt:Date.now(),updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(duelRef(charlie,'12345'),makeDuel('12345','charlie','Charlie')));
+});
+await check('duel start rejects non-positive startedAt',()=>assertFails(updateDoc(duelRef(alice,'12345'),{status:'playing',startedAt:0,updatedAt:serverTimestamp()})));
+await check('participant can start duel countdown -> playing',()=>assertSucceeds(updateDoc(duelRef(alice,'12345'),{status:'playing',startedAt:Date.now(),updatedAt:serverTimestamp()})));
+await check('host A can atomically claim an unclaimed cell',()=>assertSucceeds(updateDoc(duelRef(alice,'12345'),{
+  'owners.0':'A',
+  scoreA:1,
+  step:2,
+  lastClaim:{cell:0,by:'A',step:1},
+  updatedAt:serverTimestamp()
+})));
+await check('guest B can atomically claim another unclaimed cell',()=>assertSucceeds(updateDoc(duelRef(bob,'12345'),{
+  'owners.1':'B',
+  scoreB:1,
+  step:3,
+  lastClaim:{cell:1,by:'B',step:2},
+  updatedAt:serverTimestamp()
+})));
+await check('duel rejects overwriting an already-claimed cell',()=>assertFails(updateDoc(duelRef(bob,'12345'),{
+  'owners.0':'B',
+  scoreB:2,
+  step:4,
+  lastClaim:{cell:0,by:'B',step:3},
+  updatedAt:serverTimestamp()
+})));
+await check('duel rejects forging opponent color or score',async()=>{
+  await assertFails(updateDoc(duelRef(alice,'12345'),{
+    'owners.2':'B',
+    scoreB:2,
+    step:4,
+    lastClaim:{cell:2,by:'B',step:3},
+    updatedAt:serverTimestamp()
+  }));
+  await assertFails(updateDoc(duelRef(alice,'12345'),{
+    'owners.2':'A',
+    scoreA:3,
+    step:4,
+    lastClaim:{cell:2,by:'A',step:3},
+    updatedAt:serverTimestamp()
+  }));
+  await assertFails(updateDoc(duelRef(alice,'12345'),{
+    'owners.2':'A',
+    'owners.3':'A',
+    scoreA:3,
+    step:4,
+    lastClaim:{cell:2,by:'A',step:3},
+    updatedAt:serverTimestamp()
+  }));
+  await assertFails(updateDoc(duelRef(alice,'12345'),{
+    'owners.2':'A',
+    scoreA:2,
+    step:4,
+    lastClaim:{cell:2,by:'A',step:3},
+    status:'finished',
+    winner:'A',
+    updatedAt:serverTimestamp()
+  }));
+});
+await check('third party cannot claim or forfeit active duel',async()=>{
+  await assertFails(updateDoc(duelRef(charlie,'12345'),{
+    'owners.2':'B',
+    scoreB:2,
+    step:4,
+    lastClaim:{cell:2,by:'B',step:3},
+    updatedAt:serverTimestamp()
+  }));
+  await assertFails(updateDoc(duelRef(charlie,'12345'),{
+    status:'finished',
+    forfeitBy:'B',
+    winner:'A',
+    updatedAt:serverTimestamp()
+  }));
+});
+await check('majority win triggers finished state at 31st cell and supports rematch reset',async()=>{
+  const nearWinOwners={};
+  for(let i=0;i<30;i++) nearWinOwners[String(i)]='A';
+  for(let i=30;i<40;i++) nearWinOwners[String(i)]='B';
+  await env.withSecurityRulesDisabled(async ctx=>{
+    await setDoc(doc(ctx.firestore(),'fc_duels','23456'),{
+      ...makeDuel('23456','alice','Alice'),
+      status:'playing',
+      guestUid:'bob',
+      guestName:'Bob',
+      owners:nearWinOwners,
+      scoreA:30,
+      scoreB:10,
+      step:41,
+      lastClaim:{cell:39,by:'B',step:40},
+      startedAt:Date.now()
+    });
+  });
+  await assertFails(updateDoc(duelRef(alice,'23456'),{
+    'owners.40':'A',
+    scoreA:31,
+    step:42,
+    lastClaim:{cell:40,by:'A',step:41},
+    status:'playing',
+    winner:null,
+    updatedAt:serverTimestamp()
+  }));
+  await assertSucceeds(updateDoc(duelRef(alice,'23456'),{
+    'owners.40':'A',
+    scoreA:31,
+    step:42,
+    lastClaim:{cell:40,by:'A',step:41},
+    status:'finished',
+    winner:'A',
+    updatedAt:serverTimestamp()
+  }));
+  await assertFails(updateDoc(duelRef(alice,'23456'),{rematchB:true,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(duelRef(bob,'23456'),{
+    status:'countdown',round:2,seed:'seed-round-2',owners:{},scoreA:0,scoreB:0,step:1,lastClaim:null,winner:null,rematchA:false,rematchB:false,startedAt:null,updatedAt:serverTimestamp()
+  }));
+  await assertSucceeds(updateDoc(duelRef(alice,'23456'),{rematchA:true,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(duelRef(bob,'23456'),{
+    status:'countdown',round:2,seed:'seed-round-1',owners:{},scoreA:0,scoreB:0,step:1,lastClaim:null,winner:null,rematchA:false,rematchB:false,startedAt:null,updatedAt:serverTimestamp()
+  }));
+  await assertSucceeds(updateDoc(duelRef(bob,'23456'),{
+    status:'countdown',round:2,seed:'seed-round-2',owners:{},scoreA:0,scoreB:0,step:1,lastClaim:null,winner:null,rematchA:false,rematchB:false,startedAt:null,updatedAt:serverTimestamp()
+  }));
+});
+await check('participant can forfeit active duel and cannot forge opponent forfeit',async()=>{
+  await assertFails(updateDoc(duelRef(alice,'12345'),{status:'finished',forfeitBy:'B',winner:'A',updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(duelRef(bob,'12345'),{status:'finished',forfeitBy:'B',winner:'A',updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(duelRef(alice,'12345'),{rematchA:true,updatedAt:serverTimestamp()}));
+});
+await check('host can cancel waiting duel room and finished code can be reused',async()=>{
+  await assertSucceeds(setDoc(duelRef(alice,'34567'),makeDuel('34567','alice','Alice')));
+  await assertFails(updateDoc(duelRef(bob,'34567'),{status:'finished',forfeitBy:'A',updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(duelRef(alice,'34567'),{status:'finished',forfeitBy:'A',updatedAt:serverTimestamp()}));
+  await assertSucceeds(setDoc(duelRef(charlie,'34567'),makeDuel('34567','charlie','Charlie')));
+});
+
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

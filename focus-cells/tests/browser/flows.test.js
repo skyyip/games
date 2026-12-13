@@ -10,19 +10,88 @@ const port=process.env.FOCUSCELLS_TEST_PORT || '4301';
 let server,browser;
 const cloud=`export const firebaseReady=false;export let user=null,profile=null;
 export async function initCloud(){}
-export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}`;
+export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}
+export function cloudError(e){return e?.message||'error'}`;
+const duelCloud=`import { applyDuelClaim, makeDuelSeed } from './duel.js';
+export const firebaseReady=true;export let user=null,profile=null;
+export async function initCloud(){}
+export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}
+export function cloudError(e){return e?.message||'error'}
+const rooms=new Map(), subs=new Map();
+function emit(code){const r=rooms.get(code);const snap=r?structuredClone(r):null;(subs.get(code)||[]).forEach(fn=>fn(snap));}
+window.__duelSim={
+  rooms,
+  guestJoin(code,guestName='粉方挑戰者'){
+    const r=rooms.get(code);if(!r)return;
+    r.guestUid='guest-uid';r.guestName=guestName;r.status='countdown';emit(code);
+  },
+  opponentClaim(code,cellIndex,values){
+    const r=rooms.get(code);if(!r)return null;
+    const res=applyDuelClaim(r,'B',cellIndex,values);
+    if(res.ok){Object.assign(r,res.patch);emit(code);}
+    return res;
+  },
+  opponentRematch(code){
+    const r=rooms.get(code);if(!r)return;
+    if(r.rematchA){
+      r.status='countdown';r.round+=1;r.seed=makeDuelSeed(code,r.round);r.owners={};r.scoreA=0;r.scoreB=0;r.step=1;r.lastClaim=null;r.winner=null;r.forfeitBy=null;r.rematchA=false;r.rematchB=false;r.startedAt=null;
+    } else { r.rematchB=true; }
+    emit(code);
+  }
+};
+export async function createDuelRoom({variant='order',winMode='majority',shape='circle',hostName=''}={}){
+  const code='48291';
+  rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed:'duel-48291-r1-fixed',round:1,hostUid:'host-uid',hostName:hostName||'藍方玩家',guestUid:null,guestName:null,owners:{},scoreA:0,scoreB:0,step:1,lastClaim:null,winner:null,forfeitBy:null,rematchA:false,rematchB:false,startedAt:null});
+  return {code,role:'A',uid:'host-uid'};
+}
+export async function joinDuelRoom({code,guestName=''}){
+  const r=rooms.get(code);if(!r)throw new Error('找不到此 5 位數房間碼');
+  r.guestUid='guest-uid';r.guestName=guestName||'粉方玩家';r.status='countdown';emit(code);
+  return {code,role:'B',uid:'guest-uid'};
+}
+export function subscribeDuelRoom(code,onUpdate){
+  if(!subs.has(code))subs.set(code,new Set());
+  subs.get(code).add(onUpdate);
+  emit(code);
+  return ()=>subs.get(code)?.delete(onUpdate);
+}
+export async function beginDuelPlay(code,round){
+  const r=rooms.get(code);if(!r||r.round!==round||r.status!=='countdown')return;
+  r.status='playing';r.startedAt=Date.now();emit(code);
+}
+export async function claimDuelCell({code,round,step,cellIndex,role,values}){
+  const r=rooms.get(code);if(!r||r.round!==round||r.status!=='playing')return {ok:false,reason:'not_playing'};
+  if(r.step!==step)return {ok:false,reason:'stale'};
+  const res=applyDuelClaim(r,role,cellIndex,values);
+  if(res.ok){Object.assign(r,res.patch);emit(code);}
+  return res;
+}
+export async function requestDuelRematch(code,role){
+  const r=rooms.get(code);if(!r||r.status!=='finished')return {reset:false};
+  const opp=role==='A'?r.rematchB:r.rematchA;
+  if(opp){
+    r.status='countdown';r.round+=1;r.seed=makeDuelSeed(code,r.round);r.owners={};r.scoreA=0;r.scoreB=0;r.step=1;r.lastClaim=null;r.winner=null;r.forfeitBy=null;r.rematchA=false;r.rematchB=false;r.startedAt=null;
+    emit(code);return {reset:true,round:r.round};
+  }
+  if(role==='A')r.rematchA=true;else r.rematchB=true;
+  emit(code);return {reset:false};
+}
+export async function leaveDuelRoom(code,role){
+  const r=rooms.get(code);if(!r||r.status==='finished')return;
+  r.status='finished';r.forfeitBy=role;if(r.guestUid)r.winner=role==='A'?'B':'A';emit(code);
+}`;
 before(async()=>{
   server=spawn(process.execPath,['scripts/serve.js'],{cwd:root,env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});
   await Promise.race([once(server.stdout,'data'),once(server,'exit').then(([code])=>{throw new Error('Test server exited: '+code)})]);
   browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{}),args:['--no-sandbox']});
 });
 after(async()=>{await browser?.close();server?.kill();});
-async function pageFor(t,time='2026-12-12T12:00:00Z'){
+async function pageFor(t,time='2026-12-12T12:00:00Z',cloudBody=cloud){
   const page=await browser.newPage({viewport:{width:375,height:667}});
   t.after(()=>page.close());
   const errors=[];page.on('pageerror',error=>errors.push(error.message));t.after(()=>assert.deepEqual(errors,[]));
   const date=new Date(time);await page.clock.install({time:date});await page.clock.pauseAt(new Date(+date+1000));
-  await page.route('**/src/cloud.js',route=>route.fulfill({body:cloud,contentType:'text/javascript'}));
+  await page.route('**/src/cloud.js',route=>route.fulfill({body:cloudBody,contentType:'text/javascript'}));
   await page.goto(`http://127.0.0.1:${port}/`);
   return page;
 }
@@ -37,6 +106,7 @@ async function start(page,mode){
     await page.locator('[data-lobby-tab=lab]').click();
   } else if(mode==='blitz'||mode==='peak'||mode==='fuse'){
     await page.locator('[data-lobby-tab=arcade]').click();
+  assert.equal(await page.locator('#preview').isVisible(),true);
   }
   await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
 }
@@ -69,6 +139,7 @@ async function mutations(page){
 test('daily peak challenge refreshes at UTC midnight and restricts daily boards to Peak Climber only',async t=>{
   const page=await pageFor(t,'2026-12-12T23:59:50Z');
   await page.locator('[data-lobby-tab=arcade]').click();
+  assert.equal(await page.locator('#preview').isVisible(),true);
   assert.equal(await page.locator('#daily-button').count(),0);
   assert.match(await page.locator('[data-peak-scope=daily]').textContent(),/12\/12/);
   await page.clock.runFor(20000);
@@ -152,6 +223,8 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('[data-mode]:visible').count(),3);
   assert.equal(await page.locator('#lobby .intro p').count(),0);
   await page.locator('[data-lobby-tab=lab]').click();
+  assert.equal(await page.locator('.panel-description').count(),0);
+  assert.equal(await page.locator('#preview').isVisible(),true);
   assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),0);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
@@ -174,10 +247,12 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'愛心');
   await page.locator('[data-lobby-tab=arcade]').click();
-  assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),1);
+  assert.equal(await page.locator('#preview').isVisible(),true);
+  assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),0);
   assert.equal(await page.locator('#panel-arcade [data-mode=peak]:visible').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=blitz]:visible').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=fuse]:visible').count(),1);
+  assert.equal(await page.locator('#panel-arcade [data-mode=duel]:visible').count(),1);
   assert.equal(await page.locator('#daily-button').count(),0);
 });
 test('lobby enlarged font sizes (+5%) and landing footer all-games link behave cleanly',async t=>{
@@ -191,7 +266,7 @@ test('lobby enlarged font sizes (+5%) and landing footer all-games link behave c
     backHref:document.querySelector('.kraft .playground-home')?.getAttribute('href'),
     backText:document.querySelector('.kraft .playground-home')?.textContent.trim()
   }));
-  assert.equal(sizes.tab,13.65);
+  assert.ok(Math.abs(sizes.tab-15.015)<0.05,`Expected ~15.015px, got ${sizes.tab}`);
   assert.equal(sizes.modeStrong,17.85);
   assert.equal(sizes.playLabel,11.55);
   assert.equal(sizes.shapeSpan,12.6);
@@ -513,6 +588,47 @@ test('header coffee link opens Stripe support modal and profile modal houses sou
   assert.equal(await soundBtn.getAttribute('aria-pressed'),'false');
   await page.locator('#modal #stats-button').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'看見自己的進步');
+});
+
+test('1v1 turf duel creates 5-digit room, syncs 3s start, paints blue/pink territory, auto-skips stolen target, wins at 31, and supports rematch',async t=>{
+  const page=await pageFor(t,'2026-12-13T12:00:00Z',duelCloud);
+  await page.locator('[data-lobby-tab=arcade]').click();
+  assert.equal(await page.locator('#preview').isVisible(),true);
+  await page.locator('#panel-arcade [data-mode=duel]').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'好友 1v1 搶地');
+  await page.locator('#duel-create-btn').click();
+  await page.locator('.duel-code-box strong').waitFor();
+  assert.equal(await page.locator('.duel-code-box strong').textContent(),'48291');
+  // Simulate friend entering the 5-digit room code -> 3s countdown -> playing.
+  await page.evaluate(()=>window.__duelSim.guestJoin('48291','粉方好友'));
+  await page.clock.runFor(3200);
+  assert.equal(await page.locator('#duel-tug').isVisible(),true);
+  assert.equal(await page.locator('#task strong').textContent(),'1');
+  // Player A claims cell 1 -> turns Sky Blue (.duel-a), next target jumps to 2.
+  await page.locator('.cell[aria-label="1"]').dispatchEvent('click');
+  assert.equal(await page.locator('.cell.duel-a').count(),1);
+  assert.equal(await page.locator('#task strong').textContent(),'2');
+  // Opponent steals target 2 -> turns Coral Pink (.duel-b), Player A auto-jumps to 3.
+  const vals=await page.locator('#board-labels text').allTextContents();
+  const nums=vals.map(v=>Number(v.replace('−','-')));
+  await page.evaluate(({idx,arr})=>window.__duelSim.opponentClaim('48291',idx,arr),{idx:nums.indexOf(2),arr:nums});
+  assert.equal(await page.locator('.cell.duel-b').count(),1);
+  assert.equal(await page.locator('#task strong').textContent(),'3');
+  // Player A grabs 30 more targets (3..32) to reach 31 majority win!
+  for(let n=3;n<=32;n++){
+    await page.locator(`.cell[aria-label="${n}"]`).dispatchEvent('click');
+  }
+  assert.equal(await page.locator('#dialog-title').textContent(),'勝利！晴空藍稱霸盤面');
+  assert.equal(await page.locator('#board .cell.duel-a').count(),31);
+  assert.equal(await page.locator('#board .cell.duel-b').count(),1);
+  assert.equal(await page.locator('#modal .result-preview .cell.duel-a').count(),31);
+  // Both players request rematch -> round 2 countdown begins in same room.
+  await page.locator('#duel-rematch-btn').click();
+  assert.match(await page.locator('#duel-rematch-btn').textContent(),/等待對手/);
+  await page.evaluate(()=>window.__duelSim.opponentRematch('48291'));
+  await page.clock.runFor(3200);
+  assert.equal(await page.locator('#board .cell.duel-a').count(),0);
+  assert.equal(await page.locator('#task strong').textContent(),'1');
 });
 
 test('compact game controls preserve 10px board insets on a phone',async t=>{

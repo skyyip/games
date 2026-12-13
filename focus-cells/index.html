@@ -113,28 +113,24 @@
         <button id="tab-lab" data-lobby-tab="lab" role="tab" aria-selected="false" aria-controls="panel-lab">腦力實驗室<small>Brain Lab</small></button>
         <button id="tab-arcade" data-lobby-tab="arcade" role="tab" aria-selected="false" aria-controls="panel-arcade">每日街機<small>Daily &amp; Arcade</small></button>
       </div>
-      <section id="panel-classic" class="lobby-panel" role="tabpanel" aria-labelledby="tab-classic">
       <div id="preview" class="preview" aria-hidden="true"></div>
+      <section id="panel-classic" class="lobby-panel" role="tabpanel" aria-labelledby="tab-classic">
       <fieldset class="shapes"><legend>選擇盤面</legend></fieldset>
       <div class="mode-list" id="mode-list"></div>
       </section>
       <section id="panel-lab" class="lobby-panel" role="tabpanel" aria-labelledby="tab-lab" hidden>
-        <p class="panel-description">進階創意玩法，換個角度練習專注。</p>
         <fieldset class="shapes"><legend>選擇盤面</legend></fieldset>
         <div class="mode-list" id="lab-mode-list"></div>
       </section>
       <section id="panel-arcade" class="lobby-panel" role="tabpanel" aria-labelledby="tab-arcade" hidden>
-        <p class="panel-description">攀峰路徑每日全球同盤、限時狂潮與引信排爆已開放，雙人對戰即將登場。</p>
         <fieldset class="shapes"><legend>選擇盤面</legend></fieldset>
         <div class="mode-list" id="arcade-mode-list"></div>
-        <ul class="upcoming-list arcade-list">
-          <li><span>好友 1v1 搶地</span><small>規劃中</small></li>
-        </ul>
       </section>
     </section>
     <section id="play" hidden aria-label="遊戲盤面">
       <div class="game-controls"><button class="icon-button" id="pause-button" aria-label="暫停遊戲">Ⅱ</button><div><span id="timer" role="timer" aria-label="總耗時，包含失誤罰時">00:00.00</span><span id="penalty" aria-live="polite"></span></div><button class="icon-button" id="restart-button" aria-label="重開一局，捨棄目前進度" title="重開一局，捨棄目前進度">↻</button></div>
       <div class="progress-track" role="progressbar" aria-label="遊戲進度" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><div id="progress-fill"></div><span id="progress-label">0 / 60</span></div>
+      <div class="duel-tug" id="duel-tug" hidden aria-label="紅藍領地比數"><div class="duel-bar-a" id="duel-bar-a"></div><div class="duel-bar-b" id="duel-bar-b"></div><span class="duel-score-a" id="duel-score-a">藍方 0</span><span class="duel-mid-mark" id="duel-mid-mark">先達 31 勝</span><span class="duel-score-b" id="duel-score-b">0 粉方</span></div>
       <div class="task-wrap"><span id="task" class="task">下一個 <strong>1</strong></span><button class="undo-button" id="undo-button" type="button" hidden disabled aria-label="倒退一步，加罰 2 秒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>倒退</span></button></div>
       <div class="board-wrap"><svg id="board" viewBox="0 0 500 500" role="group" aria-label="60 個數字晶格"></svg><div id="blink-veil" class="blink-veil" aria-hidden="true" hidden></div><div id="board-cover" class="board-cover" hidden><p id="cover-label"></p><strong id="countdown"></strong></div></div>
       <div class="game-meta"><span id="mistakes">0 次失誤</span><button class="flashback-button" id="flashback-button" type="button" hidden disabled aria-label="按住記憶閃回 1 秒，加罰 1.5 秒"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>按住記憶閃回</span><small>+1.5s</small></button><span id="meta-brand">60 CELLS · ONE FOCUSED MIND</span></div>

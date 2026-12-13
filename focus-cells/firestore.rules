@@ -129,5 +129,221 @@ service cloud.firestore {
           && request.resource.data.nickname == getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data.nickname));
       allow delete: if false;
     }
+    // ===============================================================
+    // Assumed Data Model: fc_duels/{code}
+    // ===============================================================
+    // Collection: fc_duels
+    // Document ID: {code} - 5-digit room code matching ^[0-9]{5}$
+    // Fields (exact 23-key whitelist):
+    //   - code: string (required, immutable, == document ID, ^[0-9]{5}$)
+    //   - status: string (required, 'waiting' | 'countdown' | 'playing' | 'finished')
+    //   - variant: string (required, immutable after create, 'order' | 'blitz')
+    //   - winMode: string (required, immutable after create, 'majority' | 'full')
+    //   - shape: string (required, immutable after create, 10 valid board shapes)
+    //   - seed: string (required, 6..80 chars, rotates on rematch round reset)
+    //   - round: int (required, 1..999, increments by 1 on rematch reset)
+    //   - hostUid: string (required, immutable after create, 1..128 chars)
+    //   - hostName: string (required, immutable after create, 1..16 chars)
+    //   - guestUid: string | null (required, set once on join, != hostUid, 1..128 chars)
+    //   - guestName: string | null (required, set once on join, 1..16 chars)
+    //   - owners: map<string, 'A' | 'B'> (required, size <= 60, append-only during play)
+    //   - scoreA: int (required, 0..60)
+    //   - scoreB: int (required, 0..60, scoreA + scoreB == owners.size())
+    //   - step: int (required, 1..61, increments by 1 per claim)
+    //   - lastClaim: map{cell: int 0..59, by: 'A'|'B', step: int 1..60} | null (required)
+    //   - winner: 'A' | 'B' | 'draw' | null (required)
+    //   - forfeitBy: 'A' | 'B' | null (required)
+    //   - rematchA: bool (required)
+    //   - rematchB: bool (required)
+    //   - startedAt: int | null (required, > 0 when set on countdown -> playing)
+    //   - createdAt: timestamp (required, == request.time on create/reuse, immutable otherwise)
+    //   - updatedAt: timestamp (required, == request.time on every write)
+    // ===============================================================
+    match /fc_duels/{code} {
+      function isDuelParticipant(prev) {
+        return request.auth.uid == prev.hostUid
+          || (prev.guestUid != null && request.auth.uid == prev.guestUid);
+      }
+      function duelRole(prev) {
+        return request.auth.uid == prev.hostUid ? 'A' : 'B';
+      }
+      function validDuel(d) {
+        let keys = [
+          'code', 'status', 'variant', 'winMode', 'shape', 'seed', 'round',
+          'hostUid', 'hostName', 'guestUid', 'guestName', 'owners',
+          'scoreA', 'scoreB', 'step', 'lastClaim', 'winner', 'forfeitBy',
+          'rematchA', 'rematchB', 'startedAt', 'createdAt', 'updatedAt'
+        ];
+        return d.keys().hasAll(keys) && d.keys().hasOnly(keys)
+          && d.code is string && d.code == code && d.code.matches('^[0-9]{5}$')
+          && d.status in ['waiting', 'countdown', 'playing', 'finished']
+          && d.variant in ['order', 'blitz']
+          && d.winMode in ['majority', 'full']
+          && d.shape in ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain']
+          && d.seed is string && d.seed.size() >= 6 && d.seed.size() <= 80
+          && d.round is int && d.round >= 1 && d.round <= 999
+          && d.hostUid is string && d.hostUid.size() >= 1 && d.hostUid.size() <= 128
+          && d.hostName is string && d.hostName.size() >= 1 && d.hostName.size() <= 16
+          && (d.guestUid == null || (d.guestUid is string && d.guestUid.size() >= 1 && d.guestUid.size() <= 128 && d.guestUid != d.hostUid))
+          && (d.guestName == null || (d.guestName is string && d.guestName.size() >= 1 && d.guestName.size() <= 16))
+          && ((d.guestUid == null) == (d.guestName == null))
+          && d.owners is map && d.owners.size() <= 60
+          && d.scoreA is int && d.scoreA >= 0 && d.scoreA <= 60
+          && d.scoreB is int && d.scoreB >= 0 && d.scoreB <= 60
+          && d.scoreA + d.scoreB == d.owners.size()
+          && d.step is int && d.step >= 1 && d.step <= 61
+          && (d.lastClaim == null || (d.lastClaim is map
+            && d.lastClaim.keys().hasAll(['cell', 'by', 'step'])
+            && d.lastClaim.keys().hasOnly(['cell', 'by', 'step'])
+            && d.lastClaim.cell is int && d.lastClaim.cell >= 0 && d.lastClaim.cell <= 59
+            && d.lastClaim.by in ['A', 'B']
+            && d.lastClaim.step is int && d.lastClaim.step >= 1 && d.lastClaim.step <= 60))
+          && (d.winner == null || d.winner in ['A', 'B', 'draw'])
+          && (d.forfeitBy == null || d.forfeitBy in ['A', 'B'])
+          && d.rematchA is bool && d.rematchB is bool
+          && (d.startedAt == null || (d.startedAt is int && d.startedAt > 0))
+          && d.createdAt is timestamp
+          && d.updatedAt == request.time;
+      }
+      function isFreshDuel(d) {
+        return d.hostUid == request.auth.uid
+          && d.status == 'waiting'
+          && d.guestUid == null
+          && d.guestName == null
+          && d.owners.size() == 0
+          && d.scoreA == 0
+          && d.scoreB == 0
+          && d.step == 1
+          && d.round == 1
+          && d.lastClaim == null
+          && d.winner == null
+          && d.forfeitBy == null
+          && d.rematchA == false
+          && d.rematchB == false
+          && d.startedAt == null
+          && d.createdAt == request.time;
+      }
+      function canReuseDuel(prev, d) {
+        return (prev.status == 'finished' || prev.updatedAt < request.time - duration.value(2, 'h'))
+          && isFreshDuel(d);
+      }
+      function canJoinDuel(prev, d) {
+        return prev.status == 'waiting'
+          && prev.guestUid == null
+          && request.auth.uid != prev.hostUid
+          && d.diff(prev).affectedKeys().hasOnly(['guestUid', 'guestName', 'status', 'startedAt', 'updatedAt'])
+          && d.guestUid == request.auth.uid
+          && d.guestName is string
+          && d.status == 'countdown'
+          && d.startedAt == null;
+      }
+      function canStartDuel(prev, d) {
+        return isDuelParticipant(prev)
+          && prev.guestUid != null
+          && prev.status == 'countdown'
+          && d.status == 'playing'
+          && d.startedAt is int && d.startedAt > 0
+          && d.diff(prev).affectedKeys().hasOnly(['status', 'startedAt', 'updatedAt']);
+      }
+      function validClaimWin(d, role) {
+        let myScore = role == 'A' ? d.scoreA : d.scoreB;
+        let total = d.scoreA + d.scoreB;
+        let boardWinner = d.scoreA > d.scoreB ? 'A' : (d.scoreB > d.scoreA ? 'B' : 'draw');
+        return d.winMode == 'majority'
+          ? (myScore >= 31
+            ? (d.status == 'finished' && d.winner == role)
+            : (total == 60
+              ? (d.status == 'finished' && d.winner == boardWinner)
+              : (d.status == 'playing' && d.winner == null)))
+          : (total == 60
+            ? (d.status == 'finished' && d.winner == boardWinner)
+            : (d.status == 'playing' && d.winner == null));
+      }
+      function canClaimCell(prev, d) {
+        let role = duelRole(prev);
+        let cellKey = d.lastClaim != null ? string(d.lastClaim.cell) : '';
+        return isDuelParticipant(prev)
+          && prev.guestUid != null
+          && prev.status == 'playing'
+          && d.diff(prev).affectedKeys().hasOnly(['owners', 'scoreA', 'scoreB', 'step', 'lastClaim', 'status', 'winner', 'updatedAt'])
+          && d.forfeitBy == null
+          && d.rematchA == false
+          && d.rematchB == false
+          && d.lastClaim != null
+          && d.lastClaim.by == role
+          && d.lastClaim.step == prev.step
+          && !(cellKey in prev.owners)
+          && d.owners.diff(prev.owners).addedKeys() == [cellKey].toSet()
+          && d.owners.diff(prev.owners).removedKeys().size() == 0
+          && d.owners.diff(prev.owners).changedKeys().size() == 0
+          && d.owners[cellKey] == role
+          && (role == 'A'
+            ? (d.scoreA == prev.scoreA + 1 && d.scoreB == prev.scoreB)
+            : (d.scoreB == prev.scoreB + 1 && d.scoreA == prev.scoreA))
+          && d.step == prev.step + 1
+          && validClaimWin(d, role);
+      }
+      function canCancelOrForfeitDuel(prev, d) {
+        let role = duelRole(prev);
+        return (prev.status == 'waiting'
+            && prev.guestUid == null
+            && request.auth.uid == prev.hostUid
+            && d.status == 'finished'
+            && d.winner == null
+            && d.forfeitBy == 'A'
+            && d.diff(prev).affectedKeys().hasOnly(['status', 'forfeitBy', 'updatedAt']))
+          || (prev.status in ['countdown', 'playing']
+            && prev.guestUid != null
+            && isDuelParticipant(prev)
+            && d.status == 'finished'
+            && d.forfeitBy == role
+            && d.winner == (role == 'A' ? 'B' : 'A')
+            && d.diff(prev).affectedKeys().hasOnly(['status', 'forfeitBy', 'winner', 'updatedAt']));
+      }
+      function canRematchDuel(prev, d) {
+        let role = duelRole(prev);
+        let opponentReady = role == 'A' ? prev.rematchB == true : prev.rematchA == true;
+        return prev.status == 'finished'
+          && prev.guestUid != null
+          && prev.forfeitBy == null
+          && isDuelParticipant(prev)
+          && ((!opponentReady
+              && (role == 'A'
+                ? (d.rematchA == true && d.diff(prev).affectedKeys().hasOnly(['rematchA', 'updatedAt']))
+                : (d.rematchB == true && d.diff(prev).affectedKeys().hasOnly(['rematchB', 'updatedAt']))))
+            || (opponentReady
+              && d.status == 'countdown'
+              && d.round == prev.round + 1
+              && d.seed != prev.seed
+              && d.owners.size() == 0
+              && d.scoreA == 0
+              && d.scoreB == 0
+              && d.step == 1
+              && d.lastClaim == null
+              && d.winner == null
+              && d.forfeitBy == null
+              && d.rematchA == false
+              && d.rematchB == false
+              && d.startedAt == null
+              && d.diff(prev).affectedKeys().hasOnly([
+                'status', 'round', 'seed', 'owners', 'scoreA', 'scoreB',
+                'step', 'lastClaim', 'winner', 'rematchA', 'rematchB',
+                'startedAt', 'updatedAt'
+              ])));
+      }
+      allow get: if request.auth != null && code.matches('^[0-9]{5}$');
+      allow list, delete: if false;
+      allow create: if request.auth != null
+        && validDuel(request.resource.data)
+        && isFreshDuel(request.resource.data);
+      allow update: if request.auth != null
+        && validDuel(request.resource.data)
+        && (canReuseDuel(resource.data, request.resource.data)
+          || canJoinDuel(resource.data, request.resource.data)
+          || canStartDuel(resource.data, request.resource.data)
+          || canClaimCell(resource.data, request.resource.data)
+          || canCancelOrForfeitDuel(resource.data, request.resource.data)
+          || canRematchDuel(resource.data, request.resource.data));
+    }
   }
 }

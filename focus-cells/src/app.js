@@ -3,6 +3,7 @@ import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } fro
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
 import { buildSupportUrl, consumeTippedFlag } from './support.js';
+import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget } from './duel.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
@@ -10,6 +11,7 @@ let shape = 'circle', snakeMode = 'snake', chromaMode = 'chroma_single', peakSco
 let lastResult = null, bannerTimeout, toastTimeout, audioContext, memorizeTimer = null, memorizeStartedAt = 0, blinkTimer = null, blinkPhaseStartedAt = 0, flashbackTimer = null;
 let returnToPause = false, timerFrame = null;
 let returningToResult = false, resultSaved = null, resultRank = null;
+let duelSession = null, duelVariant = 'order', duelWinMode = 'majority';
 const geometryCache = new Map();
 const adjacencyCache = new Map();
 const centerOrderCache = new Map();
@@ -375,13 +377,26 @@ function renderLobby() {
     playLabel: isDailyPeak ? '挑戰' : '開始',
     onPlay: () => startGame('peak', isDailyPeak)
   });
+  const duelCard = document.createElement('button');
+  duelCard.type = 'button';
+  duelCard.className = 'mode-card';
+  duelCard.dataset.mode = 'duel';
+  const duelCopy = text('span', '', 'mode-copy');
+  duelCopy.append(
+    text('strong', '好友 1v1 搶地'),
+    text('p', '產生 5 位數房間碼 3 秒開戰！支援匿名對戰，晴空藍 vs 珊瑚粉即時搶佔 60 格領地。'),
+    text('small', `${DUEL_VARIANT_LABELS.order} · ${DUEL_VARIANT_LABELS.blitz}`)
+  );
+  duelCard.append(text('span', '1v1', 'mode-symbol'), duelCopy, text('span', '挑戰好友', 'play-label'));
+  duelCard.addEventListener('click', () => showDuelHub('create'));
   $('#arcade-mode-list').append(
     buildLabGroup('攀峰路徑模式', 'data-peak-scope', [
       { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
       { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
     ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); }),
     buildModeCard('blitz', MODES.blitz, symbols.blitz),
-    buildModeCard('fuse', MODES.fuse, symbols.fuse)
+    buildModeCard('fuse', MODES.fuse, symbols.fuse),
+    duelCard
   );
 }
 function renderPreview() {
@@ -938,6 +953,16 @@ function flashErrorCells(ids) {
 function tick() {
   if (timerFrame !== null) cancelAnimationFrame(timerFrame);
   timerFrame = null;
+  if (duelSession) {
+    $('#timer')?.classList.remove('urgent');
+    const room = duelSession.room;
+    if (room?.status === 'playing' && room.startedAt) {
+      const value = formatTime(Math.max(0, Date.now() - room.startedAt));
+      if ($('#timer').textContent !== value) $('#timer').textContent = value;
+      if (!document.hidden) timerFrame = requestAnimationFrame(tick);
+    }
+    return;
+  }
   if (!game) { $('#timer')?.classList.remove('urgent'); return; }
   if (isBlitzMode(game.mode)) {
     if (game.checkTimeout()) {
@@ -1019,6 +1044,10 @@ function startGame(mode, isDaily = false) {
   returnToPause = false;
   generation++;
   $('#modal').close();
+  $('#play').classList.remove('is-duel');
+  $('#duel-tug').hidden = true;
+  $('#pause-button').textContent = 'Ⅱ';
+  $('#pause-button').setAttribute('aria-label', '暫停遊戲');
   shape = dailyPeak ? daily.peakShape : shape;
   syncShapeUI();
   dailyDay = dailyPeak ? daily.day : null;
@@ -1221,6 +1250,7 @@ function applyOutcome(outcome) {
   } else if (game.combo % 5 === 0) banner(`連續答對 ${game.combo} 次`, '跟著自己的節奏，保持心流。', true);
 }
 function clickCell(index) {
+  if (duelSession) { clickDuelCell(index); return; }
   if (!game) return;
   const outcome = game.click(index);
   if (outcome.type === 'select') {
@@ -1260,6 +1290,7 @@ function action(label, callback, className = 'primary', ariaLabel) {
   return button;
 }
 function home() {
+  if (duelSession) { exitDuel(false); return; }
   clearMemorizeTimer();
   clearBlinkTimers();
   returningToResult = false;
@@ -1268,12 +1299,17 @@ function home() {
   game = null;
   tick();
   $('#modal').close();
+  $('#play').classList.remove('is-duel');
+  $('#duel-tug').hidden = true;
+  $('#pause-button').textContent = 'Ⅱ';
+  $('#pause-button').setAttribute('aria-label', '暫停遊戲');
   $('#lobby').hidden = false;
   $('#play').hidden = true;
   renderLobby(); renderPreview();
   banner('SMALL CELLS. BIG FOCUS.');
 }
 function pauseGame() {
+  if (duelSession) { confirmLeaveDuel(); return; }
   if (!game || !['playing', 'ready', 'paused'].includes(game.status)) return;
   const wasReady = game.status === 'ready';
   pauseMemorizeTimer();
@@ -1807,7 +1843,11 @@ if (flashbackBtn) {
   flashbackBtn.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) { event.preventDefault(); triggerFlashbackStart(); } });
   flashbackBtn.addEventListener('keyup', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); triggerFlashbackEnd(); } });
 }
-$('#home-button').addEventListener('click', () => game && ['playing', 'ready', 'paused'].includes(game.status) ? pauseGame() : home());
+$('#home-button').addEventListener('click', () => {
+  if (duelSession) { confirmLeaveDuel(); return; }
+  if (game && ['playing', 'ready', 'paused'].includes(game.status)) pauseGame();
+  else home();
+});
 document.addEventListener('keydown', event => {
   if ($('#modal').open) return;
   if (event.target && ['INPUT', 'TEXTAREA'].includes(event.target.tagName)) return;
@@ -1826,6 +1866,10 @@ document.addEventListener('keyup', event => {
   if (event.key === 'f' || event.key === 'F') triggerFlashbackEnd();
 });
 function openTool(callback) {
+  if (duelSession && ['waiting', 'countdown', 'playing'].includes(duelSession.room?.status)) {
+    toast('1v1 搶地進行中，請先結束或離開房間。');
+    return;
+  }
   if (game?.status === 'finished' && lastResult) {
     generation++;
     returningToResult = true;
@@ -2016,8 +2060,523 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', refreshDaily);
 window.addEventListener('pagehide', () => { if (game?.status === 'playing') { pauseMemorizeTimer(); pauseBlinkTimers(); game.pause(); updateBoard(); updateHUD(); } });
+const DUEL_COLORS = { A: '#62b8ff', B: '#ff7b92' };
+function clearDuelTimers() {
+  if (!duelSession) return;
+  clearTimeout(duelSession.countdownTimer);
+  duelSession.countdownTimer = null;
+  clearTimeout(duelSession.lockTimer);
+  duelSession.lockTimer = null;
+}
+async function exitDuel(forfeit = false) {
+  const session = duelSession;
+  duelSession = null;
+  if (session) {
+    clearTimeout(session.countdownTimer);
+    clearTimeout(session.lockTimer);
+    try { session.unsubscribe?.(); } catch { /* ignore */ }
+    if (forfeit) cloud.leaveDuelRoom(session.code, session.role).catch(() => {});
+  }
+  tick();
+  $('#modal').close();
+  $('#play').classList.remove('is-duel');
+  $('#duel-tug').hidden = true;
+  $('#pause-button').textContent = 'Ⅱ';
+  $('#pause-button').setAttribute('aria-label', '暫停遊戲');
+  $('#lobby').hidden = false;
+  $('#play').hidden = true;
+  renderLobby();
+  renderPreview();
+  banner('SMALL CELLS. BIG FOCUS.');
+}
+function confirmLeaveDuel() {
+  if (!duelSession) return;
+  const status = duelSession.room?.status;
+  if (!status || status === 'finished') { exitDuel(false); return; }
+  const content = text('div', '', 'center');
+  content.append(
+    text('p', status === 'waiting' ? '離開將取消此 5 位數房間。' : '1v1 對戰無法暫停，現在離開會直接判對手獲勝。', 'muted'),
+    action('繼續留在對戰', () => $('#modal').close()),
+    action(status === 'waiting' ? '取消並返回大廳' : '確認離開（棄權）', () => exitDuel(true), 'secondary')
+  );
+  modal('離開 1v1 搶地？', content);
+}
+function attachDuelSession({ code, role }) {
+  if (duelSession) {
+    clearDuelTimers();
+    try { duelSession.unsubscribe?.(); } catch { /* ignore */ }
+  }
+  duelSession = {
+    code,
+    role,
+    room: null,
+    values: [],
+    renderedRound: 0,
+    countdownRound: 0,
+    countdownTimer: null,
+    resultShownRound: 0,
+    prevOwners: {},
+    lockUntil: 0,
+    lockTimer: null,
+    claiming: false,
+    unsubscribe: null
+  };
+  duelSession.unsubscribe = cloud.subscribeDuelRoom(code, onDuelSnapshot, error => {
+    toast(cloud.cloudError(error));
+  });
+}
+function renderDuelBoard() {
+  if (!duelSession) return;
+  const svg = $('#board');
+  const boundary = outline(shape), xs = boundary.map(point => point[0]), ys = boundary.map(point => point[1]);
+  const left = Math.min(...xs) - 2, top = Math.min(...ys) - 2;
+  svg.setAttribute('viewBox', [left, top, Math.max(...xs) - left + 2, Math.max(...ys) - top + 2].join(' '));
+  svg.replaceChildren();
+  const cellsLayer = svgNode('g', { id: 'board-cells' });
+  const ribbonLayer = svgNode('g', { id: 'snake-ribbon', 'aria-hidden': 'true', 'pointer-events': 'none' });
+  const labelsLayer = svgNode('g', { id: 'board-labels', 'aria-hidden': 'true' });
+  for (const [i, cell] of cells.entries()) {
+    const group = svgNode('g', { class: 'cell', role: 'button', tabindex: '0', 'data-index': i });
+    const polygon = svgNode('polygon', { points: cell.polygon.map(point => point.join(',')).join(' ') });
+    const label = svgNode('text', { class: 'cell-label', 'data-index': i, x: cell.x, y: cell.y, 'font-size': fontSize(duelSession.values[i] ?? 11, cell) });
+    group.append(polygon);
+    group.addEventListener('click', () => clickCell(i));
+    group.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); clickCell(i); }
+    });
+    cellsLayer.append(group);
+    labelsLayer.append(label);
+  }
+  svg.append(cellsLayer, ribbonLayer, labelsLayer);
+  updateDuelBoard();
+}
+function updateDuelBoard(newlyClaimed = []) {
+  if (!duelSession?.room) return;
+  const room = duelSession.room;
+  const visible = ['playing', 'finished'].includes(room.status);
+  const owners = room.owners || {};
+  const cellsLayer = $('#board-cells');
+  if (!cellsLayer) return;
+  for (const group of cellsLayer.children) {
+    const i = Number(group.dataset.index);
+    const val = duelSession.values[i];
+    const owner = owners[String(i)] || null;
+    const label = cellLabel(i);
+    group.classList.toggle('duel-a', owner === 'A');
+    group.classList.toggle('duel-b', owner === 'B');
+    group.classList.remove('done', 'selected', 'excluded');
+    if (owner) group.style.setProperty('--fill', DUEL_COLORS[owner]);
+    else group.style.removeProperty('--fill');
+    if (label) {
+      label.textContent = visible ? String(val).replace('-', '−') : '';
+      label.classList.toggle('duel-a', owner === 'A');
+      label.classList.toggle('duel-b', owner === 'B');
+    }
+    group.setAttribute('aria-label', visible ? (owner ? `${val}（${owner === 'A' ? '藍方已佔領' : '粉方已佔領'}）` : String(val)) : '對戰晶格');
+  }
+  for (const idx of newlyClaimed) {
+    const group = cellGroup(idx);
+    const poly = group?.querySelector('polygon');
+    if (!group || !poly) continue;
+    const pigment = poly.cloneNode();
+    pigment.setAttribute('class', 'paint-ripple');
+    group.classList.add('painting');
+    group.append(pigment);
+    setTimeout(() => {
+      pigment.remove();
+      group.classList.remove('painting');
+    }, 240);
+  }
+}
+function updateDuelHUD() {
+  if (!duelSession?.room) return;
+  const room = duelSession.room;
+  const role = duelSession.role;
+  const total = room.winMode === 'majority' ? DUEL_MAJORITY : 60;
+  const scoreA = room.scoreA || 0;
+  const scoreB = room.scoreB || 0;
+  const pctA = room.winMode === 'majority' ? Math.min(50, (scoreA / DUEL_MAJORITY) * 50) : (scoreA / 60) * 100;
+  const pctB = room.winMode === 'majority' ? Math.min(50, (scoreB / DUEL_MAJORITY) * 50) : (scoreB / 60) * 100;
+  $('#duel-bar-a').style.width = `${pctA.toFixed(1)}%`;
+  $('#duel-bar-b').style.width = `${pctB.toFixed(1)}%`;
+  $('#duel-score-a').textContent = `${room.hostName || '藍方'} ${scoreA}`;
+  $('#duel-score-b').textContent = `${scoreB} ${room.guestName || '粉方'}`;
+  $('#duel-mid-mark').textContent = room.winMode === 'majority' ? `先達 ${DUEL_MAJORITY} 勝` : `${scoreA + scoreB} / 60`;
+  const task = $('#task');
+  task.className = `task duel-task ${role === 'A' ? 'role-a' : 'role-b'}`;
+  const chip = text('span', role === 'A' ? '晴空藍' : '珊瑚粉', `duel-role-chip ${role === 'A' ? 'role-a' : 'role-b'}`);
+  if (room.status === 'finished') {
+    const label = room.winner === role ? '搶地獲勝！' : room.winner === 'draw' ? '30 : 30 平手' : '對戰結束';
+    task.replaceChildren(chip, text('strong', label));
+  } else {
+    const target = getDuelTarget(room.variant, duelSession.values, room.owners || {}, room.step, room.seed);
+    task.replaceChildren(chip, text('span', target.promptPrefix || '搶點'), text('strong', target.label));
+  }
+  $('#mistakes').textContent = `房號 ${room.code} · ${DUEL_VARIANT_LABELS[room.variant]}`;
+  $('#undo-button').hidden = true;
+  $('#flashback-button').hidden = true;
+  const metaBrand = $('#meta-brand');
+  if (metaBrand) {
+    metaBrand.hidden = false;
+    metaBrand.textContent = room.winMode === 'majority' ? `先佔 ${total} 格獲勝` : '60 格領地爭奪戰';
+  }
+  tick();
+}
+function startDuelCountdown(room) {
+  if (!duelSession) return;
+  clearTimeout(duelSession.countdownTimer);
+  const round = room.round;
+  $('#board-cover').hidden = false;
+  const roleLabel = duelSession.role === 'A' ? '你是 晴空藍（房主）' : '你是 珊瑚粉（挑戰者）';
+  $('#cover-label').textContent = `好友 1v1 搶地 · 房號 ${room.code}\n${roleLabel} · ${DUEL_VARIANT_LABELS[room.variant]}`;
+  let count = 3;
+  const stepDown = () => {
+    if (!duelSession || duelSession.room?.round !== round || duelSession.room?.status !== 'countdown') return;
+    if (count > 0) {
+      $('#countdown').textContent = String(count--);
+      duelSession.countdownTimer = setTimeout(stepDown, 1000);
+      return;
+    }
+    $('#countdown').textContent = '搶！';
+    cloud.beginDuelPlay(room.code, round).catch(() => {});
+  };
+  stepDown();
+}
+function onDuelSnapshot(room) {
+  if (!duelSession) return;
+  if (!room) {
+    toast('房間已關閉。');
+    exitDuel(false);
+    return;
+  }
+  const prevRoom = duelSession.room;
+  duelSession.room = room;
+  if (room.status === 'waiting') {
+    showDuelWaiting(room);
+    return;
+  }
+  if (room.status === 'finished' && room.forfeitBy === 'A' && !room.guestUid) {
+    toast('房間已取消。');
+    exitDuel(false);
+    return;
+  }
+  if (duelSession.renderedRound !== room.round) {
+    duelSession.renderedRound = room.round;
+    duelSession.values = makeDuelBoard(room.variant, room.seed);
+    duelSession.prevOwners = {};
+    duelSession.lockUntil = 0;
+    shape = room.shape;
+    syncShapeUI();
+    cells = geometry(room.shape);
+    $('#modal').close();
+    $('#lobby').hidden = true;
+    $('#play').hidden = false;
+    $('#play').classList.add('is-duel');
+    $('#duel-tug').hidden = false;
+    $('#pause-button').textContent = '✕';
+    $('#pause-button').setAttribute('aria-label', '離開 1v1 房間');
+    $('#timer').textContent = '00:00.00';
+    $('#penalty').textContent = '';
+    renderDuelBoard();
+    banner('1v1 TURF DUEL.', `${room.hostName} vs ${room.guestName || '挑戰者'}`);
+  }
+  if (room.status === 'countdown') {
+    updateDuelBoard();
+    updateDuelHUD();
+    if (duelSession.countdownRound !== room.round) {
+      duelSession.countdownRound = room.round;
+      startDuelCountdown(room);
+    }
+    return;
+  }
+  if (room.status === 'playing') {
+    clearTimeout(duelSession.countdownTimer);
+    $('#board-cover').hidden = true;
+    const owners = room.owners || {};
+    const newlyClaimed = Object.keys(owners).filter(key => !(key in duelSession.prevOwners)).map(Number);
+    if (newlyClaimed.length) {
+      const oppClaimed = newlyClaimed.some(idx => owners[String(idx)] !== duelSession.role);
+      if (oppClaimed && prevRoom?.status === 'playing') {
+        sound(false);
+        banner('對手搶先佔領！自動跳下一目標', `${room.hostName} ${room.scoreA} : ${room.scoreB} ${room.guestName}`, true);
+      }
+    }
+    duelSession.prevOwners = { ...owners };
+    updateDuelBoard(newlyClaimed);
+    updateDuelHUD();
+    return;
+  }
+  if (room.status === 'finished') {
+    clearTimeout(duelSession.countdownTimer);
+    $('#board-cover').hidden = true;
+    const owners = room.owners || {};
+    const newlyClaimed = Object.keys(owners).filter(key => !(key in duelSession.prevOwners)).map(Number);
+    duelSession.prevOwners = { ...owners };
+    updateDuelBoard(newlyClaimed);
+    updateDuelHUD();
+    if (duelSession.resultShownRound !== room.round) {
+      duelSession.resultShownRound = room.round;
+      showDuelResult(room);
+    } else {
+      updateDuelRematchButton(room);
+    }
+  }
+}
+async function clickDuelCell(index) {
+  if (!duelSession?.room || duelSession.room.status !== 'playing') return;
+  const room = duelSession.room;
+  const owners = room.owners || {};
+  if (String(index) in owners) return;
+  if (Date.now() < duelSession.lockUntil || duelSession.claiming) return;
+  const target = getDuelTarget(room.variant, duelSession.values, owners, room.step, room.seed);
+  if (!target.matches(duelSession.values[index], index)) {
+    sound(false);
+    if (saved.vibration) navigator.vibrate?.(35);
+    flashErrorCells([index]);
+    duelSession.lockUntil = Date.now() + DUEL_WRONG_LOCK_MS;
+    $('#penalty').textContent = '冷卻 0.8s';
+    clearTimeout(duelSession.lockTimer);
+    duelSession.lockTimer = setTimeout(() => { $('#penalty').textContent = ''; }, DUEL_WRONG_LOCK_MS);
+    banner('點錯！冷卻 0.8 秒', target.hint, true);
+    return;
+  }
+  duelSession.claiming = true;
+  try {
+    const res = await cloud.claimDuelCell({
+      code: room.code,
+      round: room.round,
+      step: room.step,
+      cellIndex: index,
+      role: duelSession.role,
+      values: duelSession.values
+    });
+    if (res?.ok) {
+      sound(true);
+      if (saved.vibration) navigator.vibrate?.(12);
+    } else if (res?.reason === 'stale' || res?.reason === 'claimed') {
+      sound(false);
+      banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true);
+    }
+  } catch (error) {
+    toast(cloud.cloudError(error));
+  } finally {
+    if (duelSession) duelSession.claiming = false;
+  }
+}
+function showDuelWaiting(room) {
+  const content = text('div', '', 'center');
+  const box = text('div', '', 'duel-code-box');
+  box.append(
+    text('strong', room.code),
+    text('small', `${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]} · ${DUEL_WIN_LABELS[room.winMode]}`)
+  );
+  const copyCode = action('複製 5 位數房間碼', async () => {
+    try { await navigator.clipboard.writeText(room.code); toast(`已複製房間碼 ${room.code}`); }
+    catch { toast(`房間碼：${room.code}`); }
+  });
+  const copyLink = action('複製對戰邀請連結', async () => {
+    const invite = `${location.origin}${location.pathname}?duel=${room.code}`;
+    try { await navigator.clipboard.writeText(invite); toast('已複製邀請連結，傳給好友點擊即開戰！'); }
+    catch { toast(`請分享房間碼：${room.code}`); }
+  }, 'secondary');
+  content.append(
+    text('p', '把 5 位數房間碼告訴朋友，對方輸入後 3 秒內同步開搶！', 'muted'),
+    box,
+    text('p', '等待朋友加入中…（你是晴空藍）', 'claim'),
+    copyCode,
+    copyLink,
+    action('取消房間', () => exitDuel(true), 'text-button')
+  );
+  modal('等待好友加入', content, false);
+}
+function updateDuelRematchButton(room) {
+  const btn = $('#duel-rematch-btn');
+  if (!btn || !duelSession) return;
+  const myReady = duelSession.role === 'A' ? room.rematchA : room.rematchB;
+  const oppReady = duelSession.role === 'A' ? room.rematchB : room.rematchA;
+  btn.disabled = Boolean(myReady);
+  btn.textContent = myReady ? '已就緒 · 等待對手點擊再戰…' : oppReady ? '對手已就緒 · 立刻再戰一局！' : '再戰一局（同房換新盤）';
+}
+function showDuelResult(room) {
+  if (!duelSession) return;
+  const role = duelSession.role;
+  const iWon = room.winner === role;
+  const isDraw = room.winner === 'draw';
+  const headline = room.forfeitBy
+    ? (room.forfeitBy === role ? '已離開對戰' : '對手已離開 · 你獲勝！')
+    : isDraw ? '30 : 30 勢均力敵！'
+    : iWon ? (role === 'A' ? '勝利！晴空藍稱霸盤面' : '勝利！珊瑚粉稱霸盤面')
+    : (room.winner === 'A' ? '惜敗！晴空藍搶先勝出' : '惜敗！珊瑚粉搶先勝出');
+  const content = text('div', '', 'center');
+  content.append(resultPreview());
+  const cards = text('div', '', 'duel-metrics');
+  const cardA = text('div', '', 'duel-metric-card role-a');
+  cardA.append(text('strong', String(room.scoreA || 0)), text('span', `${room.hostName || '藍方'}（晴空藍）`));
+  const cardB = text('div', '', 'duel-metric-card role-b');
+  cardB.append(text('strong', String(room.scoreB || 0)), text('span', `${room.guestName || '粉方'}（珊瑚粉）`));
+  cards.append(cardA, cardB);
+  const elapsed = room.startedAt ? formatTime(Math.max(0, Date.now() - room.startedAt)) : '';
+  content.append(
+    cards,
+    text('p', `${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]}${elapsed ? ` · 耗時 ${elapsed}` : ''}`, 'muted')
+  );
+  if (!room.forfeitBy && room.guestUid) {
+    const rematch = action('再戰一局（同房換新盤）', async () => {
+      rematch.disabled = true;
+      try { await cloud.requestDuelRematch(room.code, role); }
+      catch (error) { rematch.disabled = false; toast(cloud.cloudError(error)); }
+    });
+    rematch.id = 'duel-rematch-btn';
+    content.append(rematch);
+    updateDuelRematchButton(room);
+  }
+  content.append(
+    action('分享紅藍戰績圖', () => shareDuelResult(room), 'secondary'),
+    action('返回大廳', () => exitDuel(false), 'text-button')
+  );
+  modal(headline, content, false);
+}
+async function shareDuelResult(room) {
+  const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f5efe1'; ctx.fillRect(0, 0, 1080, 1350);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#6b532b'; ctx.font = 'bold 42px system-ui'; ctx.fillText('FocusCells · 好友 1v1 搶地', 540, 100);
+  ctx.font = '26px system-ui'; ctx.fillText(`${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]}`, 540, 155);
+  ctx.save(); ctx.translate(115, 220); ctx.scale(1.7, 1.7);
+  const owners = room.owners || {};
+  for (const [i, cell] of cells.entries()) {
+    ctx.beginPath(); cell.polygon.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    const owner = owners[String(i)];
+    ctx.fillStyle = owner ? DUEL_COLORS[owner] : '#fffdf8';
+    ctx.strokeStyle = owner === 'A' ? '#1b6ec2' : owner === 'B' ? '#c93654' : '#d7d1c5';
+    ctx.fill(); ctx.lineWidth = 1.4; ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle = '#1c56a3'; ctx.font = 'bold 88px system-ui';
+  ctx.fillText(`${room.scoreA}  :  ${room.scoreB}`, 540, 1130);
+  ctx.fillStyle = '#6b532b'; ctx.font = '30px system-ui';
+  ctx.fillText(`${room.hostName || '藍方'}（晴空藍） vs ${room.guestName || '粉方'}（珊瑚粉）`, 540, 1200);
+  ctx.font = '23px system-ui';
+  ctx.fillText(`ROOM ${room.code} · 1V1 TURF DUEL`, 540, 1275);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) { toast('無法產生戰績圖，請再試一次。'); return; }
+  const file = new File([blob], `focuscells-duel-${room.code}.png`, { type: 'image/png' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ title: 'FocusCells 1v1 搶地戰績', files: [file] });
+    else {
+      const link = document.createElement('a'); const url = URL.createObjectURL(blob);
+      link.href = url; link.download = file.name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('紅藍戰績圖已下載。');
+    }
+  } catch (error) { if (error.name !== 'AbortError') toast('分享未完成，請再次嘗試。'); }
+}
+function showDuelHub(activeTab = 'create', prefillCode = '') {
+  const content = text('div', '');
+  if (!cloud.firebaseReady) {
+    content.append(text('p', '雲端連線尚未設定，暫時無法開啟即時 1v1 對戰。', 'muted'));
+    modal('好友 1v1 搶地', content);
+    return;
+  }
+  const tabs = text('div', '', 'duel-hub-tabs');
+  tabs.setAttribute('role', 'tablist');
+  const createTab = text('button', '建立房間（挑戰好友）'); createTab.type = 'button'; createTab.setAttribute('role', 'tab');
+  const joinTab = text('button', '輸入房間碼加入'); joinTab.type = 'button'; joinTab.setAttribute('role', 'tab');
+  tabs.append(createTab, joinTab);
+  const body = text('div', '');
+  const notice = text('p', '', 'notice'); notice.setAttribute('role', 'status');
+  const renderTab = mode => {
+    createTab.setAttribute('aria-selected', String(mode === 'create'));
+    joinTab.setAttribute('aria-selected', String(mode === 'join'));
+    notice.textContent = '';
+    body.replaceChildren();
+    if (mode === 'create') {
+      body.append(text('p', `目前盤面：${SHAPE_LABELS[shape]}（可在大廳下拉選單切換）。支援匿名對戰，免登入即刻開打！`, 'muted'));
+      const vLabel = text('label', '搶地玩法', 'form-field');
+      const vRow = text('div', '', 'duel-choice-row');
+      for (const id of ['order', 'blitz']) {
+        const b = text('button', DUEL_VARIANT_LABELS[id], 'duel-choice');
+        b.type = 'button'; b.dataset.duelVariant = id; b.setAttribute('aria-pressed', String(duelVariant === id));
+        b.addEventListener('click', () => {
+          duelVariant = id;
+          for (const item of vRow.querySelectorAll('button')) item.setAttribute('aria-pressed', String(item.dataset.duelVariant === duelVariant));
+        });
+        vRow.append(b);
+      }
+      const wLabel = text('label', '勝負規則', 'form-field');
+      const wRow = text('div', '', 'duel-choice-row');
+      for (const id of ['majority', 'full']) {
+        const b = text('button', DUEL_WIN_LABELS[id], 'duel-choice');
+        b.type = 'button'; b.dataset.duelWin = id; b.setAttribute('aria-pressed', String(duelWinMode === id));
+        b.addEventListener('click', () => {
+          duelWinMode = id;
+          for (const item of wRow.querySelectorAll('button')) item.setAttribute('aria-pressed', String(item.dataset.duelWin === duelWinMode));
+        });
+        wRow.append(b);
+      }
+      const nameLabel = text('label', '你的對戰暱稱（選填，預設藍方玩家）', 'form-field'); nameLabel.htmlFor = 'duel-host-name';
+      const nameInput = document.createElement('input');
+      nameInput.id = 'duel-host-name'; nameInput.maxLength = 16; nameInput.placeholder = '藍方玩家';
+      nameInput.value = cloud.profile?.nickname || '';
+      const createBtn = action('建立房間 · 產生 5 位數房間碼', async () => {
+        createBtn.disabled = true; notice.textContent = '';
+        try {
+          const created = await cloud.createDuelRoom({ variant: duelVariant, winMode: duelWinMode, shape, hostName: nameInput.value });
+          attachDuelSession(created);
+        } catch (error) {
+          notice.textContent = cloud.cloudError(error);
+          createBtn.disabled = false;
+        }
+      });
+      createBtn.id = 'duel-create-btn';
+      body.append(vLabel, vRow, wLabel, wRow, nameLabel, nameInput, createBtn);
+    } else {
+      body.append(text('p', '輸入好友提供的 5 位數房間碼，雙方 3 秒內同步開打（支援匿名加入）。', 'muted'));
+      const form = document.createElement('form');
+      const codeLabel = text('label', '5 位數房間碼', 'form-field'); codeLabel.htmlFor = 'duel-code-input';
+      const codeInput = document.createElement('input');
+      codeInput.id = 'duel-code-input'; codeInput.className = 'duel-code-input';
+      codeInput.inputMode = 'numeric'; codeInput.maxLength = 5; codeInput.placeholder = '00000';
+      codeInput.autocomplete = 'one-time-code'; codeInput.required = true;
+      codeInput.value = normalizeRoomCode(prefillCode);
+      codeInput.addEventListener('input', () => { codeInput.value = normalizeRoomCode(codeInput.value); });
+      const nameLabel = text('label', '你的對戰暱稱（選填，預設粉方玩家）', 'form-field'); nameLabel.htmlFor = 'duel-join-name';
+      const nameInput = document.createElement('input');
+      nameInput.id = 'duel-join-name'; nameInput.maxLength = 16; nameInput.placeholder = '粉方玩家';
+      nameInput.value = cloud.profile?.nickname || '';
+      const joinBtn = text('button', '加入房間 · 3 秒開戰', 'primary'); joinBtn.type = 'submit'; joinBtn.id = 'duel-join-btn';
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const code = normalizeRoomCode(codeInput.value);
+        if (!isValidRoomCode(code)) { notice.textContent = '請輸入完整的 5 位數字房間碼。'; return; }
+        joinBtn.disabled = true; notice.textContent = '';
+        try {
+          const joined = await cloud.joinDuelRoom({ code, guestName: nameInput.value });
+          attachDuelSession(joined);
+        } catch (error) {
+          notice.textContent = cloud.cloudError(error);
+          joinBtn.disabled = false;
+        }
+      });
+      form.append(codeLabel, codeInput, nameLabel, nameInput, joinBtn);
+      body.append(form);
+    }
+  };
+  createTab.addEventListener('click', () => renderTab('create'));
+  joinTab.addEventListener('click', () => renderTab('join'));
+  content.append(tabs, body, notice);
+  renderTab(activeTab);
+  modal('好友 1v1 搶地', content);
+}
 updateSound(); updateSupportLink(); renderLobby(); renderPreview();
 if (consumeTippedFlag(location.search, next => history.replaceState(null, '', next + location.hash))) showTipThanks();
+const inviteDuelCode = normalizeRoomCode(new URLSearchParams(location.search).get('duel'));
+if (isValidRoomCode(inviteDuelCode)) {
+  const params = new URLSearchParams(location.search);
+  params.delete('duel');
+  const next = params.toString() ? `?${params}` : './';
+  history.replaceState(null, '', next + location.hash);
+  showDuelHub('join', inviteDuelCode);
+}
 cloud.initCloud(async (user, profile, error) => {
   $('#account-button').textContent = profile?.nickname || (user ? '設定暱稱' : '訪客 / 登入');
   updateSupportLink(user);
