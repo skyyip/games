@@ -1,10 +1,10 @@
 import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
-import { saved, persist, record, mergeCloud } from './storage.js';
+import { saved, persist, record, mergeCloud, clearAccountUnlocks } from './storage.js';
 import * as cloud from './cloud.js';
 import { buildSupportUrl, consumeTippedFlag } from './support.js';
 import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget, materializeDuelRoom } from './duel.js';
-import { COIN_CLEAR_REWARD, COIN_ZERO_MISTAKE_BONUS, CARTOON_UNLOCK_COST, COIN_FIRST_CLEAR_BONUS, COIN_PB_BONUS, FREE_SHAPES, LOCKABLE_SHAPES, ALL_EXPLORE_MODES, isShapeUnlocked, dailyQuestsFor, sanitizeDailyQuestState, sanitizeStreak, streakBonusFor, settleRunRewards, unlockShapeInState } from './collection.js';
+import { COIN_CLEAR_REWARD, COIN_ZERO_MISTAKE_BONUS, CARTOON_UNLOCK_COST, COIN_FIRST_CLEAR_BONUS, COIN_PB_BONUS, FREE_SHAPES, LOCKABLE_SHAPES, ALL_EXPLORE_MODES, isShapeUnlocked, dailyQuestsFor, sanitizeDailyQuestState, sanitizeStreak, streakBonusFor, settleRunRewards } from './collection.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
@@ -1625,6 +1625,7 @@ function showProfile() {
       // Claim the current result, plus the standard local personal bests.
       const runs = new Map([lastResult, saved.best[boardKey('peak', daily.day)], ...Object.keys(MODES).map(mode => saved.best[boardKey(mode)])].filter(isCurrentRun).map(run => [run.id, run]));
       for (const run of runs.values()) await cloud.submitRun(run);
+      await cloud.syncCollection?.(saved);
       boardCache.clear();
       toast(canEditNickname ? '暱稱與成績已同步。' : '本機紀錄已同步。');
       if (returningToResult && lastResult) showResult(); else $('#modal').close();
@@ -1632,7 +1633,14 @@ function showProfile() {
     finally { submit.disabled = false; }
   });
   const logoutBtn = action('登出', async () => {
-    try { await cloud.logout(); $('#modal').close(); } catch (error) { status.textContent = cloud.cloudError(error); }
+    try {
+      await cloud.logout();
+      clearAccountUnlocks();
+      syncShapeUI();
+      renderPreview();
+      updateCollectionBar();
+      $('#modal').close();
+    } catch (error) { status.textContent = cloud.cloudError(error); }
   }, 'text-button');
   if (hasNickname) {
     const divider = document.createElement('hr');
@@ -2196,35 +2204,61 @@ function showUnlockShapeModal(shapeId, returnToHub = false, returnToProfile = fa
   const label = SHAPE_LABELS[shapeId] || shapeId;
   const coins = saved.coins || 0;
   const canAfford = coins >= CARTOON_UNLOCK_COST;
+  const hasUser = Boolean(cloud.user);
+  const hasProfile = Boolean(cloud.user && cloud.profile?.nicknameKey);
   const content = text('div', '', 'center');
   const previewWrap = text('div', '', 'unlock-preview-svg');
   previewWrap.append(renderShapePreviewSvg(shapeId));
   content.append(
     previewWrap,
-    text('p', `卡通圖形 · 需花費 ${CARTOON_UNLOCK_COST} 專注幣永久解鎖`, 'muted')
+    text('p', `卡通圖形 · 需花費 ${CARTOON_UNLOCK_COST} 專注幣解鎖（跟隨玩家帳號）`, 'muted')
   );
   const meter = text('div', '', 'coin-meter');
   const fill = document.createElement('div');
   fill.style.width = `${Math.min(100, Math.round((coins / CARTOON_UNLOCK_COST) * 100))}%`;
   meter.append(fill);
   content.append(meter);
-  if (canAfford) {
-    const unlockBtn = action(`🪙 花費 ${CARTOON_UNLOCK_COST} 專注幣解鎖「${label}」`, () => {
-      const res = unlockShapeInState(saved, shapeId);
-      if (!res.ok) { toast('專注幣不足或已解鎖。'); return; }
-      persist();
-      cloud.syncCollection?.(saved).catch(() => {});
-      shape = shapeId;
-      syncShapeUI();
-      renderPreview();
-      updateCollectionBar();
-      sound(true);
-      toast(`已解鎖並套用「${label}」！剩餘 ${saved.coins} 專注幣。`);
-      if (returnToHub) showCollectionHub('shapes', { returnToProfile });
-      else $('#modal').close();
+  const notice = text('p', '', 'notice');
+  notice.setAttribute('role', 'status');
+  if (!hasUser) {
+    content.append(text('p', '卡通圖形的解鎖紀錄會綁定至你的玩家帳號（跨裝置同步），不會只儲存在本機瀏覽器。', 'claim'));
+    if (cloud.firebaseReady) {
+      const loginBtn = action(`登入帳號以解鎖「${label}」`, () => showAuth('login'));
+      loginBtn.id = 'login-to-unlock-shape';
+      content.append(loginBtn);
+    } else {
+      content.append(text('p', '目前雲端帳號服務尚未連線，請確認網路並登入帳號後再解鎖。', 'muted'));
+    }
+  } else if (!hasProfile) {
+    content.append(
+      text('p', '請先設定遊戲暱稱，即可將卡通盤面解鎖紀錄保存至你的帳號。', 'claim'),
+      action(`設定暱稱以解鎖「${label}」`, () => showProfile())
+    );
+  } else if (canAfford) {
+    const unlockBtn = action(`🪙 花費 ${CARTOON_UNLOCK_COST} 專注幣解鎖「${label}」`, async () => {
+      if (unlockBtn.disabled) return;
+      unlockBtn.disabled = true;
+      notice.textContent = '';
+      try {
+        const res = await cloud.unlockShape(shapeId, { coins: saved.coins, clearedModes: saved.clearedModes, streak: saved.streak });
+        saved.coins = res.coins;
+        saved.unlockedShapes = res.unlockedShapes;
+        persist();
+        shape = shapeId;
+        syncShapeUI();
+        renderPreview();
+        updateCollectionBar();
+        sound(true);
+        toast(`已解鎖並套用「${label}」！已儲存至你的帳號，剩餘 ${saved.coins} 專注幣。`);
+        if (returnToHub) showCollectionHub('shapes', { returnToProfile });
+        else $('#modal').close();
+      } catch (error) {
+        notice.textContent = cloud.cloudError(error);
+        unlockBtn.disabled = false;
+      }
     });
     unlockBtn.id = 'confirm-unlock-shape';
-    content.append(text('p', `目前擁有 ${coins} 專注幣，解鎖後剩餘 ${coins - CARTOON_UNLOCK_COST} 專注幣。`, 'muted'), unlockBtn);
+    content.append(text('p', `目前擁有 ${coins} 專注幣，解鎖後剩餘 ${coins - CARTOON_UNLOCK_COST} 專注幣。`, 'muted'), unlockBtn, notice);
   } else {
     content.append(
       text('p', `目前擁有 ${coins} 專注幣，還差 ${CARTOON_UNLOCK_COST - coins} 專注幣！通關每局 +${COIN_CLEAR_REWARD}、零失誤 +${COIN_ZERO_MISTAKE_BONUS}，每日任務每題 +15。`, 'claim'),
@@ -2255,6 +2289,12 @@ function showCollectionHub(activeTab = 'shapes', { returnToProfile = false } = {
       for (const group of SHAPE_GROUPS) {
         const unlockedInGroup = group.shapes.filter(id => isShapeUnlocked(id, saved.unlockedShapes)).length;
         const heading = text('h3', `${group.label}（${unlockedInGroup} / ${group.shapes.length}）`, 'footprint-section-title');
+        if (group.id === 'cartoon' && !cloud.user) {
+          const accountNote = text('p', '☁ 卡通圖形解鎖紀錄跟隨玩家帳號（跨裝置同步），登入帳號後即可使用專注幣解鎖。', 'claim');
+          body.append(heading, accountNote);
+        } else {
+          body.append(heading);
+        }
         const grid = text('div', '', 'collection-grid');
         for (const id of group.shapes) {
           const unlocked = isShapeUnlocked(id, saved.unlockedShapes);
@@ -2281,7 +2321,7 @@ function showCollectionHub(activeTab = 'shapes', { returnToProfile = false } = {
           });
           grid.append(card);
         }
-        body.append(heading, grid);
+        body.append(grid);
       }
     } else {
       const streak = sanitizeStreak(saved.streak);
@@ -3040,15 +3080,19 @@ cloud.initCloud(async (user, profile, error) => {
   $('#account-button').textContent = profile?.nickname || (user ? '設定暱稱' : '訪客 / 登入');
   updateSupportLink(user);
   if (error) { toast(cloud.cloudError(error)); return; }
-  if (profile) {
+  if (user && profile) {
     mergeCloud(profile);
-    syncShapeUI();
-    updateCollectionBar();
+  } else {
+    clearAccountUnlocks();
   }
+  syncShapeUI();
+  renderPreview();
+  updateCollectionBar();
   renderLobby();
   if (user && !profile?.nicknameKey) openTool(showProfile);
   else if (user && $('#modal').open && $('#email')) {
     for (const run of [lastResult, saved.best[boardKey('peak', daily.day)], ...Object.keys(MODES).map(mode => saved.best[boardKey(mode)])].filter(Boolean)) await syncRun(run);
+    await cloud.syncCollection?.(saved).catch(() => {});
     if (returningToResult && lastResult) showResult(); else showProfile();
   }
 }).catch(error => toast(cloud.cloudError(error)));

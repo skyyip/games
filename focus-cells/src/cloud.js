@@ -1,7 +1,7 @@
 import { firebaseConfig, firebaseReady } from './config.js';
 import { MODES, compareRecords, validNickname, nicknameKey, nicknameChangeStatus, formatCooldownDate, boardKey, isCurrentRun } from './game.js';
 import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig } from './duel.js';
-import { sanitizeUnlockedShapes, sanitizeClearedModes, sanitizeStreak } from './collection.js';
+import { sanitizeUnlockedShapes, sanitizeClearedModes, sanitizeStreak, unlockShapeInState } from './collection.js';
 export { firebaseReady };
 let auth, db, fs, sdk, rtdb, rtdbSdk;
 export let user = null;
@@ -118,19 +118,57 @@ export async function submitRun(run) {
   });
   if (user?.uid === uid) profile = (await fs.getDoc(playerRef)).data();
 }
-export async function syncCollection({ coins = 0, unlockedShapes = [], clearedModes = [], streak = null } = {}) {
+export async function syncCollection({ coins = 0, clearedModes = [], streak = null } = {}) {
   if (!db || !user || !profile?.nicknameKey) return;
   const uid = user.uid;
   const playerRef = fs.doc(db, 'fc_profiles', uid);
   const safeCoins = Number.isInteger(coins) && coins >= 0 ? Math.min(1000000, coins) : 0;
   const payload = {
     coins: safeCoins,
-    unlockedShapes: sanitizeUnlockedShapes(unlockedShapes),
     clearedModes: sanitizeClearedModes(clearedModes),
     streak: sanitizeStreak(streak)
   };
   await fs.setDoc(playerRef, payload, { merge: true });
   if (user?.uid === uid && profile) profile = { ...profile, ...payload };
+}
+export async function unlockShape(shapeId, { coins = 0, clearedModes = [], streak = null } = {}) {
+  requireCloud();
+  if (!user) throw new Error('請先登入帳號後再解鎖卡通盤面。');
+  if (!profile?.nicknameKey) throw new Error('請先完成遊戲暱稱設定後再解鎖卡通盤面。');
+  const uid = user.uid;
+  const playerRef = fs.doc(db, 'fc_profiles', uid);
+  let result = null;
+  await fs.runTransaction(db, async transaction => {
+    const snap = await transaction.get(playerRef);
+    if (!snap.exists() || !snap.data()?.nicknameKey) throw new Error('請先完成遊戲暱稱設定後再解鎖卡通盤面。');
+    const current = snap.data();
+    const cloudCoins = Number.isInteger(current.coins) && current.coins >= 0 ? current.coins : 0;
+    const localCoins = Number.isInteger(coins) && coins >= 0 ? coins : 0;
+    const working = {
+      coins: Math.min(1000000, Math.max(cloudCoins, localCoins)),
+      unlockedShapes: sanitizeUnlockedShapes(current.unlockedShapes)
+    };
+    const res = unlockShapeInState(working, shapeId);
+    if (!res.ok) {
+      if (res.reason === 'already_unlocked') {
+        result = { ok: true, alreadyUnlocked: true, coins: working.coins, unlockedShapes: working.unlockedShapes };
+        return;
+      }
+      throw new Error(res.reason === 'insufficient_coins' ? `專注幣不足，還差 ${res.needed} 專注幣。` : '此盤面無需解鎖。');
+    }
+    const payload = {
+      coins: working.coins,
+      unlockedShapes: working.unlockedShapes,
+      clearedModes: sanitizeClearedModes([...(current.clearedModes || []), ...(clearedModes || [])]),
+      streak: sanitizeStreak(streak || current.streak)
+    };
+    transaction.set(playerRef, payload, { merge: true });
+    result = { ok: true, alreadyUnlocked: false, ...payload };
+  });
+  if (user?.uid === uid && result) {
+    profile = { ...(profile || {}), ...result };
+  }
+  return result;
 }
 export async function leaderboard(mode, daily = null) {
   if (!db) { if (firebaseReady) throw new Error('排行榜尚未連線。請確認網路後重新整理，再嘗試開啟排行榜。'); return null; }

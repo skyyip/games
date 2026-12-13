@@ -57,3 +57,17 @@ test('invalid or blocked storage leaves a playable empty session',()=>{
  assert.deepEqual(storage.load().best,{});assert.equal(storage.persist(),false);
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:previous});
 });
+test('cartoon shape unlocks follow player account and are never stored in localStorage',()=>{
+ content=JSON.stringify({best:{},history:[],unlockedShapes:['chiikawa','usagi']});
+ assert.deepEqual(storage.load().unlockedShapes,[]);
+ storage.mergeCloud({unlockedShapes:['chiikawa']});
+ assert.deepEqual(storage.saved.unlockedShapes,['chiikawa']);
+ storage.persist();
+ assert.equal('unlockedShapes' in JSON.parse(content),false);
+ // Switching to another account replaces unlocks strictly with that account's records.
+ storage.mergeCloud({unlockedShapes:['usagi']});
+ assert.deepEqual(storage.saved.unlockedShapes,['usagi']);
+ // Logging out clears account unlocks cleanly.
+ storage.clearAccountUnlocks();
+ assert.deepEqual(storage.saved.unlockedShapes,[]);
+});

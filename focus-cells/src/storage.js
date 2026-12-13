@@ -29,7 +29,8 @@ export function load() {
         sound: value.sound !== false,
         vibration: value.vibration !== false,
         coins,
-        unlockedShapes: sanitizeUnlockedShapes(value.unlockedShapes),
+        // Cartoon shape unlocks are strictly account-bound (never loaded from localStorage).
+        unlockedShapes: [],
         clearedModes: sanitizeClearedModes(value.clearedModes),
         streak: sanitizeStreak(value.streak),
         dailyQuestState: sanitizeDailyQuestState(value.dailyQuestState),
@@ -41,7 +42,15 @@ export function load() {
 }
 export const saved = load();
 export function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); return true; } catch { return false; }
+  try {
+    // Exclude account-bound cartoon shape unlocks from localStorage persistence.
+    const { unlockedShapes: _accountOnly, ...localState } = saved;
+    localStorage.setItem(KEY, JSON.stringify(localState));
+    return true;
+  } catch { return false; }
+}
+export function clearAccountUnlocks() {
+  saved.unlockedShapes = [];
 }
 export function record(run) {
   const key = boardKey(run.mode, run.daily);
@@ -58,7 +67,7 @@ export function mergeCloud(profile) {
   }
   const history = new Map([...saved.history, ...(Array.isArray(profile.history) ? profile.history.filter(isCurrentRun) : [])].map(run => [run.id, run]));
   saved.history = [...history.values()].sort((a, b) => a.achievedAt - b.achievedAt).slice(-30);
-  saved.unlockedShapes = sanitizeUnlockedShapes([...(saved.unlockedShapes || []), ...(profile.unlockedShapes || [])]);
+  saved.unlockedShapes = sanitizeUnlockedShapes(profile?.unlockedShapes);
   saved.clearedModes = sanitizeClearedModes([...(saved.clearedModes || []), ...(profile.clearedModes || [])]);
   if (Number.isInteger(profile.coins) && profile.coins >= 0) {
     saved.coins = Math.min(1000000, Math.max(saved.coins || 0, profile.coins));

@@ -473,14 +473,49 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
   await start(page,'order');
   assert.equal(await page.locator('#board-cells .cell').count(),60);
 });
-test('shape collection awards clear + zero-mistake + streak + first-clear + daily quest coins and unlocks cartoon shape for 50 coins',async t=>{
-  const page=await pageFor(t);
-  assert.equal(await page.locator('#lobby #collection-bar').count(),0);
+test('shape collection binds cartoon unlocks to signed-in player account (not localStorage) and resets on logout',async t=>{
+  // 1. Guest cannot unlock locally; modal directs guest to sign in.
+  const guest=await pageFor(t,'2026-12-12T12:00:00Z',`export const firebaseReady=true;export let user=null,profile=null;
+export async function initCloud(onChange){await onChange(null,null);}
+export async function rankFor(){return {rank:1,percentile:99,population:10};}
+export async function leaderboard(){return [];}
+export function cloudError(e){return e?.message||'error';}`);
+  assert.equal(await guest.locator('#lobby #collection-bar').count(),0);
+  await start(guest,'pair');
+  await matchPair(guest);
+  await guest.clock.runFor(600);
+  await guest.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
+  assert.match(await guest.locator('.reward-head').textContent(),/\+50 專注幣/);
+  await guest.locator('.reward-unlock-cta').click();
+  await guest.locator('[data-collection-shape=chiikawa]').click();
+  assert.equal(await guest.locator('#confirm-unlock-shape').count(),0);
+  assert.equal(await guest.locator('#login-to-unlock-shape').isVisible(),true);
+
+  // 2. Signed-in account unlocks chiikawa into account profile (never into localStorage) and logout clears it.
+  const authCloud=`import { unlockShapeInState } from './collection.js';
+export const firebaseReady=true;
+export let user={uid:'u-col',email:'col@example.com',isAnonymous:false};
+export let profile={nickname:'收藏玩家',nicknameKey:'收藏玩家',coins:0,unlockedShapes:[]};
+let listener=null;
+export async function initCloud(onChange){listener=onChange;await onChange(user,profile);}
+export async function submitRun(){}
+export async function syncCollection({coins=0,clearedModes=[],streak=null}={}){profile={...profile,coins,clearedModes,streak};}
+export async function unlockShape(shapeId,{coins=0,clearedModes=[],streak=null}={}){
+  const working={coins:Math.max(profile.coins||0,coins),unlockedShapes:[...(profile.unlockedShapes||[])]};
+  const res=unlockShapeInState(working,shapeId);
+  if(!res.ok)throw new Error('unlock failed');
+  profile={...profile,coins:working.coins,unlockedShapes:working.unlockedShapes,clearedModes,streak};
+  return {ok:true,coins:working.coins,unlockedShapes:working.unlockedShapes,clearedModes,streak};
+}
+export async function logout(){user=null;profile=null;if(listener)await listener(null,null);}
+export async function rankFor(){return {rank:1,percentile:99,population:10};}
+export async function leaderboard(){return [];}
+export function cloudError(e){return e?.message||'error';}`;
+  const page=await pageFor(t,'2026-12-12T12:00:00Z',authCloud);
   await start(page,'pair');
   await matchPair(page);
   await page.clock.runFor(600);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
-  // First-ever zero-mistake clear = +10 clear + 5 zero-mistake + 15 first-clear + 5 day-1 streak + 15 zero-mistake quest = 50 coins!
   assert.match(await page.locator('.reward-head').textContent(),/\+50 專注幣/);
   assert.equal(await page.locator('#account-button.has-unlock').count(),1);
   await page.locator('.reward-unlock-cta').click();
@@ -491,6 +526,9 @@ test('shape collection awards clear + zero-mistake + streak + first-clear + dail
   assert.equal(await page.locator('#account-button.has-unlock').count(),0);
   assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'Chiikawa');
   assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('data-locked'),'false');
+  // Verify unlockedShapes is NOT stored in localStorage.
+  const rawLocal=await page.evaluate(()=>JSON.parse(localStorage.getItem('focuscells-v1')||'{}'));
+  assert.equal('unlockedShapes' in rawLocal,false);
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#home-button').click();
   await page.locator('#account-button').click();
@@ -498,7 +536,10 @@ test('shape collection awards clear + zero-mistake + streak + first-clear + dail
   assert.equal(await page.locator('#modal #coins-count').textContent(),'0');
   assert.equal(await page.locator('#modal #collection-progress').textContent(),'圖鑑 7/19');
   assert.equal(await page.locator('#modal #collection-bar').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#modal #stats-button').getBoundingClientRect().top),true);
-  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  // Logout clears account-bound cartoon unlocks and resets shape to circle.
+  await page.getByRole('button',{name:'登出',exact:true}).click();
+  assert.equal(await page.locator('#panel-classic .shape-trigger-label').textContent(),'圓形');
+  assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('data-locked'),'true');
   await start(page,'order');
   assert.equal(await page.locator('#board-cells .cell').count(),60);
 });
@@ -627,10 +668,15 @@ test('voronoi snake torment obscures cells outside the 2-ring lantern and ignore
   assert.equal(await page.locator('#progress-label').textContent(),'1 / 30');
   assert.ok(await page.locator('.cell.snake-ring-2').count()>0);
 });
-test('leaderboards show each recorded shape above its mistake count',async t=>{
+test('leaderboards show each recorded shape above its mistake count and follow Classic -> Brain Lab -> Arcade tab order',async t=>{
   const page=await pageFor(t);
   await page.evaluate(()=>{window.boardRows=['circle','heart','hexagon'].map((shape,index)=>({uid:'player'+index,nickname:'Player_'+index,shape,mistakes:index,totalCs:1234+index,achievedAt:Date.now()}))});
   await page.locator('#leader-button').click();await page.locator('.ranking li').last().waitFor();
+  assert.deepEqual(await page.locator('#modal .tabs [role=tab]').allTextContents(),[
+    '順序尋數','極值獵手','唯一雙生',
+    '60秒腦力狂潮','引信排爆','細胞蛇行(標準)','細胞蛇行(苦難)','濾色專注(單色)','濾色專注(輪轉)','黑猩猩迷霧','瞬息變臉','異類獵手',
+    '攀峰路徑'
+  ]);
   assert.deepEqual(await page.locator('.record-shape').allTextContents(),['圓形','愛心','六角蜂巢']);
   assert.deepEqual(await page.locator('.record-details small').allTextContents(),['零失誤','1 失誤','2 失誤']);
   assert.equal(await page.locator('.record-details').first().evaluate(e=>e.querySelector('span').getBoundingClientRect().bottom<=e.querySelector('small').getBoundingClientRect().top),true);

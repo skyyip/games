@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, NICKNAME_CHANGE_COOLDOWN_DAYS, NICKNAME_CHANGE_COOLDOWN_MS, timestampToMs, nicknameChangeStatus, formatCooldownDate, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, MODES, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, NICKNAME_CHANGE_COOLDOWN_DAYS, NICKNAME_CHANGE_COOLDOWN_MS, timestampToMs, nicknameChangeStatus, formatCooldownDate, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -930,4 +930,22 @@ test('nickname change enforces 90-day (3-month) cooldown with legacy & Timestamp
   const ready = nicknameChangeStatus({ nickname: '專注玩家', nicknameKey: '專注玩家', nicknameChangedAt: base }, base + NICKNAME_CHANGE_COOLDOWN_MS);
   assert.equal(ready.canChange, true);
   assert.equal(ready.remainingDays, 0);
+});
+
+test('MODES order matches lobby tabs: Classic -> Brain Lab -> Daily Arcade', () => {
+  assert.deepEqual(Object.keys(MODES), [
+    'order',
+    'extreme',
+    'pair',
+    'blitz',
+    'fuse',
+    'snake',
+    'snake_hard',
+    'chroma_single',
+    'chroma_cycle',
+    'memory_fog',
+    'blink',
+    'anomaly',
+    'peak'
+  ]);
 });
