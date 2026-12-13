@@ -98,5 +98,12 @@ await check('memory_fog higher clearedCells beats faster lower run',()=>assertSu
 await check('memory_fog lower clearedCells cannot overwrite master clear',()=>assertFails(setDoc(doc(alice,'fc_boards','memory_fog','records','alice'),{...fogWave4,rawMs:10000,totalCs:(60-25)*10000000+1000})));
 await check('memory_fog rejects mismatched wavesCleared and clearedCells',()=>assertFails(setDoc(doc(alice,'fc_boards','memory_fog','records','alice'),{...fogMaster,clearedCells:59,wavesCleared:8,mistakes:3,totalCs:10005200})));
 await check('non-memory_fog mode rejects clearedCells field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:8000,totalCs:1000,clearedCells:60,wavesCleared:8})));
+const blitzLow={...snake,mode:'blitz',rawMs:60000,penaltyMs:3000,mistakes:1,blitzPoints:4200,hits:20,maxCombo:9,totalCs:1000000-4200};
+const blitzHigh={...blitzLow,blitzPoints:14800,hits:40,maxCombo:18,mistakes:0,penaltyMs:0,totalCs:1000000-14800};
+await check('valid blitz run accepted on blitz board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','blitz','records','alice'),blitzLow)));
+await check('higher blitzPoints overwrites lower PB',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','blitz','records','alice'),blitzHigh)));
+await check('lower blitzPoints cannot overwrite higher PB',()=>assertFails(setDoc(doc(alice,'fc_boards','blitz','records','alice'),blitzLow)));
+await check('blitz rejects forged points above hits ceiling',()=>assertFails(setDoc(doc(alice,'fc_boards','blitz','records','alice'),{...blitzHigh,blitzPoints:90000,hits:10,maxCombo:10,totalCs:1000000-90000})));
+await check('non-blitz mode rejects blitzPoints field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:7500,totalCs:950,blitzPoints:1000,hits:10,maxCombo:5})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

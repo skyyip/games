@@ -5,6 +5,13 @@ export const MEMORY_FOG_LIVES = 3;
 export const MEMORY_FOG_WAVES = 8; // 4+5+6+7+8+9+10+11 = 60
 export const MEMORY_FOG_MEMORIZE_MS = 2200;
 export const MEMORY_FOG_RANK_UNIT = 10000000;
+export const BLITZ_DURATION_MS = 60000;
+export const BLITZ_PENALTY_MS = 3000;
+export const BLITZ_COMBO_BONUS_MS = 1500;
+export const BLITZ_BOARD_BONUS_MS = 10000;
+export const BLITZ_BOARD_BONUS_PTS = 1000;
+export const BLITZ_RANK_MAX = 1000000;
+export const PEAK_RANK_UNIT = 10000000;
 export const CHROMA_ORDER = ['blue', 'pink', 'yellow'];
 export const CHROMA_COLORS = {
   blue: { name: '藍色', short: '藍', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
@@ -19,14 +26,21 @@ export const MODES = {
   snake_hard: { name: '細胞蛇行(苦難)', english: 'Voronoi Snake · Torment', rule: '標準硬核迷宮＋2 圈局部視野迷霧，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'hard' },
   chroma_single: { name: '濾色專注(單色)', english: 'Chroma Filter · Single', rule: '只點指定糖果色的 1–20，忽略他色誘餌，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'single' },
   chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' },
-  memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' }
+  memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' },
+  blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'arcade', family: 'blitz', kind: 'score' },
+  peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' }
 };
 export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_hard'; }
 export function isChromaMode(mode) { return mode === 'chroma_single' || mode === 'chroma_cycle'; }
 export function isMemoryFogMode(mode) { return mode === 'memory_fog'; }
+export function isBlitzMode(mode) { return mode === 'blitz'; }
+export function isPeakMode(mode) { return mode === 'peak'; }
 export function memoryFogWaveSize(wave) { return 3 + wave; }
 export function memoryFogMinCells(wavesCleared) { return wavesCleared * (7 + wavesCleared) / 2; }
 export function memoryFogRankCs(clearedCells, rawMs) { return (60 - clearedCells) * MEMORY_FOG_RANK_UNIT + Math.round(rawMs / 10); }
+export function blitzMultiplier(combo) { return combo >= 10 ? 5 : combo >= 6 ? 3 : combo >= 3 ? 2 : 1; }
+export function blitzRankCs(points) { return BLITZ_RANK_MAX - points; }
+export function peakRankCs(pathLength, rawMs) { return (60 - pathLength) * PEAK_RANK_UNIT + Math.round(rawMs / 10); }
 export const PALETTE = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FAD4DE', '#B8C8FF'];
 export function seededRandom(seed) {
   let state = 2166136261;
@@ -280,11 +294,208 @@ export function makeChromaBoard(mode, random = Math.random) {
   const targetColor = mode === 'chroma_single' ? CHROMA_ORDER[Math.floor(random() * CHROMA_ORDER.length)] : null;
   return { values, colors, targetColor, direction: null };
 }
+export function makeBlitzValues(random = Math.random) {
+  const numbers = new Set();
+  const addRange = (count, min, max, step = 1) => {
+    let guard = 0;
+    while (count > 0 && ++guard < 800) {
+      const span = Math.floor((max - min) / step) + 1;
+      const value = min + Math.floor(random() * span) * step;
+      if (value !== 0 && !numbers.has(value)) { numbers.add(value); count--; }
+    }
+  };
+  // Seed balanced extremes, negatives, 2-digit values, and multiples of 5 for rich directives.
+  addRange(5, 805, 998);
+  addRange(5, -998, -505);
+  addRange(6, -95, 95);
+  addRange(6, -995, 995, 5);
+  addRange(14, -499, -11);
+  while (numbers.size < 60) {
+    const value = Math.floor(random() * 1999) - 999;
+    if (value !== 0) numbers.add(value);
+  }
+  return shuffle([...numbers], random);
+}
+export function pickBlitzTask(values, completed, random = Math.random, lastType = null) {
+  const remaining = [];
+  for (let i = 0; i < values.length; i++) if (!completed.has(i)) remaining.push(values[i]);
+  if (!remaining.length) return null;
+  if (remaining.length <= 2) {
+    return { type: 'finish_board', count: remaining.length, label: `清場最後 ${remaining.length} 格`, match: () => true };
+  }
+  const maxVal = Math.max(...remaining);
+  const minVal = Math.min(...remaining);
+  const maxAbs = Math.max(...remaining.map(Math.abs));
+  const minAbs = Math.min(...remaining.map(Math.abs));
+  const evens = remaining.filter(v => v % 2 === 0);
+  const odds = remaining.filter(v => Math.abs(v) % 2 === 1);
+  const negs = remaining.filter(v => v < 0);
+  const pos = remaining.filter(v => v > 0);
+  const mult5 = remaining.filter(v => v % 5 === 0);
+  const twoDigits = remaining.filter(v => Math.abs(v) >= 10 && Math.abs(v) <= 99);
+  const nearZero = remaining.filter(v => v >= -200 && v <= 200);
+  const candidates = [
+    { type: 'max', count: 1, label: '點出 最大的數', match: (v, rem) => v === Math.max(...rem) },
+    { type: 'min', count: 1, label: '點出 最小的數', match: (v, rem) => v === Math.min(...rem) },
+    { type: 'max_abs', count: 1, label: '點出 絕對值最大', match: (v, rem) => Math.abs(v) === Math.max(...rem.map(Math.abs)) },
+    { type: 'closest_zero', count: 1, label: '點出 最接近 0 的數', match: (v, rem) => Math.abs(v) === Math.min(...rem.map(Math.abs)) }
+  ];
+  if (evens.length >= 2) {
+    candidates.push({ type: 'min_even', count: 1, label: '點出 最小的偶數', match: (v, rem) => v % 2 === 0 && v === Math.min(...rem.filter(n => n % 2 === 0)) });
+    candidates.push({ type: 'max_even', count: 1, label: '點出 最大的偶數', match: (v, rem) => v % 2 === 0 && v === Math.max(...rem.filter(n => n % 2 === 0)) });
+  }
+  if (odds.length >= 2) {
+    candidates.push({ type: 'min_odd', count: 1, label: '點出 最小的奇數', match: (v, rem) => Math.abs(v) % 2 === 1 && v === Math.min(...rem.filter(n => Math.abs(n) % 2 === 1)) });
+    candidates.push({ type: 'max_odd', count: 1, label: '點出 最大的奇數', match: (v, rem) => Math.abs(v) % 2 === 1 && v === Math.max(...rem.filter(n => Math.abs(n) % 2 === 1)) });
+  }
+  if (negs.length >= 2) {
+    const k = negs.length >= 3 ? 3 : 2;
+    candidates.push({ type: 'neg', count: k, label: `點出 任意 ${k} 個負數`, match: v => v < 0 });
+  }
+  if (pos.length >= 2) {
+    const k = pos.length >= 3 ? 3 : 2;
+    candidates.push({ type: 'pos', count: k, label: `點出 任意 ${k} 個正數`, match: v => v > 0 });
+  }
+  const digitBuckets = Array.from({ length: 10 }, (_, d) => ({ d, count: remaining.filter(v => Math.abs(v) % 10 === d).length })).filter(b => b.count >= 2);
+  if (digitBuckets.length) {
+    const pick = digitBuckets[Math.floor(random() * digitBuckets.length)];
+    const k = pick.count >= 2 && random() < 0.55 ? 2 : 1;
+    candidates.push({ type: 'ending', count: k, label: k === 1 ? `點出 尾數為 ${pick.d} 的數` : `點出 ${k} 個尾數為 ${pick.d}`, match: v => Math.abs(v) % 10 === pick.d });
+  }
+  for (const threshold of [800, 700, 600, 500]) {
+    if (remaining.filter(v => v > threshold).length >= 2) {
+      candidates.push({ type: 'gt', count: 2, label: `連續點出 2 個大於 ${threshold}`, match: v => v > threshold });
+      break;
+    }
+  }
+  for (const threshold of [500, 400, 300]) {
+    if (remaining.filter(v => v < -threshold).length >= 2) {
+      candidates.push({ type: 'lt', count: 2, label: `連續點出 2 個小於 −${threshold}`, match: v => v < -threshold });
+      break;
+    }
+  }
+  if (mult5.length >= 2) {
+    candidates.push({ type: 'mult5', count: 2, label: '點出 2 個 5 的倍數', match: v => v % 5 === 0 });
+  }
+  if (twoDigits.length >= 2) {
+    candidates.push({ type: 'two_digit', count: 2, label: '點出 2 個兩位數', match: v => Math.abs(v) >= 10 && Math.abs(v) <= 99 });
+  }
+  if (nearZero.length >= 2 && minVal < -200 && maxVal > 200) {
+    candidates.push({ type: 'near_zero_band', count: 2, label: '點出 2 個介於 −200 到 200', match: v => v >= -200 && v <= 200 });
+  }
+  const fresh = candidates.filter(item => item.type !== lastType);
+  const pool = fresh.length ? fresh : candidates;
+  return pool[Math.floor(random() * pool.length)];
+}
+function findPeakBackbone(neighbors, targetLen, random) {
+  const count = neighbors.length;
+  const starts = shuffle(Array.from({ length: count }, (_, i) => i), random);
+  for (const start of starts.slice(0, 12)) {
+    const path = [start];
+    const visited = new Uint8Array(count);
+    visited[start] = 1;
+    let steps = 0;
+    let best = [start];
+    const dfs = u => {
+      if (path.length > best.length) best = [...path];
+      if (path.length >= targetLen) return true;
+      if (++steps > 2500) return false;
+      const cands = [];
+      for (const nb of neighbors[u]) {
+        if (visited[nb]) continue;
+        let deg = 0;
+        for (const w of neighbors[nb]) if (!visited[w]) deg++;
+        if (deg === 0 && path.length < targetLen - 1) continue;
+        cands.push({ nb, score: deg + random() * 1.4 });
+      }
+      cands.sort((a, b) => a.score - b.score);
+      for (const { nb } of cands) {
+        visited[nb] = 1;
+        path.push(nb);
+        if (dfs(nb)) return true;
+        path.pop();
+        visited[nb] = 0;
+      }
+      return false;
+    };
+    if (dfs(start)) return path;
+    if (best.length >= targetLen - 4) return best;
+  }
+  return null;
+}
+export function peakOptimalLength(neighbors, values, startIndex) {
+  // Strictly increasing edges (values[v] > values[u]) form a DAG; memoized DFS gives exact optimum in O(V+E).
+  const memo = new Int16Array(values.length);
+  const dfs = u => {
+    if (memo[u]) return memo[u];
+    let best = 1;
+    for (const v of neighbors[u]) {
+      if (values[v] > values[u]) {
+        const len = 1 + dfs(v);
+        if (len > best) best = len;
+      }
+    }
+    return (memo[u] = best);
+  };
+  return dfs(startIndex);
+}
+function greedySmallestPeak(neighbors, values, startIndex) {
+  let u = startIndex, len = 1;
+  while (true) {
+    let bestNb = -1, bestVal = Infinity;
+    for (const v of neighbors[u]) {
+      if (values[v] > values[u] && values[v] < bestVal) { bestVal = values[v]; bestNb = v; }
+    }
+    if (bestNb === -1) break;
+    u = bestNb; len++;
+  }
+  return len;
+}
+export function makePeakBoard(random = Math.random, adjacency = null) {
+  const neighbors = adjacency?.neighbors;
+  if (!Array.isArray(neighbors) || neighbors.length !== 60) {
+    throw new Error('Peak Climber requires a 60-cell adjacency graph.');
+  }
+  let best = null;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const targetLen = 42 + Math.floor(random() * 6);
+    const backbone = findPeakBackbone(neighbors, targetLen, random);
+    if (!backbone || backbone.length < 40) continue;
+    const L = backbone.length;
+    const poolSet = new Set();
+    while (poolSet.size < 60) poolSet.add(Math.floor(random() * 1999) - 999);
+    const sorted = [...poolSet].sort((a, b) => a - b);
+    const restIndices = shuffle(Array.from({ length: 59 }, (_, i) => i + 1), random);
+    const spineIdx = restIndices.slice(0, L - 1).sort((a, b) => a - b);
+    const trapVals = shuffle(restIndices.slice(L - 1).map(i => sorted[i]), random);
+    const values = new Array(60).fill(null);
+    values[backbone[0]] = sorted[0];
+    for (let k = 1; k < L; k++) values[backbone[k]] = sorted[spineIdx[k - 1]];
+    const unused = [];
+    for (let i = 0; i < 60; i++) if (values[i] === null) unused.push(i);
+    shuffle(unused, random).forEach((cell, idx) => { values[cell] = trapVals[idx]; });
+    const startIndex = backbone[0];
+    const optimalLength = peakOptimalLength(neighbors, values, startIndex);
+    const greedy = greedySmallestPeak(neighbors, values, startIndex);
+    const gap = optimalLength - greedy;
+    const candidate = { values, direction: null, startIndex, optimalLength, gap };
+    if (!best || (optimalLength >= 42 && optimalLength <= 52 && gap > best.gap) || (best.optimalLength < 42 && optimalLength > best.optimalLength)) {
+      best = candidate;
+    }
+    if (optimalLength >= 42 && optimalLength <= 52 && gap >= 10) {
+      return { values, direction: null, startIndex, optimalLength };
+    }
+  }
+  if (best) return { values: best.values, direction: null, startIndex: best.startIndex, optimalLength: best.optimalLength };
+  throw new Error('Could not build a valid Peak Climber board.');
+}
 export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
   if (isSnakeMode(mode)) return makeSnakeBoard(random, adjacency);
   if (isChromaMode(mode)) return makeChromaBoard(mode, random);
   if (isMemoryFogMode(mode)) return { values: new Array(60).fill(null), direction: null };
+  if (isBlitzMode(mode)) return { values: makeBlitzValues(random), direction: null };
+  if (isPeakMode(mode)) return makePeakBoard(random, adjacency);
   const numbers = new Set();
   let direction = null;
   if (mode === 'extreme') {
@@ -305,7 +516,13 @@ export function makeBoard(mode, random = Math.random, adjacency = null) {
 export function dailySettings(date = new Date()) {
   const day = date.toISOString().slice(0, 10);
   const random = seededRandom(day);
-  return { day, mode: ['order', 'extreme', 'pair'][Math.floor(random() * 3)], shape: ['circle', 'heart', 'rectangle'][Math.floor(random() * 3)] };
+  const peakRandom = seededRandom(`peak-shape-${day}`);
+  return {
+    day,
+    mode: ['order', 'extreme', 'pair'][Math.floor(random() * 3)],
+    shape: ['circle', 'heart', 'rectangle'][Math.floor(random() * 3)],
+    peakShape: ['circle', 'heart', 'rectangle'][Math.floor(peakRandom() * 3)]
+  };
 }
 export class Game {
   constructor(mode, random = Math.random, now = () => performance.now(), options = {}) {
@@ -333,6 +550,15 @@ export class Game {
     this.waveCells = [];
     this.waveStep = 0;
     this.memorizeRemaining = MEMORY_FOG_MEMORIZE_MS;
+    this.blitzPoints = 0;
+    this.hits = 0;
+    this.maxCombo = 0;
+    this.boardsCleared = 0;
+    this.bonusMs = 0;
+    this.task = null;
+    this.taskProgress = 0;
+    this.lastTaskType = null;
+    this.optimalLength = 0;
     this.completed = new Set();
     this.excluded = new Set();
     this.newBoard();
@@ -348,11 +574,48 @@ export class Game {
       this.wave = 1;
       this.wavesCleared = 0;
       this.setupWave();
+    } else if (isBlitzMode(this.mode)) {
+      this.phase = null;
+      this.waveCells = [];
+      this.waveStep = 0;
+      this.blitzPoints = 0;
+      this.hits = 0;
+      this.maxCombo = 0;
+      this.boardsCleared = 0;
+      this.bonusMs = 0;
+      this.lastTaskType = null;
+      this.nextBlitzTask();
+    } else if (isPeakMode(this.mode)) {
+      this.phase = null;
+      this.waveCells = [];
+      this.waveStep = 0;
+      this.task = null;
+      this.taskProgress = 0;
+      this.path = [this.startIndex];
+      this.completed.add(this.startIndex);
     } else {
       this.phase = null;
       this.waveCells = [];
       this.waveStep = 0;
+      this.task = null;
+      this.taskProgress = 0;
     }
+  }
+  nextBlitzTask() {
+    this.task = pickBlitzTask(this.values, this.completed, this.random, this.lastTaskType);
+    this.lastTaskType = this.task?.type || null;
+    this.taskProgress = 0;
+  }
+  remainingTime() {
+    if (!isBlitzMode(this.mode)) return 0;
+    return Math.max(0, BLITZ_DURATION_MS + this.bonusMs - this.time() - this.penalty);
+  }
+  checkTimeout() {
+    if (isBlitzMode(this.mode) && this.status === 'playing' && this.remainingTime() <= 0) {
+      this.freeze('finished');
+      return true;
+    }
+    return false;
   }
   setupWave() {
     const remaining = [];
@@ -391,6 +654,12 @@ export class Game {
   freeze(status) { this.elapsed = this.time(); this.status = status; }
   pause() { if (this.status === 'playing') this.freeze('paused'); }
   neighborsOf(index) { return this.adjacency?.neighbors?.[index] || []; }
+  peakNextMoves() {
+    if (!isPeakMode(this.mode) || !this.path.length) return [];
+    const head = this.path[this.path.length - 1];
+    const currentVal = this.values[head];
+    return this.neighborsOf(head).filter(nb => this.values[nb] > currentVal);
+  }
   expectedColor() {
     if (this.mode === 'chroma_single') return this.targetColor;
     if (this.mode === 'chroma_cycle') return CHROMA_ORDER[(Math.min(this.next, CHROMA_LENGTH) - 1) % CHROMA_ORDER.length];
@@ -477,6 +746,69 @@ export class Game {
       return { type: 'correct', ids: [index] };
     }
     if (this.completed.has(index) || this.excluded.has(index)) return { type: 'ignored' };
+    if (isPeakMode(this.mode)) {
+      const head = this.path[this.path.length - 1];
+      const adjacent = this.neighborsOf(head).includes(index);
+      const currentVal = this.values[head];
+      if (!adjacent || this.values[index] <= currentVal) {
+        this.mistakes++;
+        this.combo = 0;
+        return { type: 'error', ids: [index], penalty: 0, reason: adjacent ? 'not-greater' : 'not-adjacent' };
+      }
+      this.path.push(index);
+      this.completed.add(index);
+      this.combo++;
+      const nextMoves = this.peakNextMoves();
+      if (nextMoves.length === 0) {
+        this.freeze('finished');
+        return { type: 'finish', ids: [index], pathLength: this.path.length, optimalLength: this.optimalLength, perfect: this.path.length === this.optimalLength };
+      }
+      return { type: 'correct', ids: [index], nextCount: nextMoves.length };
+    }
+    if (isBlitzMode(this.mode)) {
+      if (this.checkTimeout()) return { type: 'finish', ids: [], timeout: true };
+      const remaining = [];
+      for (let i = 0; i < 60; i++) if (!this.completed.has(i)) remaining.push(this.values[i]);
+      const ok = this.task && this.task.match(this.values[index], remaining);
+      if (!ok) {
+        this.mistakes++;
+        this.combo = 0;
+        this.penalty += BLITZ_PENALTY_MS;
+        if (this.remainingTime() <= 0) {
+          this.freeze('finished');
+          return { type: 'finish', ids: [index], error: true, penalty: BLITZ_PENALTY_MS };
+        }
+        return { type: 'error', ids: [index], penalty: BLITZ_PENALTY_MS };
+      }
+      this.completed.add(index);
+      this.hits++;
+      this.combo++;
+      if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+      const mult = blitzMultiplier(this.combo);
+      const gained = 100 * mult;
+      this.blitzPoints += gained;
+      this.taskProgress++;
+      let timeBonus = 0;
+      if (this.combo % 5 === 0) {
+        this.bonusMs += BLITZ_COMBO_BONUS_MS;
+        timeBonus += BLITZ_COMBO_BONUS_MS;
+      }
+      if (this.completed.size === 60) {
+        this.boardsCleared++;
+        this.bonusMs += BLITZ_BOARD_BONUS_MS;
+        timeBonus += BLITZ_BOARD_BONUS_MS;
+        this.blitzPoints += BLITZ_BOARD_BONUS_PTS;
+        this.values = makeBlitzValues(this.random);
+        this.completed.clear();
+        this.nextBlitzTask();
+        return { type: 'board-clear', ids: [index], gained: gained + BLITZ_BOARD_BONUS_PTS, mult, timeBonus, boardsCleared: this.boardsCleared };
+      }
+      if (this.taskProgress >= this.task.count) {
+        this.nextBlitzTask();
+        return { type: 'task-clear', ids: [index], gained, mult, timeBonus };
+      }
+      return { type: 'correct', ids: [index], gained, mult, timeBonus };
+    }
     if (isMemoryFogMode(this.mode)) {
       if (this.phase !== 'recall' || this.isWaveHit(index)) return { type: 'ignored' };
       const expectedIndex = this.waveCells[this.waveStep];
@@ -563,6 +895,24 @@ export class Game {
   nextRound() { if (this.status === 'transition') { this.round++; this.newBoard(); this.start(); } }
   result(shape, daily = null) {
     const rawMs = Math.round(this.time());
+    if (isPeakMode(this.mode)) {
+      const pathLength = this.path.length;
+      const optimalLength = Math.max(pathLength, this.optimalLength);
+      const totalCs = peakRankCs(pathLength, rawMs);
+      const ratio = pathLength / Math.max(1, optimalLength);
+      const paceBonus = Math.max(0, 15 - rawMs / 1000 / 240 * 15);
+      const score = Math.max(80, Math.min(200, Math.round(80 + ratio * (105 + paceBonus) - this.mistakes * 2)));
+      return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: 0, totalCs, mistakes: this.mistakes, score, pathLength, optimalLength, achievedAt: Date.now() };
+    }
+    if (isBlitzMode(this.mode)) {
+      const blitzPoints = this.blitzPoints;
+      const hits = this.hits;
+      const maxCombo = this.maxCombo;
+      const penaltyMs = this.mistakes * BLITZ_PENALTY_MS;
+      const totalCs = blitzRankCs(blitzPoints);
+      const score = Math.max(80, Math.min(200, Math.round(80 + Math.min(120, blitzPoints / 25000 * 120) - this.mistakes * 2)));
+      return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs, totalCs, mistakes: this.mistakes, score, blitzPoints, hits, maxCombo, achievedAt: Date.now() };
+    }
     if (isMemoryFogMode(this.mode)) {
       const clearedCells = this.completed.size;
       const wavesCleared = this.wavesCleared;
@@ -602,8 +952,22 @@ export function isCurrentRun(run) {
     && Number.isSafeInteger(run.achievedAt) && run.achievedAt > 0
     && Number.isInteger(run.score) && run.score >= 80 && run.score <= 200;
   if (!baseValid) return false;
+  if (isPeakMode(run.mode)) {
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run) return false;
+    if (!Number.isInteger(run.pathLength) || run.pathLength < 2 || run.pathLength > 60) return false;
+    if (!Number.isInteger(run.optimalLength) || run.optimalLength < run.pathLength || run.optimalLength > 60) return false;
+    return run.penaltyMs === 0 && run.totalCs === peakRankCs(run.pathLength, run.rawMs);
+  }
+  if (isBlitzMode(run.mode)) {
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'pathLength' in run || 'optimalLength' in run) return false;
+    if (!Number.isInteger(run.blitzPoints) || run.blitzPoints < 0 || run.blitzPoints > BLITZ_RANK_MAX) return false;
+    if (!Number.isInteger(run.hits) || run.hits < 0 || run.hits > 5000) return false;
+    if (!Number.isInteger(run.maxCombo) || run.maxCombo < 0 || run.maxCombo > run.hits) return false;
+    if (run.blitzPoints > run.hits * 500 + Math.floor(run.hits / 60) * BLITZ_BOARD_BONUS_PTS) return false;
+    return run.penaltyMs === run.mistakes * BLITZ_PENALTY_MS && run.totalCs === blitzRankCs(run.blitzPoints);
+  }
   if (isMemoryFogMode(run.mode)) {
-    if ('rounds' in run) return false;
+    if ('rounds' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'pathLength' in run || 'optimalLength' in run) return false;
     if (!Number.isInteger(run.clearedCells) || run.clearedCells < 0 || run.clearedCells > 60) return false;
     if (!Number.isInteger(run.wavesCleared) || run.wavesCleared < 0 || run.wavesCleared > MEMORY_FOG_WAVES) return false;
     const minCells = memoryFogMinCells(run.wavesCleared);
@@ -613,7 +977,7 @@ export function isCurrentRun(run) {
     if (run.clearedCells === 60 ? run.mistakes > MEMORY_FOG_LIVES - 1 : run.mistakes !== MEMORY_FOG_LIVES) return false;
     return run.penaltyMs === 0 && run.totalCs === memoryFogRankCs(run.clearedCells, run.rawMs);
   }
-  return !('clearedCells' in run) && !('wavesCleared' in run)
+  return !('clearedCells' in run) && !('wavesCleared' in run) && !('blitzPoints' in run) && !('hits' in run) && !('maxCombo' in run) && !('pathLength' in run) && !('optimalLength' in run)
     && run.penaltyMs === run.mistakes * MODES[run.mode].penalty
     && run.totalCs === Math.round((run.rawMs + run.penaltyMs) / 10)
     && (run.mode === 'extreme' ? run.rounds === EXTREME_ROUNDS : !('rounds' in run));

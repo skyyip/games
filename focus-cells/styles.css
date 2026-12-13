@@ -695,19 +695,72 @@ dialog[open] {
 }
 #lab-mode-list .mode-card[data-mode=memory_fog] .mode-copy strong,
 #lab-mode-list .mode-card[data-mode=memory_fog] .mode-copy small { color: #7a3e16; }
+#panel-arcade .shapes { margin-top: 0; margin-bottom: 14px; }
+#panel-arcade .upcoming-list { padding-top: 10px; }
+#arcade-mode-list .mode-card[data-mode=blitz] {
+  background: linear-gradient(125deg, color-mix(in srgb, #fbf068 38%, #fffcf5), color-mix(in srgb, #ffbe98 34%, #fffcf5) 55%, color-mix(in srgb, #fad4de 36%, #fffcf5));
+}
+#arcade-mode-list .mode-card[data-mode=blitz] .mode-symbol {
+  background: linear-gradient(135deg, #f79d3e, #e85d48);
+  color: #fff;
+  font-size: 16px;
+}
+#arcade-mode-list .mode-card[data-mode=blitz] .mode-copy strong,
+#arcade-mode-list .mode-card[data-mode=blitz] .mode-copy small { color: #8a2e16; }
+
+#timer.urgent { color: #bd3037; }
+#penalty .bonus { color: #0f6b47; }
+#progress-fill.fever { background: linear-gradient(90deg, #f09d26, #e85d3f); }
+#progress-fill.urgent { background: #dc4248; }
 
 .task-wrap { gap: 8px; }
 .task.snake,
 .task.snake_hard,
 .task.chroma_single,
 .task.chroma_cycle,
-.task.memory_fog {
+.task.memory_fog,
+.task.blitz {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 35px;
   line-height: 1;
   gap: 8px;
+}
+.task.blitz {
+  padding: 5px 12px;
+  color: #7c2d12;
+  background: linear-gradient(120deg, #fff5d6, #ffe7db);
+  border-color: #df8448;
+  font-size: 13px;
+}
+.task.blitz.fever {
+  color: #6b1d08;
+  background: linear-gradient(120deg, #ffeb8a, #ffc899 56%, #fad4de);
+  border-color: #d15324;
+}
+.blitz-mult {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #8a2e16;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  flex: none;
+}
+.task.blitz.fever .blitz-mult {
+  background: #d1361c;
+}
+.blitz-count {
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #8a2e16 14%, transparent);
+  color: #7c2d12;
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 .task.memory_fog {
   position: relative;
@@ -1054,14 +1107,15 @@ dialog[open] {
 .chart[data-mode=chroma_cycle] circle { fill: #8c2f86; }
 .chart[data-mode=memory_fog] polyline { stroke: #c26d1f; }
 .chart[data-mode=memory_fog] circle { fill: #c26d1f; }
+.chart[data-mode=blitz] polyline { stroke: #c84b26; }
+.chart[data-mode=blitz] circle { fill: #c84b26; }
 #modal-content .result-time.survival { font-size: 36px; }
 .ranking .seconds small { font-size: 10px; font-weight: 600; color: var(--muted); display: block; }
 
-/* Balanced 3 + 2 + 2 + 1 grid for 8 leaderboard modes across desktop and narrow phones. */
+/* Balanced 3 + 2 + 2 + 2 grid for 9 leaderboard modes across desktop and narrow phones. */
 .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .tabs button { grid-column: span 2; padding: 8px 4px; }
 .tabs button:nth-child(n+4) { grid-column: span 3; }
-.tabs button:nth-child(8) { grid-column: 1 / -1; }
 @media (max-width: 430px) {
   .tabs { gap: 3px; }
   #modal.leaderboard-modal .tabs button { font-size: 12px; }

@@ -16,12 +16,15 @@ const fogGame=new Game('memory_fog',seededRandom(5),()=>2500);
 fogGame.start();fogGame.beginRecall();
 for(let a=0;a<3;a++){const o=fogGame.click(fogGame.waveCells[1]);if(o.type==='wave-fail'){fogGame.nextWave();fogGame.beginRecall();}}
 const memoryFog=fogGame.result('circle');
+const blitzGame=new Game('blitz',seededRandom(6),()=>5000);
+blitzGame.start();blitzGame.freeze('finished');
+const blitz=blitzGame.result('heart');
 const legacy={...extreme,id:'legacy',rounds:5};
 test('local load discards old five-round scores and keeps other modes',()=>{
- content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake,snake_hard:snakeHard,chroma_single:chromaSingle,chroma_cycle:chromaCycle,memory_fog:memoryFog},history:[legacy,extreme,order,snake,snakeHard,chromaSingle,chromaCycle,memoryFog],sound:false,vibration:true});
+ content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake,snake_hard:snakeHard,chroma_single:chromaSingle,chroma_cycle:chromaCycle,memory_fog:memoryFog,blitz},history:[legacy,extreme,order,snake,snakeHard,chromaSingle,chromaCycle,memoryFog,blitz],sound:false,vibration:true});
  const loaded=storage.load();
- assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog']);
- assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id]);
+ assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','blitz']);
+ assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id,blitz.id]);
  assert.equal(loaded.sound,false);
 });
 test('cloud merge cannot restore legacy five-round bests or history',()=>{

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, memoryFogWaveSize, memoryFogRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLITZ_DURATION_MS, memoryFogWaveSize, memoryFogRankCs, blitzMultiplier, blitzRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -96,6 +96,7 @@ test('three-round scores use fresh boards and exclude five-round saves', () => {
   assert.equal(boardKey('chroma_single'), 'chroma_single');
   assert.equal(boardKey('chroma_cycle'), 'chroma_cycle');
   assert.equal(boardKey('memory_fog'), 'memory_fog');
+  assert.equal(boardKey('blitz'), 'blitz');
   assert.equal(nicknameKey(' Focus_123 '), nicknameKey('focus_123'));
 });
 
@@ -427,4 +428,68 @@ test('memory_fog 8 waves sum to exactly 60, supports wave retries, master clear,
   // Inconsistent wavesCleared/clearedCells rejected by isCurrentRun.
   assert.equal(isCurrentRun({ ...failRun, clearedCells: 3 }), false);
   assert.equal(isCurrentRun({ ...masterRun, mistakes: 3 }), false);
+});
+
+test('blitz directives remain solvable across full board clear, trigger combo multipliers, +1.5s, +10s refresh, -3s error, and score ranking', () => {
+  assert.equal(blitzMultiplier(0), 1);
+  assert.equal(blitzMultiplier(3), 2);
+  assert.equal(blitzMultiplier(6), 3);
+  assert.equal(blitzMultiplier(10), 5);
+
+  let clock = 0;
+  const game = new Game('blitz', seededRandom('blitz-test-1'), () => clock);
+  game.start();
+  assert.equal(game.remainingTime(), BLITZ_DURATION_MS);
+  const seenTypes = new Set();
+  let boardCleared = false;
+  // Clear an entire 60-cell board + 5 extra hits on the refreshed 2nd board!
+  for (let step = 0; step < 65; step++) {
+    assert.ok(game.task && typeof game.task.label === 'string');
+    seenTypes.add(game.task.type);
+    const remainingVals = [];
+    for (let i = 0; i < 60; i++) if (!game.completed.has(i)) remainingVals.push(game.values[i]);
+    const matchIdx = game.values.findIndex((v, i) => !game.completed.has(i) && game.task.match(v, remainingVals));
+    assert.ok(matchIdx >= 0, `Unsolvable blitz task ${game.task.type} at step ${step}`);
+    clock += 200;
+    const out = game.click(matchIdx);
+    if (step === 4) assert.equal(out.timeBonus, 1500);
+    if (step === 59) {
+      assert.equal(out.type, 'board-clear');
+      assert.equal(game.boardsCleared, 1);
+      assert.equal(game.completed.size, 0);
+      assert.ok(out.timeBonus >= 10000);
+      boardCleared = true;
+    }
+  }
+  assert.equal(boardCleared, true);
+  assert.ok(seenTypes.size >= 6, `Expected diverse blitz directive types, got ${seenTypes.size}`);
+  assert.equal(game.combo, 65);
+  assert.equal(blitzMultiplier(game.combo), 5);
+  // Intentional wrong click resets combo and deducts 3 seconds.
+  const remainingVals = [];
+  for (let i = 0; i < 60; i++) if (!game.completed.has(i)) remainingVals.push(game.values[i]);
+  const wrongIdx = game.values.findIndex((v, i) => !game.completed.has(i) && !game.task.match(v, remainingVals));
+  if (wrongIdx >= 0) {
+    const beforeRem = game.remainingTime();
+    const err = game.click(wrongIdx);
+    assert.equal(err.type, 'error');
+    assert.equal(game.combo, 0);
+    assert.equal(game.remainingTime(), beforeRem - 3000);
+  }
+  // Advance clock past remaining time -> timeout finishes cleanly.
+  clock += game.remainingTime() + 100;
+  assert.equal(game.checkTimeout(), true);
+  assert.equal(game.status, 'finished');
+  const highRun = game.result('circle');
+  assert.equal(highRun.mode, 'blitz');
+  assert.equal(highRun.hits, 65);
+  assert.equal(highRun.maxCombo, 65);
+  assert.equal(highRun.totalCs, blitzRankCs(highRun.blitzPoints));
+  assert.ok(isCurrentRun(highRun));
+  // Higher points strictly beats lower points in compareRecords.
+  const lowRun = { ...highRun, id: 'low-blitz', blitzPoints: 300, hits: 3, maxCombo: 3, mistakes: 0, penaltyMs: 0, totalCs: blitzRankCs(300) };
+  assert.ok(isCurrentRun(lowRun));
+  assert.ok(compareRecords(highRun, lowRun) < 0);
+  // Forged points exceeding hits ceiling rejected.
+  assert.equal(isCurrentRun({ ...lowRun, blitzPoints: 99999, totalCs: blitzRankCs(99999) }), false);
 });
