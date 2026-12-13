@@ -2149,7 +2149,7 @@ function buildRewardCard(reward) {
     card.append(meter);
     if (coins >= CARTOON_UNLOCK_COST) {
       const btn = action(`✨ 專注幣已滿 ${CARTOON_UNLOCK_COST}！前往盤面圖鑑解鎖新角色 →`, () => {
-        returningToResult = true;
+        if (duelSession?.room?.status === 'finished') returningToResult = true;
         showCollectionHub('shapes');
       }, 'primary reward-unlock-cta');
       card.append(btn);
