@@ -522,7 +522,7 @@ dialog[open] {
 .task-wrap { height: 46px; }
 .task.order { display: inline-flex; align-items: center; justify-content: center; height: 35px; line-height: 1; gap: 9px; }
 .task.order strong { line-height: 1; margin-left: 0; }
-.board-wrap { max-height: 640px; }
+.board-wrap { max-height: 640px; padding-inline: 13px; }
 @media (max-width: 430px) {
   .brand .brand-mark { width: 28px; height: 28px; }
   .task-wrap { height: 40px; }
@@ -535,7 +535,7 @@ dialog[open] {
   .paper:has(#play:not([hidden])) .brand .brand-mark { width: 28px; height: 28px; }
   .progress-track { margin: 0 12px 4px; height: 19px; }
   .task-wrap { height: auto; }
-  .board-wrap { padding: 2px; }
+  .board-wrap { padding: 2px 15px; }
   .paper:has(#play:not([hidden])) .kraft .footer-star { display: none; }
   .paper:has(#play:not([hidden])) .kraft { justify-content: center; }
 }
