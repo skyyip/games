@@ -114,5 +114,13 @@ await check('shorter peak path cannot overwrite longer PB',()=>assertFails(setDo
 await check('daily peak run accepted on daily_YYYY-MM-DD_peak board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','daily_2026-12-13_peak','records','alice'),peakDaily)));
 await check('peak rejects pathLength exceeding optimalLength',()=>assertFails(setDoc(doc(alice,'fc_boards','peak','records','alice'),{...peakLong,pathLength:46,optimalLength:45,totalCs:(60-46)*10000000+4500})));
 await check('non-peak mode rejects pathLength field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:7000,totalCs:900,pathLength:30,optimalLength:45})));
+const fuseLow={...snake,mode:'fuse',shape:'circle',rawMs:12000,penaltyMs:0,mistakes:3,defused:5,maxCombo:4,fuseScore:600,totalCs:1000000-600};
+const fuseHigh={...fuseLow,rawMs:48000,defused:22,maxCombo:14,fuseScore:5200,totalCs:1000000-5200};
+await check('valid fuse run accepted on fuse board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','fuse','records','alice'),fuseLow)));
+await check('higher fuseScore overwrites lower PB',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','fuse','records','alice'),fuseHigh)));
+await check('lower fuseScore cannot overwrite higher PB',()=>assertFails(setDoc(doc(alice,'fc_boards','fuse','records','alice'),fuseLow)));
+await check('fuse rejects forged score above defused ceiling',()=>assertFails(setDoc(doc(alice,'fc_boards','fuse','records','alice'),{...fuseHigh,fuseScore:20000,defused:10,maxCombo:10,totalCs:1000000-20000})));
+await check('fuse rejects mistakes other than 3',()=>assertFails(setDoc(doc(alice,'fc_boards','fuse','records','alice'),{...fuseHigh,mistakes:2})));
+await check('non-fuse mode rejects fuseScore field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:6500,totalCs:850,fuseScore:500,defused:5})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

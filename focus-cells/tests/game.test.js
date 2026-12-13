@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLITZ_DURATION_MS, memoryFogWaveSize, memoryFogRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -603,4 +603,105 @@ test('peak climber builds 42-52 optimal boards across shapes, enforces Next > Cu
   const d2 = dailySettings(new Date('2026-12-13T23:59:59Z'));
   assert.equal(d1.peakShape, d2.peakShape);
   assert.ok(['circle', 'heart', 'rectangle'].includes(d1.peakShape));
+});
+
+test('fuse triage ignites 3-6 fuses, enforces min/max order flips, 5s candy cooldown refill, burnout game-over, and score ranking', () => {
+  assert.equal(fuseMultiplier(0), 1);
+  assert.equal(fuseMultiplier(5), 2);
+  assert.equal(fuseMultiplier(10), 3);
+  assert.equal(fuseMultiplier(15), 4);
+
+  const adj = buildAdjacency(makeCells('circle', seededRandom('focuscells-v1-circle')));
+  let clock = 0;
+  const game = new Game('fuse', seededRandom('fuse-test-1'), () => clock, { adjacency: adj });
+  assert.equal(new Set(game.values).size, 60);
+  assert.ok(game.values.every(v => v >= -999 && v <= 999 && v !== 0));
+  game.start();
+  assert.equal(game.fuses.size, 3);
+  assert.equal(game.lives, FUSE_LIVES);
+  assert.equal(game.fuseRule, 'min');
+
+  // Tapping an unlit cell is safely ignored.
+  const unlit = Array.from({ length: 60 }, (_, i) => i).find(i => !game.fuses.has(i));
+  assert.equal(game.click(unlit).type, 'ignored');
+  assert.equal(game.lives, 3);
+
+  // Tapping a burning cell that is NOT the minimum costs 1 heart.
+  const targetMin = game.fuseTargetIndex();
+  const wrongLit = [...game.fuses.keys()].find(id => id !== targetMin);
+  const err = game.click(wrongLit);
+  assert.equal(err.type, 'error');
+  assert.equal(err.reason, 'wrong-order');
+  assert.equal(game.lives, 2);
+  assert.equal(game.mistakes, 1);
+
+  // Defuse 10 bombs in correct order -> triggers 5s cooldowns, value refills, and min->max phase flip at 10!
+  const firstDefusedId = targetMin;
+  const firstValBefore = game.values[firstDefusedId];
+  let flippedAtTen = false;
+  for (let step = 1; step <= FUSE_FLIP_STEP; step++) {
+    clock += 400;
+    game.stepFuse();
+    const tid = game.fuseTargetIndex();
+    assert.ok(tid >= 0);
+    const out = game.click(tid);
+    assert.equal(out.type, 'correct');
+    if (step === 1) {
+      assert.ok(game.cooldowns.has(firstDefusedId));
+      // Clicking cooling cell is ignored.
+      assert.equal(game.click(firstDefusedId).type, 'ignored');
+    }
+    if (step === FUSE_FLIP_STEP) {
+      assert.equal(out.ruleFlipped, true);
+      assert.equal(game.fuseRule, 'max');
+      flippedAtTen = true;
+    }
+  }
+  assert.equal(flippedAtTen, true);
+  assert.equal(game.defused, 10);
+  assert.equal(game.fuseTargetCount(), 4);
+
+  // Advance past 5s cooldown of firstDefusedId (while still before burning fuses expire) -> cools and refreshes unique value.
+  clock += 2000;
+  const cdStep = game.stepFuse();
+  assert.equal(game.cooldowns.has(firstDefusedId), false);
+  assert.equal(new Set(game.values).size, 60);
+  assert.ok(cdStep.cooledIds.includes(firstDefusedId) || game.values[firstDefusedId] !== firstValBefore);
+
+  // Defuse 1 bomb under 'max' rule (confirming max target works).
+  const maxTid = game.fuseTargetIndex();
+  const maxVals = [...game.fuses.keys()].map(id => game.values[id]);
+  assert.equal(game.values[maxTid], Math.max(...maxVals));
+  assert.equal(game.click(maxTid).type, 'correct');
+  assert.equal(game.defused, 11);
+
+  // Pause freezes all fuse timers cleanly.
+  const snapRatio = game.fuseRemainingRatio([...game.fuses.keys()][0]);
+  game.pause();
+  clock += 20000;
+  game.start();
+  assert.equal(game.fuseRemainingRatio([...game.fuses.keys()][0]), snapRatio);
+
+  // Let remaining fuses burn out to lose the remaining 2 hearts -> clean finish!
+  let safety = 0;
+  while (game.status === 'playing' && ++safety < 60) {
+    clock += 1000;
+    game.stepFuse();
+  }
+  assert.equal(game.status, 'finished');
+  assert.equal(game.lives, 0);
+  assert.equal(game.mistakes, 3);
+  const highRun = game.result('circle');
+  assert.equal(highRun.mode, 'fuse');
+  assert.equal(highRun.defused, 11);
+  assert.equal(highRun.mistakes, 3);
+  assert.equal(highRun.penaltyMs, 0);
+  assert.equal(highRun.totalCs, fuseRankCs(highRun.fuseScore));
+  assert.ok(isCurrentRun(highRun));
+  const lowRun = { ...highRun, id: 'low-fuse', defused: 2, maxCombo: 2, fuseScore: 200, totalCs: fuseRankCs(200) };
+  assert.ok(isCurrentRun(lowRun));
+  assert.ok(compareRecords(highRun, lowRun) < 0);
+  // Reject forged fuseScore exceeding defused * 450 ceiling or mistakes != 3.
+  assert.equal(isCurrentRun({ ...lowRun, fuseScore: 5000, totalCs: fuseRankCs(5000) }), false);
+  assert.equal(isCurrentRun({ ...lowRun, mistakes: 2 }), false);
 });

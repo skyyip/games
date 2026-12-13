@@ -12,6 +12,12 @@ export const BLITZ_BOARD_BONUS_MS = 10000;
 export const BLITZ_BOARD_BONUS_PTS = 1000;
 export const BLITZ_RANK_MAX = 1000000;
 export const PEAK_RANK_UNIT = 10000000;
+export const FUSE_LIVES = 3;
+export const FUSE_BASE_MS = 7500;
+export const FUSE_MIN_MS = 4800;
+export const FUSE_COOLDOWN_MS = 5000;
+export const FUSE_FLIP_STEP = 10;
+export const FUSE_RANK_MAX = 1000000;
 export const CHROMA_ORDER = ['blue', 'pink', 'yellow'];
 export const CHROMA_COLORS = {
   blue: { name: '藍色', short: '藍', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
@@ -28,19 +34,23 @@ export const MODES = {
   chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' },
   memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' },
   blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'arcade', family: 'blitz', kind: 'score' },
-  peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' }
+  peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' },
+  fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從 3–6 個燃燒晶格中專點最小（每 10 彈切換最大），冷卻 5 秒換新數。', penalty: 0, category: 'arcade', family: 'fuse', kind: 'triage' }
 };
 export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_hard'; }
 export function isChromaMode(mode) { return mode === 'chroma_single' || mode === 'chroma_cycle'; }
 export function isMemoryFogMode(mode) { return mode === 'memory_fog'; }
 export function isBlitzMode(mode) { return mode === 'blitz'; }
 export function isPeakMode(mode) { return mode === 'peak'; }
+export function isFuseMode(mode) { return mode === 'fuse'; }
 export function memoryFogWaveSize(wave) { return 3 + wave; }
 export function memoryFogMinCells(wavesCleared) { return wavesCleared * (7 + wavesCleared) / 2; }
 export function memoryFogRankCs(clearedCells, rawMs) { return (60 - clearedCells) * MEMORY_FOG_RANK_UNIT + Math.round(rawMs / 10); }
 export function blitzMultiplier(combo) { return combo >= 10 ? 5 : combo >= 6 ? 3 : combo >= 3 ? 2 : 1; }
 export function blitzRankCs(points) { return BLITZ_RANK_MAX - points; }
 export function peakRankCs(pathLength, rawMs) { return (60 - pathLength) * PEAK_RANK_UNIT + Math.round(rawMs / 10); }
+export function fuseMultiplier(combo) { return combo >= 15 ? 4 : combo >= 10 ? 3 : combo >= 5 ? 2 : 1; }
+export function fuseRankCs(points) { return FUSE_RANK_MAX - points; }
 export const PALETTE = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FAD4DE', '#B8C8FF'];
 export function seededRandom(seed) {
   let state = 2166136261;
@@ -489,6 +499,12 @@ export function makePeakBoard(random = Math.random, adjacency = null) {
   if (best) return { values: best.values, direction: null, startIndex: best.startIndex, optimalLength: best.optimalLength };
   throw new Error('Could not build a valid Peak Climber board.');
 }
+export function makeFuseValues(random = Math.random) {
+  const numbers = new Set();
+  while (numbers.size < 28) numbers.add(-(1 + Math.floor(random() * 999)));
+  while (numbers.size < 60) numbers.add(1 + Math.floor(random() * 999));
+  return shuffle([...numbers], random);
+}
 export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
   if (isSnakeMode(mode)) return makeSnakeBoard(random, adjacency);
@@ -496,6 +512,7 @@ export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (isMemoryFogMode(mode)) return { values: new Array(60).fill(null), direction: null };
   if (isBlitzMode(mode)) return { values: makeBlitzValues(random), direction: null };
   if (isPeakMode(mode)) return makePeakBoard(random, adjacency);
+  if (isFuseMode(mode)) return { values: makeFuseValues(random), direction: null };
   const numbers = new Set();
   let direction = null;
   if (mode === 'extreme') {
@@ -559,6 +576,13 @@ export class Game {
     this.taskProgress = 0;
     this.lastTaskType = null;
     this.optimalLength = 0;
+    this.fuses = new Map();
+    this.cooldowns = new Map();
+    this.fuseRule = 'min';
+    this.defused = 0;
+    this.fuseScore = 0;
+    this.nextSpawnAt = 0;
+    this.fuseInitialized = false;
     this.completed = new Set();
     this.excluded = new Set();
     this.newBoard();
@@ -567,6 +591,13 @@ export class Game {
     Object.assign(this, makeBoard(this.mode, this.random, this.adjacency));
     this.completed.clear();
     this.excluded.clear();
+    this.fuses.clear();
+    this.cooldowns.clear();
+    this.fuseRule = 'min';
+    this.defused = 0;
+    this.fuseScore = 0;
+    this.nextSpawnAt = 0;
+    this.fuseInitialized = false;
     this.path = [];
     this.next = 1;
     if (isMemoryFogMode(this.mode)) {
@@ -593,6 +624,14 @@ export class Game {
       this.taskProgress = 0;
       this.path = [this.startIndex];
       this.completed.add(this.startIndex);
+    } else if (isFuseMode(this.mode)) {
+      this.phase = null;
+      this.waveCells = [];
+      this.waveStep = 0;
+      this.task = null;
+      this.taskProgress = 0;
+      this.lives = FUSE_LIVES;
+      this.maxCombo = 0;
     } else {
       this.phase = null;
       this.waveCells = [];
@@ -649,7 +688,119 @@ export class Game {
     for (let k = 0; k < this.waveStep; k++) if (this.waveCells[k] === index) return true;
     return false;
   }
-  start() { if (['ready', 'paused', 'transition'].includes(this.status)) { this.startedAt = this.now(); this.status = 'playing'; } }
+  start() {
+    if (['ready', 'paused', 'transition'].includes(this.status)) {
+      this.startedAt = this.now();
+      this.status = 'playing';
+      if (isFuseMode(this.mode) && !this.fuseInitialized) this.initFuses(this.time());
+    }
+  }
+  fuseTargetCount() {
+    return this.defused >= 35 ? 6 : this.defused >= 20 ? 5 : this.defused >= 8 ? 4 : 3;
+  }
+  fuseDurationMs() {
+    return Math.max(FUSE_MIN_MS, FUSE_BASE_MS - Math.floor(this.defused / 5) * 200);
+  }
+  fuseSpawnIntervalMs() {
+    return Math.max(320, 1050 - this.defused * 18);
+  }
+  freshFuseValue() {
+    const used = new Set(this.values);
+    for (let guard = 0; guard < 1000; guard++) {
+      const value = Math.floor(this.random() * 1999) - 999;
+      if (value !== 0 && !used.has(value)) return value;
+    }
+    for (let v = -999; v <= 999; v++) if (v !== 0 && !used.has(v)) return v;
+    return 1;
+  }
+  igniteOneFuse(nowMs, extraMs = 0) {
+    const available = [];
+    for (let i = 0; i < 60; i++) if (!this.fuses.has(i) && !this.cooldowns.has(i)) available.push(i);
+    if (!available.length) return -1;
+    let pool = available;
+    if (this.adjacency?.neighbors && this.fuses.size > 0) {
+      const spaced = available.filter(i => !this.adjacency.neighbors[i].some(nb => this.fuses.has(nb)));
+      if (spaced.length) pool = spaced;
+    }
+    const pick = pool[Math.floor(this.random() * pool.length)];
+    this.fuses.set(pick, { ignitedAt: nowMs, durationMs: this.fuseDurationMs() + extraMs });
+    return pick;
+  }
+  initFuses(nowMs) {
+    this.fuseInitialized = true;
+    for (let k = 0; k < 3; k++) this.igniteOneFuse(nowMs, k * 450);
+    this.nextSpawnAt = nowMs + this.fuseSpawnIntervalMs();
+  }
+  fuseTargetIndex() {
+    if (!this.fuses.size) return -1;
+    let bestId = -1;
+    let bestVal = this.fuseRule === 'min' ? Infinity : -Infinity;
+    for (const id of this.fuses.keys()) {
+      const v = this.values[id];
+      if (this.fuseRule === 'min' ? v < bestVal : v > bestVal) {
+        bestVal = v;
+        bestId = id;
+      }
+    }
+    return bestId;
+  }
+  fuseRemainingRatio(id, nowMs = this.time()) {
+    const fuse = this.fuses.get(id);
+    if (!fuse) return 0;
+    return Math.max(0, Math.min(1, (fuse.ignitedAt + fuse.durationMs - nowMs) / fuse.durationMs));
+  }
+  stepFuse() {
+    const empty = { changed: false, explodedIds: [], cooledIds: [], spawnedIds: [], finished: false };
+    if (!isFuseMode(this.mode) || this.status !== 'playing') return empty;
+    const nowMs = this.time();
+    let changed = false;
+    const explodedIds = [], cooledIds = [], spawnedIds = [];
+    if (!this.fuseInitialized) {
+      this.initFuses(nowMs);
+      changed = true;
+    }
+    for (const [id, cd] of [...this.cooldowns.entries()]) {
+      if (nowMs >= cd.untilMs) {
+        this.cooldowns.delete(id);
+        this.completed.delete(id);
+        this.values[id] = this.freshFuseValue();
+        cooledIds.push(id);
+        changed = true;
+      }
+    }
+    const expired = [...this.fuses.entries()]
+      .filter(([, f]) => nowMs >= f.ignitedAt + f.durationMs)
+      .sort((a, b) => (a[1].ignitedAt + a[1].durationMs) - (b[1].ignitedAt + b[1].durationMs));
+    for (const [id] of expired) {
+      this.fuses.delete(id);
+      explodedIds.push(id);
+      this.lives--;
+      this.mistakes++;
+      this.combo = 0;
+      changed = true;
+      if (this.lives <= 0) {
+        this.freeze('finished');
+        return { changed: true, explodedIds, cooledIds, spawnedIds, finished: true };
+      }
+    }
+    const target = this.fuseTargetCount();
+    while (this.fuses.size < Math.min(2, target)) {
+      const id = this.igniteOneFuse(nowMs, spawnedIds.length * 350);
+      if (id === -1) break;
+      spawnedIds.push(id);
+      this.nextSpawnAt = nowMs + this.fuseSpawnIntervalMs();
+      changed = true;
+    }
+    if (this.fuses.size < target && nowMs >= this.nextSpawnAt) {
+      const id = this.igniteOneFuse(nowMs);
+      if (id !== -1) {
+        spawnedIds.push(id);
+        changed = true;
+      }
+      this.nextSpawnAt = nowMs + this.fuseSpawnIntervalMs();
+    }
+    return { changed, explodedIds, cooledIds, spawnedIds, finished: false };
+  }
   time() { return this.elapsed + (this.status === 'playing' ? this.now() - this.startedAt : 0); }
   freeze(status) { this.elapsed = this.time(); this.status = status; }
   pause() { if (this.status === 'playing') this.freeze('paused'); }
@@ -744,6 +895,49 @@ export class Game {
         return { type: 'finish', ids: [index] };
       }
       return { type: 'correct', ids: [index] };
+    }
+    if (isFuseMode(this.mode)) {
+      const step = this.stepFuse();
+      if (step.finished) return { type: 'finish', ids: [], explodedIds: step.explodedIds, reason: 'burnout' };
+      if (!this.fuses.has(index)) return { type: 'ignored' };
+      const targetId = this.fuseTargetIndex();
+      if (index !== targetId) {
+        this.lives--;
+        this.mistakes++;
+        this.combo = 0;
+        const targetValue = this.values[targetId];
+        if (this.lives <= 0) {
+          this.freeze('finished');
+          return { type: 'finish', ids: [index], wrongOrder: true, targetValue };
+        }
+        return { type: 'error', ids: [index], penalty: 0, reason: 'wrong-order', targetValue, lives: this.lives };
+      }
+      const nowMs = this.time();
+      const fuse = this.fuses.get(index);
+      const remMs = fuse.ignitedAt + fuse.durationMs - nowMs;
+      const clutch = remMs <= 1500;
+      this.fuses.delete(index);
+      this.completed.add(index);
+      this.cooldowns.set(index, { untilMs: nowMs + FUSE_COOLDOWN_MS });
+      this.defused++;
+      this.combo++;
+      if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+      const mult = fuseMultiplier(this.combo);
+      const gained = 100 * mult + (clutch ? 50 : 0);
+      this.fuseScore = Math.min(FUSE_RANK_MAX, this.fuseScore + gained);
+      let ruleFlipped = false;
+      if (this.defused % FUSE_FLIP_STEP === 0) {
+        this.fuseRule = this.fuseRule === 'min' ? 'max' : 'min';
+        ruleFlipped = true;
+        for (const f of this.fuses.values()) f.ignitedAt = Math.min(nowMs, f.ignitedAt + 1200);
+      }
+      if (this.fuses.size < 2) {
+        this.igniteOneFuse(nowMs);
+        this.nextSpawnAt = nowMs + Math.round(this.fuseSpawnIntervalMs() * 0.75);
+      } else {
+        this.nextSpawnAt = Math.min(this.nextSpawnAt, nowMs + Math.round(this.fuseSpawnIntervalMs() * 0.65));
+      }
+      return { type: 'correct', ids: [index], gained, mult, clutch, ruleFlipped, fuseRule: this.fuseRule };
     }
     if (this.completed.has(index) || this.excluded.has(index)) return { type: 'ignored' };
     if (isPeakMode(this.mode)) {
@@ -895,6 +1089,14 @@ export class Game {
   nextRound() { if (this.status === 'transition') { this.round++; this.newBoard(); this.start(); } }
   result(shape, daily = null) {
     const rawMs = Math.round(this.time());
+    if (isFuseMode(this.mode)) {
+      const fuseScore = this.fuseScore;
+      const defused = this.defused;
+      const maxCombo = this.maxCombo;
+      const totalCs = fuseRankCs(fuseScore);
+      const score = Math.max(80, Math.min(200, Math.round(80 + Math.min(120, fuseScore / 15000 * 120))));
+      return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: 0, totalCs, mistakes: this.mistakes, score, fuseScore, defused, maxCombo, achievedAt: Date.now() };
+    }
     if (isPeakMode(this.mode)) {
       const pathLength = this.path.length;
       const optimalLength = Math.max(pathLength, this.optimalLength);
@@ -952,14 +1154,21 @@ export function isCurrentRun(run) {
     && Number.isSafeInteger(run.achievedAt) && run.achievedAt > 0
     && Number.isInteger(run.score) && run.score >= 80 && run.score <= 200;
   if (!baseValid) return false;
+  if (isFuseMode(run.mode)) {
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'pathLength' in run || 'optimalLength' in run) return false;
+    if (!Number.isInteger(run.defused) || run.defused < 0 || run.defused > 5000) return false;
+    if (!Number.isInteger(run.maxCombo) || run.maxCombo < 0 || run.maxCombo > run.defused) return false;
+    if (!Number.isInteger(run.fuseScore) || run.fuseScore < run.defused * 100 || run.fuseScore > Math.min(FUSE_RANK_MAX, run.defused * 450)) return false;
+    return run.mistakes === FUSE_LIVES && run.penaltyMs === 0 && run.totalCs === fuseRankCs(run.fuseScore);
+  }
   if (isPeakMode(run.mode)) {
-    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run) return false;
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'fuseScore' in run || 'defused' in run) return false;
     if (!Number.isInteger(run.pathLength) || run.pathLength < 2 || run.pathLength > 60) return false;
     if (!Number.isInteger(run.optimalLength) || run.optimalLength < run.pathLength || run.optimalLength > 60) return false;
     return run.penaltyMs === 0 && run.totalCs === peakRankCs(run.pathLength, run.rawMs);
   }
   if (isBlitzMode(run.mode)) {
-    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'pathLength' in run || 'optimalLength' in run) return false;
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'pathLength' in run || 'optimalLength' in run || 'fuseScore' in run || 'defused' in run) return false;
     if (!Number.isInteger(run.blitzPoints) || run.blitzPoints < 0 || run.blitzPoints > BLITZ_RANK_MAX) return false;
     if (!Number.isInteger(run.hits) || run.hits < 0 || run.hits > 5000) return false;
     if (!Number.isInteger(run.maxCombo) || run.maxCombo < 0 || run.maxCombo > run.hits) return false;
@@ -967,7 +1176,7 @@ export function isCurrentRun(run) {
     return run.penaltyMs === run.mistakes * BLITZ_PENALTY_MS && run.totalCs === blitzRankCs(run.blitzPoints);
   }
   if (isMemoryFogMode(run.mode)) {
-    if ('rounds' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'pathLength' in run || 'optimalLength' in run) return false;
+    if ('rounds' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'pathLength' in run || 'optimalLength' in run || 'fuseScore' in run || 'defused' in run) return false;
     if (!Number.isInteger(run.clearedCells) || run.clearedCells < 0 || run.clearedCells > 60) return false;
     if (!Number.isInteger(run.wavesCleared) || run.wavesCleared < 0 || run.wavesCleared > MEMORY_FOG_WAVES) return false;
     const minCells = memoryFogMinCells(run.wavesCleared);
@@ -977,7 +1186,7 @@ export function isCurrentRun(run) {
     if (run.clearedCells === 60 ? run.mistakes > MEMORY_FOG_LIVES - 1 : run.mistakes !== MEMORY_FOG_LIVES) return false;
     return run.penaltyMs === 0 && run.totalCs === memoryFogRankCs(run.clearedCells, run.rawMs);
   }
-  return !('clearedCells' in run) && !('wavesCleared' in run) && !('blitzPoints' in run) && !('hits' in run) && !('maxCombo' in run) && !('pathLength' in run) && !('optimalLength' in run)
+  return !('clearedCells' in run) && !('wavesCleared' in run) && !('blitzPoints' in run) && !('hits' in run) && !('maxCombo' in run) && !('pathLength' in run) && !('optimalLength' in run) && !('fuseScore' in run) && !('defused' in run)
     && run.penaltyMs === run.mistakes * MODES[run.mode].penalty
     && run.totalCs === Math.round((run.rawMs + run.penaltyMs) / 10)
     && (run.mode === 'extreme' ? run.rounds === EXTREME_ROUNDS : !('rounds' in run));

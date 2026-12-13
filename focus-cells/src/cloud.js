@@ -78,7 +78,7 @@ export async function submitRun(run) {
   if (!user || !profile?.nicknameKey) throw new Error('請先登入並設定暱稱。');
   if (!isCurrentRun(run)) throw new Error('此紀錄不屬於目前賽制，請重新挑戰。');
   const uid = user.uid;
-  const minimum = { order: 3000, extreme: 2000, pair: 500, snake: 2000, snake_hard: 2000, chroma_single: 2000, chroma_cycle: 2000, memory_fog: 2000, blitz: 3000, peak: 2000 }[run.mode];
+  const minimum = { order: 3000, extreme: 2000, pair: 500, snake: 2000, snake_hard: 2000, chroma_single: 2000, chroma_cycle: 2000, memory_fog: 2000, blitz: 3000, peak: 2000, fuse: 3000 }[run.mode];
   if (run.rawMs < minimum) throw new Error('本局耗時未通過排行榜檢查，無法上榜。你可以再玩一局或分享戰績圖。');
   const board = boardKey(run.mode, run.daily);
   const playerRef = fs.doc(db, 'fc_profiles', uid);

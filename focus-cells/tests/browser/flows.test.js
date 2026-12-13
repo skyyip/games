@@ -35,7 +35,7 @@ async function start(page,mode){
     await page.locator(`[data-chroma-difficulty=${mode}]`).click();
   } else if(mode==='memory_fog'){
     await page.locator('[data-lobby-tab=lab]').click();
-  } else if(mode==='blitz'||mode==='peak'){
+  } else if(mode==='blitz'||mode==='peak'||mode==='fuse'){
     await page.locator('[data-lobby-tab=arcade]').click();
   }
   await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
@@ -174,9 +174,10 @@ test('lobby categories separate playable classics, Brain Lab games, and daily ch
   await page.locator('#panel-lab [data-shape=heart]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
   await page.locator('[data-lobby-tab=arcade]').click();
-  assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),2);
+  assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=peak]:visible').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=blitz]:visible').count(),1);
+  assert.equal(await page.locator('#panel-arcade [data-mode=fuse]:visible').count(),1);
   assert.equal(await page.locator('#daily-button').isVisible(),true);
   await page.locator('#daily-button').click();await page.clock.runFor(3100);
   assert.equal(await page.locator('#play').isVisible(),true);
@@ -266,7 +267,7 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),10);
+  assert.equal(await page.locator('.tabs button').count(),11);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
   await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
@@ -278,9 +279,11 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'blitz',day:null});
   await page.getByRole('tab',{name:'攀峰路徑'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'peak',day:null});
+  await page.getByRole('tab',{name:'引信排爆'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'fuse',day:null});
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#stats-button').click();
-  assert.equal(await page.locator('.radar text').count(),8);
+  assert.equal(await page.locator('.radar text').count(),9);
 });
 test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and completes 20 steps',async t=>{
   const page=await pageFor(t);
@@ -344,6 +347,24 @@ test('peak climber daily challenge highlights lowest start, climbs uphill, ends 
   await page.clock.runFor(3100);
   const replayBoard=await page.locator('#board-labels text').allTextContents();
   assert.deepEqual(replayBoard,firstBoard);
+});
+test('fuse triage ignites 3 burning fuses, defuses minimum into cooldown, and finishes when hearts run out',async t=>{
+  const page=await pageFor(t);
+  await start(page,'fuse');
+  assert.equal(await page.locator('.fuse-ring').count(),3);
+  assert.equal(await page.locator('.fog-heart.filled').count(),3);
+  const minLit=await page.evaluate(()=>{
+    const lit=[...document.querySelectorAll('.cell.fuse-lit, .cell.fuse-urgent')].map(el=>({
+      i:Number(el.dataset.index),
+      v:Number(document.querySelectorAll('#board-labels text')[Number(el.dataset.index)].textContent.replace('−','-'))
+    })).sort((a,b)=>a.v-b.v);
+    return lit[0].i;
+  });
+  await page.locator('.cell').nth(minLit).dispatchEvent('click');
+  assert.equal(await page.locator('.cell.fuse-cooling').count(),1);
+  assert.match(await page.locator('#progress-label').textContent(),/已拆 1 彈/);
+  await page.clock.runFor(20000);
+  await page.getByRole('heading',{name:'引信排爆結算！',exact:true}).waitFor();
 });
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
   const page=await pageFor(t);

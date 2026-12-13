@@ -23,12 +23,17 @@ const peakGame=new Game('peak',seededRandom(7),()=>6000,{adjacency:adj});
 peakGame.start();peakGame.click(peakGame.peakNextMoves()[0]);peakGame.freeze('finished');
 const peak=peakGame.result('circle');
 const peakDaily=peakGame.result('circle','2026-12-13');
+let fuseClock=0;
+const fuseGame=new Game('fuse',seededRandom(8),()=>fuseClock,{adjacency:adj});
+fuseGame.start();
+while(fuseGame.status==='playing'){fuseClock+=1000;fuseGame.stepFuse();}
+const fuse=fuseGame.result('circle');
 const legacy={...extreme,id:'legacy',rounds:5};
 test('local load discards old five-round scores and keeps other modes',()=>{
- content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake,snake_hard:snakeHard,chroma_single:chromaSingle,chroma_cycle:chromaCycle,memory_fog:memoryFog,blitz,peak,'daily_2026-12-13_peak':peakDaily},history:[legacy,extreme,order,snake,snakeHard,chromaSingle,chromaCycle,memoryFog,blitz,peak,peakDaily],sound:false,vibration:true});
+ content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake,snake_hard:snakeHard,chroma_single:chromaSingle,chroma_cycle:chromaCycle,memory_fog:memoryFog,blitz,peak,'daily_2026-12-13_peak':peakDaily,fuse},history:[legacy,extreme,order,snake,snakeHard,chromaSingle,chromaCycle,memoryFog,blitz,peak,peakDaily,fuse],sound:false,vibration:true});
  const loaded=storage.load();
- assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','blitz','peak','daily_2026-12-13_peak']);
- assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id,blitz.id,peak.id,peakDaily.id]);
+ assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','blitz','peak','daily_2026-12-13_peak','fuse']);
+ assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id,blitz.id,peak.id,peakDaily.id,fuse.id]);
  assert.equal(loaded.sound,false);
 });
 test('cloud merge cannot restore legacy five-round bests or history',()=>{
