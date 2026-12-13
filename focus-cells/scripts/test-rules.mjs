@@ -73,7 +73,7 @@ const extreme={...run,nickname:'專注旅人',mode:'extreme',rounds:3,rawMs:9000
 await check('three-round extreme score uses new board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),extreme)));
 await check('old five-round score rejected on new board',()=>assertFails(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),{...extreme,rounds:5,rawMs:8000,totalCs:1100})));
 await check('old extreme board rejects new scores',()=>assertFails(setDoc(doc(alice,'fc_boards','extreme','records','alice'),extreme)));
-await check('daily extreme scores use new board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','daily_2026-12-12_extreme3','records','alice'),{...extreme,daily:'2026-12-12'})));
+await check('daily boards rejected for non-peak modes',()=>assertFails(setDoc(doc(alice,'fc_boards','daily_2026-12-12_extreme3','records','alice'),{...extreme,daily:'2026-12-12'})));
 await check('missing extreme round count rejected',()=>{const {rounds,...missing}=extreme;return assertFails(setDoc(doc(alice,'fc_boards','extreme3','records','alice'),missing));});
 const snake={...run,nickname:'專注旅人',mode:'snake',shape:'heart',rawMs:9000,penaltyMs:2000,totalCs:1100,mistakes:1};
 await check('valid snake run accepted on snake board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','snake','records','alice'),snake)));

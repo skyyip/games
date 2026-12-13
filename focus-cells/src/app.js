@@ -239,9 +239,11 @@ function formatBestSummary(mode, best, isDailyPeak = false) {
 }
 function refreshDaily() {
   daily = dailySettings();
-  $('#daily-date').textContent = daily.day.replaceAll('-', '.') + ' · UTC';
   clearTimeout(dailyRefreshTimeout);
-  dailyRefreshTimeout = setTimeout(refreshDaily, 86400000 - Date.now() % 86400000 + 20);
+  dailyRefreshTimeout = setTimeout(() => {
+    refreshDaily();
+    if (!$('#lobby').hidden) renderLobby();
+  }, 86400000 - Date.now() % 86400000 + 20);
 }
 function buildModeCard(mode, info, symbolText, options = {}) {
   const card = text('button', '', 'mode-card');
@@ -939,20 +941,18 @@ function prepareBoard() {
 function startGame(mode, isDaily = false) {
   clearMemorizeTimer();
   clearBlinkTimers();
-  if (isDaily) {
-    refreshDaily();
-    if (!isPeakMode(mode)) mode = daily.mode;
-  }
+  const dailyPeak = Boolean(isDaily && isPeakMode(mode));
+  if (dailyPeak) refreshDaily();
   returningToResult = false;
   returnToPause = false;
   generation++;
   $('#modal').close();
-  shape = isDaily ? (isPeakMode(mode) ? daily.peakShape : daily.shape) : shape;
+  shape = dailyPeak ? daily.peakShape : shape;
   for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
-  dailyDay = isDaily ? daily.day : null;
+  dailyDay = dailyPeak ? daily.day : null;
   cells = geometry(shape);
   currentAdjacency = adjacency(shape);
-  game = new Game(mode, isDaily ? seededRandom(`daily-v1-${daily.day}-${mode}`) : Math.random, () => performance.now(), { adjacency: currentAdjacency, centerOrder: centerOrder(shape) });
+  game = new Game(mode, dailyPeak ? seededRandom(`daily-v1-${daily.day}-peak`) : Math.random, () => performance.now(), { adjacency: currentAdjacency, centerOrder: centerOrder(shape) });
   lastResult = null;
   resultRank = null;
   $('#lobby').hidden = true;
@@ -1304,24 +1304,29 @@ async function loadBoard(mode, day = null, refresh = false) {
   return rows;
 }
 async function showLeaderboard(mode = 'order', day = null) {
-  const content = text('div', '');
-  const tabs = text('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', '排行榜模式');
-  for (const [key, info] of Object.entries(MODES)) {
-    const button = action(info.name, () => showLeaderboard(key, day), '');
-    button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(mode === key)); tabs.append(button);
-  }
   const isMemoryFog = isMemoryFogMode(mode);
   const isBlink = isBlinkMode(mode);
   const isBlitz = isBlitzMode(mode);
   const isPeak = isPeakMode(mode);
   const isFuse = isFuseMode(mode);
-  const scope = action(day ? '☀ 每日榜 · ' + day + ' UTC · 切換總榜' : (isPeak ? '查看今日攀峰同盤榜 ↗' : '查看今日同題榜 ↗'), () => {
-    if (day) showLeaderboard(mode);
-    else { refreshDaily(); showLeaderboard(isPeak ? 'peak' : daily.mode, daily.day); }
-  }, 'text-button');
-  const status = text('p', '正在載入前 50 名成績…', 'muted center');
+  day = isPeak ? day : null;
+  const content = text('div', '', 'leaderboard-body');
+  const tabs = text('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', '排行榜模式');
+  for (const [key, info] of Object.entries(MODES)) {
+    const button = action(info.name, () => showLeaderboard(key, null), '');
+    button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(mode === key)); tabs.append(button);
+  }
+  const status = text('p', '正在載入前 50 名成績…', 'muted center leaderboard-status');
   const list = text('ol', '', 'ranking');
-  content.append(tabs, scope, status, list);
+  content.append(tabs);
+  if (isPeak) {
+    const scope = action(day ? '☀ 今日攀峰同盤榜 · ' + day + ' UTC · 切換總榜' : '查看今日攀峰同盤榜 ↗', () => {
+      if (day) showLeaderboard('peak', null);
+      else { refreshDaily(); showLeaderboard('peak', daily.day); }
+    }, 'text-button');
+    content.append(scope);
+  }
+  content.append(status, list);
   const self = text('div', '', 'self-rank');
   const best = saved.best[boardKey(mode, day)];
   self.textContent = best
@@ -1341,6 +1346,7 @@ async function showLeaderboard(mode = 'order', day = null) {
   content.append(self);
   modal('世界排行榜', content);
   $('#modal').classList.add('leaderboard-modal');
+  tabs.querySelector('[aria-selected=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   try {
     const rows = await loadBoard(mode, day);
     if (!content.isConnected) return;
@@ -1751,7 +1757,6 @@ function openTool(callback) {
 $('#leader-button').addEventListener('click', () => openTool(() => showLeaderboard()));
 $('#stats-button').addEventListener('click', () => openTool(showStats));
 $('#account-button').addEventListener('click', () => openTool(showAuth));
-$('#daily-button').addEventListener('click', () => startGame(daily.mode, true));
 for (const button of document.querySelectorAll('[data-lobby-tab]')) button.addEventListener('click', () => {
   for (const tab of document.querySelectorAll('[data-lobby-tab]')) {
     const selected = tab === button;

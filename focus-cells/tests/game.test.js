@@ -54,9 +54,15 @@ test('pair supports deselection, failed matches, and completion', () => {
   const second = game.values.findIndex((n,i) => game.values.indexOf(n) !== i);
   game.click(game.values.indexOf(game.values[second])); assert.equal(game.click(second).type, 'finish');
 });
-test('daily seeds reproduce every round, modes and shapes in UTC', () => {
-  assert.deepEqual(dailySettings(new Date('2026-12-12T23:00Z')), dailySettings(new Date('2026-12-12T01:00Z')));
-  for (const mode of ['order','extreme','pair']) assert.deepEqual(makeBoard(mode, seededRandom('daily')), makeBoard(mode, seededRandom('daily')));
+test('daily seeds reproduce Peak Climber board and shape in UTC, and restrict daily boards to peak only', () => {
+  const a = dailySettings(new Date('2026-12-12T23:00Z'));
+  const b = dailySettings(new Date('2026-12-12T01:00Z'));
+  assert.deepEqual(a, b);
+  assert.deepEqual(Object.keys(a), ['day', 'peakShape']);
+  const adj = buildAdjacency(makeCells(a.peakShape, seededRandom(`focuscells-v1-${a.peakShape}`)));
+  assert.deepEqual(makeBoard('peak', seededRandom(`daily-v1-${a.day}-peak`), adj), makeBoard('peak', seededRandom(`daily-v1-${a.day}-peak`), adj));
+  assert.equal(boardKey('peak', '2026-12-12'), 'daily_2026-12-12_peak');
+  assert.equal(boardKey('order', '2026-12-12'), 'order');
 });
 test('tie breakers use hundredths, errors, then achievement date', () => {
   const rows = [{totalCs:200,mistakes:0,achievedAt:2},{totalCs:100,mistakes:2,achievedAt:1},{totalCs:100,mistakes:0,achievedAt:3},{totalCs:100,mistakes:0,achievedAt:2}];
@@ -82,8 +88,9 @@ test('three-round scores use fresh boards and exclude five-round saves', () => {
   const game = new Game('extreme', seededRandom(2), () => 0);
   const run = game.result('circle');
   assert.equal(boardKey('extreme'), 'extreme3');
-  assert.equal(boardKey('extreme', '2026-12-12'), 'daily_2026-12-12_extreme3');
+  assert.equal(boardKey('extreme', '2026-12-12'), 'extreme3');
   assert.ok(isCurrentRun(run));
+  assert.equal(isCurrentRun({ ...run, daily: '2026-12-12' }), false);
   assert.ok(!isCurrentRun({...run, rounds: 5}));
   const {rounds, ...legacy} = run;
   assert.ok(!isCurrentRun(legacy));

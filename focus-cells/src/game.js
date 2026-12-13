@@ -609,12 +609,9 @@ export function makeBoard(mode, random = Math.random, adjacency = null) {
 }
 export function dailySettings(date = new Date()) {
   const day = date.toISOString().slice(0, 10);
-  const random = seededRandom(day);
   const peakRandom = seededRandom(`peak-shape-${day}`);
   return {
     day,
-    mode: ['order', 'extreme', 'pair'][Math.floor(random() * 3)],
-    shape: ['circle', 'heart', 'rectangle'][Math.floor(random() * 3)],
     peakShape: ['circle', 'heart', 'rectangle'][Math.floor(peakRandom() * 3)]
   };
 }
@@ -1338,12 +1335,12 @@ export function validNickname(value) {
 
 export function boardKey(mode, daily = null) {
   const format = mode === 'extreme' ? 'extreme3' : mode;
-  return daily ? `daily_${daily}_${format}` : format;
+  return daily && isPeakMode(mode) ? `daily_${daily}_${format}` : format;
 }
 export function isCurrentRun(run) {
   if (!run || !Object.hasOwn(MODES, run.mode)) return false;
   const baseValid = typeof run.id === 'string' && ['circle', 'heart', 'rectangle'].includes(run.shape)
-    && (run.daily === null || typeof run.daily === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(run.daily))
+    && (run.daily === null || (isPeakMode(run.mode) && typeof run.daily === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(run.daily)))
     && Number.isSafeInteger(run.rawMs) && run.rawMs >= 0
     && Number.isSafeInteger(run.mistakes) && run.mistakes >= 0
     && Number.isSafeInteger(run.achievedAt) && run.achievedAt > 0

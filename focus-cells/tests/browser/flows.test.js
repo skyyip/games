@@ -66,37 +66,28 @@ async function mutations(page){
   await page.clock.runFor(1000);
   return page.evaluate(()=>{window.observer.disconnect();return window.changeCount});
 }
-test('daily date refreshes at UTC midnight and a new challenge uses the current settings',async t=>{
+test('daily peak challenge refreshes at UTC midnight and restricts daily boards to Peak Climber only',async t=>{
   const page=await pageFor(t,'2026-12-12T23:59:50Z');
-  assert.match(await page.locator('#daily-date').textContent(),/2026\.12\.12/);
+  await page.locator('[data-lobby-tab=arcade]').click();
+  assert.equal(await page.locator('#daily-button').count(),0);
+  assert.match(await page.locator('[data-peak-scope=daily]').textContent(),/12\/12/);
   await page.clock.runFor(20000);
-  assert.match(await page.locator('#daily-date').textContent(),/2026\.12\.13/);
+  assert.match(await page.locator('[data-peak-scope=daily]').textContent(),/12\/13/);
   const today=dailySettings(new Date('2026-12-13T00:00:10Z'));
-  await page.locator('[data-lobby-tab=arcade]').click();
-  await page.locator('#daily-button').click();
-  assert.match(await page.locator('#cover-label').textContent(),new RegExp(MODES[today.mode].name));
-  assert.equal(await page.locator(`[data-shape=${today.shape}]`).getAttribute('aria-pressed'),'true');
+  await page.locator('[data-mode=peak]').click();
+  assert.match(await page.locator('#cover-label').textContent(),/2026-12-13/);
+  assert.equal(await page.locator(`[data-shape=${today.peakShape}]`).first().getAttribute('aria-pressed'),'true');
 });
-test('starting or querying today refreshes after a clock change, while an in-flight run retains its day',async t=>{
+test('leaderboard daily scope applies only to Peak Climber and refreshes after a clock change',async t=>{
   const page=await pageFor(t,'2026-12-12T23:59:50Z');
-  const original=dailySettings(new Date('2026-12-12T23:59:50Z'));
-  await page.locator('[data-lobby-tab=arcade]').click();
-  await page.locator('#daily-button').click();await page.clock.runFor(3100);
-  await page.clock.setFixedTime(new Date('2026-12-13T00:00:10Z'));
-  await finish(page,original.mode);
-  const run=await page.evaluate(()=>JSON.parse(localStorage.getItem('focuscells-v1')).history.at(-1));
-  assert.equal(run.daily,'2026-12-12');
-  await page.getByRole('button',{name:'返回大廳',exact:true}).click();
-  assert.match(await page.locator('#daily-date').textContent(),/2026\.12\.13/);
+  await page.locator('#leader-button').click();
+  assert.equal(await page.getByRole('button',{name:'查看今日攀峰同盤榜 ↗',exact:true}).count(),0);
+  await page.getByRole('tab',{name:'攀峰路徑'}).click();
   await page.clock.setFixedTime(new Date('2026-12-14T00:00:10Z'));
-  await page.locator('#leader-button').click();await page.getByRole('button',{name:'查看今日同題榜 ↗',exact:true}).click();
-  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:dailySettings(new Date('2026-12-14T00:00:10Z')).mode,day:'2026-12-14'});
-  await page.getByRole('button',{name:'關閉',exact:true}).click();
-  await page.clock.setFixedTime(new Date('2026-12-15T00:00:10Z'));
-  await page.locator('[data-lobby-tab=arcade]').click();
-  await page.locator('#daily-button').click();
-  const current=dailySettings(new Date('2026-12-15T00:00:10Z'));
-  assert.match(await page.locator('#cover-label').textContent(),new RegExp(MODES[current.mode].name));
+  await page.getByRole('button',{name:'查看今日攀峰同盤榜 ↗',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'peak',day:'2026-12-14'});
+  await page.getByRole('tab',{name:'順序尋數'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'order',day:null});
 });
 test('opening a tool after finish preserves navigation and returns to the saved result when closed',async t=>{
   const page=await pageFor(t);await start(page,'pair');await matchPair(page);
@@ -154,13 +145,13 @@ test('all nine modes fit the landscape viewport, including their full footer cop
     await page.locator('[data-lobby-tab=classic]').click();
   }
 });
-test('lobby categories separate playable classics, Brain Lab games, and daily challenge',async t=>{
+test('lobby categories separate playable classics, Brain Lab games, and arcade modes',async t=>{
   const page=await pageFor(t);
   assert.equal(await page.locator('[data-lobby-tab]').count(),3);
   assert.equal(await page.locator('[data-mode]:visible').count(),3);
-  assert.equal(await page.locator('#daily-button').isVisible(),false);
+  assert.equal(await page.locator('#lobby .intro p').count(),0);
   await page.locator('[data-lobby-tab=lab]').click();
-  assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),3);
+  assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),2);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=memory_fog]:visible').count(),1);
@@ -179,9 +170,7 @@ test('lobby categories separate playable classics, Brain Lab games, and daily ch
   assert.equal(await page.locator('#panel-arcade [data-mode=peak]:visible').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=blitz]:visible').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=fuse]:visible').count(),1);
-  assert.equal(await page.locator('#daily-button').isVisible(),true);
-  await page.locator('#daily-button').click();await page.clock.runFor(3100);
-  assert.equal(await page.locator('#play').isVisible(),true);
+  assert.equal(await page.locator('#daily-button').count(),0);
 });
 test('lobby enlarged font sizes (+5%) and landing footer all-games link behave cleanly',async t=>{
   const page=await pageFor(t);

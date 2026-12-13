@@ -62,7 +62,20 @@
   flex: none;
 }
 #lobby .mode-list {
-  gap: 11px;
+  gap: 24px;
+}
+#lobby .mode-list > * {
+  position: relative;
+}
+#lobby .mode-list > * + *::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: -12px;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
 }
 #lobby .mode-card {
   position: relative;
@@ -142,13 +155,13 @@
   #lobby .intro > p { font-size: 11px; }
   #lobby .preview { height: 92px; margin: 5px auto; }
   #lobby .shapes { margin-bottom: 10px; }
-  #lobby .mode-list { gap: 8px; }
+  #lobby .mode-list { gap: 20px; }
+  #lobby .mode-list > * + *::before { top: -10px; }
   #lobby .mode-card { min-height: 74px; padding: 8px 12px; }
   #lobby .mode-symbol { width: 42px; height: 42px; }
   #lobby .mode-copy strong { font-size: 15px; }
   #lobby .mode-copy p { font-size: 11px; margin: 3px 0; }
   #lobby .play-label { padding: 4px 9px; }
-  #lobby .daily-button { margin-top: 6px; margin-bottom: 6px; }
 }
 
 /* Color roles connect modes, feedback and results across the game. */
@@ -564,13 +577,25 @@ dialog[open] {
   #lobby .mode-copy strong { font-size: 15.75px; }
 }
 
-.kraft { flex-direction: column; gap: 6px; }
+.kraft {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.kraft > div {
+  min-width: 0;
+  text-align: left;
+}
 .kraft > div > span { font-size: 11px; }
 .kraft .playground-home {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  margin-left: auto;
+  flex: none;
   padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid #bca47c;
@@ -581,6 +606,7 @@ dialog[open] {
   letter-spacing: .04em;
   line-height: 1.2;
   text-decoration: none;
+  text-align: right;
   transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
 }
 .kraft .playground-home span {
@@ -606,12 +632,14 @@ dialog[open] {
   border-color: var(--brown);
   color: var(--ink);
 }
+.paper:has(#play:not([hidden])) .kraft { justify-content: center; text-align: center; }
+.paper:has(#play:not([hidden])) .kraft > div { text-align: center; }
 .paper:has(#play:not([hidden])) .kraft .playground-home { display: none; }
 
 #panel-lab .panel-description { margin-bottom: 12px; }
 #panel-lab .shapes { margin-top: 0; margin-bottom: 14px; }
 #panel-lab .upcoming-list { padding-top: 10px; }
-#lab-mode-list { gap: 16px; }
+#lab-mode-list { gap: 24px; }
 .lab-game-group { display: grid; gap: 6px; }
 .lab-subtabs {
   border: 0;
@@ -1434,13 +1462,79 @@ dialog[open] {
 #modal-content .result-time.survival { font-size: 36px; }
 .ranking .seconds small { font-size: 10px; font-weight: 600; color: var(--muted); display: block; }
 
-/* Balanced 3 + 2 + 2 + 2 + 3 grid for 12 leaderboard modes (Classic 3 / Lab 6 / Arcade 3). */
-.tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.tabs button { grid-column: span 2; padding: 8px 4px; }
-.tabs button:nth-child(n+4):nth-child(-n+9) { grid-column: span 3; }
+/* Fixed-height leaderboard modal with single-row horizontal scrollable tabs and inner-scrolling player list. */
+#modal.leaderboard-modal {
+  height: min(640px, 86dvh);
+  padding: 20px 22px 16px;
+  overflow: hidden;
+}
+#modal.leaderboard-modal #modal-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+#modal.leaderboard-modal .modal-head {
+  flex: none;
+  margin-bottom: 10px;
+}
+#modal.leaderboard-modal .leaderboard-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+#modal.leaderboard-modal .tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 6px;
+  padding: 5px;
+  margin: 4px 0 8px;
+  flex: none;
+  scrollbar-width: thin;
+  scrollbar-color: #c5b79d transparent;
+  -webkit-overflow-scrolling: touch;
+}
+#modal.leaderboard-modal .tabs::-webkit-scrollbar {
+  height: 5px;
+}
+#modal.leaderboard-modal .tabs::-webkit-scrollbar-thumb {
+  background: #c5b79d;
+  border-radius: 999px;
+}
+#modal.leaderboard-modal .tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 8px 12px;
+  min-height: 38px;
+}
+#modal.leaderboard-modal .text-button,
+#modal.leaderboard-modal .leaderboard-status {
+  flex: none;
+}
+#modal.leaderboard-modal .ranking {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #c5b79d transparent;
+}
+#modal.leaderboard-modal .self-rank {
+  position: static;
+  flex: none;
+  margin: 10px -22px -16px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 12px #6b532b0d;
+}
 @media (max-width: 430px) {
-  .tabs { gap: 3px; }
-  #modal.leaderboard-modal .tabs button { font-size: 12px; }
+  #modal.leaderboard-modal { padding: 18px 16px 14px; }
+  #modal.leaderboard-modal .self-rank { margin: 10px -16px -14px; padding: 12px 16px; }
+  #modal.leaderboard-modal .tabs button { font-size: 12px; padding: 7px 10px; }
 }
 @media (hover: none), (pointer: coarse) {
   .cell.snake-start:hover polygon { fill: #bdf2d8; }
