@@ -7,7 +7,7 @@
     "start": "node scripts/serve.js",
     "dev": "node scripts/serve.js",
     "test": "node --test tests/*.test.js",
-    "check": "node --check src/app.js && node --check src/cloud.js && node --check src/game.js && node --check src/geometry.js",
+    "check": "node --check src/app.js && node --check src/cloud.js && node --check src/game.js && node --check src/geometry.js && node --check src/support.js",
     "test:rules": "node scripts/test-rules.mjs",
     "migrate:nicknames": "node scripts/migrate-nicknames.mjs",
     "test:browser": "node --test tests/browser/*.test.js"

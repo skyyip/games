@@ -91,6 +91,7 @@ test('leaderboard daily scope applies only to Peak Climber and refreshes after a
 });
 test('opening a tool after finish preserves navigation and returns to the saved result when closed',async t=>{
   const page=await pageFor(t);await start(page,'pair');await matchPair(page);
+  await page.locator('#account-button').click();
   await page.locator('#stats-button').click();
   await page.clock.runFor(1000);assert.equal(await page.locator('#dialog-title').textContent(),'看見自己的進步');
   await page.getByRole('button',{name:'關閉',exact:true}).click();
@@ -279,6 +280,7 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('tab',{name:'引信排爆'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'fuse',day:null});
   await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await page.locator('#account-button').click();
   await page.locator('#stats-button').click();
   assert.equal(await page.locator('.radar text').count(),10);
 });
@@ -448,6 +450,26 @@ test('leaderboards show each recorded shape above its mistake count',async t=>{
   assert.deepEqual(await page.locator('.record-shape').allTextContents(),['圓形','愛心','矩形']);
   assert.deepEqual(await page.locator('.record-details small').allTextContents(),['零失誤','1 失誤','2 失誤']);
   assert.equal(await page.locator('.record-details').first().evaluate(e=>e.querySelector('span').getBoundingClientRect().bottom<=e.querySelector('small').getBoundingClientRect().top),true);
+});
+
+test('header coffee link opens Stripe support modal and profile modal houses sound toggle + merged progress button',async t=>{
+  const page=await pageFor(t);
+  assert.equal(await page.locator('.topbar #sound-button').count(),0);
+  assert.equal(await page.locator('.topbar #stats-button').count(),0);
+  const coffee=page.locator('.topbar #support-button');
+  assert.equal(await coffee.getAttribute('href'),'https://buy.stripe.com/dRm9AU8Ak2Tw0ge3t6asg01');
+  await coffee.click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'請我喝杯咖啡 ☕');
+  assert.equal(await page.locator('.support-cta-btn').getAttribute('href'),'https://buy.stripe.com/dRm9AU8Ak2Tw0ge3t6asg01');
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await page.locator('#account-button').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'你的專注足跡');
+  const soundBtn=page.locator('#modal #sound-button');
+  assert.equal(await soundBtn.getAttribute('aria-pressed'),'true');
+  await soundBtn.click();
+  assert.equal(await soundBtn.getAttribute('aria-pressed'),'false');
+  await page.locator('#modal #stats-button').click();
+  assert.equal(await page.locator('#dialog-title').textContent(),'看見自己的進步');
 });
 
 test('compact game controls preserve 10px board insets on a phone',async t=>{

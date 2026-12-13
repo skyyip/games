@@ -2,6 +2,7 @@ import { Game, MODES, SHAPES, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH
 import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
+import { buildSupportUrl, consumeTippedFlag } from './support.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
@@ -87,9 +88,75 @@ function sound(success = true) {
   } catch { /* Audio feedback is optional on restricted devices. */ }
 }
 function updateSound() {
-  $('#sound-button').textContent = saved.sound ? '♪' : '♩';
-  $('#sound-button').setAttribute('aria-label', saved.sound ? '關閉音效' : '開啟音效');
-  $('#sound-button').setAttribute('aria-pressed', String(saved.sound));
+  const button = $('#sound-button');
+  if (!button) return;
+  const icon = button.querySelector('.footprint-icon');
+  const label = button.querySelector('.footprint-sound-label');
+  if (icon) icon.textContent = saved.sound ? '♪' : '♩';
+  if (label) label.textContent = saved.sound ? '音效：開啟' : '音效：關閉';
+  button.classList.toggle('is-muted', !saved.sound);
+  button.setAttribute('aria-label', saved.sound ? '關閉音效' : '開啟音效');
+  button.setAttribute('aria-pressed', String(saved.sound));
+}
+function supportHref(user = cloud.user) {
+  return buildSupportUrl({ uid: user?.uid || '', email: user?.email || '' });
+}
+function updateSupportLink(user = cloud.user) {
+  const link = $('#support-button');
+  if (link) link.href = supportHref(user);
+}
+function buildFootprintTools() {
+  const tools = text('div', '', 'footprint-tools');
+  const stats = document.createElement('button');
+  stats.type = 'button';
+  stats.id = 'stats-button';
+  stats.className = 'secondary footprint-action';
+  stats.setAttribute('aria-label', '個人成長紀錄，查看個人進步');
+  stats.title = '個人成長紀錄';
+  stats.append(text('span', '↗', 'footprint-icon'), text('span', '查看個人進步'));
+  stats.firstChild.setAttribute('aria-hidden', 'true');
+  stats.addEventListener('click', showStats);
+  const soundToggle = document.createElement('button');
+  soundToggle.type = 'button';
+  soundToggle.id = 'sound-button';
+  soundToggle.className = 'secondary footprint-action footprint-sound';
+  const soundIcon = text('span', saved.sound ? '♪' : '♩', 'footprint-icon');
+  soundIcon.setAttribute('aria-hidden', 'true');
+  const soundLabel = text('span', saved.sound ? '音效：開啟' : '音效：關閉', 'footprint-sound-label');
+  soundToggle.append(soundIcon, soundLabel);
+  soundToggle.classList.toggle('is-muted', !saved.sound);
+  soundToggle.setAttribute('aria-label', saved.sound ? '關閉音效' : '開啟音效');
+  soundToggle.setAttribute('aria-pressed', String(saved.sound));
+  soundToggle.addEventListener('click', () => {
+    saved.sound = !saved.sound;
+    persist();
+    updateSound();
+    if (saved.sound) sound();
+  });
+  tools.append(stats, soundToggle);
+  return tools;
+}
+function showSupport() {
+  const content = text('div', '');
+  content.append(text('p', '「FocusCells 腦力晶格」完全免費遊玩。如果這些不規則晶格專注挑戰有陪你放鬆思緒、訓練眼腦反應，歡迎請開發者喝杯咖啡，支持我們持續打造更多創意模式與盤面（透過 Stripe 安全結帳）。', 'support-copy'));
+  const cta = document.createElement('a');
+  cta.className = 'support-cta-btn';
+  cta.href = supportHref();
+  cta.target = '_blank';
+  cta.rel = 'noopener noreferrer';
+  const icon = text('span', '☕', 'support-icon');
+  icon.setAttribute('aria-hidden', 'true');
+  cta.append(icon, text('span', '請我喝杯咖啡 →'));
+  content.append(cta, text('p', '純屬自願打賞，不影響任何遊戲規則、難度或世界排行榜成績。', 'muted center'));
+  modal('請我喝杯咖啡 ☕', content);
+}
+function showTipThanks() {
+  const content = text('div', '');
+  content.append(
+    text('p', '非常感謝你請開發者喝咖啡！你的支持會化作更多有趣的晶格玩法與盤面設計，祝你每局都專注流暢、再創佳績！', 'support-copy'),
+    action('繼續專注挑戰 →', () => $('#modal').close())
+  );
+  modal('謝謝你的贊助支持！☕', content);
 }
 function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false) {
   clearTimeout(bannerTimeout);
@@ -1291,7 +1358,7 @@ function showResult() {
   if (!cloud.user) {
     const claim = text('div', '', 'claim');
     claim.append(text('p', !resultSaved.durable ? '本局暫存於此頁面。請在離開前分享戰績圖，或登入嘗試保存成績。' : cloud.firebaseReady ? '本局已保存在此瀏覽器。登入後可提交成績，並同步跨裝置紀錄。' : '本局已保存在此瀏覽器，雲端功能尚未設定。'));
-    claim.append(action('登入並認領成績', () => { returningToResult = true; showAuth(); }, 'secondary'));
+    claim.append(action('登入並認領成績', () => { returningToResult = true; showAuth('login'); }, 'secondary'));
     content.append(claim);
   } else content.append(text('p', '雲端同步結果會以通知顯示。', 'muted'));
   content.append(action(isPeak && run.daily ? '再推演今日同盤' : '再玩一局', () => startGame(run.mode, !!run.daily)));
@@ -1352,7 +1419,7 @@ async function showLeaderboard(mode = 'order', day = null) {
               ? `你的最佳 ${best.fuseScore.toLocaleString()} 分 (${best.defused} 拆彈)`
               : `你的最佳 ${(best.totalCs / 100).toFixed(2)}s`)
     : '完成一局，留下你的第一筆紀錄。';
-  if (!cloud.user) self.append(action('登入並同步紀錄', () => showAuth(), 'text-button'));
+  if (!cloud.user) self.append(action('登入並同步紀錄', () => showAuth('login'), 'text-button'));
   content.append(self);
   modal('世界排行榜', content);
   $('#modal').classList.add('leaderboard-modal');
@@ -1382,12 +1449,19 @@ async function showLeaderboard(mode = 'order', day = null) {
     }
   } catch (error) { status.textContent = cloud.cloudError(error); content.append(action('重新載入排行榜', () => showLeaderboard(mode, day), 'secondary')); }
 }
-function showAuth() {
+function showAuth(intent = 'account') {
   if (cloud.user) { showProfile(); return; }
   const content = text('div', '');
+  const showTools = intent !== 'login';
+  if (showTools) {
+    content.append(buildFootprintTools());
+    const divider = document.createElement('hr');
+    divider.className = 'footprint-divider';
+    content.append(divider, text('h3', '登入並保存成績', 'footprint-section-title'));
+  }
   if (!cloud.firebaseReady) {
     content.append(text('p', '雲端功能準備中', 'claim'), text('p', '目前無法使用雲端帳號。你可以繼續以訪客遊玩，並在結算時分享戰績圖。', 'muted'), action(returningToResult ? '返回本局成績' : '繼續探索', () => { if (returningToResult && lastResult) showResult(); else $('#modal').close(); }));
-    modal('登入並保存成績', content); return;
+    modal(showTools ? '你的專注足跡' : '登入並保存成績', content); return;
   }
   content.append(text('p', '登入即可同步跨裝置紀錄，並認領已完成的最佳成績。', 'muted'));
   const errorArea = text('p', '', 'notice'); errorArea.setAttribute('role', 'status');
@@ -1421,7 +1495,7 @@ function showAuth() {
     });
   }, 'text-button');
   content.append(form, reset, errorArea);
-  modal('登入並保存成績', content);
+  modal(showTools ? '你的專注足跡' : '登入並保存成績', content);
 }
 function showProfile() {
   const content = text('div', '');
@@ -1476,7 +1550,7 @@ function showProfile() {
     } catch (error) { status.textContent = cloud.cloudError(error); }
     finally { submit.disabled = false; }
   });
-  content.append(form, action('查看個人進步', showStats, 'secondary'), action('登出', async () => {
+  content.append(form, buildFootprintTools(), action('登出', async () => {
     try { await cloud.logout(); $('#modal').close(); } catch (error) { status.textContent = cloud.cloudError(error); }
   }, 'text-button'));
   modal('你的專注足跡', content);
@@ -1506,7 +1580,7 @@ function showStats() {
   }
   if (!saved.history.length) content.append(text('p', '先完成一局，這裡就會開始記錄你的進步。', 'center muted'));
   if (saved.history.length) content.append(radar());
-  if (!cloud.user) content.append(action('登入同步跨裝置紀錄', showAuth, 'secondary'));
+  if (!cloud.user) content.append(action('登入同步跨裝置紀錄', () => showAuth('login'), 'secondary'));
   modal('看見自己的進步', content);
 }
 function accuracy(run) {
@@ -1723,7 +1797,6 @@ async function shareResult() {
     }
   } catch (error) { if (error.name !== 'AbortError') toast('分享未完成，請再次嘗試。'); }
 }
-$('#sound-button').addEventListener('click', () => { saved.sound = !saved.sound; persist(); updateSound(); if (saved.sound) sound(); });
 $('#pause-button').addEventListener('click', pauseGame);
 $('#restart-button').addEventListener('click', () => startGame(game.mode, !!dailyDay));
 $('#undo-button').addEventListener('click', undoSnake);
@@ -1764,9 +1837,13 @@ function openTool(callback) {
   }
   callback();
 }
+$('#support-button').addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  openTool(showSupport);
+});
 $('#leader-button').addEventListener('click', () => openTool(() => showLeaderboard()));
-$('#stats-button').addEventListener('click', () => openTool(showStats));
-$('#account-button').addEventListener('click', () => openTool(showAuth));
+$('#account-button').addEventListener('click', () => openTool(() => showAuth('account')));
 for (const button of document.querySelectorAll('[data-lobby-tab]')) button.addEventListener('click', () => {
   for (const tab of document.querySelectorAll('[data-lobby-tab]')) {
     const selected = tab === button;
@@ -1794,9 +1871,11 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', refreshDaily);
 window.addEventListener('pagehide', () => { if (game?.status === 'playing') { pauseMemorizeTimer(); pauseBlinkTimers(); game.pause(); updateBoard(); updateHUD(); } });
-updateSound(); renderLobby(); renderPreview();
+updateSound(); updateSupportLink(); renderLobby(); renderPreview();
+if (consumeTippedFlag(location.search, next => history.replaceState(null, '', next + location.hash))) showTipThanks();
 cloud.initCloud(async (user, profile, error) => {
   $('#account-button').textContent = profile?.nickname || (user ? '設定暱稱' : '訪客 / 登入');
+  updateSupportLink(user);
   if (error) { toast(cloud.cloudError(error)); return; }
   if (profile) mergeCloud(profile);
   renderLobby();
