@@ -10,7 +10,7 @@ const port=process.env.FOCUSCELLS_TEST_PORT || '4301';
 let server,browser;
 const cloud=`export const firebaseReady=false;export let user=null,profile=null;
 export async function initCloud(){}
-export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return []}`;
+export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}`;
 before(async()=>{
   server=spawn(process.execPath,['scripts/serve.js'],{cwd:root,env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});
   await Promise.race([once(server.stdout,'data'),once(server,'exit').then(([code])=>{throw new Error('Test server exited: '+code)})]);
@@ -59,6 +59,7 @@ test('daily date refreshes at UTC midnight and a new challenge uses the current 
   await page.clock.runFor(20000);
   assert.match(await page.locator('#daily-date').textContent(),/2026\.12\.13/);
   const today=dailySettings(new Date('2026-12-13T00:00:10Z'));
+  await page.locator('[data-lobby-tab=arcade]').click();
   await page.locator('#daily-button').click();
   assert.match(await page.locator('#cover-label').textContent(),new RegExp(MODES[today.mode].name));
   assert.equal(await page.locator(`[data-shape=${today.shape}]`).getAttribute('aria-pressed'),'true');
@@ -66,6 +67,7 @@ test('daily date refreshes at UTC midnight and a new challenge uses the current 
 test('starting or querying today refreshes after a clock change, while an in-flight run retains its day',async t=>{
   const page=await pageFor(t,'2026-12-12T23:59:50Z');
   const original=dailySettings(new Date('2026-12-12T23:59:50Z'));
+  await page.locator('[data-lobby-tab=arcade]').click();
   await page.locator('#daily-button').click();await page.clock.runFor(3100);
   await page.clock.setFixedTime(new Date('2026-12-13T00:00:10Z'));
   await finish(page,original.mode);
@@ -78,6 +80,7 @@ test('starting or querying today refreshes after a clock change, while an in-fli
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:dailySettings(new Date('2026-12-14T00:00:10Z')).mode,day:'2026-12-14'});
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.clock.setFixedTime(new Date('2026-12-15T00:00:10Z'));
+  await page.locator('[data-lobby-tab=arcade]').click();
   await page.locator('#daily-button').click();
   const current=dailySettings(new Date('2026-12-15T00:00:10Z'));
   assert.match(await page.locator('#cover-label').textContent(),new RegExp(MODES[current.mode].name));
@@ -135,4 +138,38 @@ test('all three modes fit the landscape viewport, including their full footer co
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
     await page.locator('#pause-button').click();await page.getByRole('button',{name:'返回大廳',exact:true}).click();
   }
+});
+test('lobby categories separate playable classics, planned lab modes and the daily challenge',async t=>{
+  const page=await pageFor(t);
+  assert.equal(await page.locator('[data-lobby-tab]').count(),3);
+  assert.equal(await page.locator('[data-mode]:visible').count(),3);
+  assert.equal(await page.locator('#daily-button').isVisible(),false);
+  await page.locator('[data-lobby-tab=lab]').click();
+  assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),5);
+  assert.equal(await page.locator('#panel-lab button').count(),0);
+  assert.equal(await page.locator('[data-mode]:visible').count(),0);
+  await page.locator('[data-lobby-tab=arcade]').click();
+  assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),3);
+  assert.equal(await page.locator('#daily-button').isVisible(),true);
+  await page.locator('#daily-button').click();await page.clock.runFor(3100);
+  assert.equal(await page.locator('#play').isVisible(),true);
+});
+test('leaderboards show each recorded shape above its mistake count',async t=>{
+  const page=await pageFor(t);
+  await page.evaluate(()=>{window.boardRows=['circle','heart','rectangle'].map((shape,index)=>({uid:'player'+index,nickname:'Player_'+index,shape,mistakes:index,totalCs:1234+index,achievedAt:Date.now()}))});
+  await page.locator('#leader-button').click();await page.locator('.ranking li').last().waitFor();
+  assert.deepEqual(await page.locator('.record-shape').allTextContents(),['圓形','愛心','矩形']);
+  assert.deepEqual(await page.locator('.record-details small').allTextContents(),['零失誤','1 失誤','2 失誤']);
+  assert.equal(await page.locator('.record-details').first().evaluate(e=>e.querySelector('span').getBoundingClientRect().bottom<=e.querySelector('small').getBoundingClientRect().top),true);
+});
+
+test('compact game controls preserve 10px board insets on a phone',async t=>{
+  const page=await pageFor(t);await start(page,'order');
+  const metrics=await page.evaluate(()=>{
+    const board=document.querySelector('#board'),box=board.getBBox(),matrix=board.getScreenCTM(),rect=board.getBoundingClientRect(),play=document.querySelector('#play').getBoundingClientRect();
+    return {left:rect.left-play.left,right:play.right-rect.right,diameter:box.width*matrix.a,timer:parseFloat(getComputedStyle(document.querySelector('#timer')).fontSize),track:document.querySelector('.progress-track').getBoundingClientRect().height,top:getComputedStyle(document.querySelector('.progress-track')).marginTop,task:document.querySelector('#task').getBoundingClientRect().height,scroll:document.documentElement.scrollWidth};
+  });
+  assert.equal(metrics.left,10);assert.equal(metrics.right,10);
+  assert.ok(metrics.diameter>=350);
+  assert.equal(metrics.timer,23.465);assert.equal(metrics.track,19);assert.equal(metrics.top,'0px');assert.equal(metrics.task,35);assert.equal(metrics.scroll,375);
 });
