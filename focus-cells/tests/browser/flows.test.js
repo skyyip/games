@@ -26,7 +26,10 @@ async function pageFor(t,time='2026-12-12T12:00:00Z'){
   await page.goto(`http://127.0.0.1:${port}/`);
   return page;
 }
-async function start(page,mode){await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100)}
+async function start(page,mode){
+  if(mode==='snake')await page.locator('[data-lobby-tab=lab]').click();
+  await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
+}
 async function matchPair(page){
   const values=await page.locator('#board text').allTextContents();
   const second=values.findIndex((value,index)=>values.indexOf(value)!==index);
@@ -130,29 +133,120 @@ test('pair search stays neutral after two minutes and shows completion only for 
   assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'100%');
   assert.equal(await page.locator('#progress-label').textContent(),'配對完成');
 });
-test('all three modes fit the landscape viewport, including their full footer copy',async t=>{
+test('all four modes fit the landscape viewport, including their full footer copy',async t=>{
   const page=await pageFor(t);await page.setViewportSize({width:667,height:375});
-  for(const mode of ['order','extreme','pair']){
+  for(const mode of ['order','extreme','pair','snake']){
     await start(page,mode);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),375,`${mode} footer overflows landscape viewport`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
+    assert.equal(await page.locator('.kraft .playground-home').isVisible(),false);
     await page.locator('#pause-button').click();await page.getByRole('button',{name:'返回大廳',exact:true}).click();
+    await page.locator('[data-lobby-tab=classic]').click();
   }
 });
-test('lobby categories separate playable classics, planned lab modes and the daily challenge',async t=>{
+test('lobby categories separate playable classics, Brain Lab Voronoi Snake, and daily challenge',async t=>{
   const page=await pageFor(t);
   assert.equal(await page.locator('[data-lobby-tab]').count(),3);
   assert.equal(await page.locator('[data-mode]:visible').count(),3);
   assert.equal(await page.locator('#daily-button').isVisible(),false);
   await page.locator('[data-lobby-tab=lab]').click();
   assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),5);
-  assert.equal(await page.locator('#panel-lab button').count(),0);
-  assert.equal(await page.locator('[data-mode]:visible').count(),0);
+  assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-shape]').count(),3);
+  await page.locator('#panel-lab [data-shape=heart]').click();
+  assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
   await page.locator('[data-lobby-tab=arcade]').click();
   assert.equal(await page.locator('#panel-arcade .upcoming-list li').count(),3);
   assert.equal(await page.locator('#daily-button').isVisible(),true);
   await page.locator('#daily-button').click();await page.clock.runFor(3100);
   assert.equal(await page.locator('#play').isVisible(),true);
+});
+test('lobby enlarged font sizes (+5%) and landing footer all-games link behave cleanly',async t=>{
+  const page=await pageFor(t);
+  await page.setViewportSize({width:420,height:860});
+  const sizes=await page.evaluate(()=>({
+    tab:parseFloat(getComputedStyle(document.querySelector('.lobby-tabs button')).fontSize),
+    modeStrong:parseFloat(getComputedStyle(document.querySelector('#lobby .mode-copy strong')).fontSize),
+    playLabel:parseFloat(getComputedStyle(document.querySelector('#lobby .play-label')).fontSize),
+    shapeSpan:parseFloat(getComputedStyle(document.querySelector('#lobby .shapes button span')).fontSize),
+    backHref:document.querySelector('.kraft .playground-home')?.getAttribute('href'),
+    backText:document.querySelector('.kraft .playground-home')?.textContent.trim()
+  }));
+  assert.equal(sizes.tab,13.65);
+  assert.equal(sizes.modeStrong,17.85);
+  assert.equal(sizes.playLabel,11.55);
+  assert.equal(sizes.shapeSpan,12.6);
+  assert.equal(sizes.backHref,'../');
+  assert.equal(sizes.backText,'返回全部遊戲');
+  assert.equal(await page.locator('.kraft .playground-home').isVisible(),true);
+  await start(page,'order');
+  assert.equal(await page.locator('.kraft .playground-home').isVisible(),false);
+});
+test('voronoi snake renders glowing ribbon, supports undo backtrack, finishes, and joins 4-tab leaderboard',async t=>{
+  const page=await pageFor(t);
+  await page.locator('[data-lobby-tab=lab]').click();
+  await page.locator('#panel-lab [data-shape=heart]').click();
+  await page.locator('[data-mode=snake]').click();
+  await page.clock.runFor(3100);
+  assert.equal(await page.locator('#progress-label').textContent(),'1 / 30');
+  assert.equal(await page.locator('.cell.snake-head').count(),1);
+  assert.equal(await page.locator('#undo-button').isVisible(),true);
+  assert.equal(await page.locator('#undo-button').isDisabled(),true);
+  // Solve the board directly from rendered SVG polygons and values via adjacency.
+  const solution=await page.evaluate(()=>{
+    const cells=[...document.querySelectorAll('#board-cells .cell')].map((el,i)=>({
+      i,
+      val:Number(document.querySelectorAll('#board-labels text')[i].textContent),
+      poly:el.querySelector('polygon').getAttribute('points').split(' ').map(p=>p.split(',').map(Number))
+    }));
+    const adj=Array.from({length:60},()=>[]);
+    for(let i=0;i<60;i++)for(let j=i+1;j<60;j++){
+      let shared=false;
+      for(let a=0;a<cells[i].poly.length&&!shared;a++){
+        const a1=cells[i].poly[a],a2=cells[i].poly[(a+1)%cells[i].poly.length];
+        if(Math.hypot(a2[0]-a1[0],a2[1]-a1[1])<6)continue;
+        for(let b=0;b<cells[j].poly.length;b++){
+          const b1=cells[j].poly[b],b2=cells[j].poly[(b+1)%cells[j].poly.length];
+          if((Math.hypot(a1[0]-b2[0],a1[1]-b2[1])<0.5&&Math.hypot(a2[0]-b1[0],a2[1]-b1[1])<0.5)||
+             (Math.hypot(a1[0]-b1[0],a1[1]-b1[1])<0.5&&Math.hypot(a2[0]-b2[0],a2[1]-b2[1])<0.5)){shared=true;break;}
+        }
+      }
+      if(shared){adj[i].push(j);adj[j].push(i);}
+    }
+    const start=cells.findIndex(c=>c.val===1);
+    const path=[start],used=new Set([start]);
+    const dfs=(u,next)=>{
+      if(next>30)return true;
+      for(const v of adj[u])if(!used.has(v)&&cells[v].val===next){
+        used.add(v);path.push(v);
+        if(dfs(v,next+1))return true;
+        path.pop();used.delete(v);
+      }
+      return false;
+    };
+    dfs(start,2);
+    return path;
+  });
+  assert.equal(solution.length,30);
+  // Step to 2, verify ribbon renders and undo works (+2s penalty).
+  await page.locator('.cell').nth(solution[1]).dispatchEvent('click');
+  assert.equal(await page.locator('#progress-label').textContent(),'2 / 30');
+  assert.ok(await page.locator('#snake-ribbon path').count()>=3);
+  assert.equal(await page.locator('#undo-button').isDisabled(),false);
+  await page.locator('#undo-button').click();
+  assert.equal(await page.locator('#progress-label').textContent(),'1 / 30');
+  assert.equal(await page.locator('#mistakes').textContent(),'1 次失誤');
+  // Complete 2..30.
+  for(let k=1;k<30;k++)await page.locator('.cell').nth(solution[k]).dispatchEvent('click');
+  await page.clock.runFor(500);
+  await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
+  assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
+  await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
+  assert.equal(await page.locator('.tabs button').count(),4);
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
+  await page.locator('#stats-button').click();
+  assert.equal(await page.locator('.radar text').count(),4);
 });
 test('leaderboards show each recorded shape above its mistake count',async t=>{
   const page=await pageFor(t);

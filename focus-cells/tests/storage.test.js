@@ -1,17 +1,19 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,seededRandom} from '../src/game.js';
+import {makeCells,buildAdjacency} from '../src/geometry.js';
 let content;
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>content,setItem:(key,value)=>{content=value;}}});
 const storage=await import('../src/storage.js');
 const extreme=new Game('extreme',seededRandom(1),()=>0).result('circle');
 const order=new Game('order',seededRandom(1),()=>0).result('circle');
+const snake=new Game('snake',seededRandom(1),()=>0,{adjacency:buildAdjacency(makeCells('circle',seededRandom('focuscells-v1-circle')))}).result('circle');
 const legacy={...extreme,id:'legacy',rounds:5};
 test('local load discards old five-round scores and keeps other modes',()=>{
- content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order},history:[legacy,extreme,order],sound:false,vibration:true});
+ content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake},history:[legacy,extreme,order,snake],sound:false,vibration:true});
  const loaded=storage.load();
- assert.deepEqual(Object.keys(loaded.best),['extreme3','order']);
- assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id]);
+ assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake']);
+ assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id]);
  assert.equal(loaded.sound,false);
 });
 test('cloud merge cannot restore legacy five-round bests or history',()=>{

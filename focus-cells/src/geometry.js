@@ -111,3 +111,37 @@ export function separatePair(values, cells) {
   const destination = cells.findIndex((cell, i) => i !== a && i !== b && Math.hypot(cell.x - cells[a].x, cell.y - cells[a].y) >= 180);
   [values[b], values[destination]] = [values[destination], values[b]];
 }
+export function edgeKey(a, b) {
+  return a < b ? `${a}-${b}` : `${b}-${a}`;
+}
+export function buildAdjacency(cells, { eps = 0.5, minEdgeLength = 6 } = {}) {
+  const neighbors = Array.from({ length: cells.length }, () => []);
+  const edges = new Map();
+  for (let i = 0; i < cells.length; i++) {
+    const polyA = cells[i].polygon;
+    for (let j = i + 1; j < cells.length; j++) {
+      const polyB = cells[j].polygon;
+      let shared = null;
+      for (let a = 0; a < polyA.length && !shared; a++) {
+        const a1 = polyA[a], a2 = polyA[(a + 1) % polyA.length];
+        const len = Math.hypot(a2[0] - a1[0], a2[1] - a1[1]);
+        if (len < minEdgeLength) continue;
+        for (let b = 0; b < polyB.length; b++) {
+          const b1 = polyB[b], b2 = polyB[(b + 1) % polyB.length];
+          const same = Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) < eps && Math.hypot(a2[0] - b2[0], a2[1] - b2[1]) < eps;
+          const reversed = Math.hypot(a1[0] - b2[0], a1[1] - b2[1]) < eps && Math.hypot(a2[0] - b1[0], a2[1] - b1[1]) < eps;
+          if (same || reversed) {
+            shared = { p1: a1, p2: a2, mid: [(a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2], len };
+            break;
+          }
+        }
+      }
+      if (shared) {
+        neighbors[i].push(j);
+        neighbors[j].push(i);
+        edges.set(edgeKey(i, j), shared);
+      }
+    }
+  }
+  return { neighbors, edges };
+}

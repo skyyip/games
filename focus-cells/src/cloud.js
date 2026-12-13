@@ -1,5 +1,5 @@
 import { firebaseConfig, firebaseReady } from './config.js';
-import { compareRecords, validNickname, nicknameKey, boardKey, isCurrentRun } from './game.js';
+import { MODES, compareRecords, validNickname, nicknameKey, boardKey, isCurrentRun } from './game.js';
 export { firebaseReady };
 let auth, db, fs, sdk;
 export let user = null;
@@ -78,7 +78,7 @@ export async function submitRun(run) {
   if (!user || !profile?.nicknameKey) throw new Error('請先登入並設定暱稱。');
   if (!isCurrentRun(run)) throw new Error('此紀錄不屬於目前賽制，請重新挑戰。');
   const uid = user.uid;
-  const minimum = { order: 3000, extreme: 2000, pair: 500 }[run.mode];
+  const minimum = { order: 3000, extreme: 2000, pair: 500, snake: 2000 }[run.mode];
   if (run.rawMs < minimum) throw new Error('本局耗時未通過排行榜檢查，無法上榜。你可以再玩一局或分享戰績圖。');
   const board = boardKey(run.mode, run.daily);
   const playerRef = fs.doc(db, 'fc_profiles', uid);
@@ -93,7 +93,8 @@ export async function submitRun(run) {
       bestRuns[board] = run;
     }
     const dailyKeys = Object.keys(bestRuns).filter(key => key.startsWith('daily_')).sort();
-    for (const key of dailyKeys.slice(0, -197)) delete bestRuns[key];
+    const maxDaily = 200 - Object.keys(MODES).length;
+    for (const key of dailyKeys.slice(0, -maxDaily)) delete bestRuns[key];
     const boards = Object.keys(bestRuns);
 
     transaction.set(playerRef, { history, best: bestRuns, boards }, { merge: true });

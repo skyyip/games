@@ -1,19 +1,49 @@
-import { Game, MODES, PALETTE, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
-import { makeCells, separatePair, inside, outline } from './geometry.js';
+import { Game, MODES, PALETTE, SNAKE_LENGTH, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
-let shape = 'circle', game = null, cells = [], dailyDay = null, generation = 0;
+let shape = 'circle', game = null, cells = [], currentAdjacency = null, dailyDay = null, generation = 0;
 let lastResult = null, bannerTimeout, toastTimeout, audioContext;
 let returnToPause = false, timerFrame = null;
 let returningToResult = false, resultSaved = null, resultRank = null;
 const geometryCache = new Map();
+const adjacencyCache = new Map();
 const boardCache = new Map();
+const SNAKE_STOPS = [
+  [130, 232, 188],
+  [125, 230, 245],
+  [184, 200, 255],
+  [244, 169, 238],
+  [250, 212, 222],
+  [251, 240, 104]
+];
+const SNAKE_RIBBON_STOPS = [
+  [44, 198, 145],
+  [44, 184, 224],
+  [112, 134, 238],
+  [217, 102, 209],
+  [236, 128, 164],
+  [238, 194, 48]
+];
+function interpolateStops(stops, step, total = SNAKE_LENGTH) {
+  const t = Math.max(0, Math.min(1, step / Math.max(1, total - 1))) * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(t));
+  const f = t - i;
+  const a = stops[i], b = stops[i + 1];
+  return `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)}, ${Math.round(a[1] + (b[1] - a[1]) * f)}, ${Math.round(a[2] + (b[2] - a[2]) * f)})`;
+}
+function snakeFill(step) { return interpolateStops(SNAKE_STOPS, step); }
+function snakeRibbonColor(step) { return interpolateStops(SNAKE_RIBBON_STOPS, step); }
 function geometry(name) {
   if (!geometryCache.has(name)) geometryCache.set(name, makeCells(name, seededRandom(`focuscells-v1-${name}`)));
   return geometryCache.get(name);
+}
+function adjacency(name) {
+  if (!adjacencyCache.has(name)) adjacencyCache.set(name, buildAdjacency(geometry(name)));
+  return adjacencyCache.get(name);
 }
 function svgNode(name, attributes = {}) {
   const element = document.createElementNS(NS, name);
@@ -57,7 +87,7 @@ function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary
   $('#banner-sub').textContent = sub;
   if (temporary) bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game.mode].name), 1200);
 }
-function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
+function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.', snake: 'TRACE THE LIVING RIBBON.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
 function refreshDaily() {
   daily = dailySettings();
   $('#daily-date').textContent = daily.day.replaceAll('-', '.') + ' · UTC';
@@ -67,17 +97,19 @@ function refreshDaily() {
 function renderLobby() {
   refreshDaily();
   $('#mode-list').replaceChildren();
+  $('#lab-mode-list').replaceChildren();
+  const symbols = { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2', snake: '1→30' };
   for (const [mode, info] of Object.entries(MODES)) {
     const card = text('button', '', 'mode-card');
     card.dataset.mode = mode;
     card.setAttribute('aria-label', `開始${info.name}。${info.rule}`);
-    const symbol = text('span', { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2' }[mode], 'mode-symbol');
+    const symbol = text('span', symbols[mode], 'mode-symbol');
     const copy = text('span', '', 'mode-copy');
     const best = saved.best[boardKey(mode)];
     copy.append(text('strong', info.name), text('p', info.rule), text('small', best ? `個人最佳 ${(best.totalCs / 100).toFixed(2)}s` : '個人最佳 — 尚未挑戰'));
     card.append(symbol, copy, text('span', '開始', 'play-label'));
     card.addEventListener('click', () => startGame(mode));
-    $('#mode-list').append(card);
+    (info.category === 'lab' ? $('#lab-mode-list') : $('#mode-list')).append(card);
   }
 }
 function renderPreview() {
@@ -101,46 +133,152 @@ function fontSize(value, cell) {
   }
   return 10;
 }
+function cellGroup(index) { return $('#board-cells')?.children[index]; }
+function cellLabel(index) { return $('#board-labels')?.children[index]; }
+function sharedMidpoint(a, b, cellList, adj) {
+  const edge = adj?.edges?.get(edgeKey(a, b));
+  if (edge) return edge.mid;
+  return [(cellList[a].x + cellList[b].x) / 2, (cellList[a].y + cellList[b].y) / 2];
+}
+function buildRibbonSegments(path, cellList, adj) {
+  if (path.length < 2) return { full: '', segments: [] };
+  const mids = [];
+  for (let k = 0; k < path.length - 1; k++) mids.push(sharedMidpoint(path[k], path[k + 1], cellList, adj));
+  const fmt = p => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
+  const segments = [];
+  const start = [cellList[path[0]].x, cellList[path[0]].y];
+  const end = [cellList[path[path.length - 1]].x, cellList[path[path.length - 1]].y];
+  segments.push({ step: 0, d: `M ${fmt(start)} L ${fmt(mids[0])}` });
+  for (let k = 1; k < path.length - 1; k++) {
+    const ctrl = [cellList[path[k]].x, cellList[path[k]].y];
+    segments.push({ step: k, d: `M ${fmt(mids[k - 1])} Q ${fmt(ctrl)} ${fmt(mids[k])}` });
+  }
+  segments.push({ step: path.length - 1, d: `M ${fmt(mids[mids.length - 1])} L ${fmt(end)}` });
+  const parts = [`M ${fmt(start)}`, `L ${fmt(mids[0])}`];
+  for (let k = 1; k < path.length - 1; k++) {
+    const ctrl = [cellList[path[k]].x, cellList[path[k]].y];
+    parts.push(`Q ${fmt(ctrl)} ${fmt(mids[k])}`);
+  }
+  parts.push(`L ${fmt(end)}`);
+  return { full: parts.join(' '), segments };
+}
+function renderSnakeRibbon(visible) {
+  const layer = $('#snake-ribbon');
+  if (!layer) return;
+  layer.replaceChildren();
+  if (game.mode !== 'snake' || !visible || !game.path.length) return;
+  const { full, segments } = buildRibbonSegments(game.path, cells, currentAdjacency);
+  if (full) {
+    layer.append(svgNode('path', { d: full, class: 'snake-ribbon-aura', filter: 'url(#snake-glow)' }));
+    for (const seg of segments) {
+      layer.append(svgNode('path', { d: seg.d, class: 'snake-ribbon-seg', stroke: snakeRibbonColor(seg.step) }));
+    }
+    layer.append(svgNode('path', { d: full, class: 'snake-ribbon-sheen' }));
+  }
+  const head = cells[game.path[game.path.length - 1]];
+  if (head) {
+    const r = Math.max(12, Math.min(18, head.radius * 0.62));
+    layer.append(svgNode('circle', { cx: head.x, cy: head.y, r: r * 0.85, class: 'snake-head-dot' }));
+    if (game.status === 'playing') {
+      layer.append(svgNode('circle', { cx: head.x, cy: head.y, r, class: 'snake-head-halo', filter: 'url(#snake-glow)' }));
+    }
+  }
+}
 function renderBoard() {
   const svg = $('#board');
   const boundary = outline(shape), xs = boundary.map(point => point[0]), ys = boundary.map(point => point[1]);
   const left = Math.min(...xs) - 2, top = Math.min(...ys) - 2;
   svg.setAttribute('viewBox', [left, top, Math.max(...xs) - left + 2, Math.max(...ys) - top + 2].join(' '));
   svg.replaceChildren();
+  const defs = svgNode('defs');
+  const filter = svgNode('filter', { id: 'snake-glow', x: '-35%', y: '-35%', width: '170%', height: '170%' });
+  filter.append(svgNode('feGaussianBlur', { stdDeviation: '3.6', result: 'blur' }));
+  const merge = svgNode('feMerge');
+  merge.append(svgNode('feMergeNode', { in: 'blur' }), svgNode('feMergeNode', { in: 'SourceGraphic' }));
+  filter.append(merge);
+  defs.append(filter);
+  const cellsLayer = svgNode('g', { id: 'board-cells' });
+  const ribbonLayer = svgNode('g', { id: 'snake-ribbon', 'aria-hidden': 'true' });
+  const labelsLayer = svgNode('g', { id: 'board-labels', 'aria-hidden': 'true' });
   for (const [i, cell] of cells.entries()) {
     const group = svgNode('g', { class: 'cell', role: 'button', tabindex: '0', 'data-index': i });
     const polygon = svgNode('polygon', { points: cell.polygon.map(point => point.join(',')).join(' ') });
-    const label = svgNode('text', { x: cell.x, y: cell.y, 'font-size': fontSize(game.values[i], cell) });
-    group.append(polygon, label);
+    const label = svgNode('text', { class: 'cell-label', 'data-index': i, x: cell.x, y: cell.y, 'font-size': fontSize(game.values[i], cell) });
+    group.append(polygon);
     group.addEventListener('click', () => clickCell(i));
     group.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); clickCell(i); }
     });
-    svg.append(group);
+    cellsLayer.append(group);
+    labelsLayer.append(label);
   }
+  svg.append(defs, cellsLayer, ribbonLayer, labelsLayer);
   updateBoard();
 }
 function updateBoard() {
   const visible = ['playing', 'finished', 'transition'].includes(game.status);
-  for (const group of $('#board').children) {
+  const isSnake = game.mode === 'snake';
+  const pathStep = isSnake ? new Map(game.path.map((id, step) => [id, step])) : null;
+  const headId = isSnake && game.path.length ? game.path[game.path.length - 1] : -1;
+  const cellsLayer = $('#board-cells');
+  if (!cellsLayer) return;
+  for (const group of cellsLayer.children) {
     const i = Number(group.dataset.index), value = game.values[i];
-    group.querySelector('text').textContent = visible ? String(value).replace('-', '−') : '';
-    group.setAttribute('aria-label', visible ? String(value) : '尚未揭曉');
-    group.setAttribute('aria-disabled', String(!visible || game.completed.has(i) || game.excluded.has(i)));
-    group.classList.toggle('done', game.completed.has(i) || game.status === 'finished');
-    group.classList.toggle('selected', game.selected === i);
-    group.classList.toggle('excluded', game.excluded.has(i));
-    group.style.setProperty('--fill', PALETTE[(game.mode === 'order' ? value - 1 : i) % 6]);
+    const label = cellLabel(i);
+    const displayValue = visible ? String(value).replace('-', '−') : '';
+    label.textContent = displayValue;
+    if (isSnake) {
+      const step = pathStep.has(i) ? pathStep.get(i) : -1;
+      const onPath = step !== -1;
+      const isHead = visible && i === headId;
+      const dimmed = visible && game.status === 'finished' && !onPath;
+      group.setAttribute('aria-label', visible ? (isHead ? `${value}，目前位置` : onPath ? `${value}，點擊倒退至此格` : String(value)) : '尚未揭曉');
+      group.setAttribute('aria-disabled', String(!visible || game.status === 'finished' || (onPath && game.path.length === 1)));
+      group.classList.toggle('done', false);
+      group.classList.toggle('selected', false);
+      group.classList.toggle('excluded', false);
+      group.classList.toggle('snake-path', visible && onPath);
+      group.classList.toggle('snake-head', isHead);
+      group.classList.toggle('snake-dim', dimmed);
+      label.classList.toggle('done', false);
+      label.classList.toggle('selected', false);
+      label.classList.toggle('excluded', false);
+      label.classList.toggle('snake-path', visible && onPath);
+      label.classList.toggle('snake-head', isHead);
+      label.classList.toggle('snake-dim', dimmed);
+      if (onPath) group.style.setProperty('--fill', snakeFill(step));
+      else group.style.removeProperty('--fill');
+    } else {
+      const done = game.completed.has(i) || game.status === 'finished';
+      const selected = game.selected === i;
+      const excluded = game.excluded.has(i);
+      group.setAttribute('aria-label', visible ? String(value) : '尚未揭曉');
+      group.setAttribute('aria-disabled', String(!visible || game.completed.has(i) || excluded));
+      group.classList.toggle('done', done);
+      group.classList.toggle('selected', selected);
+      group.classList.toggle('excluded', excluded);
+      group.classList.toggle('snake-path', false);
+      group.classList.toggle('snake-head', false);
+      group.classList.toggle('snake-dim', false);
+      label.classList.toggle('done', done);
+      label.classList.toggle('selected', selected);
+      label.classList.toggle('excluded', excluded);
+      label.classList.toggle('snake-path', false);
+      label.classList.toggle('snake-head', false);
+      label.classList.toggle('snake-dim', false);
+      group.style.setProperty('--fill', PALETTE[(game.mode === 'order' ? value - 1 : i) % 6]);
+    }
   }
+  renderSnakeRibbon(visible);
 }
 function updateHUD() {
   $('#mistakes').textContent = `${game.mistakes} 次失誤`;
   const finished = game.status === 'finished';
-  const progress = finished ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : 0;
+  const progress = finished ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : game.mode === 'snake' ? game.path.length / SNAKE_LENGTH : 0;
   $('#progress-fill').style.width = `${Math.max(0, progress * 100)}%`;
-  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : finished ? '配對完成' : '配對搜尋中';
+  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : game.mode === 'snake' ? `${game.path.length} / ${SNAKE_LENGTH}` : finished ? '配對完成' : '配對搜尋中';
   const progressTrack = $('.progress-track');
-  const maximum = game.mode === 'order' ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : 100;
+  const maximum = game.mode === 'order' ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : game.mode === 'snake' ? SNAKE_LENGTH : 100;
   progressTrack.setAttribute('aria-valuemax', maximum);
   progressTrack.setAttribute('aria-valuenow', Math.round(progress * maximum));
   progressTrack.setAttribute('aria-valuetext', $('#progress-label').textContent);
@@ -149,9 +287,20 @@ function updateHUD() {
   if (game.mode === 'order') {
     const next = String(Math.min(60, game.next));
     if (task.querySelector('strong')?.textContent !== next) task.replaceChildren(text('span', '下一個'), text('strong', next));
+  } else if (game.mode === 'snake') {
+    const next = String(Math.min(SNAKE_LENGTH, game.next));
+    if (finished) task.textContent = '彩帶接龍完成';
+    else if (task.querySelector('strong')?.textContent !== next) task.replaceChildren(text('span', '相鄰下一個'), text('strong', next));
   }
   else if (game.mode === 'extreme') { task.textContent = game.direction === 'max' ? '找最大值 ▲' : '找最小值 ▼'; task.classList.add(game.direction); }
   else task.textContent = finished ? '配對完成' : game.selected === null ? '找出相同的兩格' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 再找相同數字`;
+  const undoButton = $('#undo-button');
+  if (undoButton) {
+    const isSnake = game.mode === 'snake';
+    undoButton.hidden = !isSnake;
+    undoButton.disabled = !isSnake || game.status !== 'playing' || game.path.length <= 1;
+    undoButton.classList.toggle('needs-undo', isSnake && game.isDeadEnd());
+  }
   tick();
 }
 function tick() {
@@ -175,8 +324,9 @@ function startGame(mode, isDaily = false) {
   shape = isDaily ? daily.shape : shape;
   for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
   dailyDay = isDaily ? daily.day : null;
-  game = new Game(mode, isDaily ? seededRandom(`daily-v1-${daily.day}-${mode}`) : Math.random);
   cells = geometry(shape);
+  currentAdjacency = adjacency(shape);
+  game = new Game(mode, isDaily ? seededRandom(`daily-v1-${daily.day}-${mode}`) : Math.random, () => performance.now(), { adjacency: currentAdjacency });
   lastResult = null;
   resultRank = null;
   $('#lobby').hidden = true;
@@ -191,7 +341,7 @@ function countdown() {
   game.status = 'ready';
   updateBoard();
   $('#board-cover').hidden = false;
-  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : '找出唯一相同的兩個數字');
+  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : game.mode === 'snake' ? '從高亮 1 沿相鄰邊界接龍至 30' : '找出唯一相同的兩個數字');
   let count = 3;
   const next = () => {
     if (generation !== token) return;
@@ -208,30 +358,45 @@ function countdown() {
   };
   next();
 }
-function clickCell(index) {
-  const outcome = game.click(index);
+function showPenaltyBadge(penaltyMs) {
+  const penalty = text('span', `+${penaltyMs / 1000}.00s`);
+  $('#penalty').replaceChildren(penalty);
+  setTimeout(() => penalty.remove(), 900);
+}
+function applyOutcome(outcome) {
   if (outcome.type === 'ignored') return;
   updateBoard(); updateHUD();
   if (outcome.type === 'select') {
-    const selected = $('#board').children[index];
-    clearTimeout(selected.errorTimeout);
-    selected.classList.remove('error');
+    const selected = cellGroup(game.selected ?? 0);
+    if (selected) {
+      clearTimeout(selected.errorTimeout);
+      selected.classList.remove('error');
+      cellLabel(Number(selected.dataset.index))?.classList.remove('error');
+    }
     return;
   }
-  sound(outcome.type !== 'error');
+  const negative = outcome.type === 'error' || outcome.type === 'backtrack';
+  sound(!negative);
   const token = generation;
   for (const id of outcome.ids) {
-    const group = $('#board').children[id];
+    const group = cellGroup(id);
+    const label = cellLabel(id);
+    if (!group) continue;
     clearTimeout(group.errorTimeout);
     group.classList.remove('error');
+    label?.classList.remove('error');
     if (outcome.type === 'error') {
       group.classList.add('error');
-      group.errorTimeout = setTimeout(() => group.classList.remove('error'), 400);
-    } else {
+      label?.classList.add('error');
+      group.errorTimeout = setTimeout(() => {
+        group.classList.remove('error');
+        label?.classList.remove('error');
+      }, 400);
+    } else if (outcome.type !== 'backtrack') {
       const pigment = group.querySelector('polygon').cloneNode();
       pigment.setAttribute('class', 'paint-ripple');
       group.classList.add('painting');
-      group.insertBefore(pigment, group.querySelector('text'));
+      group.append(pigment);
       setTimeout(() => {
         pigment.remove();
         group.classList.remove('painting');
@@ -240,10 +405,16 @@ function clickCell(index) {
   }
   if (outcome.type === 'error') {
     if (saved.vibration) navigator.vibrate?.(30);
-    const penalty = text('span', `+${outcome.penalty / 1000}.00s`);
-    $('#penalty').replaceChildren(penalty);
-    setTimeout(() => penalty.remove(), 900);
-    banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true);
+    showPenaltyBadge(outcome.penalty);
+    if (game.mode === 'snake' && outcome.reason === 'not-adjacent') {
+      banner(`請點相鄰晶格（+${outcome.penalty / 1000} 秒）`, '只能往共享邊界的鄰格移動。', true);
+    } else {
+      banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true);
+    }
+  } else if (outcome.type === 'backtrack') {
+    if (saved.vibration) navigator.vibrate?.(20);
+    showPenaltyBadge(outcome.penalty);
+    banner(`倒退 ${outcome.steps} 步（+${outcome.penalty / 1000} 秒）`, '換個方向，避開死路。', true);
   } else if (outcome.type === 'round') {
     setTimeout(() => {
       if (token !== generation) return;
@@ -257,7 +428,28 @@ function clickCell(index) {
     banner('A MOMENT WELL SPENT.', '每一格，都是專注留下的顏色。');
     setTimeout(() => { if (token === generation) showResult(); }, 450);
     syncRun(lastResult);
+  } else if (outcome.deadEnd) {
+    banner('前方無路可走', '點擊路徑或按「倒退」重選分支（+2 秒）。', true);
   } else if (game.combo % 5 === 0) banner(`連續答對 ${game.combo} 次`, '跟著自己的節奏，保持心流。', true);
+}
+function clickCell(index) {
+  if (!game) return;
+  const outcome = game.click(index);
+  if (outcome.type === 'select') {
+    updateBoard(); updateHUD();
+    const selected = cellGroup(index);
+    if (selected) {
+      clearTimeout(selected.errorTimeout);
+      selected.classList.remove('error');
+      cellLabel(index)?.classList.remove('error');
+    }
+    return;
+  }
+  applyOutcome(outcome);
+}
+function undoSnake() {
+  if (!game || game.mode !== 'snake' || game.status !== 'playing') return;
+  applyOutcome(game.stepBack());
 }
 function modal(title, content, canClose = true) {
   $('#modal').classList.remove('leaderboard-modal');
@@ -321,6 +513,11 @@ function pauseGame() {
 function resultPreview() {
   const wrap = text('div', '', 'result-preview');
   const svg = $('#board').cloneNode(true); svg.removeAttribute('id');
+  for (const node of svg.querySelectorAll('[id]')) {
+    if (node.id === 'snake-glow') node.id = 'snake-glow-preview';
+    else node.removeAttribute('id');
+  }
+  for (const node of svg.querySelectorAll('[filter="url(#snake-glow)"]')) node.setAttribute('filter', 'url(#snake-glow-preview)');
   for (const node of svg.querySelectorAll('[tabindex]')) { node.removeAttribute('tabindex'); node.removeAttribute('role'); }
   for (const label of svg.querySelectorAll('text')) label.setAttribute('font-size', Number(label.getAttribute('font-size')) * 1.1);
   svg.setAttribute('aria-hidden', 'true'); wrap.append(svg); return wrap;
@@ -523,7 +720,7 @@ function showStats() {
   modal('看見自己的進步', content);
 }
 function accuracy(run) {
-  const hits = { order: 60, extreme: EXTREME_ROUNDS, pair: 1 }[run.mode];
+  const hits = { order: 60, extreme: EXTREME_ROUNDS, pair: 1, snake: SNAKE_LENGTH - 1 }[run.mode];
   return hits / (hits + run.mistakes) * 100;
 }
 function chart(history, label) {
@@ -540,16 +737,79 @@ function chart(history, label) {
   return svg;
 }
 function radar() {
-  const svg = svgNode('svg', { viewBox: '0 0 400 230', class: 'radar', role: 'img', 'aria-label': '三種模式平均專注力遊戲分數雷達圖' });
-  const axes = [[200, 35], [310, 190], [90, 190]];
-  for (const factor of [.33, .66, 1]) svg.append(svgNode('polygon', { points: axes.map(([x, y]) => [200 + (x - 200) * factor, 135 + (y - 135) * factor].join(',')).join(' '), fill: 'none', stroke: '#c4b89e' }));
+  const svg = svgNode('svg', { viewBox: '0 0 400 240', class: 'radar', role: 'img', 'aria-label': '四種模式平均專注力遊戲分數雷達圖' });
+  const center = [200, 120];
+  const axes = [[200, 34], [304, 120], [200, 206], [96, 120]];
+  for (const factor of [.33, .66, 1]) {
+    svg.append(svgNode('polygon', {
+      points: axes.map(([x, y]) => [center[0] + (x - center[0]) * factor, center[1] + (y - center[1]) * factor].join(',')).join(' '),
+      fill: 'none', stroke: '#c4b89e'
+    }));
+  }
+  for (const [x, y] of axes) svg.append(svgNode('line', { x1: center[0], y1: center[1], x2: x, y2: y, stroke: '#d8cfbd' }));
   const values = Object.keys(MODES).map(mode => {
     const runs = saved.history.filter(run => run.mode === mode && isCurrentRun(run));
     return runs.length ? runs.reduce((sum, run) => sum + run.score, 0) / runs.length / 200 : 0;
   });
-  svg.append(svgNode('polygon', { points: axes.map(([x, y], i) => [200 + (x - 200) * values[i], 135 + (y - 135) * values[i]].join(',')).join(' '), fill: '#82e8bc88', stroke: '#267766', 'stroke-width': 2 }));
-  ['掃描力', '極值判斷力', '細節記憶力'].forEach((label, i) => { const node = svgNode('text', { x: axes[i][0], y: axes[i][1] + (i === 0 ? -12 : 23), 'text-anchor': 'middle', fill: '#6b532b', 'font-size': 12 }); node.textContent = label; svg.append(node); });
+  svg.append(svgNode('polygon', {
+    points: axes.map(([x, y], i) => [center[0] + (x - center[0]) * values[i], center[1] + (y - center[1]) * values[i]].join(',')).join(' '),
+    fill: '#82e8bc88', stroke: '#267766', 'stroke-width': 2
+  }));
+  const labels = [
+    { text: '掃描力', x: 200, y: 20, anchor: 'middle' },
+    { text: '極值判斷力', x: 314, y: 124, anchor: 'start' },
+    { text: '細節記憶力', x: 200, y: 227, anchor: 'middle' },
+    { text: '空間路徑力', x: 86, y: 124, anchor: 'end' }
+  ];
+  for (const item of labels) {
+    const node = svgNode('text', { x: item.x, y: item.y, 'text-anchor': item.anchor, fill: '#6b532b', 'font-size': 12 });
+    node.textContent = item.text;
+    svg.append(node);
+  }
   return svg;
+}
+function drawShareSnakeRibbon(ctx, path, cellList, adj) {
+  if (!path || path.length < 2) return;
+  const mids = [];
+  for (let k = 0; k < path.length - 1; k++) mids.push(sharedMidpoint(path[k], path[k + 1], cellList, adj));
+  const traceFull = () => {
+    ctx.beginPath();
+    ctx.moveTo(cellList[path[0]].x, cellList[path[0]].y);
+    ctx.lineTo(mids[0][0], mids[0][1]);
+    for (let k = 1; k < path.length - 1; k++) ctx.quadraticCurveTo(cellList[path[k]].x, cellList[path[k]].y, mids[k][0], mids[k][1]);
+    ctx.lineTo(cellList[path[path.length - 1]].x, cellList[path[path.length - 1]].y);
+  };
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(255, 253, 245, 0.95)';
+  ctx.shadowBlur = 16;
+  ctx.strokeStyle = 'rgba(255, 253, 245, 0.85)';
+  ctx.lineWidth = 15;
+  traceFull();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  for (let k = 0; k < path.length; k++) {
+    ctx.beginPath();
+    if (k === 0) {
+      ctx.moveTo(cellList[path[0]].x, cellList[path[0]].y);
+      ctx.lineTo(mids[0][0], mids[0][1]);
+    } else if (k === path.length - 1) {
+      ctx.moveTo(mids[mids.length - 1][0], mids[mids.length - 1][1]);
+      ctx.lineTo(cellList[path[k]].x, cellList[path[k]].y);
+    } else {
+      ctx.moveTo(mids[k - 1][0], mids[k - 1][1]);
+      ctx.quadraticCurveTo(cellList[path[k]].x, cellList[path[k]].y, mids[k][0], mids[k][1]);
+    }
+    ctx.strokeStyle = snakeRibbonColor(k);
+    ctx.lineWidth = 7.4;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = 2.4;
+  traceFull();
+  ctx.stroke();
+  ctx.restore();
 }
 async function shareResult() {
   if (!lastResult) return;
@@ -560,10 +820,19 @@ async function shareResult() {
   ctx.textAlign = 'center'; ctx.fillStyle = '#6b532b'; ctx.font = 'bold 42px system-ui'; ctx.fillText('FocusCells · 腦力晶格', 540, 100);
   ctx.font = '26px system-ui'; ctx.fillText('把片刻，留給專注。', 540, 155);
   ctx.save(); ctx.translate(115, 220); ctx.scale(1.7, 1.7);
+  const snakeSteps = run.mode === 'snake' && game?.path?.length ? new Map(game.path.map((id, step) => [id, step])) : null;
   for (const [i, cell] of cells.entries()) {
     ctx.beginPath(); cell.polygon.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
-    ctx.fillStyle = PALETTE[i % 6]; ctx.fill(); ctx.strokeStyle = '#c4c1ba'; ctx.lineWidth = 1.25; ctx.stroke();
+    if (snakeSteps) {
+      ctx.fillStyle = snakeSteps.has(i) ? snakeFill(snakeSteps.get(i)) : '#fffdf8';
+      ctx.strokeStyle = snakeSteps.has(i) ? '#fffaf2' : '#d7d1c5';
+    } else {
+      ctx.fillStyle = PALETTE[i % 6];
+      ctx.strokeStyle = '#c4c1ba';
+    }
+    ctx.fill(); ctx.lineWidth = 1.25; ctx.stroke();
   }
+  if (snakeSteps) drawShareSnakeRibbon(ctx, game.path, cells, currentAdjacency);
   ctx.restore();
   ctx.fillStyle = '#1c56a3'; ctx.font = 'bold 96px system-ui'; ctx.fillText((run.totalCs / 100).toFixed(2) + 's', 540, 1130);
   ctx.fillStyle = '#6b532b'; ctx.font = '30px system-ui'; ctx.fillText(`${MODES[run.mode].name} · FOCUS ${run.score} · ${run.mistakes} 次失誤`, 540, 1200);
@@ -583,7 +852,16 @@ async function shareResult() {
 $('#sound-button').addEventListener('click', () => { saved.sound = !saved.sound; persist(); updateSound(); if (saved.sound) sound(); });
 $('#pause-button').addEventListener('click', pauseGame);
 $('#restart-button').addEventListener('click', () => startGame(game.mode, !!dailyDay));
+$('#undo-button').addEventListener('click', undoSnake);
 $('#home-button').addEventListener('click', () => game && ['playing', 'ready', 'paused'].includes(game.status) ? pauseGame() : home());
+document.addEventListener('keydown', event => {
+  if (game?.mode !== 'snake' || game.status !== 'playing' || $('#modal').open) return;
+  if (event.target && ['INPUT', 'TEXTAREA'].includes(event.target.tagName)) return;
+  if (event.key === 'Backspace' || event.key === 'z' || event.key === 'Z') {
+    event.preventDefault();
+    undoSnake();
+  }
+});
 function openTool(callback) {
   if (game?.status === 'finished' && lastResult) {
     generation++;
@@ -609,7 +887,7 @@ for (const button of document.querySelectorAll('[data-lobby-tab]')) button.addEv
 });
 for (const button of document.querySelectorAll('[data-shape]')) button.addEventListener('click', () => {
   shape = button.dataset.shape;
-  for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item === button));
+  for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
   renderPreview();
 });
 $('#modal').addEventListener('cancel', event => {

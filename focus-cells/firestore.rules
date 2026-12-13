@@ -44,8 +44,8 @@ service cloud.firestore {
     match /fc_boards/{board}/records/{uid} {
       function validRun() {
         let d = request.resource.data;
-        let floor = d.mode == 'order' ? 3000 : (d.mode == 'extreme' ? 2000 : 500);
-        let penalty = d.mode == 'order' ? 2000 : 3000;
+        let floor = d.mode == 'order' ? 3000 : (d.mode in ['extreme', 'snake'] ? 2000 : 500);
+        let penalty = d.mode in ['order', 'snake'] ? 2000 : 3000;
         let format = d.mode == 'extreme' ? 'extreme3' : d.mode;
         return d.keys().hasAll(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt'])
           && d.keys().hasOnly(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt', 'rounds'])
@@ -53,8 +53,8 @@ service cloud.firestore {
           && ownedName(uid, getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data)
           && d.nickname == getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data.nickname
           && d.id is string && d.id.size() == 36
-          && d.mode in ['order', 'extreme', 'pair']
-          && (d.mode != 'extreme' || d.rounds == 3)
+          && d.mode in ['order', 'extreme', 'pair', 'snake']
+          && (d.mode == 'extreme' ? ('rounds' in d && d.rounds is int && d.rounds == 3) : !('rounds' in d))
           && d.shape in ['circle', 'heart', 'rectangle']
           && ((d.daily == null && board == format) || (d.daily is string && d.daily.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && board == 'daily_' + d.daily + '_' + format))
           && d.rawMs is int && d.rawMs >= floor && d.rawMs <= 86400000
