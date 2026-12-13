@@ -1,13 +1,23 @@
 export const EXTREME_ROUNDS = 3;
 export const SNAKE_LENGTH = 30;
+export const CHROMA_LENGTH = 20;
+export const CHROMA_ORDER = ['blue', 'pink', 'yellow'];
+export const CHROMA_COLORS = {
+  blue: { name: '藍色', short: '藍', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
+  pink: { name: '粉色', short: '粉', fill: '#F4A9EE', stroke: '#d68bd0', badgeBg: '#fce6fa', badgeInk: '#75246f' },
+  yellow: { name: '黃色', short: '黃', fill: '#FBF068', stroke: '#d9cc52', badgeBg: '#fff7b8', badgeInk: '#6e5200' }
+};
 export const MODES = {
   order: { name: '順序尋數', english: 'Find your flow', rule: '依序點選 1–60，點錯加 2 秒。', penalty: 2000, category: 'classic' },
   extreme: { name: '極值獵手', english: 'A little perspective', rule: '連闖 3 關最大／最小值，點錯加 3 秒。', penalty: 3000, category: 'classic' },
   pair: { name: '唯一雙生', english: 'Two of a kind', rule: '找出唯一相同的兩格，配錯加 3 秒。', penalty: 3000, category: 'classic' },
   snake: { name: '細胞蛇行(標準)', english: 'Voronoi Snake · Standard', rule: '3 個起點 1 含三岔路與 6–8 步深坑，接龍至 30，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'standard' },
-  snake_hard: { name: '細胞蛇行(苦難)', english: 'Voronoi Snake · Torment', rule: '標準硬核迷宮＋2 圈局部視野迷霧，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'hard' }
+  snake_hard: { name: '細胞蛇行(苦難)', english: 'Voronoi Snake · Torment', rule: '標準硬核迷宮＋2 圈局部視野迷霧，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'hard' },
+  chroma_single: { name: '濾色專注(單色)', english: 'Chroma Filter · Single', rule: '只點指定糖果色的 1–20，忽略他色誘餌，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'single' },
+  chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' }
 };
 export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_hard'; }
+export function isChromaMode(mode) { return mode === 'chroma_single' || mode === 'chroma_cycle'; }
 export const PALETTE = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FAD4DE', '#B8C8FF'];
 export function seededRandom(seed) {
   let state = 2166136261;
@@ -250,9 +260,21 @@ export function makeSnakeBoard(random = Math.random, adjacency = null) {
   if (bestBoard) return bestBoard;
   throw new Error('Could not build a valid Voronoi Snake board.');
 }
+export function makeChromaBoard(mode, random = Math.random) {
+  const deck = [];
+  for (const color of CHROMA_ORDER) {
+    for (let value = 1; value <= CHROMA_LENGTH; value++) deck.push({ value, color });
+  }
+  const mixed = shuffle(deck, random);
+  const values = mixed.map(item => item.value);
+  const colors = mixed.map(item => item.color);
+  const targetColor = mode === 'chroma_single' ? CHROMA_ORDER[Math.floor(random() * CHROMA_ORDER.length)] : null;
+  return { values, colors, targetColor, direction: null };
+}
 export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
   if (isSnakeMode(mode)) return makeSnakeBoard(random, adjacency);
+  if (isChromaMode(mode)) return makeChromaBoard(mode, random);
   const numbers = new Set();
   let direction = null;
   if (mode === 'extreme') {
@@ -292,6 +314,8 @@ export class Game {
     this.path = [];
     this.startIndex = null;
     this.startCandidates = [];
+    this.colors = [];
+    this.targetColor = null;
     this.completed = new Set();
     this.excluded = new Set();
     this.newBoard();
@@ -308,6 +332,11 @@ export class Game {
   freeze(status) { this.elapsed = this.time(); this.status = status; }
   pause() { if (this.status === 'playing') this.freeze('paused'); }
   neighborsOf(index) { return this.adjacency?.neighbors?.[index] || []; }
+  expectedColor() {
+    if (this.mode === 'chroma_single') return this.targetColor;
+    if (this.mode === 'chroma_cycle') return CHROMA_ORDER[(Math.min(this.next, CHROMA_LENGTH) - 1) % CHROMA_ORDER.length];
+    return null;
+  }
   visibleRings() {
     if (this.mode !== 'snake_hard' || this.status !== 'playing') return null;
     const rings = new Map();
@@ -389,6 +418,25 @@ export class Game {
       return { type: 'correct', ids: [index] };
     }
     if (this.completed.has(index) || this.excluded.has(index)) return { type: 'ignored' };
+    if (isChromaMode(this.mode)) {
+      const value = this.values[index];
+      const color = this.colors[index];
+      const targetColor = this.expectedColor();
+      if (value !== this.next || color !== targetColor) {
+        this.mistakes++;
+        this.combo = 0;
+        this.penalty += MODES[this.mode].penalty;
+        return { type: 'error', ids: [index], penalty: MODES[this.mode].penalty, reason: value === this.next ? 'wrong-color' : 'wrong-number' };
+      }
+      this.completed.add(index);
+      this.combo++;
+      this.next++;
+      if (this.next > CHROMA_LENGTH) {
+        this.freeze('finished');
+        return { type: 'finish', ids: [index] };
+      }
+      return { type: 'correct', ids: [index] };
+    }
     const value = this.values[index];
     let correct = false;
     let ids = [index];
@@ -425,7 +473,7 @@ export class Game {
   result(shape, daily = null) {
     const rawMs = Math.round(this.time());
     const totalCs = Math.round((rawMs + this.penalty) / 10);
-    const benchmark = { order: 150, extreme: 45, pair: 45, snake: 115, snake_hard: 150 }[this.mode];
+    const benchmark = { order: 150, extreme: 45, pair: 45, snake: 115, snake_hard: 150, chroma_single: 45, chroma_cycle: 65 }[this.mode];
     const score = Math.max(80, Math.min(200, Math.round(200 - totalCs / 100 / benchmark * 70 - this.mistakes * 3)));
     const run = { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: this.penalty, totalCs, mistakes: this.mistakes, score, achievedAt: Date.now() };
     if (this.mode === 'extreme') run.rounds = EXTREME_ROUNDS;

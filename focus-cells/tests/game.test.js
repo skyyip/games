@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -93,6 +93,8 @@ test('three-round scores use fresh boards and exclude five-round saves', () => {
   assert.equal(boardKey('order'), 'order');
   assert.equal(boardKey('snake'), 'snake');
   assert.equal(boardKey('snake_hard'), 'snake_hard');
+  assert.equal(boardKey('chroma_single'), 'chroma_single');
+  assert.equal(boardKey('chroma_cycle'), 'chroma_cycle');
   assert.equal(nicknameKey(' Focus_123 '), nicknameKey('focus_123'));
 });
 
@@ -258,5 +260,80 @@ test('snake_hard applies 2-ring Voronoi fog, ignores fog taps, and reveals full 
   const run = game.result('circle');
   assert.equal(run.mode, 'snake_hard');
   assert.equal(run.mistakes, 0);
+  assert.ok(isCurrentRun(run));
+});
+
+test('chroma filter generator partitions 60 cells into 3 colors x (1..20) over 100 seeds', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    for (const mode of ['chroma_single', 'chroma_cycle']) {
+      const board = makeBoard(mode, seededRandom(`chroma-${mode}-${seed}`));
+      assert.equal(board.values.length, 60);
+      assert.equal(board.colors.length, 60);
+      if (mode === 'chroma_single') assert.ok(CHROMA_ORDER.includes(board.targetColor));
+      else assert.equal(board.targetColor, null);
+      for (const color of CHROMA_ORDER) {
+        const nums = board.values.filter((_, i) => board.colors[i] === color).sort((a, b) => a - b);
+        assert.deepEqual(nums, Array.from({ length: CHROMA_LENGTH }, (_, i) => i + 1));
+      }
+    }
+  }
+});
+
+test('chroma_single enforces target color and number, flags wrong-color decoys, and completes at 20', () => {
+  let clock = 0;
+  const game = new Game('chroma_single', seededRandom('chroma-single-test'), () => clock);
+  assert.ok(CHROMA_ORDER.includes(game.targetColor));
+  game.start();
+  clock = 500;
+  // Tapping the right number in the wrong color triggers a wrong-color Stroop error (+2s).
+  const decoyOne = game.values.findIndex((v, i) => v === 1 && game.colors[i] !== game.targetColor);
+  const wrongColor = game.click(decoyOne);
+  assert.equal(wrongColor.type, 'error');
+  assert.equal(wrongColor.reason, 'wrong-color');
+  assert.equal(game.penalty, 2000);
+  // Tapping the wrong number in the right color triggers wrong-number (+2s).
+  const wrongNumIdx = game.values.findIndex((v, i) => v === 2 && game.colors[i] === game.targetColor);
+  const wrongNum = game.click(wrongNumIdx);
+  assert.equal(wrongNum.type, 'error');
+  assert.equal(wrongNum.reason, 'wrong-number');
+  // Complete 1..20 in targetColor, confirming cleared cells are ignored if tapped again.
+  clock = 4000;
+  for (let n = 1; n <= CHROMA_LENGTH; n++) {
+    const idx = game.values.findIndex((v, i) => v === n && game.colors[i] === game.targetColor);
+    const out = game.click(idx);
+    assert.equal(out.type, n === CHROMA_LENGTH ? 'finish' : 'correct');
+    if (n === 1) assert.equal(game.click(idx).type, 'ignored');
+  }
+  assert.equal(game.status, 'finished');
+  assert.equal(game.completed.size, CHROMA_LENGTH);
+  const run = game.result('circle');
+  assert.equal(run.mode, 'chroma_single');
+  assert.equal(run.mistakes, 2);
+  assert.equal(run.penaltyMs, 4000);
+  assert.ok(isCurrentRun(run));
+});
+
+test('chroma_cycle strictly follows blue 1 -> pink 2 -> yellow 3 -> ... -> pink 20', () => {
+  let clock = 0;
+  const game = new Game('chroma_cycle', seededRandom('chroma-cycle-test'), () => clock);
+  game.start();
+  assert.equal(game.expectedColor(), 'blue');
+  // Clicking pink 1 instead of blue 1 is rejected as wrong-color.
+  const pinkOne = game.values.findIndex((v, i) => v === 1 && game.colors[i] === 'pink');
+  const err = game.click(pinkOne);
+  assert.equal(err.type, 'error');
+  assert.equal(err.reason, 'wrong-color');
+  clock = 5500;
+  for (let n = 1; n <= CHROMA_LENGTH; n++) {
+    const expectedColor = CHROMA_ORDER[(n - 1) % 3];
+    assert.equal(game.expectedColor(), expectedColor);
+    const idx = game.values.findIndex((v, i) => v === n && game.colors[i] === expectedColor);
+    const out = game.click(idx);
+    assert.equal(out.type, n === CHROMA_LENGTH ? 'finish' : 'correct');
+  }
+  assert.equal(game.status, 'finished');
+  const run = game.result('heart');
+  assert.equal(run.mode, 'chroma_cycle');
+  assert.equal(run.mistakes, 1);
   assert.ok(isCurrentRun(run));
 });

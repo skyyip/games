@@ -30,6 +30,9 @@ async function start(page,mode){
   if(mode==='snake'||mode==='snake_hard'){
     await page.locator('[data-lobby-tab=lab]').click();
     await page.locator(`[data-snake-difficulty=${mode}]`).click();
+  } else if(mode==='chroma_single'||mode==='chroma_cycle'){
+    await page.locator('[data-lobby-tab=lab]').click();
+    await page.locator(`[data-chroma-difficulty=${mode}]`).click();
   }
   await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
 }
@@ -136,9 +139,9 @@ test('pair search stays neutral after two minutes and shows completion only for 
   assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'100%');
   assert.equal(await page.locator('#progress-label').textContent(),'配對完成');
 });
-test('all five modes fit the landscape viewport, including their full footer copy',async t=>{
+test('all seven modes fit the landscape viewport, including their full footer copy',async t=>{
   const page=await pageFor(t);await page.setViewportSize({width:667,height:375});
-  for(const mode of ['order','extreme','pair','snake','snake_hard']){
+  for(const mode of ['order','extreme','pair','snake','snake_hard','chroma_single','chroma_cycle']){
     await start(page,mode);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),375,`${mode} footer overflows landscape viewport`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
@@ -147,7 +150,7 @@ test('all five modes fit the landscape viewport, including their full footer cop
     await page.locator('[data-lobby-tab=classic]').click();
   }
 });
-test('lobby categories separate playable classics, Brain Lab Voronoi Snake difficulties, and daily challenge',async t=>{
+test('lobby categories separate playable classics, Brain Lab games, and daily challenge',async t=>{
   const page=await pageFor(t);
   assert.equal(await page.locator('[data-lobby-tab]').count(),3);
   assert.equal(await page.locator('[data-mode]:visible').count(),3);
@@ -155,9 +158,13 @@ test('lobby categories separate playable classics, Brain Lab Voronoi Snake diffi
   await page.locator('[data-lobby-tab=lab]').click();
   assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),5);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake_hard]').click();
   assert.equal(await page.locator('#panel-lab [data-mode=snake_hard]:visible').count(),1);
+  await page.locator('[data-chroma-difficulty=chroma_cycle]').click();
+  assert.equal(await page.locator('#panel-lab [data-mode=chroma_cycle]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake]').click();
+  await page.locator('[data-chroma-difficulty=chroma_single]').click();
   assert.equal(await page.locator('#panel-lab [data-shape]').count(),3);
   await page.locator('#panel-lab [data-shape=heart]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
@@ -252,13 +259,32 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),5);
+  assert.equal(await page.locator('.tabs button').count(),7);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
   await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
+  await page.getByRole('tab',{name:'濾色專注(輪轉)'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'chroma_cycle',day:null});
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#stats-button').click();
-  assert.equal(await page.locator('.radar text').count(),4);
+  assert.equal(await page.locator('.radar text').count(),5);
+});
+test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and completes 20 steps',async t=>{
+  const page=await pageFor(t);
+  await start(page,'chroma_cycle');
+  assert.equal(await page.locator('#progress-label').textContent(),'0 / 20');
+  assert.equal(await page.locator('.cell.chroma-active').count(),60);
+  // Tapping pink 1 when expecting blue 1 is a Stroop wrong-color error (+2s).
+  await page.locator('.cell[aria-label="粉色 1"]').dispatchEvent('click');
+  assert.equal(await page.locator('#mistakes').textContent(),'1 次失誤');
+  const order=['藍色','粉色','黃色'];
+  for(let n=1;n<=20;n++){
+    await page.locator(`.cell[aria-label="${order[(n-1)%3]} ${n}"]`).dispatchEvent('click');
+  }
+  assert.equal(await page.locator('.cell.chroma-cleared').count(),20);
+  assert.equal(await page.locator('.chroma-star').count(),20);
+  await page.clock.runFor(500);
+  await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
   const page=await pageFor(t);

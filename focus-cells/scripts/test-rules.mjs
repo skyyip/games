@@ -84,5 +84,12 @@ const snakeHard={...snake,mode:'snake_hard',rawMs:14000,penaltyMs:2000,totalCs:1
 await check('valid snake_hard run accepted on snake_hard board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','snake_hard','records','alice'),snakeHard)));
 await check('snake_hard rejects wrong board name',()=>assertFails(setDoc(doc(alice,'fc_boards','snake','records','alice'),{...snakeHard,rawMs:7000,totalCs:900})));
 await check('snake_hard rejects impossible speed under 2000ms',()=>assertFails(setDoc(doc(alice,'fc_boards','snake_hard','records','alice'),{...snakeHard,rawMs:1800,penaltyMs:0,totalCs:180,mistakes:0})));
+const chromaSingle={...snake,mode:'chroma_single',rawMs:11000,penaltyMs:2000,totalCs:1300,mistakes:1};
+await check('valid chroma_single run accepted on chroma_single board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','chroma_single','records','alice'),chromaSingle)));
+await check('chroma_single rejects wrong penalty arithmetic',()=>assertFails(setDoc(doc(alice,'fc_boards','chroma_single','records','alice'),{...chromaSingle,rawMs:9000,penaltyMs:3000,totalCs:1200,mistakes:1})));
+const chromaCycle={...snake,mode:'chroma_cycle',rawMs:15000,penaltyMs:2000,totalCs:1700,mistakes:1};
+await check('valid chroma_cycle run accepted on chroma_cycle board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','chroma_cycle','records','alice'),chromaCycle)));
+await check('chroma_cycle rejects impossible speed under 2000ms',()=>assertFails(setDoc(doc(alice,'fc_boards','chroma_cycle','records','alice'),{...chromaCycle,rawMs:1500,penaltyMs:0,totalCs:150,mistakes:0})));
+await check('chroma_cycle rejects unexpected rounds field',()=>assertFails(setDoc(doc(alice,'fc_boards','chroma_cycle','records','alice'),{...chromaCycle,rounds:3,rawMs:9000,totalCs:1100})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

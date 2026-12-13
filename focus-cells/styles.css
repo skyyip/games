@@ -609,23 +609,25 @@ dialog[open] {
 .paper:has(#play:not([hidden])) .kraft .playground-home { display: none; }
 
 #panel-lab .panel-description { margin-bottom: 12px; }
-#panel-lab .shapes { margin-top: 0; margin-bottom: 10px; }
+#panel-lab .shapes { margin-top: 0; margin-bottom: 14px; }
 #panel-lab .upcoming-list { padding-top: 10px; }
-.snake-difficulty {
+#lab-mode-list { gap: 16px; }
+.lab-game-group { display: grid; gap: 6px; }
+.lab-subtabs {
   border: 0;
   padding: 4px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  margin: 0 24px 12px;
+  margin: 0;
   background: #e8e0d1;
-  border-radius: 18px;
+  border-radius: 16px;
 }
-.snake-difficulty legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.snake-difficulty button {
+.lab-subtabs legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lab-subtabs button {
   min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 14px;
+  padding: 5px 10px;
+  border-radius: 12px;
   background: transparent;
   display: flex;
   flex-direction: column;
@@ -635,24 +637,27 @@ dialog[open] {
   color: var(--ink);
   transition: background-color 140ms ease-out, color 140ms ease-out;
 }
-.snake-difficulty button span { font-size: 13px; font-weight: 850; line-height: 1.2; }
-.snake-difficulty button small { font-size: 11px; font-weight: 650; color: var(--muted); line-height: 1.2; }
-.snake-difficulty button:not([aria-pressed=true]):hover { background: var(--surface-info); color: var(--blue); }
-.snake-difficulty button[data-snake-difficulty=snake][aria-pressed=true] { background: #165963; color: #fff; }
-.snake-difficulty button[data-snake-difficulty=snake][aria-pressed=true] small { color: #d5f3ee; }
-.snake-difficulty button[data-snake-difficulty=snake_hard][aria-pressed=true] { background: #3b2d6b; color: #fff; }
-.snake-difficulty button[data-snake-difficulty=snake_hard][aria-pressed=true] small { color: #e4dcff; }
-#lab-mode-list .mode-card {
+.lab-subtabs button span { font-size: 13px; font-weight: 850; line-height: 1.2; }
+.lab-subtabs button small { font-size: 11px; font-weight: 650; color: var(--muted); line-height: 1.2; }
+.lab-subtabs button:not([aria-pressed=true]):hover { background: var(--surface-info); color: var(--blue); }
+.lab-subtabs button[data-snake-difficulty=snake][aria-pressed=true] { background: #165963; color: #fff; }
+.lab-subtabs button[data-snake-difficulty=snake][aria-pressed=true] small { color: #d5f3ee; }
+.lab-subtabs button[data-snake-difficulty=snake_hard][aria-pressed=true] { background: #3b2d6b; color: #fff; }
+.lab-subtabs button[data-snake-difficulty=snake_hard][aria-pressed=true] small { color: #e4dcff; }
+.lab-subtabs button[data-chroma-difficulty=chroma_single][aria-pressed=true] { background: #0f507a; color: #fff; }
+.lab-subtabs button[data-chroma-difficulty=chroma_single][aria-pressed=true] small { color: #d8f0ff; }
+.lab-subtabs button[data-chroma-difficulty=chroma_cycle][aria-pressed=true] { background: #75246f; color: #fff; }
+.lab-subtabs button[data-chroma-difficulty=chroma_cycle][aria-pressed=true] small { color: #fce3fa; }
+#lab-mode-list .mode-symbol { font-size: 15px; letter-spacing: -.02em; }
+#lab-mode-list .mode-card[data-mode=snake] {
   background: linear-gradient(125deg, color-mix(in srgb, #82e8bc 30%, #fffcf5), color-mix(in srgb, #7de6f5 28%, #fffcf5) 55%, color-mix(in srgb, #f4a9ee 24%, #fffcf5));
 }
-#lab-mode-list .mode-symbol {
+#lab-mode-list .mode-card[data-mode=snake] .mode-symbol {
   background: linear-gradient(135deg, #82e8bc, #7de6f5 52%, #f4a9ee);
   color: var(--ink);
-  font-size: 15px;
-  letter-spacing: -.02em;
 }
-#lab-mode-list .mode-copy strong,
-#lab-mode-list .mode-copy small { color: #165963; }
+#lab-mode-list .mode-card[data-mode=snake] .mode-copy strong,
+#lab-mode-list .mode-card[data-mode=snake] .mode-copy small { color: #165963; }
 #lab-mode-list .mode-card[data-mode=snake_hard] {
   background: linear-gradient(125deg, color-mix(in srgb, #b8c8ff 34%, #fffcf5), color-mix(in srgb, #d7b8ff 30%, #fffcf5) 55%, color-mix(in srgb, #f4a9ee 26%, #fffcf5));
 }
@@ -662,19 +667,36 @@ dialog[open] {
 }
 #lab-mode-list .mode-card[data-mode=snake_hard] .mode-copy strong,
 #lab-mode-list .mode-card[data-mode=snake_hard] .mode-copy small { color: #3b2d6b; }
-@media (max-width: 430px) {
-  .snake-difficulty { margin-inline: 16px; }
+#lab-mode-list .mode-card[data-mode=chroma_single] {
+  background: linear-gradient(125deg, color-mix(in srgb, #8ad8ff 32%, #fffcf5), color-mix(in srgb, #fbf068 24%, #fffcf5) 58%, color-mix(in srgb, #f4a9ee 22%, #fffcf5));
 }
+#lab-mode-list .mode-card[data-mode=chroma_single] .mode-symbol {
+  background: linear-gradient(135deg, #8ad8ff 0%, #8ad8ff 36%, #f4a9ee 36%, #f4a9ee 68%, #fbf068 68%, #fbf068 100%);
+  color: var(--ink);
+}
+#lab-mode-list .mode-card[data-mode=chroma_single] .mode-copy strong,
+#lab-mode-list .mode-card[data-mode=chroma_single] .mode-copy small { color: #0f507a; }
+#lab-mode-list .mode-card[data-mode=chroma_cycle] {
+  background: linear-gradient(125deg, color-mix(in srgb, #f4a9ee 32%, #fffcf5), color-mix(in srgb, #8ad8ff 28%, #fffcf5) 54%, color-mix(in srgb, #fbf068 30%, #fffcf5));
+}
+#lab-mode-list .mode-card[data-mode=chroma_cycle] .mode-symbol {
+  background: linear-gradient(135deg, #8ad8ff, #f4a9ee 50%, #fbf068);
+  color: var(--ink);
+}
+#lab-mode-list .mode-card[data-mode=chroma_cycle] .mode-copy strong,
+#lab-mode-list .mode-card[data-mode=chroma_cycle] .mode-copy small { color: #75246f; }
 
 .task-wrap { gap: 8px; }
 .task.snake,
-.task.snake_hard {
+.task.snake_hard,
+.task.chroma_single,
+.task.chroma_cycle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 35px;
   line-height: 1;
-  gap: 9px;
+  gap: 8px;
 }
 .task.snake {
   color: #165963;
@@ -688,6 +710,50 @@ dialog[open] {
   border-color: #5b4999;
 }
 .task.snake_hard strong { line-height: 1; margin-left: 0; color: #3b2d6b; }
+.task.chroma_single,
+.task.chroma_cycle {
+  padding: 5px 14px;
+  background: var(--chroma-bg, #fffaf0);
+  color: var(--chroma-ink, var(--ink));
+  border-color: var(--chroma-border, var(--line));
+}
+.task.chroma_single strong,
+.task.chroma_cycle strong {
+  line-height: 1;
+  margin-left: 0;
+  color: var(--chroma-ink, var(--ink));
+}
+.chroma-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--swatch-fill);
+  border: 1.6px solid var(--swatch-stroke);
+  flex: none;
+}
+.chroma-cycle-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+}
+.chroma-cycle-dots i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot-fill);
+  border: 1px solid var(--dot-stroke);
+  opacity: .42;
+  transition: transform 140ms ease-out, opacity 140ms ease-out;
+}
+.chroma-cycle-dots i.active {
+  opacity: 1;
+  transform: scale(1.3);
+  border-color: var(--ink);
+}
 .undo-button {
   display: inline-flex;
   align-items: center;
@@ -724,7 +790,7 @@ dialog[open] {
   opacity: .42;
 }
 
-/* Layered board labels keep numbers razor sharp above the glowing ribbon. */
+/* Layered board labels keep numbers razor sharp above ribbon and star stamps. */
 .cell-label {
   fill: var(--blue);
   font-weight: 800;
@@ -799,6 +865,51 @@ dialog[open] {
   fill: #9b9284;
   opacity: .55;
 }
+
+/* Chroma Filter: pre-stained Stroop cells dissolve to pure white + gold star stamp. */
+.cell.chroma-active polygon {
+  fill: var(--fill);
+  stroke: var(--stroke);
+  stroke-width: 1.3;
+}
+.cell.chroma-active:hover polygon {
+  filter: brightness(.96);
+}
+.cell-label.chroma-active {
+  fill: #24201b;
+  font-weight: 850;
+}
+.cell.chroma-cleared {
+  cursor: default;
+}
+.cell.chroma-cleared polygon {
+  fill: #fffef9;
+  stroke: #e3dbc7;
+  stroke-width: 1.2;
+}
+.cell.chroma-cleared:hover polygon {
+  fill: #fffef9;
+}
+.cell-label.chroma-cleared {
+  fill: #8c7e65;
+  opacity: .38;
+}
+.cell.bleaching > .paint-ripple {
+  fill: #fffef9;
+  stroke: none;
+  pointer-events: none;
+  clip-path: circle(75% at 50% 50%) fill-box;
+  animation: pigment-spread 240ms cubic-bezier(.16, 1, .3, 1);
+}
+.chroma-star {
+  fill: #e3b43c;
+  fill-opacity: .38;
+  stroke: #c9921c;
+  stroke-opacity: .56;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  animation: feedback-fade 180ms ease-out;
+}
 .snake-ribbon-aura {
   fill: none;
   stroke: #fffdf5;
@@ -837,23 +948,28 @@ dialog[open] {
 .chart[data-mode=snake] circle { fill: #167a85; }
 .chart[data-mode=snake_hard] polyline { stroke: #4e3b8c; }
 .chart[data-mode=snake_hard] circle { fill: #4e3b8c; }
+.chart[data-mode=chroma_single] polyline { stroke: #0f6fa8; }
+.chart[data-mode=chroma_single] circle { fill: #0f6fa8; }
+.chart[data-mode=chroma_cycle] polyline { stroke: #8c2f86; }
+.chart[data-mode=chroma_cycle] circle { fill: #8c2f86; }
 
-/* Two-row 5-tab grid: 3 classics on row 1, 2 Voronoi Snake difficulties on row 2. */
+/* Balanced 3 + 2 + 2 grid for 7 leaderboard modes across desktop and narrow phones. */
 .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .tabs button { grid-column: span 2; padding: 8px 4px; }
-.tabs button:nth-child(4),
-.tabs button:nth-child(5) { grid-column: span 3; }
+.tabs button:nth-child(n+4) { grid-column: span 3; }
 @media (max-width: 430px) {
   .tabs { gap: 3px; }
   #modal.leaderboard-modal .tabs button { font-size: 12px; }
 }
 @media (hover: none), (pointer: coarse) {
-  .cell.snake-start:hover polygon { fill: #e8f8f0; }
+  .cell.snake-start:hover polygon { fill: #bdf2d8; }
   .cell.snake-path:hover polygon { fill: var(--fill); }
   .cell.snake-head:hover polygon { fill: var(--fill); }
   .cell.snake-ring-2:hover polygon { fill: #f2ece0; }
   .cell.snake-fog:hover polygon { fill: #ded5c4; }
   .cell.snake-dim:hover polygon { fill: #fffdf8; }
+  .cell.chroma-active:hover polygon { filter: none; }
+  .cell.chroma-cleared:hover polygon { fill: #fffef9; }
 }
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 550px) {
   .task-wrap { flex-direction: column; gap: 4px; }
@@ -864,7 +980,12 @@ dialog[open] {
   50% { opacity: .48; stroke-width: 6; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .snake-head-halo {
+  .snake-head-halo,
+  .chroma-star {
     animation: none !important;
+  }
+  .cell.bleaching > .paint-ripple {
+    clip-path: none;
+    animation: feedback-fade 100ms linear !important;
   }
 }
