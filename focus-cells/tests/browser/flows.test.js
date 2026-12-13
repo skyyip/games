@@ -452,10 +452,10 @@ test('header coffee link opens Stripe support modal and profile modal houses sou
   assert.equal(await page.locator('.topbar #sound-button').count(),0);
   assert.equal(await page.locator('.topbar #stats-button').count(),0);
   const coffee=page.locator('.topbar #support-button');
-  assert.equal(await coffee.getAttribute('href'),'https://buy.stripe.com/dRm9AU8Ak2Tw0ge3t6asg01');
+  assert.equal(await coffee.getAttribute('href'),'https://buy.stripe.com/dRmcN6aIs79MbYW8Nqasg03');
   await coffee.click();
   assert.equal(await page.locator('#dialog-title').textContent(),'請我喝杯咖啡 ☕');
-  assert.equal(await page.locator('.support-cta-btn').getAttribute('href'),'https://buy.stripe.com/dRm9AU8Ak2Tw0ge3t6asg01');
+  assert.equal(await page.locator('.support-cta-btn').getAttribute('href'),'https://buy.stripe.com/dRmcN6aIs79MbYW8Nqasg03');
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#account-button').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'你的專注足跡');

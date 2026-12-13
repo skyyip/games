@@ -1,5 +1,5 @@
 // No-backend Stripe Payment Link configuration for voluntary supporter tips (Live mode).
-export const SUPPORT_TIP_URL = 'https://buy.stripe.com/dRm9AU8Ak2Tw0ge3t6asg01';
+export const SUPPORT_TIP_URL = 'https://buy.stripe.com/dRmcN6aIs79MbYW8Nqasg03';
 
 export function buildSupportUrl({ uid = '', email = '', baseUrl = SUPPORT_TIP_URL } = {}) {
   const url = new URL(baseUrl);
