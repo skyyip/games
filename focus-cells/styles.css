@@ -2572,3 +2572,12 @@ dialog[open] {
   font-weight: 700;
   line-height: 1.6;
 }
+/* Isolate paint/layout for cards and promote continuous flame backdrop onto the compositor. */
+.mode-card,
+.duel-flame-frame,
+.collection-card {
+  contain: layout style;
+}
+.duel-flame-frame::before {
+  will-change: transform;
+}

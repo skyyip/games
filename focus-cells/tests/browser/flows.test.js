@@ -104,6 +104,7 @@ async function pageFor(t,time='2026-12-12T12:00:00Z',cloudBody=cloud){
   t.after(()=>page.close());
   const errors=[];page.on('pageerror',error=>errors.push(error.message));t.after(()=>assert.deepEqual(errors,[]));
   const date=new Date(time);await page.clock.install({time:date});await page.clock.pauseAt(new Date(+date+1000));
+  await page.route('https://www.googletagmanager.com/**',route=>route.fulfill({contentType:'text/javascript',body:''}));
   await page.route('**/src/cloud.js',route=>route.fulfill({body:cloudBody,contentType:'text/javascript'}));
   await page.goto(`http://127.0.0.1:${port}/`);
   return page;
@@ -799,4 +800,28 @@ export function cloudError(e){return e?.message||'error';}`;
   await unlocked.locator('#account-button').click();
   assert.equal(await unlocked.locator('#nickname').isDisabled(),true);
   assert.match(await unlocked.locator('.nickname-cooldown-note').textContent(),/尚餘 90 天/);
+});
+
+test('page includes GTM-K72CNJRN loader/noscript fallback and Traditional Chinese OG tags',async t=>{
+  const page=await pageFor(t);
+  const meta=await page.evaluate(()=>({
+    gtmEvents:(window.dataLayer||[]).filter(e=>e.event==='gtm.js').length,
+    gtmSrc:document.querySelector('script[src*="googletagmanager.com/gtm.js"]')?.src||'',
+    noscriptFirst:document.body.firstElementChild?.tagName==='NOSCRIPT' && (document.body.firstElementChild?.innerHTML||'').includes('ns.html?id=GTM-K72CNJRN'),
+    ogLocale:document.querySelector('meta[property="og:locale"]')?.content,
+    ogTitle:document.querySelector('meta[property="og:title"]')?.content,
+    ogDesc:document.querySelector('meta[property="og:description"]')?.content,
+    ogAlt:document.querySelector('meta[property="og:image:alt"]')?.content,
+    twTitle:document.querySelector('meta[name="twitter:title"]')?.content,
+    twDesc:document.querySelector('meta[name="twitter:description"]')?.content
+  }));
+  assert.equal(meta.gtmEvents,1);
+  assert.equal(meta.gtmSrc,'https://www.googletagmanager.com/gtm.js?id=GTM-K72CNJRN');
+  assert.equal(meta.noscriptFirst,true);
+  assert.equal(meta.ogLocale,'zh_TW');
+  assert.match(meta.ogTitle,/腦力晶格/);
+  assert.match(meta.ogDesc,/不規則晶格專注力遊戲/);
+  assert.match(meta.ogAlt,/腦力晶格/);
+  assert.equal(meta.twTitle,meta.ogTitle);
+  assert.equal(meta.twDesc,meta.ogDesc);
 });

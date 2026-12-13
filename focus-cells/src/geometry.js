@@ -1,8 +1,16 @@
 // Convex half-plane intersections form a Voronoi diagram inside the silhouette.
 function clip(polygon, a, b, c) {
+  const n = polygon.length;
+  if (n === 0) return polygon;
+  let allInside = true;
+  for (let i = 0; i < n; i++) {
+    const p = polygon[i];
+    if (p[0] * a + p[1] * b - c > 0.00001) { allInside = false; break; }
+  }
+  if (allInside) return polygon;
   const output = [];
-  for (let i = 0; i < polygon.length; i++) {
-    const p = polygon[i], q = polygon[(i + 1) % polygon.length];
+  for (let i = 0; i < n; i++) {
+    const p = polygon[i], q = polygon[i + 1 === n ? 0 : i + 1];
     const dp = p[0] * a + p[1] * b - c, dq = q[0] * a + q[1] * b - c;
     if (dp <= 0.00001) output.push(p);
     if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) {
@@ -61,7 +69,8 @@ function roundedPolygon(vertices, cornerRadius = 18, stepsPerCorner = 5) {
   }
   return pts;
 }
-export function outline(shape) {
+const outlineCache = new Map();
+function buildOutline(shape) {
   if (shape === 'hexagon') {
     const verts = Array.from({ length: 6 }, (_, i) => {
       const a = -Math.PI / 2 + (i * Math.PI) / 3;
@@ -229,18 +238,31 @@ export function outline(shape) {
   }
   return Array.from({ length: 120 }, (_, i) => [250 + 238 * Math.cos(i / 120 * Math.PI * 2), 250 + 238 * Math.sin(i / 120 * Math.PI * 2)]);
 }
-export function inside(point, polygon) {
+export function outline(shape) {
+  let cached = outlineCache.get(shape);
+  if (!cached) {
+    cached = buildOutline(shape);
+    outlineCache.set(shape, cached);
+  }
+  return cached;
+}
+export function insideXY(px, py, polygon) {
   let result = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+  const n = polygon.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
     const a = polygon[i], b = polygon[j];
-    if ((a[1] > point[1]) !== (b[1] > point[1]) && point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]) result = !result;
+    if ((a[1] > py) !== (b[1] > py) && px < (b[0] - a[0]) * (py - a[1]) / (b[1] - a[1]) + a[0]) result = !result;
   }
   return result;
 }
+export function inside(point, polygon) {
+  return insideXY(point[0], point[1], polygon);
+}
 function centroid(polygon) {
   let x = 0, y = 0, area = 0;
-  for (let i = 0; i < polygon.length; i++) {
-    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+  const n = polygon.length;
+  for (let i = 0; i < n; i++) {
+    const a = polygon[i], b = polygon[i + 1 === n ? 0 : i + 1];
     const cross = a[0] * b[1] - b[0] * a[1];
     x += (a[0] + b[0]) * cross;
     y += (a[1] + b[1]) * cross;
@@ -248,58 +270,135 @@ function centroid(polygon) {
   }
   return [x / (3 * area), y / (3 * area)];
 }
-function edgeDistance(point, polygon) {
-  if (!inside(point, polygon)) return 0;
-  return Math.min(...polygon.map((a, i) => {
-    const b = polygon[(i + 1) % polygon.length];
+function edgeDistanceXY(px, py, polygon) {
+  if (!insideXY(px, py, polygon)) return 0;
+  let minD2 = Infinity;
+  const n = polygon.length;
+  for (let i = 0; i < n; i++) {
+    const a = polygon[i], b = polygon[i + 1 === n ? 0 : i + 1];
     const dx = b[0] - a[0], dy = b[1] - a[1];
-    const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(point[0] - a[0] - t * dx, point[1] - a[1] - t * dy);
-  }));
+    const lenSq = dx * dx + dy * dy;
+    let t = lenSq ? ((px - a[0]) * dx + (py - a[1]) * dy) / lenSq : 0;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    const ex = px - a[0] - t * dx, ey = py - a[1] - t * dy;
+    const d2 = ex * ex + ey * ey;
+    if (d2 < minD2) minD2 = d2;
+  }
+  return Math.sqrt(minD2);
 }
 export function labelPosition(polygon) {
-  let point = centroid(polygon), radius = edgeDistance(point, polygon);
+  const c = centroid(polygon);
+  let px = c[0], py = c[1];
+  let radius = edgeDistanceXY(px, py, polygon);
   // Coarse-to-fine pole search keeps four-character numbers clear of edges.
   for (let step = 24; step >= 0.375; step /= 2) {
     let improved = true;
     while (improved) {
       improved = false;
-      for (const dx of [-step, 0, step]) for (const dy of [-step, 0, step]) {
-        const candidate = [point[0] + dx, point[1] + dy];
-        const distance = edgeDistance(candidate, polygon);
-        if (distance > radius + 0.01) { point = candidate; radius = distance; improved = true; }
+      for (let ix = -1; ix <= 1; ix++) {
+        const cx = px + ix * step;
+        for (let iy = -1; iy <= 1; iy++) {
+          if (ix === 0 && iy === 0) continue;
+          const cy = py + iy * step;
+          const distance = edgeDistanceXY(cx, cy, polygon);
+          if (distance > radius + 0.01) { px = cx; py = cy; radius = distance; improved = true; }
+        }
       }
     }
   }
-  return { x: point[0], y: point[1], radius };
+  return { x: px, y: py, radius };
+}
+function polyBBox(polygon) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < polygon.length; i++) {
+    const x = polygon[i][0], y = polygon[i][1];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return [minX, maxX, minY, maxY];
+}
+function maxRadiusSq(polygon, px, py) {
+  let maxR2 = 0;
+  for (let i = 0; i < polygon.length; i++) {
+    const dx = polygon[i][0] - px, dy = polygon[i][1] - py;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > maxR2) maxR2 = d2;
+  }
+  return maxR2;
 }
 export function makeCells(shape, random = Math.random) {
   const boundary = outline(shape);
+  const [bMinX, bMaxX, bMinY, bMaxY] = polyBBox(boundary);
   const points = [];
   // Farthest-point sampling avoids tiny cells before Lloyd relaxation.
   while (points.length < 60) {
-    let best, distance = -1;
+    let bestX = 0, bestY = 0, hasBest = false, bestDistSq = -1;
+    const count = points.length;
     for (let i = 0; i < 180; i++) {
-      const p = [18 + random() * 464, 18 + random() * 464];
-      if (!inside(p, boundary)) continue;
-      const d = points.length ? Math.min(...points.map(q => Math.hypot(q[0] - p[0], q[1] - p[1]))) : 1;
-      if (d > distance) { best = p; distance = d; }
+      const px = 18 + random() * 464, py = 18 + random() * 464;
+      if (px < bMinX || px > bMaxX || py < bMinY || py > bMaxY || !insideXY(px, py, boundary)) continue;
+      let minDistSq = 1;
+      if (count) {
+        minDistSq = Infinity;
+        for (let k = 0; k < count; k++) {
+          const dx = points[k][0] - px, dy = points[k][1] - py;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < minDistSq) {
+            minDistSq = d2;
+            if (minDistSq <= bestDistSq) break;
+          }
+        }
+      }
+      if (minDistSq > bestDistSq) { bestX = px; bestY = py; hasBest = true; bestDistSq = minDistSq; }
     }
-    if (best) points.push(best);
+    if (hasBest) points.push([bestX, bestY]);
   }
-  const diagram = () => points.map((p, i) => {
-    let polygon = boundary;
-    for (let j = 0; j < points.length; j++) {
-      if (i === j) continue;
+  const n = points.length;
+  const order = Array.from({ length: n - 1 }, () => ({ j: 0, d2: 0 }));
+  const computeCell = i => {
+    const p = points[i];
+    const px = p[0], py = p[1], pNorm = px * px + py * py;
+    let m = 0;
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
       const q = points[j];
-      polygon = clip(polygon, q[0] - p[0], q[1] - p[1], (q[0] ** 2 + q[1] ** 2 - p[0] ** 2 - p[1] ** 2) / 2);
+      const dx = q[0] - px, dy = q[1] - py;
+      order[m].j = j;
+      order[m].d2 = dx * dx + dy * dy;
+      m++;
+    }
+    order.sort((a, b) => a.d2 - b.d2);
+    let polygon = boundary;
+    let r2 = maxRadiusSq(polygon, px, py);
+    for (let k = 0; k < m; k++) {
+      // Bisector is at distance d/2 from p; if d/2 > maxRadius(polygon, p), clipping is a mathematical no-op.
+      if (order[k].d2 > 4 * r2 + 0.01) break;
+      const q = points[order[k].j];
+      const next = clip(polygon, q[0] - px, q[1] - py, (q[0] * q[0] + q[1] * q[1] - pNorm) * 0.5);
+      if (next !== polygon) {
+        polygon = next;
+        r2 = maxRadiusSq(polygon, px, py);
+      }
     }
     return polygon;
-  });
+  };
+  const nextPoints = new Array(n);
   for (let pass = 0; pass < 18; pass++) {
-    diagram().forEach((polygon, i) => { points[i] = centroid(polygon); });
+    for (let i = 0; i < n; i++) nextPoints[i] = centroid(computeCell(i));
+    for (let i = 0; i < n; i++) points[i] = nextPoints[i];
   }
-  return diagram().map(polygon => ({ polygon, ...labelPosition(polygon) }));
+  const result = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const polygon = computeCell(i);
+    const pos = labelPosition(polygon);
+    const parts = new Array(polygon.length);
+    for (let k = 0; k < polygon.length; k++) parts[k] = `${polygon[k][0]},${polygon[k][1]}`;
+    result[i] = { polygon, pointsStr: parts.join(' '), x: pos.x, y: pos.y, radius: pos.radius };
+  }
+  return result;
 }
 export function separatePair(values, cells) {
   const pair = values.map((n, i) => values.indexOf(n) !== i ? [values.indexOf(n), i] : null).find(Boolean);
@@ -313,23 +412,41 @@ export function edgeKey(a, b) {
   return a < b ? `${a}-${b}` : `${b}-${a}`;
 }
 export function buildAdjacency(cells, { eps = 0.5, minEdgeLength = 6 } = {}) {
-  const neighbors = Array.from({ length: cells.length }, () => []);
+  const count = cells.length;
+  const neighbors = Array.from({ length: count }, () => []);
   const edges = new Map();
-  for (let i = 0; i < cells.length; i++) {
+  const boxes = new Array(count);
+  for (let i = 0; i < count; i++) boxes[i] = polyBBox(cells[i].polygon);
+  const epsSq = eps * eps;
+  const minLenSq = minEdgeLength * minEdgeLength;
+  for (let i = 0; i < count; i++) {
     const polyA = cells[i].polygon;
-    for (let j = i + 1; j < cells.length; j++) {
+    const lenA = polyA.length;
+    const boxA = boxes[i];
+    for (let j = i + 1; j < count; j++) {
+      const boxB = boxes[j];
+      if (boxA[1] + eps < boxB[0] || boxB[1] + eps < boxA[0] || boxA[3] + eps < boxB[2] || boxB[3] + eps < boxA[2]) continue;
       const polyB = cells[j].polygon;
+      const lenB = polyB.length;
       let shared = null;
-      for (let a = 0; a < polyA.length && !shared; a++) {
-        const a1 = polyA[a], a2 = polyA[(a + 1) % polyA.length];
-        const len = Math.hypot(a2[0] - a1[0], a2[1] - a1[1]);
-        if (len < minEdgeLength) continue;
-        for (let b = 0; b < polyB.length; b++) {
-          const b1 = polyB[b], b2 = polyB[(b + 1) % polyB.length];
-          const same = Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) < eps && Math.hypot(a2[0] - b2[0], a2[1] - b2[1]) < eps;
-          const reversed = Math.hypot(a1[0] - b2[0], a1[1] - b2[1]) < eps && Math.hypot(a2[0] - b1[0], a2[1] - b1[1]) < eps;
+      for (let a = 0; a < lenA && !shared; a++) {
+        const a1 = polyA[a], a2 = polyA[a + 1 === lenA ? 0 : a + 1];
+        const adx = a2[0] - a1[0], ady = a2[1] - a1[1];
+        const lenSq = adx * adx + ady * ady;
+        if (lenSq < minLenSq) continue;
+        for (let b = 0; b < lenB; b++) {
+          const b1 = polyB[b], b2 = polyB[b + 1 === lenB ? 0 : b + 1];
+          const d11 = (a1[0] - b1[0]) ** 2 + (a1[1] - b1[1]) ** 2;
+          const d22 = (a2[0] - b2[0]) ** 2 + (a2[1] - b2[1]) ** 2;
+          const same = d11 < epsSq && d22 < epsSq;
+          let reversed = false;
+          if (!same) {
+            const d12 = (a1[0] - b2[0]) ** 2 + (a1[1] - b2[1]) ** 2;
+            const d21 = (a2[0] - b1[0]) ** 2 + (a2[1] - b1[1]) ** 2;
+            reversed = d12 < epsSq && d21 < epsSq;
+          }
           if (same || reversed) {
-            shared = { p1: a1, p2: a2, mid: [(a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2], len };
+            shared = { p1: a1, p2: a2, mid: [(a1[0] + a2[0]) * 0.5, (a1[1] + a2[1]) * 0.5], len: Math.sqrt(lenSq) };
             break;
           }
         }

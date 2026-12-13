@@ -3,26 +3,23 @@ import { MODES, compareRecords, validNickname, nicknameKey, nicknameChangeStatus
 import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig } from './duel.js';
 import { sanitizeUnlockedShapes, sanitizeClearedModes, sanitizeStreak, unlockShapeInState } from './collection.js';
 export { firebaseReady };
-let auth, db, fs, sdk, rtdb, rtdbSdk;
+const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/12.5.0';
+let firebaseApp, auth, db, fs, sdk, rtdb, rtdbSdk, rtdbPromise;
 export let user = null;
 export let profile = null;
 export function isRegisteredUser(account = user) { return Boolean(account && !account.isAnonymous); }
 export async function initCloud(onChange) {
   if (!firebaseReady) return;
-  const base = 'https://www.gstatic.com/firebasejs/12.5.0';
-  const [appSdk, authSdk, firestore, database] = await Promise.all([
-    import(`${base}/firebase-app.js`),
-    import(`${base}/firebase-auth.js`),
-    import(`${base}/firebase-firestore.js`),
-    import(`${base}/firebase-database.js`)
+  const [appSdk, authSdk, firestore] = await Promise.all([
+    import(`${FIREBASE_CDN}/firebase-app.js`),
+    import(`${FIREBASE_CDN}/firebase-auth.js`),
+    import(`${FIREBASE_CDN}/firebase-firestore.js`)
   ]);
   sdk = authSdk;
   fs = firestore;
-  rtdbSdk = database;
-  const app = appSdk.initializeApp(firebaseConfig, 'focus-cells');
-  auth = sdk.getAuth(app);
-  db = fs.getFirestore(app);
-  if (firebaseConfig.databaseURL) rtdb = rtdbSdk.getDatabase(app, firebaseConfig.databaseURL);
+  firebaseApp = appSdk.initializeApp(firebaseConfig, 'focus-cells');
+  auth = sdk.getAuth(firebaseApp);
+  db = fs.getFirestore(firebaseApp);
   let authVersion = 0;
   sdk.onAuthStateChanged(auth, async current => {
     const version = ++authVersion;
@@ -209,6 +206,28 @@ export async function ensureDuelAuth() {
     throw error;
   }
 }
+async function ensureRtdb() {
+  requireCloud();
+  if (rtdb && rtdbSdk) return;
+  if (!firebaseConfig.databaseURL || !firebaseApp) {
+    throw new Error('即時對戰伺服器尚未設定，請確認 Realtime Database 連線。');
+  }
+  if (!rtdbPromise) {
+    rtdbPromise = import(`${FIREBASE_CDN}/firebase-database.js`).then(database => {
+      rtdbSdk = database;
+      rtdb = rtdbSdk.getDatabase(firebaseApp, firebaseConfig.databaseURL);
+    }).catch(error => {
+      rtdbPromise = null;
+      throw error;
+    });
+  }
+  await rtdbPromise;
+}
+export function preloadDuel() {
+  if (firebaseReady && firebaseApp && firebaseConfig.databaseURL && !rtdb) {
+    ensureRtdb().catch(() => {});
+  }
+}
 function requireRtdb() {
   requireCloud();
   if (!rtdb || !rtdbSdk) throw new Error('即時對戰伺服器尚未設定，請確認 Realtime Database 連線。');
@@ -220,7 +239,7 @@ function isExpiredRtdbRoom(data) {
   return updatedMs > 0 && Date.now() - updatedMs > 2 * 60 * 60 * 1000;
 }
 export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'circle', hostName = '' } = {}) {
-  requireRtdb();
+  await ensureRtdb();
   if (!validDuelConfig({ variant, winMode, shape })) throw new Error('對戰設定無效，請重新選擇。');
   const current = await ensureDuelAuth();
   const uid = current.uid;
@@ -257,7 +276,7 @@ export async function createDuelRoom({ variant = 'order', winMode = 'majority', 
   throw new Error('目前房間較擁擠，請再試一次。');
 }
 export async function joinDuelRoom({ code, guestName = '' }) {
-  requireRtdb();
+  await ensureRtdb();
   if (!isValidRoomCode(code)) throw new Error('請輸入正確的 5 位數房間碼。');
   const current = await ensureDuelAuth();
   const uid = current.uid;
