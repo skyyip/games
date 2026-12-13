@@ -332,64 +332,83 @@ function maxRadiusSq(polygon, px, py) {
 export function makeCells(shape, random = Math.random) {
   const boundary = outline(shape);
   const [bMinX, bMaxX, bMinY, bMaxY] = polyBBox(boundary);
-  const points = [];
+  const xs = new Float64Array(60);
+  const ys = new Float64Array(60);
+  let count = 0;
   // Farthest-point sampling avoids tiny cells before Lloyd relaxation.
-  while (points.length < 60) {
+  while (count < 60) {
     let bestX = 0, bestY = 0, hasBest = false, bestDistSq = -1;
-    const count = points.length;
     for (let i = 0; i < 180; i++) {
       const px = 18 + random() * 464, py = 18 + random() * 464;
-      if (px < bMinX || px > bMaxX || py < bMinY || py > bMaxY || !insideXY(px, py, boundary)) continue;
+      if (px < bMinX || px > bMaxX || py < bMinY || py > bMaxY) continue;
+      if (!count && hasBest) continue;
       let minDistSq = 1;
       if (count) {
         minDistSq = Infinity;
         for (let k = 0; k < count; k++) {
-          const dx = points[k][0] - px, dy = points[k][1] - py;
+          const dx = xs[k] - px, dy = ys[k] - py;
           const d2 = dx * dx + dy * dy;
           if (d2 < minDistSq) {
             minDistSq = d2;
             if (minDistSq <= bestDistSq) break;
           }
         }
+        if (minDistSq <= bestDistSq) continue;
       }
-      if (minDistSq > bestDistSq) { bestX = px; bestY = py; hasBest = true; bestDistSq = minDistSq; }
+      if (!insideXY(px, py, boundary)) continue;
+      bestX = px; bestY = py; hasBest = true; bestDistSq = minDistSq;
     }
-    if (hasBest) points.push([bestX, bestY]);
+    if (hasBest) { xs[count] = bestX; ys[count] = bestY; count++; }
   }
-  const n = points.length;
-  const order = Array.from({ length: n - 1 }, () => ({ j: 0, d2: 0 }));
+  const n = count;
+  const norms = new Float64Array(n);
+  const nextX = new Float64Array(n);
+  const nextY = new Float64Array(n);
+  const d2Buf = new Float64Array(n);
   const computeCell = i => {
-    const p = points[i];
-    const px = p[0], py = p[1], pNorm = px * px + py * py;
-    let m = 0;
-    for (let j = 0; j < n; j++) {
-      if (j === i) continue;
-      const q = points[j];
-      const dx = q[0] - px, dy = q[1] - py;
-      order[m].j = j;
-      order[m].d2 = dx * dx + dy * dy;
-      m++;
-    }
-    order.sort((a, b) => a.d2 - b.d2);
+    const px = xs[i], py = ys[i], pNorm = norms[i];
     let polygon = boundary;
     let r2 = maxRadiusSq(polygon, px, py);
-    for (let k = 0; k < m; k++) {
-      // Bisector is at distance d/2 from p; if d/2 > maxRadius(polygon, p), clipping is a mathematical no-op.
-      if (order[k].d2 > 4 * r2 + 0.01) break;
-      const q = points[order[k].j];
-      const next = clip(polygon, q[0] - px, q[1] - py, (q[0] * q[0] + q[1] * q[1] - pNorm) * 0.5);
-      if (next !== polygon) {
-        polygon = next;
-        r2 = maxRadiusSq(polygon, px, py);
+    // Pass 1: clip by close neighbors (< 110px) first without sorting to shrink the polygon from ~140 vertices to ~6 immediately.
+    for (let j = 0; j < n; j++) {
+      if (j === i) { d2Buf[j] = Infinity; continue; }
+      const dx = xs[j] - px, dy = ys[j] - py;
+      const d2 = dx * dx + dy * dy;
+      d2Buf[j] = d2;
+      if (d2 <= 12100 && d2 <= 4 * r2 + 0.01) {
+        const next = clip(polygon, dx, dy, (norms[j] - pNorm) * 0.5);
+        if (next !== polygon) {
+          polygon = next;
+          r2 = maxRadiusSq(polygon, px, py);
+        }
+      }
+    }
+    // Pass 2: verify any farther points that could still intersect the shrunk cell.
+    const cutoff = 4 * r2 + 0.01;
+    for (let j = 0; j < n; j++) {
+      const d2 = d2Buf[j];
+      if (d2 > 12100 && d2 <= cutoff) {
+        const next = clip(polygon, xs[j] - px, ys[j] - py, (norms[j] - pNorm) * 0.5);
+        if (next !== polygon) {
+          polygon = next;
+          r2 = maxRadiusSq(polygon, px, py);
+          if (d2 > 4 * r2 + 0.01) continue;
+        }
       }
     }
     return polygon;
   };
-  const nextPoints = new Array(n);
   for (let pass = 0; pass < 18; pass++) {
-    for (let i = 0; i < n; i++) nextPoints[i] = centroid(computeCell(i));
-    for (let i = 0; i < n; i++) points[i] = nextPoints[i];
+    for (let i = 0; i < n; i++) norms[i] = xs[i] * xs[i] + ys[i] * ys[i];
+    for (let i = 0; i < n; i++) {
+      const c = centroid(computeCell(i));
+      nextX[i] = c[0];
+      nextY[i] = c[1];
+    }
+    xs.set(nextX);
+    ys.set(nextY);
   }
+  for (let i = 0; i < n; i++) norms[i] = xs[i] * xs[i] + ys[i] * ys[i];
   const result = new Array(n);
   for (let i = 0; i < n; i++) {
     const polygon = computeCell(i);
