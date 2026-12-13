@@ -699,6 +699,16 @@ dialog[open] {
 }
 #lab-mode-list .mode-card[data-mode=memory_fog] .mode-copy strong,
 #lab-mode-list .mode-card[data-mode=memory_fog] .mode-copy small { color: #7a3e16; }
+#lab-mode-list .mode-card[data-mode=blink] {
+  background: linear-gradient(125deg, color-mix(in srgb, #b8c8ff 34%, #fffcf5), color-mix(in srgb, #fbf068 32%, #fffcf5) 56%, color-mix(in srgb, #fad4de 28%, #fffcf5));
+}
+#lab-mode-list .mode-card[data-mode=blink] .mode-symbol {
+  background: linear-gradient(135deg, #3d4e9c, #6858b5 58%, #e2a43c);
+  color: #fff;
+  font-size: 14px;
+}
+#lab-mode-list .mode-card[data-mode=blink] .mode-copy strong,
+#lab-mode-list .mode-card[data-mode=blink] .mode-copy small { color: #2d3c7a; }
 #panel-arcade .shapes { margin-top: 0; margin-bottom: 14px; }
 #panel-arcade .upcoming-list { padding-top: 10px; }
 #arcade-mode-list .mode-card[data-mode=blitz] {
@@ -743,6 +753,7 @@ dialog[open] {
 .task.chroma_single,
 .task.chroma_cycle,
 .task.memory_fog,
+.task.blink,
 .task.blitz,
 .task.peak,
 .task.fuse {
@@ -752,6 +763,20 @@ dialog[open] {
   height: 35px;
   line-height: 1;
   gap: 8px;
+}
+.task.blink {
+  position: relative;
+  overflow: hidden;
+  padding: 5px 14px;
+  color: #2d3c7a;
+  background: linear-gradient(120deg, #eceffd, #fff7dd 58%, #fdf0f4);
+  border-color: #5b6cb8;
+  font-size: 13px;
+}
+.task.blink.flashback {
+  color: #6b4512;
+  background: linear-gradient(120deg, #ffefc2, #fbe3c8);
+  border-color: #b87c24;
 }
 .task.fuse {
   padding: 5px 12px;
@@ -1246,6 +1271,114 @@ dialog[open] {
   stroke-width: 5.6;
   animation: fuse-urgent-pulse 0.45s ease-in-out infinite;
 }
+/* Blink Morph: warm eyelid veil, central wave activation, and hold-to-peek Flashback. */
+.blink-veil {
+  position: absolute;
+  inset: 0;
+  background: #f5efe1;
+  border-radius: 18px;
+  z-index: 4;
+  pointer-events: none;
+  animation: blink-flash 300ms ease-in-out both;
+}
+.board-wrap.flashback-active #board {
+  filter: sepia(.24) contrast(.98);
+}
+.cell.blink-inactive {
+  cursor: default;
+}
+.cell.blink-inactive polygon {
+  fill: #f7f2e7;
+  stroke: #e1d9c8;
+  stroke-width: 1;
+}
+.cell.blink-inactive:hover polygon {
+  fill: #f7f2e7;
+}
+.cell.blink-solved {
+  cursor: default;
+}
+.cell.blink-solved polygon {
+  fill: #fbf068;
+  stroke: #c9921c;
+  stroke-width: 2.6;
+}
+.cell-label.blink-solved {
+  fill: #3d2c05;
+  font-weight: 900;
+}
+.cell.blink-reveal {
+  cursor: default;
+}
+.cell.blink-reveal polygon {
+  fill: #fde9e4;
+  stroke: #d94b4b;
+  stroke-width: 2.6;
+}
+.cell-label.blink-reveal {
+  fill: #991b1b;
+  font-weight: 900;
+}
+.flashback-button {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #5b6cb8;
+  background: linear-gradient(120deg, #eef1fe, #fff8e2);
+  color: #2d3c7a;
+  font-size: 12px;
+  font-weight: 850;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 100ms ease-out;
+}
+.flashback-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.flashback-button small {
+  font-size: 11px;
+  font-weight: 800;
+  color: #8a5610;
+  font-variant-numeric: tabular-nums;
+}
+.flashback-button:not(:disabled):hover {
+  border-color: #3d4e9c;
+  background: #e3e8fc;
+}
+.flashback-button.active {
+  background: #f5d88e;
+  border-color: #9e6616;
+  color: #543306;
+  transform: scale(.98);
+}
+.flashback-button:disabled {
+  cursor: default;
+  opacity: .42;
+}
+.flashback-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #9e6616;
+  transform-origin: left center;
+  animation: memorize-drain 1000ms linear forwards;
+}
 .snake-ribbon-aura {
   fill: none;
   stroke: #fffdf5;
@@ -1290,6 +1423,8 @@ dialog[open] {
 .chart[data-mode=chroma_cycle] circle { fill: #8c2f86; }
 .chart[data-mode=memory_fog] polyline { stroke: #c26d1f; }
 .chart[data-mode=memory_fog] circle { fill: #c26d1f; }
+.chart[data-mode=blink] polyline { stroke: #3d4e9c; }
+.chart[data-mode=blink] circle { fill: #3d4e9c; }
 .chart[data-mode=blitz] polyline { stroke: #c84b26; }
 .chart[data-mode=blitz] circle { fill: #c84b26; }
 .chart[data-mode=peak] polyline { stroke: #1d6f5f; }
@@ -1299,10 +1434,10 @@ dialog[open] {
 #modal-content .result-time.survival { font-size: 36px; }
 .ranking .seconds small { font-size: 10px; font-weight: 600; color: var(--muted); display: block; }
 
-/* Balanced 3 + 2 + 2 + 2 + 2 grid for 11 leaderboard modes across desktop and narrow phones. */
+/* Balanced 3 + 2 + 2 + 2 + 3 grid for 12 leaderboard modes (Classic 3 / Lab 6 / Arcade 3). */
 .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .tabs button { grid-column: span 2; padding: 8px 4px; }
-.tabs button:nth-child(n+4) { grid-column: span 3; }
+.tabs button:nth-child(n+4):nth-child(-n+9) { grid-column: span 3; }
 @media (max-width: 430px) {
   .tabs { gap: 3px; }
   #modal.leaderboard-modal .tabs button { font-size: 12px; }
@@ -1325,10 +1460,15 @@ dialog[open] {
   .cell.fuse-lit:hover polygon { fill: #fff3d1; }
   .cell.fuse-urgent:hover polygon { fill: #fde2dc; }
   .cell.fuse-cooling:hover polygon { fill: var(--fill); }
+  .cell.blink-inactive:hover polygon { fill: #f7f2e7; }
+  .cell.blink-solved:hover polygon { fill: #fbf068; }
 }
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 550px) {
   .task-wrap { flex-direction: column; gap: 4px; }
   .undo-button { min-height: 30px; padding: 3px 10px; font-size: 11px; }
+  #play:has(.flashback-button:not([hidden])) { grid-template-rows: 100px 44px 28px minmax(38px, 1fr) 54px 44px; }
+  .game-meta:has(.flashback-button:not([hidden])) { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 4px; padding-bottom: 4px; }
+  .flashback-button { min-height: 28px; padding: 3px 11px; font-size: 11px; }
 }
 @keyframes head-pulse {
   0%, 100% { opacity: .92; stroke-width: 4; }
@@ -1342,10 +1482,16 @@ dialog[open] {
   0%, 100% { stroke-opacity: 1; }
   50% { stroke-opacity: .52; }
 }
+@keyframes blink-flash {
+  0% { opacity: 0; }
+  25%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .snake-head-halo,
   .chroma-star,
-  .fuse-ring.urgent {
+  .fuse-ring.urgent,
+  .blink-veil {
     animation: none !important;
   }
   .cell.bleaching > .paint-ripple {

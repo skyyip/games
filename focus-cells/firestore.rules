@@ -44,23 +44,28 @@ service cloud.firestore {
     match /fc_boards/{board}/records/{uid} {
       function validRun() {
         let d = request.resource.data;
-        let floor = d.mode in ['order', 'blitz', 'fuse'] ? 3000 : (d.mode in ['extreme', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'peak'] ? 2000 : 500);
+        let floor = d.mode in ['order', 'blitz', 'fuse'] ? 3000 : (d.mode in ['extreme', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'peak'] ? 2000 : 500);
         let penalty = d.mode in ['order', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle'] ? 2000 : 3000;
         let format = d.mode == 'extreme' ? 'extreme3' : d.mode;
         return d.keys().hasAll(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt'])
-          && d.keys().hasOnly(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt', 'rounds', 'clearedCells', 'wavesCleared', 'blitzPoints', 'hits', 'maxCombo', 'pathLength', 'optimalLength', 'fuseScore', 'defused'])
+          && d.keys().hasOnly(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt', 'rounds', 'clearedCells', 'wavesCleared', 'flashbacks', 'blitzPoints', 'hits', 'maxCombo', 'pathLength', 'optimalLength', 'fuseScore', 'defused'])
           && d.uid == uid && nickname(d.nickname)
           && ownedName(uid, getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data)
           && d.nickname == getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data.nickname
           && d.id is string && d.id.size() == 36
-          && d.mode in ['order', 'extreme', 'pair', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blitz', 'peak', 'fuse']
+          && d.mode in ['order', 'extreme', 'pair', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'blitz', 'peak', 'fuse']
           && (d.mode == 'extreme' ? ('rounds' in d && d.rounds is int && d.rounds == 3) : !('rounds' in d))
           && (d.mode == 'memory_fog'
             ? ('clearedCells' in d && d.clearedCells is int && d.clearedCells >= 0 && d.clearedCells <= 60
               && 'wavesCleared' in d && d.wavesCleared is int && d.wavesCleared >= 0 && d.wavesCleared <= 8
               && d.clearedCells >= int(d.wavesCleared * (7 + d.wavesCleared) / 2)
               && (d.wavesCleared == 8 ? d.clearedCells == 60 : d.clearedCells < int((d.wavesCleared + 1) * (8 + d.wavesCleared) / 2)))
-            : (!('clearedCells' in d) && !('wavesCleared' in d)))
+            : !('clearedCells' in d))
+          && (d.mode == 'blink'
+            ? ('wavesCleared' in d && d.wavesCleared is int && d.wavesCleared >= 0 && d.wavesCleared <= 5
+              && 'flashbacks' in d && d.flashbacks is int && d.flashbacks >= 0 && d.flashbacks <= 200)
+            : !('flashbacks' in d))
+          && (d.mode in ['memory_fog', 'blink'] || !('wavesCleared' in d))
           && (d.mode == 'blitz'
             ? ('blitzPoints' in d && d.blitzPoints is int && d.blitzPoints >= 0 && d.blitzPoints <= 1000000
               && 'hits' in d && d.hits is int && d.hits >= 0 && d.hits <= 5000
@@ -84,21 +89,25 @@ service cloud.firestore {
             ? (d.mistakes is int && (d.clearedCells == 60 ? (d.mistakes >= 0 && d.mistakes <= 2) : d.mistakes == 3)
               && d.penaltyMs is int && d.penaltyMs == 0
               && d.totalCs is int && d.totalCs == (60 - d.clearedCells) * 10000000 + int((d.rawMs + 5) / 10))
-            : (d.mode == 'blitz'
-              ? (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
-                && d.penaltyMs is int && d.penaltyMs == d.mistakes * 3000
-                && d.totalCs is int && d.totalCs == 1000000 - d.blitzPoints)
-              : (d.mode == 'peak'
+            : (d.mode == 'blink'
+              ? (d.mistakes is int && (d.wavesCleared == 5 ? (d.mistakes >= 0 && d.mistakes <= 2) : d.mistakes == 3)
+                && d.penaltyMs is int && d.penaltyMs == d.flashbacks * 1500
+                && d.totalCs is int && d.totalCs == (5 - d.wavesCleared) * 10000000 + int((d.rawMs + d.penaltyMs + 5) / 10))
+              : (d.mode == 'blitz'
                 ? (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
-                  && d.penaltyMs is int && d.penaltyMs == 0
-                  && d.totalCs is int && d.totalCs == (60 - d.pathLength) * 10000000 + int((d.rawMs + 5) / 10))
-                : (d.mode == 'fuse'
-                  ? (d.mistakes is int && d.mistakes == 3
+                  && d.penaltyMs is int && d.penaltyMs == d.mistakes * 3000
+                  && d.totalCs is int && d.totalCs == 1000000 - d.blitzPoints)
+                : (d.mode == 'peak'
+                  ? (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
                     && d.penaltyMs is int && d.penaltyMs == 0
-                    && d.totalCs is int && d.totalCs == 1000000 - d.fuseScore)
-                  : (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
-                    && d.penaltyMs is int && d.penaltyMs == d.mistakes * penalty
-                    && d.totalCs is int && d.totalCs == int((d.rawMs + d.penaltyMs + 5) / 10))))))
+                    && d.totalCs is int && d.totalCs == (60 - d.pathLength) * 10000000 + int((d.rawMs + 5) / 10))
+                  : (d.mode == 'fuse'
+                    ? (d.mistakes is int && d.mistakes == 3
+                      && d.penaltyMs is int && d.penaltyMs == 0
+                      && d.totalCs is int && d.totalCs == 1000000 - d.fuseScore)
+                    : (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
+                      && d.penaltyMs is int && d.penaltyMs == d.mistakes * penalty
+                      && d.totalCs is int && d.totalCs == int((d.rawMs + d.penaltyMs + 5) / 10)))))))
           && d.score is int && d.score >= 80 && d.score <= 200
           && d.achievedAt is int && d.achievedAt >= 1735689600000 && d.achievedAt <= request.time.toMillis() + 60000
           && d.updatedAt == request.time;

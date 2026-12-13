@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -704,4 +704,104 @@ test('fuse triage ignites 3-6 fuses, enforces min/max order flips, 5s candy cool
   // Reject forged fuseScore exceeding defused * 450 ceiling or mistakes != 3.
   assert.equal(isCurrentRun({ ...lowRun, fuseScore: 5000, totalCs: fuseRankCs(5000) }), false);
   assert.equal(isCurrentRun({ ...lowRun, mistakes: 2 }), false);
+});
+
+test('blink morph expands 12->20->30->45->60 centrally, morphs exactly 1 cell, supports +1.5s flashback, and ranks full clear by total time', () => {
+  const cells = makeCells('circle', seededRandom('focuscells-v1-circle'));
+  const cx = cells.reduce((s, c) => s + c.x, 0) / 60;
+  const cy = cells.reduce((s, c) => s + c.y, 0) / 60;
+  const order = cells.map((c, i) => ({ i, d: Math.hypot(c.x - cx, c.y - cy) })).sort((a, b) => a.d - b.d).map(x => x.i);
+
+  // Path A: Clear all 5 waves with 1 mistake on wave 1 and 1 flashback on wave 2.
+  let clock = 0;
+  const game = new Game('blink', seededRandom('blink-clear-1'), () => clock, { centerOrder: order });
+  game.start();
+  for (let w = 1; w <= BLINK_WAVES.length; w++) {
+    assert.equal(game.wave, w);
+    assert.equal(game.activeCells.size, BLINK_WAVES[w - 1]);
+    assert.equal(game.phase, 'study');
+    // Verify active cells have unique non-null values and inactive cells are null.
+    const activeVals = [...game.activeCells].map(i => game.beforeValues[i]);
+    assert.equal(new Set(activeVals).size, BLINK_WAVES[w - 1]);
+    // Exactly 1 active cell morphs between beforeValues and afterValues!
+    const diffs = [...game.activeCells].filter(i => game.beforeValues[i] !== game.afterValues[i]);
+    assert.deepEqual(diffs, [game.morphIndex]);
+    assert.equal(new Set([...game.activeCells].map(i => game.afterValues[i])).size, BLINK_WAVES[w - 1]);
+    // Clicks ignored during study and blink phases.
+    assert.equal(game.click(game.morphIndex).type, 'ignored');
+    clock += 2500;
+    game.beginBlinkMask();
+    assert.equal(game.phase, 'blink');
+    assert.equal(game.click(game.morphIndex).type, 'ignored');
+    clock += 300;
+    game.beginBlinkHunt();
+    assert.equal(game.phase, 'hunt');
+    assert.equal(game.values[game.morphIndex], game.morphAfter);
+
+    if (w === 1) {
+      // Inactive cell ignored safely.
+      const inactive = order[59];
+      assert.equal(game.click(inactive).type, 'ignored');
+      assert.equal(game.lives, BLINK_LIVES);
+      // Wrong active cell costs 1 heart and marks excluded.
+      const wrong = [...game.activeCells].find(i => i !== game.morphIndex);
+      const err = game.click(wrong);
+      assert.equal(err.type, 'error');
+      assert.equal(game.lives, 2);
+      assert.equal(game.click(wrong).type, 'ignored');
+    }
+    if (w === 2) {
+      // Flashback peeks original beforeValues for +1.5s penalty, ignores clicks while active, and restores afterValues.
+      const fb = game.startFlashback();
+      assert.equal(fb.ok, true);
+      assert.equal(fb.penalty, BLINK_FLASHBACK_PENALTY_MS);
+      assert.equal(game.values[game.morphIndex], game.morphBefore);
+      assert.equal(game.click(game.morphIndex).type, 'ignored');
+      assert.equal(game.endFlashback(), true);
+      assert.equal(game.values[game.morphIndex], game.morphAfter);
+    }
+    clock += 1200;
+    const hit = game.click(game.morphIndex);
+    if (w < BLINK_WAVES.length) {
+      assert.equal(hit.type, 'wave');
+      assert.equal(hit.clearedWave, w);
+      game.nextWave();
+    } else {
+      assert.equal(hit.type, 'finish');
+      assert.equal(hit.masterClear, true);
+    }
+  }
+  assert.equal(game.status, 'finished');
+  const clearRun = game.result('circle');
+  assert.equal(clearRun.mode, 'blink');
+  assert.equal(clearRun.wavesCleared, 5);
+  assert.equal(clearRun.flashbacks, 1);
+  assert.equal(clearRun.mistakes, 1);
+  assert.equal(clearRun.penaltyMs, 1500);
+  assert.equal(clearRun.totalCs, blinkRankCs(5, clearRun.rawMs, 1500));
+  assert.ok(isCurrentRun(clearRun));
+
+  // Path B: Exhaust 3 mistakes on wave 2 -> reveals answer and ranks strictly below 5/5 clear.
+  let clock2 = 0;
+  const failGame = new Game('blink', seededRandom('blink-fail-1'), () => clock2, { centerOrder: order });
+  failGame.start();
+  clock2 += 2800; failGame.beginBlinkMask(); failGame.beginBlinkHunt();
+  failGame.click(failGame.morphIndex);
+  failGame.nextWave();
+  clock2 += 2800; failGame.beginBlinkMask(); failGame.beginBlinkHunt();
+  const wrongCells = [...failGame.activeCells].filter(i => i !== failGame.morphIndex).slice(0, 3);
+  assert.equal(failGame.click(wrongCells[0]).type, 'error');
+  assert.equal(failGame.click(wrongCells[1]).type, 'error');
+  const end = failGame.click(wrongCells[2]);
+  assert.equal(end.type, 'finish');
+  assert.equal(end.failed, true);
+  assert.equal(failGame.phase, 'reveal');
+  const failRun = failGame.result('heart');
+  assert.equal(failRun.wavesCleared, 1);
+  assert.equal(failRun.mistakes, 3);
+  assert.ok(isCurrentRun(failRun));
+  assert.ok(compareRecords(clearRun, failRun) < 0);
+  // Reject invalid flashback penalty or full-clear with 3 mistakes.
+  assert.equal(isCurrentRun({ ...clearRun, penaltyMs: 0, totalCs: blinkRankCs(5, clearRun.rawMs, 0) }), false);
+  assert.equal(isCurrentRun({ ...clearRun, mistakes: 3 }), false);
 });

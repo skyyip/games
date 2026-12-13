@@ -33,7 +33,7 @@ async function start(page,mode){
   } else if(mode==='chroma_single'||mode==='chroma_cycle'){
     await page.locator('[data-lobby-tab=lab]').click();
     await page.locator(`[data-chroma-difficulty=${mode}]`).click();
-  } else if(mode==='memory_fog'){
+  } else if(mode==='memory_fog'||mode==='blink'){
     await page.locator('[data-lobby-tab=lab]').click();
   } else if(mode==='blitz'||mode==='peak'||mode==='fuse'){
     await page.locator('[data-lobby-tab=arcade]').click();
@@ -160,10 +160,11 @@ test('lobby categories separate playable classics, Brain Lab games, and daily ch
   assert.equal(await page.locator('[data-mode]:visible').count(),3);
   assert.equal(await page.locator('#daily-button').isVisible(),false);
   await page.locator('[data-lobby-tab=lab]').click();
-  assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),4);
+  assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),3);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=memory_fog]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-mode=blink]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake_hard]').click();
   assert.equal(await page.locator('#panel-lab [data-mode=snake_hard]:visible').count(),1);
   await page.locator('[data-chroma-difficulty=chroma_cycle]').click();
@@ -267,7 +268,7 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),11);
+  assert.equal(await page.locator('.tabs button').count(),12);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
   await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
@@ -275,6 +276,8 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'chroma_cycle',day:null});
   await page.getByRole('tab',{name:'黑猩猩迷霧'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'memory_fog',day:null});
+  await page.getByRole('tab',{name:'瞬息變臉'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'blink',day:null});
   await page.getByRole('tab',{name:'60秒腦力狂潮'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'blitz',day:null});
   await page.getByRole('tab',{name:'攀峰路徑'}).click();
@@ -283,7 +286,7 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'fuse',day:null});
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#stats-button').click();
-  assert.equal(await page.locator('.radar text').count(),9);
+  assert.equal(await page.locator('.radar text').count(),10);
 });
 test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and completes 20 steps',async t=>{
   const page=await pageFor(t);
@@ -365,6 +368,31 @@ test('fuse triage ignites 3 burning fuses, defuses minimum into cooldown, and fi
   assert.match(await page.locator('#progress-label').textContent(),/已拆 1 彈/);
   await page.clock.runFor(20000);
   await page.getByRole('heading',{name:'引信排爆結算！',exact:true}).waitFor();
+});
+test('blink morph studies 12 cells, blinks 0.3s, morphs 1 cell, supports +1.5s flashback, and expands to 20 cells',async t=>{
+  const page=await pageFor(t);
+  await start(page,'blink');
+  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),12);
+  assert.equal(await page.locator('#flashback-button').isDisabled(),true);
+  const before=await page.locator('#board-labels text').allTextContents();
+  await page.clock.runFor(2600);
+  assert.equal(await page.locator('#blink-veil').isVisible(),true);
+  await page.clock.runFor(350);
+  assert.equal(await page.locator('#blink-veil').isVisible(),false);
+  assert.equal(await page.locator('#flashback-button').isDisabled(),false);
+  const after=await page.locator('#board-labels text').allTextContents();
+  const changed=before.map((v,i)=>v!==after[i]?i:-1).filter(i=>i>=0);
+  assert.equal(changed.length,1);
+  // Hold flashback -> restores original board and adds +1.5s penalty.
+  await page.locator('#flashback-button').dispatchEvent('pointerdown');
+  assert.deepEqual(await page.locator('#board-labels text').allTextContents(),before);
+  await page.locator('#flashback-button').dispatchEvent('pointerup');
+  assert.deepEqual(await page.locator('#board-labels text').allTextContents(),after);
+  assert.match(await page.locator('#mistakes').textContent(),/閃回 1 次/);
+  // Click the single morphed cell -> advances to Wave 2 with 20 active cells.
+  await page.locator('.cell').nth(changed[0]).dispatchEvent('click');
+  await page.clock.runFor(900);
+  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),20);
 });
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
   const page=await pageFor(t);

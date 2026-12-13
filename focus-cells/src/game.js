@@ -18,6 +18,13 @@ export const FUSE_MIN_MS = 4800;
 export const FUSE_COOLDOWN_MS = 5000;
 export const FUSE_FLIP_STEP = 10;
 export const FUSE_RANK_MAX = 1000000;
+export const BLINK_WAVES = [12, 20, 30, 45, 60];
+export const BLINK_LIVES = 3;
+export const BLINK_STUDY_MS = 2500;
+export const BLINK_MASK_MS = 300;
+export const BLINK_FLASHBACK_MS = 1000;
+export const BLINK_FLASHBACK_PENALTY_MS = 1500;
+export const BLINK_RANK_UNIT = 10000000;
 export const CHROMA_ORDER = ['blue', 'pink', 'yellow'];
 export const CHROMA_COLORS = {
   blue: { name: '藍色', short: '藍', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
@@ -33,6 +40,7 @@ export const MODES = {
   chroma_single: { name: '濾色專注(單色)', english: 'Chroma Filter · Single', rule: '只點指定糖果色的 1–20，忽略他色誘餌，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'single' },
   chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' },
   memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' },
+  blink: { name: '瞬息變臉', english: 'Blink Morph', rule: '看 2.5 秒閃 0.3 秒，抓出唯一變異數字！5 波由 12 擴至 60 格，3 次失誤額度，閃回 +1.5 秒。', penalty: BLINK_FLASHBACK_PENALTY_MS, category: 'lab', family: 'blink', kind: 'detective' },
   blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'arcade', family: 'blitz', kind: 'score' },
   peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' },
   fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從 3–6 個燃燒晶格中專點最小（每 10 彈切換最大），冷卻 5 秒換新數。', penalty: 0, category: 'arcade', family: 'fuse', kind: 'triage' }
@@ -40,12 +48,14 @@ export const MODES = {
 export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_hard'; }
 export function isChromaMode(mode) { return mode === 'chroma_single' || mode === 'chroma_cycle'; }
 export function isMemoryFogMode(mode) { return mode === 'memory_fog'; }
+export function isBlinkMode(mode) { return mode === 'blink'; }
 export function isBlitzMode(mode) { return mode === 'blitz'; }
 export function isPeakMode(mode) { return mode === 'peak'; }
 export function isFuseMode(mode) { return mode === 'fuse'; }
 export function memoryFogWaveSize(wave) { return 3 + wave; }
 export function memoryFogMinCells(wavesCleared) { return wavesCleared * (7 + wavesCleared) / 2; }
 export function memoryFogRankCs(clearedCells, rawMs) { return (60 - clearedCells) * MEMORY_FOG_RANK_UNIT + Math.round(rawMs / 10); }
+export function blinkRankCs(wavesCleared, rawMs, penaltyMs) { return (BLINK_WAVES.length - wavesCleared) * BLINK_RANK_UNIT + Math.round((rawMs + penaltyMs) / 10); }
 export function blitzMultiplier(combo) { return combo >= 10 ? 5 : combo >= 6 ? 3 : combo >= 3 ? 2 : 1; }
 export function blitzRankCs(points) { return BLITZ_RANK_MAX - points; }
 export function peakRankCs(pathLength, rawMs) { return (60 - pathLength) * PEAK_RANK_UNIT + Math.round(rawMs / 10); }
@@ -505,11 +515,78 @@ export function makeFuseValues(random = Math.random) {
   while (numbers.size < 60) numbers.add(1 + Math.floor(random() * 999));
   return shuffle([...numbers], random);
 }
+const BLINK_TWINS = { 0: [8, 6], 1: [7, 4], 2: [5, 7], 3: [8, 5], 4: [9, 1], 5: [6, 3], 6: [8, 5, 9], 7: [1, 2], 8: [3, 6, 0], 9: [4, 6] };
+export function morphBlinkValue(original, wave, usedSet, random = Math.random) {
+  const sign = original < 0 ? -1 : 1;
+  const digits = String(Math.abs(original));
+  const swaps = [];
+  for (let i = 0; i < digits.length - 1; i++) {
+    if (digits[i] === digits[i + 1]) continue;
+    if (i === 0 && digits[i + 1] === '0') continue;
+    const swapped = digits.slice(0, i) + digits[i + 1] + digits[i] + digits.slice(i + 2);
+    const val = sign * Number(swapped);
+    if (val !== original && !usedSet.has(val)) swaps.push({ afterVal: val, kind: 'swap' });
+  }
+  const flips = !usedSet.has(-original) ? [{ afterVal: -original, kind: 'sign' }] : [];
+  const twinMods = [];
+  for (let i = 0; i < digits.length; i++) {
+    for (const rep of BLINK_TWINS[digits[i]] || []) {
+      if (i === 0 && rep === 0) continue;
+      const modded = digits.slice(0, i) + String(rep) + digits.slice(i + 1);
+      const val = sign * Number(modded);
+      if (val !== original && !usedSet.has(val)) twinMods.push({ afterVal: val, kind: 'digit' });
+    }
+  }
+  const buckets = [];
+  if (wave >= 3) {
+    if (twinMods.length) buckets.push(twinMods, twinMods, twinMods);
+    if (swaps.length) buckets.push(swaps, swaps);
+    if (flips.length) buckets.push(flips);
+  } else {
+    if (swaps.length) buckets.push(swaps, swaps);
+    if (flips.length) buckets.push(flips, flips);
+    if (twinMods.length) buckets.push(twinMods, twinMods);
+  }
+  if (buckets.length) {
+    const group = buckets[Math.floor(random() * buckets.length)];
+    return group[Math.floor(random() * group.length)];
+  }
+  for (let d = 1; d <= 90; d++) {
+    const candidate = original + (original > 0 ? d : -d);
+    if (Math.abs(candidate) >= 12 && Math.abs(candidate) <= 999 && !usedSet.has(candidate)) {
+      return { afterVal: candidate, kind: 'digit' };
+    }
+  }
+  return { afterVal: -original, kind: 'sign' };
+}
+export function makeBlinkWave(centerOrder, wave, random = Math.random) {
+  const count = BLINK_WAVES[Math.max(0, Math.min(BLINK_WAVES.length - 1, wave - 1))];
+  const order = Array.isArray(centerOrder) && centerOrder.length === 60
+    ? centerOrder
+    : Array.from({ length: 60 }, (_, i) => i);
+  const activeIndices = order.slice(0, count);
+  const used = new Set();
+  const negTarget = Math.round(count * 0.35);
+  while (used.size < negTarget) used.add(-(12 + Math.floor(random() * 978)));
+  while (used.size < count) used.add(12 + Math.floor(random() * 978));
+  const pool = shuffle([...used], random);
+  const beforeValues = new Array(60).fill(null);
+  const afterValues = new Array(60).fill(null);
+  activeIndices.forEach((cellIndex, idx) => {
+    beforeValues[cellIndex] = pool[idx];
+    afterValues[cellIndex] = pool[idx];
+  });
+  const morphIndex = activeIndices[Math.floor(random() * activeIndices.length)];
+  const beforeVal = beforeValues[morphIndex];
+  const { afterVal, kind } = morphBlinkValue(beforeVal, wave, used, random);
+  afterValues[morphIndex] = afterVal;
+  return { activeSet: new Set(activeIndices), beforeValues, afterValues, morphIndex, beforeVal, afterVal, morphKind: kind };
+}
 export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
   if (isSnakeMode(mode)) return makeSnakeBoard(random, adjacency);
   if (isChromaMode(mode)) return makeChromaBoard(mode, random);
-  if (isMemoryFogMode(mode)) return { values: new Array(60).fill(null), direction: null };
+  if (isMemoryFogMode(mode) || isBlinkMode(mode)) return { values: new Array(60).fill(null), direction: null };
   if (isBlitzMode(mode)) return { values: makeBlitzValues(random), direction: null };
   if (isPeakMode(mode)) return makePeakBoard(random, adjacency);
   if (isFuseMode(mode)) return { values: makeFuseValues(random), direction: null };
@@ -547,6 +624,7 @@ export class Game {
     this.random = random;
     this.now = now;
     this.adjacency = options.adjacency || null;
+    this.centerOrder = options.centerOrder || null;
     this.status = 'ready';
     this.round = 1;
     this.next = 1;
@@ -583,6 +661,16 @@ export class Game {
     this.fuseScore = 0;
     this.nextSpawnAt = 0;
     this.fuseInitialized = false;
+    this.beforeValues = [];
+    this.afterValues = [];
+    this.activeCells = new Set();
+    this.morphIndex = -1;
+    this.morphBefore = null;
+    this.morphAfter = null;
+    this.flashbacks = 0;
+    this.flashbackActive = false;
+    this.studyRemaining = BLINK_STUDY_MS;
+    this.blinkRemaining = BLINK_MASK_MS;
     this.completed = new Set();
     this.excluded = new Set();
     this.newBoard();
@@ -598,6 +686,16 @@ export class Game {
     this.fuseScore = 0;
     this.nextSpawnAt = 0;
     this.fuseInitialized = false;
+    this.beforeValues = [];
+    this.afterValues = [];
+    this.activeCells = new Set();
+    this.morphIndex = -1;
+    this.morphBefore = null;
+    this.morphAfter = null;
+    this.flashbacks = 0;
+    this.flashbackActive = false;
+    this.studyRemaining = BLINK_STUDY_MS;
+    this.blinkRemaining = BLINK_MASK_MS;
     this.path = [];
     this.next = 1;
     if (isMemoryFogMode(this.mode)) {
@@ -605,6 +703,12 @@ export class Game {
       this.wave = 1;
       this.wavesCleared = 0;
       this.setupWave();
+    } else if (isBlinkMode(this.mode)) {
+      this.lives = BLINK_LIVES;
+      this.wave = 1;
+      this.wavesCleared = 0;
+      this.flashbacks = 0;
+      this.setupBlinkWave();
     } else if (isBlitzMode(this.mode)) {
       this.phase = null;
       this.waveCells = [];
@@ -674,10 +778,61 @@ export class Game {
     }
   }
   nextWave() {
-    if (!isMemoryFogMode(this.mode) || this.status !== 'transition') return;
-    if (this.phase !== 'reveal') this.wave++;
-    this.setupWave();
-    this.start();
+    if (isMemoryFogMode(this.mode) && this.status === 'transition') {
+      if (this.phase !== 'reveal') this.wave++;
+      this.setupWave();
+      this.start();
+    } else if (isBlinkMode(this.mode) && this.status === 'transition') {
+      this.wave++;
+      this.setupBlinkWave();
+      this.start();
+    }
+  }
+  setupBlinkWave() {
+    const built = makeBlinkWave(this.centerOrder, this.wave, this.random);
+    this.activeCells = built.activeSet;
+    this.beforeValues = built.beforeValues;
+    this.afterValues = built.afterValues;
+    this.morphIndex = built.morphIndex;
+    this.morphBefore = built.beforeVal;
+    this.morphAfter = built.afterVal;
+    this.values = [...this.beforeValues];
+    this.completed.clear();
+    this.excluded.clear();
+    this.flashbackActive = false;
+    this.phase = 'study';
+    this.studyRemaining = BLINK_STUDY_MS;
+    this.blinkRemaining = BLINK_MASK_MS;
+  }
+  beginBlinkMask() {
+    if (isBlinkMode(this.mode) && this.phase === 'study') {
+      this.phase = 'blink';
+      this.studyRemaining = 0;
+      this.blinkRemaining = BLINK_MASK_MS;
+    }
+  }
+  beginBlinkHunt() {
+    if (isBlinkMode(this.mode) && this.phase === 'blink') {
+      this.phase = 'hunt';
+      this.blinkRemaining = 0;
+      this.values = [...this.afterValues];
+    }
+  }
+  startFlashback() {
+    if (!isBlinkMode(this.mode) || this.status !== 'playing' || this.phase !== 'hunt' || this.flashbackActive) {
+      return { ok: false };
+    }
+    this.flashbackActive = true;
+    this.flashbacks++;
+    this.penalty += BLINK_FLASHBACK_PENALTY_MS;
+    this.values = [...this.beforeValues];
+    return { ok: true, penalty: BLINK_FLASHBACK_PENALTY_MS };
+  }
+  endFlashback() {
+    if (!isBlinkMode(this.mode) || !this.flashbackActive) return false;
+    this.flashbackActive = false;
+    if (this.phase === 'hunt') this.values = [...this.afterValues];
+    return true;
   }
   paintedCount() {
     if (!isMemoryFogMode(this.mode)) return this.completed.size;
@@ -803,7 +958,12 @@ export class Game {
   }
   time() { return this.elapsed + (this.status === 'playing' ? this.now() - this.startedAt : 0); }
   freeze(status) { this.elapsed = this.time(); this.status = status; }
-  pause() { if (this.status === 'playing') this.freeze('paused'); }
+  pause() {
+    if (this.status === 'playing') {
+      if (this.flashbackActive) this.endFlashback();
+      this.freeze('paused');
+    }
+  }
   neighborsOf(index) { return this.adjacency?.neighbors?.[index] || []; }
   peakNextMoves() {
     if (!isPeakMode(this.mode) || !this.path.length) return [];
@@ -1003,6 +1163,31 @@ export class Game {
       }
       return { type: 'correct', ids: [index], gained, mult, timeBonus };
     }
+    if (isBlinkMode(this.mode)) {
+      if (this.phase !== 'hunt' || this.flashbackActive || !this.activeCells.has(index) || this.excluded.has(index)) return { type: 'ignored' };
+      if (index !== this.morphIndex) {
+        this.lives--;
+        this.mistakes++;
+        this.combo = 0;
+        this.excluded.add(index);
+        if (this.lives <= 0) {
+          this.phase = 'reveal';
+          this.freeze('finished');
+          return { type: 'finish', ids: [index], failed: true, morphIndex: this.morphIndex, beforeVal: this.morphBefore, afterVal: this.morphAfter };
+        }
+        return { type: 'error', ids: [index], penalty: 0, lives: this.lives };
+      }
+      this.completed.add(index);
+      this.wavesCleared = this.wave;
+      this.combo++;
+      this.phase = 'solved';
+      if (this.wave === BLINK_WAVES.length) {
+        this.freeze('finished');
+        return { type: 'finish', ids: [index], masterClear: true, beforeVal: this.morphBefore, afterVal: this.morphAfter };
+      }
+      this.freeze('transition');
+      return { type: 'wave', ids: [index], clearedWave: this.wave, beforeVal: this.morphBefore, afterVal: this.morphAfter };
+    }
     if (isMemoryFogMode(this.mode)) {
       if (this.phase !== 'recall' || this.isWaveHit(index)) return { type: 'ignored' };
       const expectedIndex = this.waveCells[this.waveStep];
@@ -1115,6 +1300,16 @@ export class Game {
       const score = Math.max(80, Math.min(200, Math.round(80 + Math.min(120, blitzPoints / 25000 * 120) - this.mistakes * 2)));
       return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs, totalCs, mistakes: this.mistakes, score, blitzPoints, hits, maxCombo, achievedAt: Date.now() };
     }
+    if (isBlinkMode(this.mode)) {
+      const wavesCleared = this.wavesCleared;
+      const flashbacks = this.flashbacks;
+      const penaltyMs = flashbacks * BLINK_FLASHBACK_PENALTY_MS;
+      const totalCs = blinkRankCs(wavesCleared, rawMs, penaltyMs);
+      const ratio = wavesCleared / BLINK_WAVES.length;
+      const speedBonus = Math.max(0, 20 - (rawMs + penaltyMs) / 1000 / 90 * 20);
+      const score = Math.max(80, Math.min(200, Math.round(80 + ratio * (100 + speedBonus) - this.mistakes * 4)));
+      return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs, totalCs, mistakes: this.mistakes, score, wavesCleared, flashbacks, achievedAt: Date.now() };
+    }
     if (isMemoryFogMode(this.mode)) {
       const clearedCells = this.completed.size;
       const wavesCleared = this.wavesCleared;
@@ -1154,21 +1349,29 @@ export function isCurrentRun(run) {
     && Number.isSafeInteger(run.achievedAt) && run.achievedAt > 0
     && Number.isInteger(run.score) && run.score >= 80 && run.score <= 200;
   if (!baseValid) return false;
+  if (isBlinkMode(run.mode)) {
+    if ('rounds' in run || 'clearedCells' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'pathLength' in run || 'optimalLength' in run || 'fuseScore' in run || 'defused' in run) return false;
+    if (!Number.isInteger(run.wavesCleared) || run.wavesCleared < 0 || run.wavesCleared > BLINK_WAVES.length) return false;
+    if (!Number.isInteger(run.flashbacks) || run.flashbacks < 0 || run.flashbacks > 200) return false;
+    if (run.wavesCleared === BLINK_WAVES.length ? run.mistakes > BLINK_LIVES - 1 : run.mistakes !== BLINK_LIVES) return false;
+    const expectedPenalty = run.flashbacks * BLINK_FLASHBACK_PENALTY_MS;
+    return run.penaltyMs === expectedPenalty && run.totalCs === blinkRankCs(run.wavesCleared, run.rawMs, expectedPenalty);
+  }
   if (isFuseMode(run.mode)) {
-    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'pathLength' in run || 'optimalLength' in run) return false;
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'pathLength' in run || 'optimalLength' in run || 'flashbacks' in run) return false;
     if (!Number.isInteger(run.defused) || run.defused < 0 || run.defused > 5000) return false;
     if (!Number.isInteger(run.maxCombo) || run.maxCombo < 0 || run.maxCombo > run.defused) return false;
     if (!Number.isInteger(run.fuseScore) || run.fuseScore < run.defused * 100 || run.fuseScore > Math.min(FUSE_RANK_MAX, run.defused * 450)) return false;
     return run.mistakes === FUSE_LIVES && run.penaltyMs === 0 && run.totalCs === fuseRankCs(run.fuseScore);
   }
   if (isPeakMode(run.mode)) {
-    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'fuseScore' in run || 'defused' in run) return false;
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'fuseScore' in run || 'defused' in run || 'flashbacks' in run) return false;
     if (!Number.isInteger(run.pathLength) || run.pathLength < 2 || run.pathLength > 60) return false;
     if (!Number.isInteger(run.optimalLength) || run.optimalLength < run.pathLength || run.optimalLength > 60) return false;
     return run.penaltyMs === 0 && run.totalCs === peakRankCs(run.pathLength, run.rawMs);
   }
   if (isBlitzMode(run.mode)) {
-    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'pathLength' in run || 'optimalLength' in run || 'fuseScore' in run || 'defused' in run) return false;
+    if ('rounds' in run || 'clearedCells' in run || 'wavesCleared' in run || 'pathLength' in run || 'optimalLength' in run || 'fuseScore' in run || 'defused' in run || 'flashbacks' in run) return false;
     if (!Number.isInteger(run.blitzPoints) || run.blitzPoints < 0 || run.blitzPoints > BLITZ_RANK_MAX) return false;
     if (!Number.isInteger(run.hits) || run.hits < 0 || run.hits > 5000) return false;
     if (!Number.isInteger(run.maxCombo) || run.maxCombo < 0 || run.maxCombo > run.hits) return false;
@@ -1176,7 +1379,7 @@ export function isCurrentRun(run) {
     return run.penaltyMs === run.mistakes * BLITZ_PENALTY_MS && run.totalCs === blitzRankCs(run.blitzPoints);
   }
   if (isMemoryFogMode(run.mode)) {
-    if ('rounds' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'pathLength' in run || 'optimalLength' in run || 'fuseScore' in run || 'defused' in run) return false;
+    if ('rounds' in run || 'blitzPoints' in run || 'hits' in run || 'maxCombo' in run || 'pathLength' in run || 'optimalLength' in run || 'fuseScore' in run || 'defused' in run || 'flashbacks' in run) return false;
     if (!Number.isInteger(run.clearedCells) || run.clearedCells < 0 || run.clearedCells > 60) return false;
     if (!Number.isInteger(run.wavesCleared) || run.wavesCleared < 0 || run.wavesCleared > MEMORY_FOG_WAVES) return false;
     const minCells = memoryFogMinCells(run.wavesCleared);
@@ -1186,7 +1389,7 @@ export function isCurrentRun(run) {
     if (run.clearedCells === 60 ? run.mistakes > MEMORY_FOG_LIVES - 1 : run.mistakes !== MEMORY_FOG_LIVES) return false;
     return run.penaltyMs === 0 && run.totalCs === memoryFogRankCs(run.clearedCells, run.rawMs);
   }
-  return !('clearedCells' in run) && !('wavesCleared' in run) && !('blitzPoints' in run) && !('hits' in run) && !('maxCombo' in run) && !('pathLength' in run) && !('optimalLength' in run) && !('fuseScore' in run) && !('defused' in run)
+  return !('clearedCells' in run) && !('wavesCleared' in run) && !('blitzPoints' in run) && !('hits' in run) && !('maxCombo' in run) && !('pathLength' in run) && !('optimalLength' in run) && !('fuseScore' in run) && !('defused' in run) && !('flashbacks' in run)
     && run.penaltyMs === run.mistakes * MODES[run.mode].penalty
     && run.totalCs === Math.round((run.rawMs + run.penaltyMs) / 10)
     && (run.mode === 'extreme' ? run.rounds === EXTREME_ROUNDS : !('rounds' in run));

@@ -122,5 +122,13 @@ await check('lower fuseScore cannot overwrite higher PB',()=>assertFails(setDoc(
 await check('fuse rejects forged score above defused ceiling',()=>assertFails(setDoc(doc(alice,'fc_boards','fuse','records','alice'),{...fuseHigh,fuseScore:20000,defused:10,maxCombo:10,totalCs:1000000-20000})));
 await check('fuse rejects mistakes other than 3',()=>assertFails(setDoc(doc(alice,'fc_boards','fuse','records','alice'),{...fuseHigh,mistakes:2})));
 await check('non-fuse mode rejects fuseScore field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:6500,totalCs:850,fuseScore:500,defused:5})));
+const blinkFail={...snake,mode:'blink',shape:'circle',rawMs:14000,penaltyMs:1500,mistakes:3,wavesCleared:2,flashbacks:1,totalCs:(5-2)*10000000+1550};
+const blinkClear={...blinkFail,rawMs:32000,penaltyMs:3000,mistakes:1,wavesCleared:5,flashbacks:2,totalCs:3500};
+await check('valid blink partial run accepted',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','blink','records','alice'),blinkFail)));
+await check('blink full 5/5 clear overwrites partial run',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','blink','records','alice'),blinkClear)));
+await check('blink partial run cannot overwrite full 5/5 clear',()=>assertFails(setDoc(doc(alice,'fc_boards','blink','records','alice'),blinkFail)));
+await check('blink rejects mismatched flashback penalty arithmetic',()=>assertFails(setDoc(doc(alice,'fc_boards','blink','records','alice'),{...blinkClear,penaltyMs:0,totalCs:3200})));
+await check('blink rejects full clear with 3 mistakes',()=>assertFails(setDoc(doc(alice,'fc_boards','blink','records','alice'),{...blinkClear,mistakes:3,rawMs:28000,totalCs:3100})));
+await check('non-blink mode rejects flashbacks field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:6200,totalCs:820,flashbacks:1})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }
