@@ -1,7 +1,7 @@
 name: FocusCells checks
 on:
   push:
-    branches: [focus-cells-adapt, focus-cells-harden]
+    branches: [focus-cells-adapt, focus-cells-harden, focus-cells-lobby]
     paths: ['focus-cells/**', '.github/workflows/focus-cells-rules.yml']
   pull_request:
     paths: ['focus-cells/**', '.github/workflows/focus-cells-rules.yml']

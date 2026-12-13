@@ -1,5 +1,5 @@
 import { Game, MODES, PALETTE, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
-import { makeCells, separatePair, inside } from './geometry.js';
+import { makeCells, separatePair, inside, outline } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
 const $ = selector => document.querySelector(selector);
@@ -103,6 +103,9 @@ function fontSize(value, cell) {
 }
 function renderBoard() {
   const svg = $('#board');
+  const boundary = outline(shape), xs = boundary.map(point => point[0]), ys = boundary.map(point => point[1]);
+  const left = Math.min(...xs) - 2, top = Math.min(...ys) - 2;
+  svg.setAttribute('viewBox', [left, top, Math.max(...xs) - left + 2, Math.max(...ys) - top + 2].join(' '));
   svg.replaceChildren();
   for (const [i, cell] of cells.entries()) {
     const group = svgNode('g', { class: 'cell', role: 'button', tabindex: '0', 'data-index': i });
@@ -390,7 +393,9 @@ async function showLeaderboard(mode = 'order', day = null) {
     for (const [i, run] of (rows || []).entries()) {
       const item = text('li', '');
       const name = text('span', run.nickname, 'name'); name.append(text('small', new Date(run.achievedAt).toLocaleDateString('zh-TW')));
-      item.append(text('strong', ['①', '②', '③'][i] || String(i + 1)), name, text('small', run.mistakes ? `${run.mistakes} 失誤` : '零失誤'), text('span', `${(run.totalCs / 100).toFixed(2)}s`, 'seconds'));
+      const details = text('div', '', 'record-details');
+      details.append(text('span', { circle: '圓形', heart: '愛心', rectangle: '矩形' }[run.shape] || '未記錄', 'record-shape'), text('small', run.mistakes ? `${run.mistakes} 失誤` : '零失誤'));
+      item.append(text('strong', ['①', '②', '③'][i] || String(i + 1)), name, details, text('span', `${(run.totalCs / 100).toFixed(2)}s`, 'seconds'));
       list.append(item);
     }
     const mine = rows?.findIndex(run => run.uid === cloud.user?.uid);
@@ -593,6 +598,13 @@ $('#leader-button').addEventListener('click', () => openTool(() => showLeaderboa
 $('#stats-button').addEventListener('click', () => openTool(showStats));
 $('#account-button').addEventListener('click', () => openTool(showAuth));
 $('#daily-button').addEventListener('click', () => startGame(daily.mode, true));
+for (const button of document.querySelectorAll('[data-lobby-tab]')) button.addEventListener('click', () => {
+  for (const tab of document.querySelectorAll('[data-lobby-tab]')) {
+    const selected = tab === button;
+    tab.setAttribute('aria-selected', String(selected));
+    $(`#panel-${tab.dataset.lobbyTab}`).hidden = !selected;
+  }
+});
 for (const button of document.querySelectorAll('[data-shape]')) button.addEventListener('click', () => {
   shape = button.dataset.shape;
   for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item === button));
