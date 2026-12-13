@@ -163,13 +163,13 @@ test('leaderboards show each recorded shape above its mistake count',async t=>{
   assert.equal(await page.locator('.record-details').first().evaluate(e=>e.querySelector('span').getBoundingClientRect().bottom<=e.querySelector('small').getBoundingClientRect().top),true);
 });
 
-test('compact game controls preserve 15px board insets on a phone',async t=>{
+test('compact game controls preserve 10px board insets on a phone',async t=>{
   const page=await pageFor(t);await start(page,'order');
   const metrics=await page.evaluate(()=>{
     const board=document.querySelector('#board'),box=board.getBBox(),matrix=board.getScreenCTM(),rect=board.getBoundingClientRect(),play=document.querySelector('#play').getBoundingClientRect();
     return {left:rect.left-play.left,right:play.right-rect.right,diameter:box.width*matrix.a,timer:parseFloat(getComputedStyle(document.querySelector('#timer')).fontSize),track:document.querySelector('.progress-track').getBoundingClientRect().height,top:getComputedStyle(document.querySelector('.progress-track')).marginTop,task:document.querySelector('#task').getBoundingClientRect().height,scroll:document.documentElement.scrollWidth};
   });
-  assert.equal(metrics.left,15);assert.equal(metrics.right,15);
-  assert.ok(metrics.diameter>=340);
-  assert.equal(metrics.timer,24.7);assert.equal(metrics.track,19);assert.equal(metrics.top,'0px');assert.equal(metrics.task,35);assert.equal(metrics.scroll,375);
+  assert.equal(metrics.left,10);assert.equal(metrics.right,10);
+  assert.ok(metrics.diameter>=350);
+  assert.equal(metrics.timer,23.465);assert.equal(metrics.track,19);assert.equal(metrics.top,'0px');assert.equal(metrics.task,35);assert.equal(metrics.scroll,375);
 });
