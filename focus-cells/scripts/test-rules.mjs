@@ -91,5 +91,12 @@ const chromaCycle={...snake,mode:'chroma_cycle',rawMs:15000,penaltyMs:2000,total
 await check('valid chroma_cycle run accepted on chroma_cycle board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','chroma_cycle','records','alice'),chromaCycle)));
 await check('chroma_cycle rejects impossible speed under 2000ms',()=>assertFails(setDoc(doc(alice,'fc_boards','chroma_cycle','records','alice'),{...chromaCycle,rawMs:1500,penaltyMs:0,totalCs:150,mistakes:0})));
 await check('chroma_cycle rejects unexpected rounds field',()=>assertFails(setDoc(doc(alice,'fc_boards','chroma_cycle','records','alice'),{...chromaCycle,rounds:3,rawMs:9000,totalCs:1100})));
+const fogWave4={...snake,mode:'memory_fog',rawMs:24000,penaltyMs:0,mistakes:3,clearedCells:25,wavesCleared:4,totalCs:(60-25)*10000000+2400};
+const fogMaster={...fogWave4,rawMs:52000,mistakes:1,clearedCells:60,wavesCleared:8,totalCs:5200};
+await check('valid memory_fog survival run accepted',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','memory_fog','records','alice'),fogWave4)));
+await check('memory_fog higher clearedCells beats faster lower run',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','memory_fog','records','alice'),fogMaster)));
+await check('memory_fog lower clearedCells cannot overwrite master clear',()=>assertFails(setDoc(doc(alice,'fc_boards','memory_fog','records','alice'),{...fogWave4,rawMs:10000,totalCs:(60-25)*10000000+1000})));
+await check('memory_fog rejects mismatched wavesCleared and clearedCells',()=>assertFails(setDoc(doc(alice,'fc_boards','memory_fog','records','alice'),{...fogMaster,clearedCells:59,wavesCleared:8,mistakes:3,totalCs:10005200})));
+await check('non-memory_fog mode rejects clearedCells field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:8000,totalCs:1000,clearedCells:60,wavesCleared:8})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

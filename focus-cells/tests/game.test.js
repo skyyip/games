@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, memoryFogWaveSize, memoryFogRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -95,6 +95,7 @@ test('three-round scores use fresh boards and exclude five-round saves', () => {
   assert.equal(boardKey('snake_hard'), 'snake_hard');
   assert.equal(boardKey('chroma_single'), 'chroma_single');
   assert.equal(boardKey('chroma_cycle'), 'chroma_cycle');
+  assert.equal(boardKey('memory_fog'), 'memory_fog');
   assert.equal(nicknameKey(' Focus_123 '), nicknameKey('focus_123'));
 });
 
@@ -336,4 +337,94 @@ test('chroma_cycle strictly follows blue 1 -> pink 2 -> yellow 3 -> ... -> pink 
   assert.equal(run.mode, 'chroma_cycle');
   assert.equal(run.mistakes, 1);
   assert.ok(isCurrentRun(run));
+});
+
+test('memory_fog 8 waves sum to exactly 60, supports wave retries, master clear, game over, and survival ranking', () => {
+  let sum = 0;
+  for (let w = 1; w <= MEMORY_FOG_WAVES; w++) sum += memoryFogWaveSize(w);
+  assert.equal(sum, 60);
+
+  // Path A: Fail once on Wave 2, retry Wave 2, then master-clear all 8 waves (60/60).
+  let clock = 0;
+  const masterGame = new Game('memory_fog', seededRandom('fog-master'), () => clock);
+  masterGame.start();
+  assert.equal(masterGame.phase, 'memorize');
+  assert.equal(masterGame.waveCells.length, 4);
+  // Clicks during 2.2s memorize window are ignored.
+  assert.equal(masterGame.click(masterGame.waveCells[0]).type, 'ignored');
+  clock += 2200;
+  masterGame.beginRecall();
+  // Complete Wave 1 (4 cells).
+  for (let i = 0; i < 4; i++) {
+    const out = masterGame.click(masterGame.waveCells[i]);
+    assert.equal(out.type, i === 3 ? 'wave' : 'correct');
+  }
+  assert.equal(masterGame.completed.size, 4);
+  assert.equal(masterGame.wavesCleared, 1);
+  masterGame.nextWave();
+  assert.equal(masterGame.wave, 2);
+  assert.equal(masterGame.waveCells.length, 5);
+  clock += 2200;
+  masterGame.beginRecall();
+  // Click cell 1 right, then intentionally miss cell 2 -> lose 1 heart, wave reverts on retry.
+  assert.equal(masterGame.click(masterGame.waveCells[0]).type, 'correct');
+  const failOut = masterGame.click(masterGame.waveCells[2]);
+  assert.equal(failOut.type, 'wave-fail');
+  assert.equal(failOut.lives, 2);
+  assert.equal(masterGame.completed.size, 4);
+  masterGame.nextWave();
+  assert.equal(masterGame.wave, 2);
+  assert.equal(masterGame.waveCells.length, 5);
+  // Complete Wave 2 through Wave 8 cleanly to reach exact 60/60 Master Clear!
+  for (let w = 2; w <= MEMORY_FOG_WAVES; w++) {
+    clock += 2200;
+    masterGame.beginRecall();
+    const targets = [...masterGame.waveCells];
+    assert.equal(targets.length, memoryFogWaveSize(w));
+    for (let i = 0; i < targets.length; i++) {
+      const out = masterGame.click(targets[i]);
+      if (i < targets.length - 1) assert.equal(out.type, 'correct');
+      else if (w < MEMORY_FOG_WAVES) { assert.equal(out.type, 'wave'); masterGame.nextWave(); }
+      else { assert.equal(out.type, 'finish'); assert.equal(out.masterClear, true); }
+    }
+  }
+  assert.equal(masterGame.status, 'finished');
+  assert.equal(masterGame.completed.size, 60);
+  const masterRun = masterGame.result('heart');
+  assert.equal(masterRun.clearedCells, 60);
+  assert.equal(masterRun.wavesCleared, 8);
+  assert.equal(masterRun.mistakes, 1);
+  assert.equal(masterRun.penaltyMs, 0);
+  assert.equal(masterRun.totalCs, memoryFogRankCs(60, masterRun.rawMs));
+  assert.ok(isCurrentRun(masterRun));
+
+  // Path B: Lose all 3 hearts on Wave 2 after 2 right taps -> 4 + 2 = 6/60 cells, wavesCleared = 1.
+  let clock2 = 0;
+  const failGame = new Game('memory_fog', seededRandom('fog-fail'), () => clock2);
+  failGame.start();
+  clock2 += 2200;
+  failGame.beginRecall();
+  for (let i = 0; i < 4; i++) failGame.click(failGame.waveCells[i]);
+  failGame.nextWave();
+  for (let attempt = 1; attempt <= MEMORY_FOG_LIVES; attempt++) {
+    clock2 += 2200;
+    failGame.beginRecall();
+    if (attempt === MEMORY_FOG_LIVES) {
+      failGame.click(failGame.waveCells[0]);
+      failGame.click(failGame.waveCells[1]);
+    }
+    const miss = failGame.click(failGame.waveCells[4]);
+    if (attempt < MEMORY_FOG_LIVES) { assert.equal(miss.type, 'wave-fail'); failGame.nextWave(); }
+    else { assert.equal(miss.type, 'finish'); assert.equal(miss.failed, true); }
+  }
+  const failRun = failGame.result('circle');
+  assert.equal(failRun.clearedCells, 6);
+  assert.equal(failRun.wavesCleared, 1);
+  assert.equal(failRun.mistakes, 3);
+  assert.ok(isCurrentRun(failRun));
+  // Survival ranking: 60/60 master clear strictly beats faster 6/60 run.
+  assert.ok(compareRecords(masterRun, failRun) < 0);
+  // Inconsistent wavesCleared/clearedCells rejected by isCurrentRun.
+  assert.equal(isCurrentRun({ ...failRun, clearedCells: 3 }), false);
+  assert.equal(isCurrentRun({ ...masterRun, mistakes: 3 }), false);
 });

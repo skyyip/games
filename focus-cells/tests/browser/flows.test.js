@@ -33,6 +33,8 @@ async function start(page,mode){
   } else if(mode==='chroma_single'||mode==='chroma_cycle'){
     await page.locator('[data-lobby-tab=lab]').click();
     await page.locator(`[data-chroma-difficulty=${mode}]`).click();
+  } else if(mode==='memory_fog'){
+    await page.locator('[data-lobby-tab=lab]').click();
   }
   await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
 }
@@ -139,9 +141,9 @@ test('pair search stays neutral after two minutes and shows completion only for 
   assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'100%');
   assert.equal(await page.locator('#progress-label').textContent(),'配對完成');
 });
-test('all seven modes fit the landscape viewport, including their full footer copy',async t=>{
+test('all eight modes fit the landscape viewport, including their full footer copy',async t=>{
   const page=await pageFor(t);await page.setViewportSize({width:667,height:375});
-  for(const mode of ['order','extreme','pair','snake','snake_hard','chroma_single','chroma_cycle']){
+  for(const mode of ['order','extreme','pair','snake','snake_hard','chroma_single','chroma_cycle','memory_fog']){
     await start(page,mode);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),375,`${mode} footer overflows landscape viewport`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
@@ -159,6 +161,7 @@ test('lobby categories separate playable classics, Brain Lab games, and daily ch
   assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),5);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-mode=memory_fog]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake_hard]').click();
   assert.equal(await page.locator('#panel-lab [data-mode=snake_hard]:visible').count(),1);
   await page.locator('[data-chroma-difficulty=chroma_cycle]').click();
@@ -259,15 +262,17 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),7);
+  assert.equal(await page.locator('.tabs button').count(),8);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
   await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
   await page.getByRole('tab',{name:'濾色專注(輪轉)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'chroma_cycle',day:null});
+  await page.getByRole('tab',{name:'黑猩猩迷霧'}).click();
+  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'memory_fog',day:null});
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.locator('#stats-button').click();
-  assert.equal(await page.locator('.radar text').count(),5);
+  assert.equal(await page.locator('.radar text').count(),6);
 });
 test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and completes 20 steps',async t=>{
   const page=await pageFor(t);
@@ -285,6 +290,20 @@ test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and compl
   assert.equal(await page.locator('.chroma-star').count(),20);
   await page.clock.runFor(500);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
+});
+test('memory fog flashes wave 1 for 2.2s, hides into mist, paints permanently, and advances to wave 2',async t=>{
+  const page=await pageFor(t);
+  await start(page,'memory_fog');
+  assert.equal(await page.locator('.cell.fog-memorize').count(),4);
+  assert.equal(await page.locator('.fog-heart.filled').count(),3);
+  const wave1=await page.evaluate(()=>[1,2,3,4].map(n=>Number(document.querySelector(`.cell[aria-label="記憶位置 ${n}"]`).dataset.index)));
+  await page.clock.runFor(2300);
+  assert.equal(await page.locator('.cell.fog-memorize').count(),0);
+  for(const idx of wave1)await page.locator('.cell').nth(idx).dispatchEvent('click');
+  assert.equal(await page.locator('#progress-label').textContent(),'4 / 60');
+  await page.clock.runFor(700);
+  assert.equal(await page.locator('.cell.fog-painted').count(),4);
+  assert.equal(await page.locator('.cell.fog-memorize').count(),5);
 });
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
   const page=await pageFor(t);

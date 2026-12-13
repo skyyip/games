@@ -1,4 +1,4 @@
-import { Game, MODES, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, isSnakeMode, isChromaMode, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, isSnakeMode, isChromaMode, isMemoryFogMode, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
@@ -6,7 +6,7 @@ const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
 let shape = 'circle', snakeMode = 'snake', chromaMode = 'chroma_single', game = null, cells = [], currentAdjacency = null, dailyDay = null, generation = 0;
-let lastResult = null, bannerTimeout, toastTimeout, audioContext;
+let lastResult = null, bannerTimeout, toastTimeout, audioContext, memorizeTimer = null, memorizeStartedAt = 0;
 let returnToPause = false, timerFrame = null;
 let returningToResult = false, resultSaved = null, resultRank = null;
 const geometryCache = new Map();
@@ -87,7 +87,40 @@ function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary
   $('#banner-sub').textContent = sub;
   if (temporary) bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game.mode].name), 1200);
 }
-function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.', snake: 'TRACE THE LIVING RIBBON.', snake_hard: 'FEEL THE EDGE IN THE MIST.', chroma_single: 'CLEAR THE NOISE.', chroma_cycle: 'RIDE THE SPECTRUM.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
+function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.', snake: 'TRACE THE LIVING RIBBON.', snake_hard: 'FEEL THE EDGE IN THE MIST.', chroma_single: 'CLEAR THE NOISE.', chroma_cycle: 'RIDE THE SPECTRUM.', memory_fog: 'PAINT FROM MEMORY.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
+function clearMemorizeTimer() {
+  clearTimeout(memorizeTimer);
+  memorizeTimer = null;
+}
+function pauseMemorizeTimer() {
+  if (game && isMemoryFogMode(game.mode) && game.phase === 'memorize' && memorizeTimer !== null) {
+    game.memorizeRemaining = Math.max(0, game.memorizeRemaining - (performance.now() - memorizeStartedAt));
+  }
+  clearMemorizeTimer();
+}
+function scheduleMemorize() {
+  clearMemorizeTimer();
+  if (!game || !isMemoryFogMode(game.mode) || game.status !== 'playing' || game.phase !== 'memorize') return;
+  const remaining = Math.max(0, game.memorizeRemaining);
+  memorizeStartedAt = performance.now();
+  const token = generation;
+  memorizeTimer = setTimeout(() => {
+    if (token !== generation || !game || game.status !== 'playing') return;
+    memorizeTimer = null;
+    game.beginRecall();
+    updateBoard();
+    updateHUD();
+  }, remaining);
+}
+function formatBestSummary(mode, best) {
+  if (!best) return '個人最佳 — 尚未挑戰';
+  if (isMemoryFogMode(mode)) {
+    return best.clearedCells === 60
+      ? `個人最佳 完美大師 · ${(best.rawMs / 1000).toFixed(2)}s`
+      : `個人最佳 第 ${best.wavesCleared} 波 · ${best.clearedCells}/60 格`;
+  }
+  return `個人最佳 ${(best.totalCs / 100).toFixed(2)}s`;
+}
 function refreshDaily() {
   daily = dailySettings();
   $('#daily-date').textContent = daily.day.replaceAll('-', '.') + ' · UTC';
@@ -101,7 +134,7 @@ function buildModeCard(mode, info, symbolText) {
   const symbol = text('span', symbolText, 'mode-symbol');
   const copy = text('span', '', 'mode-copy');
   const best = saved.best[boardKey(mode)];
-  copy.append(text('strong', info.name), text('p', info.rule), text('small', best ? `個人最佳 ${(best.totalCs / 100).toFixed(2)}s` : '個人最佳 — 尚未挑戰'));
+  copy.append(text('strong', info.name), text('p', info.rule), text('small', formatBestSummary(mode, best)));
   card.append(symbol, copy, text('span', '開始', 'play-label'));
   card.addEventListener('click', () => startGame(mode));
   return card;
@@ -127,7 +160,7 @@ function renderLobby() {
   refreshDaily();
   $('#mode-list').replaceChildren();
   $('#lab-mode-list').replaceChildren();
-  const symbols = { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2', snake: '1→30', snake_hard: '1→30', chroma_single: '1→20', chroma_cycle: '1→20' };
+  const symbols = { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2', snake: '1→30', snake_hard: '1→30', chroma_single: '1→20', chroma_cycle: '1→20', memory_fog: 'W1→8' };
   for (const [mode, info] of Object.entries(MODES)) {
     if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info, symbols[mode]));
   }
@@ -139,7 +172,8 @@ function renderLobby() {
     buildLabGroup('濾色專注玩法', 'data-chroma-difficulty', [
       { mode: 'chroma_single', label: '單色濾鏡', sub: '指定色 1–20' },
       { mode: 'chroma_cycle', label: '三色輪轉', sub: '藍→粉→黃' }
-    ], chromaMode, symbols[chromaMode], mode => { chromaMode = mode; renderLobby(); })
+    ], chromaMode, symbols[chromaMode], mode => { chromaMode = mode; renderLobby(); }),
+    buildModeCard('memory_fog', MODES.memory_fog, symbols.memory_fog)
   );
 }
 function renderPreview() {
@@ -263,7 +297,7 @@ function renderBoard() {
   for (const [i, cell] of cells.entries()) {
     const group = svgNode('g', { class: 'cell', role: 'button', tabindex: '0', 'data-index': i });
     const polygon = svgNode('polygon', { points: cell.polygon.map(point => point.join(',')).join(' ') });
-    const label = svgNode('text', { class: 'cell-label', 'data-index': i, x: cell.x, y: cell.y, 'font-size': fontSize(game.values[i], cell) });
+    const label = svgNode('text', { class: 'cell-label', 'data-index': i, x: cell.x, y: cell.y, 'font-size': fontSize(game.values[i] ?? 11, cell) });
     group.append(polygon);
     group.addEventListener('click', () => clickCell(i));
     group.addEventListener('keydown', event => {
@@ -279,16 +313,18 @@ function updateBoard() {
   const visible = ['playing', 'finished', 'transition'].includes(game.status);
   const isSnake = isSnakeMode(game.mode);
   const isChroma = isChromaMode(game.mode);
+  const isMemoryFog = isMemoryFogMode(game.mode);
   const pathStep = isSnake ? new Map(game.path.map((id, step) => [id, step])) : null;
   const headId = isSnake && game.path.length ? game.path[game.path.length - 1] : -1;
   const rings = isSnake ? game.visibleRings() : null;
+  const wavePosMap = isMemoryFog ? new Map(game.waveCells.map((id, idx) => [id, idx])) : null;
   const cellsLayer = $('#board-cells');
   if (!cellsLayer) return;
   for (const group of cellsLayer.children) {
     const i = Number(group.dataset.index), value = game.values[i];
     const label = cellLabel(i);
-    group.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared');
-    label.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared');
+    group.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared', 'fog-memorize', 'fog-blank', 'fog-painted', 'fog-reveal');
+    label.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared', 'fog-memorize', 'fog-blank', 'fog-painted', 'fog-reveal');
     if (isSnake) {
       const step = pathStep.has(i) ? pathStep.get(i) : -1;
       const onPath = step !== -1;
@@ -340,6 +376,33 @@ function updateBoard() {
         group.style.removeProperty('--fill');
         group.style.removeProperty('--stroke');
       }
+    } else if (isMemoryFog) {
+      const wavePos = wavePosMap.has(i) ? wavePosMap.get(i) : -1;
+      const permanentlyPainted = game.completed.has(i);
+      const hitThisWave = game.isWaveHit(i);
+      const isPainted = visible && (permanentlyPainted || hitThisWave);
+      const isMemorizeTarget = visible && game.status === 'playing' && game.phase === 'memorize' && wavePos !== -1;
+      const isRevealMiss = visible && game.phase === 'reveal' && wavePos >= game.waveStep && !permanentlyPainted;
+      const isBlank = visible && !isPainted && !isMemorizeTarget && !isRevealMiss;
+      label.textContent = isMemorizeTarget || isRevealMiss || (visible && hitThisWave) ? String(wavePos + 1) : '';
+      group.setAttribute(
+        'aria-label',
+        !visible ? '尚未揭曉'
+          : isMemorizeTarget ? `記憶位置 ${wavePos + 1}`
+          : isRevealMiss ? `正確位置 ${wavePos + 1}`
+          : isPainted ? '已完成彩格'
+          : `迷霧白格 ${i + 1}`
+      );
+      group.setAttribute('aria-disabled', String(!visible || game.status !== 'playing' || game.phase !== 'recall' || isPainted));
+      group.classList.toggle('fog-memorize', isMemorizeTarget);
+      group.classList.toggle('fog-reveal', isRevealMiss);
+      group.classList.toggle('fog-painted', isPainted);
+      group.classList.toggle('fog-blank', isBlank);
+      label.classList.toggle('fog-memorize', isMemorizeTarget);
+      label.classList.toggle('fog-reveal', isRevealMiss);
+      label.classList.toggle('fog-painted', isPainted);
+      group.style.setProperty('--fill', PALETTE[i % 6]);
+      group.style.removeProperty('--stroke');
     } else {
       const done = game.completed.has(i) || game.status === 'finished';
       const selected = game.selected === i;
@@ -359,16 +422,23 @@ function updateBoard() {
   }
   renderSnakeRibbon(visible);
 }
+function heartSvg(filled) {
+  const svg = svgNode('svg', { viewBox: '0 0 24 24', class: filled ? 'fog-heart filled' : 'fog-heart', 'aria-hidden': 'true' });
+  svg.append(svgNode('path', { d: 'M12 20 4 12C-2 5 7-1 12 6c5-7 14-1 8 6Z' }));
+  return svg;
+}
 function updateHUD() {
-  $('#mistakes').textContent = `${game.mistakes} 次失誤`;
+  const isMemoryFog = isMemoryFogMode(game.mode);
+  $('#mistakes').textContent = isMemoryFog ? `剩餘 ${game.lives} / ${MEMORY_FOG_LIVES} 愛心` : `${game.mistakes} 次失誤`;
   const finished = game.status === 'finished';
   const isSnake = isSnakeMode(game.mode);
   const isChroma = isChromaMode(game.mode);
-  const progress = finished ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : isSnake ? game.path.length / SNAKE_LENGTH : isChroma ? game.completed.size / CHROMA_LENGTH : 0;
+  const painted = isMemoryFog ? game.paintedCount() : 0;
+  const progress = finished && !isMemoryFog ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : isSnake ? game.path.length / SNAKE_LENGTH : isChroma ? game.completed.size / CHROMA_LENGTH : isMemoryFog ? painted / 60 : 0;
   $('#progress-fill').style.width = `${Math.max(0, progress * 100)}%`;
-  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : isSnake ? `${game.path.length} / ${SNAKE_LENGTH}` : isChroma ? `${game.completed.size} / ${CHROMA_LENGTH}` : finished ? '配對完成' : '配對搜尋中';
+  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : isSnake ? `${game.path.length} / ${SNAKE_LENGTH}` : isChroma ? `${game.completed.size} / ${CHROMA_LENGTH}` : isMemoryFog ? `${painted} / 60` : finished ? '配對完成' : '配對搜尋中';
   const progressTrack = $('.progress-track');
-  const maximum = game.mode === 'order' ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : isSnake ? SNAKE_LENGTH : isChroma ? CHROMA_LENGTH : 100;
+  const maximum = game.mode === 'order' || isMemoryFog ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : isSnake ? SNAKE_LENGTH : isChroma ? CHROMA_LENGTH : 100;
   progressTrack.setAttribute('aria-valuemax', maximum);
   progressTrack.setAttribute('aria-valuenow', Math.round(progress * maximum));
   progressTrack.setAttribute('aria-valuetext', $('#progress-label').textContent);
@@ -416,6 +486,26 @@ function updateHUD() {
       }
       task.replaceChildren(...nodes);
     }
+  } else if (isMemoryFog) {
+    const hearts = text('span', '', 'fog-hearts');
+    hearts.setAttribute('aria-label', `剩餘 ${game.lives} 顆愛心`);
+    for (let h = 0; h < MEMORY_FOG_LIVES; h++) hearts.append(heartSvg(h < game.lives));
+    const nodes = [hearts];
+    if (finished) {
+      nodes.push(text('span', game.completed.size === 60 ? '完美大師通關！' : `止步第 ${game.wave} 波`));
+    } else if (game.phase === 'memorize') {
+      nodes.push(text('span', `第 ${game.wave} 波 · 記住 ${game.waveCells.length} 格`));
+      if (game.status === 'playing') {
+        const bar = text('span', '', 'memorize-bar');
+        bar.style.animationDuration = `${Math.max(100, Math.round(game.memorizeRemaining))}ms`;
+        nodes.push(bar);
+      }
+    } else if (game.phase === 'reveal') {
+      nodes.push(text('span', '失誤 −1 ♥ · 查看位置'));
+    } else {
+      nodes.push(text('span', `第 ${game.wave} 波 · 點`), text('strong', String(game.waveStep + 1)));
+    }
+    task.replaceChildren(...nodes);
   }
   else if (game.mode === 'extreme') { task.textContent = game.direction === 'max' ? '找最大值 ▲' : '找最小值 ▼'; task.classList.add(game.direction); }
   else task.textContent = finished ? '配對完成' : game.selected === null ? '找出相同的兩格' : `已選 ${String(game.values[game.selected]).replace('-', '−')} · 再找相同數字`;
@@ -439,6 +529,7 @@ function prepareBoard() {
   renderBoard(); updateHUD();
 }
 function startGame(mode, isDaily = false) {
+  clearMemorizeTimer();
   if (isDaily) { refreshDaily(); mode = daily.mode; }
   returningToResult = false;
   returnToPause = false;
@@ -464,7 +555,7 @@ function countdown() {
   game.status = 'ready';
   updateBoard();
   $('#board-cover').hidden = false;
-  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : game.mode === 'snake' ? '3 個起點 1 含假分支 · 接龍至 30' : game.mode === 'snake_hard' ? '2 圈視野迷霧 · 找出真起點接龍至 30' : game.mode === 'chroma_single' ? `只點擊 ${CHROMA_COLORS[game.targetColor].name}格 的 1 → 20` : game.mode === 'chroma_cycle' ? '依 藍 1 → 粉 2 → 黃 3 輪轉至 20' : '找出唯一相同的兩個數字');
+  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : game.mode === 'snake' ? '3 個起點 1 含假分支 · 接龍至 30' : game.mode === 'snake_hard' ? '2 圈視野迷霧 · 找出真起點接龍至 30' : game.mode === 'chroma_single' ? `只點擊 ${CHROMA_COLORS[game.targetColor].name}格 的 1 → 20` : game.mode === 'chroma_cycle' ? '依 藍 1 → 粉 2 → 黃 3 輪轉至 20' : game.mode === 'memory_fog' ? '亮 2.2 秒後化霧盲點 · 8 波填滿 60 格' : '找出唯一相同的兩個數字');
   let count = 3;
   const next = () => {
     if (generation !== token) return;
@@ -473,6 +564,7 @@ function countdown() {
       $('#board-cover').hidden = true;
       updateBoard(); updateHUD();
       if (document.hidden) pauseGame();
+      else scheduleMemorize();
       return;
     }
     $('#countdown').replaceChildren(text('span', count--));
@@ -498,7 +590,7 @@ function applyOutcome(outcome) {
     }
     return;
   }
-  const negative = outcome.type === 'error' || outcome.type === 'backtrack';
+  const negative = outcome.type === 'error' || outcome.type === 'backtrack' || outcome.type === 'wave-fail' || outcome.failed;
   sound(!negative);
   const token = generation;
   for (const id of outcome.ids) {
@@ -508,13 +600,13 @@ function applyOutcome(outcome) {
     clearTimeout(group.errorTimeout);
     group.classList.remove('error');
     label?.classList.remove('error');
-    if (outcome.type === 'error') {
+    if (outcome.type === 'error' || outcome.type === 'wave-fail' || outcome.failed) {
       group.classList.add('error');
       label?.classList.add('error');
       group.errorTimeout = setTimeout(() => {
         group.classList.remove('error');
         label?.classList.remove('error');
-      }, 400);
+      }, 450);
     } else if (outcome.type !== 'backtrack') {
       const pigment = group.querySelector('polygon').cloneNode();
       pigment.setAttribute('class', 'paint-ripple');
@@ -547,6 +639,23 @@ function applyOutcome(outcome) {
     } else {
       banner(`倒退 ${outcome.steps} 步（+${outcome.penalty / 1000} 秒）`, '換個方向，避開死路。', true);
     }
+  } else if (outcome.type === 'wave') {
+    banner(`第 ${outcome.clearedWave} 波完成！`, `已永久彩繪 ${game.completed.size} / 60 格，準備迎接下一波。`, true);
+    setTimeout(() => {
+      if (token !== generation) return;
+      game.nextWave(); updateBoard(); updateHUD();
+      if (document.hidden) pauseGame();
+      else scheduleMemorize();
+    }, 650);
+  } else if (outcome.type === 'wave-fail') {
+    if (saved.vibration) navigator.vibrate?.(40);
+    banner(`失誤 −1 ♥（剩餘 ${outcome.lives} 顆愛心）`, '記住漏點位置，本波重新出題！', true);
+    setTimeout(() => {
+      if (token !== generation) return;
+      game.nextWave(); updateBoard(); updateHUD();
+      if (document.hidden) pauseGame();
+      else scheduleMemorize();
+    }, 900);
   } else if (outcome.type === 'round') {
     setTimeout(() => {
       if (token !== generation) return;
@@ -554,11 +663,15 @@ function applyOutcome(outcome) {
       if (document.hidden) pauseGame();
     }, 450);
   } else if (outcome.type === 'finish') {
+    clearMemorizeTimer();
     lastResult = game.result(shape, dailyDay);
     resultSaved = record(lastResult);
     if (!resultSaved.durable) toast('此瀏覽器無法保存紀錄。本局暫存於此頁面，離開前請分享戰績圖。');
-    banner('A MOMENT WELL SPENT.', '每一格，都是專注留下的顏色。');
-    setTimeout(() => { if (token === generation) showResult(); }, 450);
+    banner(
+      outcome.masterClear ? 'MASTER OF MEMORY!' : outcome.failed ? 'MIST CLEARS, COLOR REMAINS.' : 'A MOMENT WELL SPENT.',
+      outcome.masterClear ? '8 波全破，60 格迷霧繪畫完美綻放！' : outcome.failed ? `愛心耗盡 · 累計彩繪 ${lastResult.clearedCells} / 60 格。` : '每一格，都是專注留下的顏色。'
+    );
+    setTimeout(() => { if (token === generation) showResult(); }, outcome.failed ? 850 : 450);
     syncRun(lastResult);
   } else if (game.combo % 5 === 0) banner(`連續答對 ${game.combo} 次`, '跟著自己的節奏，保持心流。', true);
 }
@@ -602,6 +715,7 @@ function action(label, callback, className = 'primary', ariaLabel) {
   return button;
 }
 function home() {
+  clearMemorizeTimer();
   returningToResult = false;
   returnToPause = false;
   generation++;
@@ -616,6 +730,7 @@ function home() {
 function pauseGame() {
   if (!game || !['playing', 'ready', 'paused'].includes(game.status)) return;
   const wasReady = game.status === 'ready';
+  pauseMemorizeTimer();
   generation++;
   if (!wasReady) game.pause();
   updateBoard(); updateHUD();
@@ -628,7 +743,7 @@ function pauseGame() {
   content.append(action('繼續遊戲', () => {
     $('#modal').close();
     if (wasReady) countdown();
-    else { game.start(); $('#board-cover').hidden = true; updateBoard(); updateHUD(); }
+    else { game.start(); $('#board-cover').hidden = true; updateBoard(); updateHUD(); scheduleMemorize(); }
   }), action('重新開始', () => startGame(game.mode, !!dailyDay), 'secondary'), action('返回大廳', home, 'text-button'));
   const settings = text('div', '', 'settings');
   for (const [key, label] of [['sound', '音效'], ['vibration', '震動']]) {
@@ -658,8 +773,14 @@ function showResult() {
   const run = lastResult, content = text('div', '', 'center');
   content.append(resultPreview());
   if (resultSaved.pb) content.append(text('span', '刷新個人最佳', 'pb-badge'));
-  const seconds = text('div', (run.totalCs / 100).toFixed(2), 'result-time'); seconds.append(text('small', ' s'));
-  content.append(seconds, text('p', `純耗時 ${(run.rawMs / 1000).toFixed(2)}s ＋ 罰時 ${(run.penaltyMs / 1000).toFixed(2)}s · ${run.mistakes} 次失誤`, 'muted'));
+  const isMemoryFog = isMemoryFogMode(run.mode);
+  if (isMemoryFog) {
+    const hero = text('div', run.clearedCells === 60 ? '完美大師 60/60' : `第 ${run.wavesCleared} 波 · ${run.clearedCells}/60`, 'result-time survival');
+    content.append(hero, text('p', `耗時 ${(run.rawMs / 1000).toFixed(2)}s · 剩餘 ${MEMORY_FOG_LIVES - run.mistakes} 顆愛心 · ${run.mistakes} 次失誤`, 'muted'));
+  } else {
+    const seconds = text('div', (run.totalCs / 100).toFixed(2), 'result-time'); seconds.append(text('small', ' s'));
+    content.append(seconds, text('p', `純耗時 ${(run.rawMs / 1000).toFixed(2)}s ＋ 罰時 ${(run.penaltyMs / 1000).toFixed(2)}s · ${run.mistakes} 次失誤`, 'muted'));
+  }
   const metrics = text('div', '', 'metrics');
   const focus = text('div', ''); focus.append(text('strong', run.score), text('span', run.score >= 170 ? '心流掃描者 · Focus Score' : '專注探索者 · Focus Score'));
   const rank = text('div', ''); rank.append(text('strong', '—'), text('span', cloud.firebaseReady ? '正在查詢世界排名…' : '世界排行榜尚未開放'));
@@ -679,7 +800,7 @@ function showResult() {
   const row = text('div', '', 'button-row');
   row.append(action('分享戰績圖', shareResult, 'secondary'), action('查看世界排行榜', () => showLeaderboard(run.mode, run.daily), 'secondary'));
   content.append(row, action('返回大廳', home, 'text-button'));
-  modal('專注，留下了顏色。', content);
+  modal(isMemoryFog ? (run.clearedCells === 60 ? '完美大師，全盤綻放！' : '迷霧散去，記憶留色。') : '專注，留下了顏色。', content);
 }
 async function syncRun(run) {
   if (!cloud.user || !cloud.profile?.nicknameKey || !isCurrentRun(run)) return;
@@ -710,7 +831,12 @@ async function showLeaderboard(mode = 'order', day = null) {
   content.append(tabs, scope, status, list);
   const self = text('div', '', 'self-rank');
   const best = saved.best[boardKey(mode, day)];
-  self.textContent = best ? `你的最佳 ${(best.totalCs / 100).toFixed(2)}s` : '完成一局，留下你的第一筆紀錄。';
+  const isMemoryFog = isMemoryFogMode(mode);
+  self.textContent = best
+    ? (isMemoryFog
+      ? (best.clearedCells === 60 ? `你的最佳 完美 60/60 (${(best.rawMs / 1000).toFixed(2)}s)` : `你的最佳 第 ${best.wavesCleared} 波 · ${best.clearedCells}/60 格`)
+      : `你的最佳 ${(best.totalCs / 100).toFixed(2)}s`)
+    : '完成一局，留下你的第一筆紀錄。';
   if (!cloud.user) self.append(action('登入並同步紀錄', () => showAuth(), 'text-button'));
   content.append(self);
   modal('世界排行榜', content);
@@ -718,19 +844,21 @@ async function showLeaderboard(mode = 'order', day = null) {
   try {
     const rows = await loadBoard(mode, day);
     if (!content.isConnected) return;
-    status.textContent = rows === null ? '世界排行榜尚未開放。你可以繼續遊玩，成績會依瀏覽器的儲存狀態保留。' : rows.length ? '每人保留最佳成績。同分時先比失誤次數，再比達成時間。' : '此模式尚無上榜紀錄。完成一局並登入，即可嘗試提交成績。';
+    status.textContent = rows === null ? '世界排行榜尚未開放。你可以繼續遊玩，成績會依瀏覽器的儲存狀態保留。' : rows.length ? (isMemoryFog ? '依填色格數高低排名（60/60 完美大師優先）。同格數比耗時與失誤。' : '每人保留最佳成績。同分時先比失誤次數，再比達成時間。') : '此模式尚無上榜紀錄。完成一局並登入，即可嘗試提交成績。';
     for (const [i, run] of (rows || []).entries()) {
       const item = text('li', '');
       const name = text('span', run.nickname, 'name'); name.append(text('small', new Date(run.achievedAt).toLocaleDateString('zh-TW')));
       const details = text('div', '', 'record-details');
-      details.append(text('span', { circle: '圓形', heart: '愛心', rectangle: '矩形' }[run.shape] || '未記錄', 'record-shape'), text('small', run.mistakes ? `${run.mistakes} 失誤` : '零失誤'));
-      item.append(text('strong', ['①', '②', '③'][i] || String(i + 1)), name, details, text('span', `${(run.totalCs / 100).toFixed(2)}s`, 'seconds'));
+      details.append(text('span', { circle: '圓形', heart: '愛心', rectangle: '矩形' }[run.shape] || '未記錄', 'record-shape'), text('small', isMemoryFog ? `第 ${run.wavesCleared} 波` : (run.mistakes ? `${run.mistakes} 失誤` : '零失誤')));
+      const metric = text('span', isMemoryFog ? (run.clearedCells === 60 ? '完美 60/60' : `${run.clearedCells}/60 格`) : `${(run.totalCs / 100).toFixed(2)}s`, 'seconds');
+      if (isMemoryFog) metric.append(text('small', `${(run.rawMs / 1000).toFixed(2)}s`));
+      item.append(text('strong', ['①', '②', '③'][i] || String(i + 1)), name, details, metric);
       list.append(item);
     }
     const mine = rows?.findIndex(run => run.uid === cloud.user?.uid);
     if (mine >= 0) self.prepend(document.createTextNode(`#${mine + 1} · `));
     else if (rows?.length === 50 && best) {
-      self.prepend(document.createTextNode(`距 Top 50 約 ${Math.max(0, (best.totalCs - rows[49].totalCs) / 100).toFixed(2)}s · `));
+      if (!isMemoryFog) self.prepend(document.createTextNode(`距 Top 50 約 ${Math.max(0, (best.totalCs - rows[49].totalCs) / 100).toFixed(2)}s · `));
       if (cloud.user) cloud.rankFor(best).then(estimate => self.prepend(document.createTextNode(`#${estimate.rank} · `))).catch(() => {});
     }
   } catch (error) { status.textContent = cloud.cloudError(error); content.append(action('重新載入排行榜', () => showLeaderboard(mode, day), 'secondary')); }
@@ -840,7 +968,12 @@ function showStats() {
   for (const [mode, info] of Object.entries(MODES)) {
     const history = saved.history.filter(run => run.mode === mode && isCurrentRun(run));
     const row = text('div', '', 'stat-mode');
-    row.append(text('strong', info.name), text('span', history.length ? `${history.length} 局 · ${Math.round(history.reduce((sum, run) => sum + accuracy(run), 0) / history.length)}% 準確率` : '尚未挑戰'));
+    const summary = !history.length
+      ? '尚未挑戰'
+      : isMemoryFogMode(mode)
+        ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.clearedCells))}/60 格`
+        : `${history.length} 局 · ${Math.round(history.reduce((sum, run) => sum + accuracy(run), 0) / history.length)}% 準確率`;
+    row.append(text('strong', info.name), text('span', summary));
     content.append(row);
     if (history.length) content.append(chart(history, info.name));
   }
@@ -850,27 +983,39 @@ function showStats() {
   modal('看見自己的進步', content);
 }
 function accuracy(run) {
+  if (isMemoryFogMode(run.mode)) return run.clearedCells / Math.max(1, run.clearedCells + run.mistakes) * 100;
   const hits = { order: 60, extreme: EXTREME_ROUNDS, pair: 1, snake: SNAKE_LENGTH, snake_hard: SNAKE_LENGTH, chroma_single: CHROMA_LENGTH, chroma_cycle: CHROMA_LENGTH }[run.mode];
   return hits / (hits + run.mistakes) * 100;
 }
 function chart(history, label) {
-  const svg = svgNode('svg', { viewBox: '0 0 400 130', class: 'chart', 'data-mode': history[0].mode, role: 'img', 'aria-label': `${label}最近${history.length}局耗時折線圖，依日期排列` });
-  const times = history.map(run => run.totalCs / 100), max = Math.max(...times) * 1.1;
+  const mode = history[0].mode;
+  const isMemoryFog = isMemoryFogMode(mode);
+  const svg = svgNode('svg', { viewBox: '0 0 400 130', class: 'chart', 'data-mode': mode, role: 'img', 'aria-label': `${label}最近${history.length}局${isMemoryFog ? '填色格數' : '耗時'}折線圖，依日期排列` });
+  const vals = isMemoryFog ? history.map(run => run.clearedCells) : history.map(run => run.totalCs / 100);
+  const max = isMemoryFog ? 60 : Math.max(...vals) * 1.1;
   svg.append(svgNode('path', { d: 'M25 10V105H390', stroke: '#c4b89e', fill: 'none' }));
-  const points = times.map((value, i) => [35 + i / Math.max(1, times.length - 1) * 345, 100 - value / max * 80]);
+  const points = vals.map((value, i) => [35 + i / Math.max(1, vals.length - 1) * 345, 100 - value / max * 80]);
   svg.append(svgNode('polyline', { points: points.map(p => p.join(',')).join(' '), stroke: '#1c56a3', 'stroke-width': 2, fill: 'none' }));
   for (const [i, p] of points.entries()) {
     const dot = svgNode('circle', { cx: p[0], cy: p[1], r: 4, fill: '#1c56a3' });
-    const title = svgNode('title'); title.textContent = `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · ${times[i].toFixed(2)}s`; dot.append(title); svg.append(dot);
+    const title = svgNode('title');
+    title.textContent = isMemoryFog
+      ? `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · 第 ${history[i].wavesCleared} 波 · ${vals[i]}/60 格`
+      : `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · ${vals[i].toFixed(2)}s`;
+    dot.append(title); svg.append(dot);
   }
-  const caption = svgNode('text', { x: 30, y: 125, fill: '#72695e', 'font-size': 10 }); caption.textContent = `最早 → 最近 · 最快 ${Math.min(...times).toFixed(2)}s · 最慢 ${Math.max(...times).toFixed(2)}s`; svg.append(caption);
+  const caption = svgNode('text', { x: 30, y: 125, fill: '#72695e', 'font-size': 10 });
+  caption.textContent = isMemoryFog
+    ? `最早 → 最近 · 最高 ${Math.max(...vals)} 格 · 最近 ${vals[vals.length - 1]} 格`
+    : `最早 → 最近 · 最快 ${Math.min(...vals).toFixed(2)}s · 最慢 ${Math.max(...vals).toFixed(2)}s`;
+  svg.append(caption);
   return svg;
 }
 function radar() {
-  const svg = svgNode('svg', { viewBox: '0 0 400 250', class: 'radar', role: 'img', 'aria-label': '五項專注能力平均遊戲分數雷達圖' });
-  const center = [200, 130], radius = 84;
-  const axes = Array.from({ length: 5 }, (_, i) => {
-    const angle = -Math.PI / 2 + i * (Math.PI * 2 / 5);
+  const svg = svgNode('svg', { viewBox: '0 0 400 260', class: 'radar', role: 'img', 'aria-label': '六項專注能力平均遊戲分數雷達圖' });
+  const center = [200, 130], radius = 82;
+  const axes = Array.from({ length: 6 }, (_, i) => {
+    const angle = -Math.PI / 2 + i * (Math.PI * 2 / 6);
     return [center[0] + radius * Math.cos(angle), center[1] + radius * Math.sin(angle)];
   });
   for (const factor of [.33, .66, 1]) {
@@ -880,7 +1025,7 @@ function radar() {
     }));
   }
   for (const [x, y] of axes) svg.append(svgNode('line', { x1: center[0], y1: center[1], x2: x, y2: y, stroke: '#d8cfbd' }));
-  const axisGroups = [['order'], ['extreme'], ['pair'], ['snake', 'snake_hard'], ['chroma_single', 'chroma_cycle']];
+  const axisGroups = [['order'], ['extreme'], ['pair'], ['snake', 'snake_hard'], ['chroma_single', 'chroma_cycle'], ['memory_fog']];
   const values = axisGroups.map(modes => {
     const runs = saved.history.filter(run => modes.includes(run.mode) && isCurrentRun(run));
     return runs.length ? runs.reduce((sum, run) => sum + run.score, 0) / runs.length / 200 : 0;
@@ -890,11 +1035,12 @@ function radar() {
     fill: '#82e8bc88', stroke: '#267766', 'stroke-width': 2
   }));
   const labels = [
-    { text: '掃描力', x: 200, y: 28, anchor: 'middle' },
-    { text: '極值判斷力', x: 292, y: 108, anchor: 'start' },
-    { text: '細節記憶力', x: 260, y: 222, anchor: 'start' },
-    { text: '空間路徑力', x: 140, y: 222, anchor: 'end' },
-    { text: '抑制濾色力', x: 108, y: 108, anchor: 'end' }
+    { text: '掃描力', x: 200, y: 30, anchor: 'middle' },
+    { text: '極值判斷力', x: 282, y: 88, anchor: 'start' },
+    { text: '細節記憶力', x: 282, y: 178, anchor: 'start' },
+    { text: '空間路徑力', x: 200, y: 234, anchor: 'middle' },
+    { text: '抑制濾色力', x: 118, y: 178, anchor: 'end' },
+    { text: '瞬間記憶力', x: 118, y: 88, anchor: 'end' }
   ];
   for (const item of labels) {
     const node = svgNode('text', { x: item.x, y: item.y, 'text-anchor': item.anchor, fill: '#6b532b', 'font-size': 12 });
@@ -957,6 +1103,7 @@ async function shareResult() {
   ctx.save(); ctx.translate(115, 220); ctx.scale(1.7, 1.7);
   const snakeSteps = isSnakeMode(run.mode) && game?.path?.length ? new Map(game.path.map((id, step) => [id, step])) : null;
   const isChromaShare = isChromaMode(run.mode) && game?.colors?.length === 60;
+  const isMemoryFogShare = isMemoryFogMode(run.mode);
   for (const [i, cell] of cells.entries()) {
     ctx.beginPath(); cell.polygon.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
     if (snakeSteps) {
@@ -967,6 +1114,10 @@ async function shareResult() {
       const colorInfo = CHROMA_COLORS[game.colors[i]];
       ctx.fillStyle = cleared ? '#fffef9' : colorInfo.fill;
       ctx.strokeStyle = cleared ? '#e3dbc7' : colorInfo.stroke;
+    } else if (isMemoryFogShare) {
+      const painted = game?.completed?.has(i);
+      ctx.fillStyle = painted ? PALETTE[i % 6] : '#fffdf8';
+      ctx.strokeStyle = painted ? '#fffaf2' : '#d7d1c5';
     } else {
       ctx.fillStyle = PALETTE[i % 6];
       ctx.strokeStyle = '#c4c1ba';
@@ -991,8 +1142,10 @@ async function shareResult() {
   }
   if (snakeSteps) drawShareSnakeRibbon(ctx, game.path, cells, currentAdjacency);
   ctx.restore();
-  ctx.fillStyle = '#1c56a3'; ctx.font = 'bold 96px system-ui'; ctx.fillText((run.totalCs / 100).toFixed(2) + 's', 540, 1130);
-  ctx.fillStyle = '#6b532b'; ctx.font = '30px system-ui'; ctx.fillText(`${MODES[run.mode].name} · FOCUS ${run.score} · ${run.mistakes} 次失誤`, 540, 1200);
+  ctx.fillStyle = '#1c56a3'; ctx.font = isMemoryFogShare ? 'bold 78px system-ui' : 'bold 96px system-ui';
+  ctx.fillText(isMemoryFogShare ? (run.clearedCells === 60 ? '60 / 60 MASTER' : `WAVE ${run.wavesCleared} · ${run.clearedCells}/60`) : (run.totalCs / 100).toFixed(2) + 's', 540, 1130);
+  ctx.fillStyle = '#6b532b'; ctx.font = '30px system-ui';
+  ctx.fillText(isMemoryFogShare ? `${MODES[run.mode].name} · ${(run.rawMs / 1000).toFixed(2)}s · FOCUS ${run.score}` : `${MODES[run.mode].name} · FOCUS ${run.score} · ${run.mistakes} 次失誤`, 540, 1200);
   ctx.font = '23px system-ui'; ctx.fillText(resultRank ? `世界預估第 ${resultRank.rank} 名 · ${run.daily || 'SMALL CELLS. BIG FOCUS.'}` : run.daily ? `DAILY ${run.daily} UTC` : 'SMALL CELLS. BIG FOCUS.', 540, 1280);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) { toast('無法產生分享圖，請再次嘗試。'); return; }
@@ -1061,7 +1214,7 @@ document.addEventListener('visibilitychange', () => {
   else if (game && ['playing', 'ready'].includes(game.status)) pauseGame();
 });
 window.addEventListener('focus', refreshDaily);
-window.addEventListener('pagehide', () => { if (game?.status === 'playing') { game.pause(); updateBoard(); updateHUD(); } });
+window.addEventListener('pagehide', () => { if (game?.status === 'playing') { pauseMemorizeTimer(); game.pause(); updateBoard(); updateHUD(); } });
 updateSound(); renderLobby(); renderPreview();
 cloud.initCloud(async (user, profile, error) => {
   $('#account-button').textContent = profile?.nickname || (user ? '設定暱稱' : '訪客 / 登入');

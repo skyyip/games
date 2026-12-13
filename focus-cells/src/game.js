@@ -1,6 +1,10 @@
 export const EXTREME_ROUNDS = 3;
 export const SNAKE_LENGTH = 30;
 export const CHROMA_LENGTH = 20;
+export const MEMORY_FOG_LIVES = 3;
+export const MEMORY_FOG_WAVES = 8; // 4+5+6+7+8+9+10+11 = 60
+export const MEMORY_FOG_MEMORIZE_MS = 2200;
+export const MEMORY_FOG_RANK_UNIT = 10000000;
 export const CHROMA_ORDER = ['blue', 'pink', 'yellow'];
 export const CHROMA_COLORS = {
   blue: { name: '藍色', short: '藍', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
@@ -14,10 +18,15 @@ export const MODES = {
   snake: { name: '細胞蛇行(標準)', english: 'Voronoi Snake · Standard', rule: '3 個起點 1 含三岔路與 6–8 步深坑，接龍至 30，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'standard' },
   snake_hard: { name: '細胞蛇行(苦難)', english: 'Voronoi Snake · Torment', rule: '標準硬核迷宮＋2 圈局部視野迷霧，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'hard' },
   chroma_single: { name: '濾色專注(單色)', english: 'Chroma Filter · Single', rule: '只點指定糖果色的 1–20，忽略他色誘餌，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'single' },
-  chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' }
+  chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' },
+  memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' }
 };
 export function isSnakeMode(mode) { return mode === 'snake' || mode === 'snake_hard'; }
 export function isChromaMode(mode) { return mode === 'chroma_single' || mode === 'chroma_cycle'; }
+export function isMemoryFogMode(mode) { return mode === 'memory_fog'; }
+export function memoryFogWaveSize(wave) { return 3 + wave; }
+export function memoryFogMinCells(wavesCleared) { return wavesCleared * (7 + wavesCleared) / 2; }
+export function memoryFogRankCs(clearedCells, rawMs) { return (60 - clearedCells) * MEMORY_FOG_RANK_UNIT + Math.round(rawMs / 10); }
 export const PALETTE = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FAD4DE', '#B8C8FF'];
 export function seededRandom(seed) {
   let state = 2166136261;
@@ -275,6 +284,7 @@ export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
   if (isSnakeMode(mode)) return makeSnakeBoard(random, adjacency);
   if (isChromaMode(mode)) return makeChromaBoard(mode, random);
+  if (isMemoryFogMode(mode)) return { values: new Array(60).fill(null), direction: null };
   const numbers = new Set();
   let direction = null;
   if (mode === 'extreme') {
@@ -316,6 +326,13 @@ export class Game {
     this.startCandidates = [];
     this.colors = [];
     this.targetColor = null;
+    this.lives = MEMORY_FOG_LIVES;
+    this.wave = 1;
+    this.wavesCleared = 0;
+    this.phase = null;
+    this.waveCells = [];
+    this.waveStep = 0;
+    this.memorizeRemaining = MEMORY_FOG_MEMORIZE_MS;
     this.completed = new Set();
     this.excluded = new Set();
     this.newBoard();
@@ -326,6 +343,48 @@ export class Game {
     this.excluded.clear();
     this.path = [];
     this.next = 1;
+    if (isMemoryFogMode(this.mode)) {
+      this.lives = MEMORY_FOG_LIVES;
+      this.wave = 1;
+      this.wavesCleared = 0;
+      this.setupWave();
+    } else {
+      this.phase = null;
+      this.waveCells = [];
+      this.waveStep = 0;
+    }
+  }
+  setupWave() {
+    const remaining = [];
+    for (let i = 0; i < 60; i++) if (!this.completed.has(i)) remaining.push(i);
+    const count = Math.min(memoryFogWaveSize(this.wave), remaining.length);
+    this.waveCells = shuffle(remaining, this.random).slice(0, count);
+    this.values = new Array(60).fill(null);
+    this.waveCells.forEach((cellIndex, order) => { this.values[cellIndex] = order + 1; });
+    this.waveStep = 0;
+    this.phase = 'memorize';
+    this.memorizeRemaining = MEMORY_FOG_MEMORIZE_MS;
+  }
+  beginRecall() {
+    if (isMemoryFogMode(this.mode) && this.phase === 'memorize') {
+      this.phase = 'recall';
+      this.memorizeRemaining = 0;
+    }
+  }
+  nextWave() {
+    if (!isMemoryFogMode(this.mode) || this.status !== 'transition') return;
+    if (this.phase !== 'reveal') this.wave++;
+    this.setupWave();
+    this.start();
+  }
+  paintedCount() {
+    if (!isMemoryFogMode(this.mode)) return this.completed.size;
+    return this.completed.size + (this.status === 'playing' && this.phase === 'recall' ? this.waveStep : 0);
+  }
+  isWaveHit(index) {
+    if (!isMemoryFogMode(this.mode) || this.phase !== 'recall') return false;
+    for (let k = 0; k < this.waveStep; k++) if (this.waveCells[k] === index) return true;
+    return false;
   }
   start() { if (['ready', 'paused', 'transition'].includes(this.status)) { this.startedAt = this.now(); this.status = 'playing'; } }
   time() { return this.elapsed + (this.status === 'playing' ? this.now() - this.startedAt : 0); }
@@ -418,6 +477,38 @@ export class Game {
       return { type: 'correct', ids: [index] };
     }
     if (this.completed.has(index) || this.excluded.has(index)) return { type: 'ignored' };
+    if (isMemoryFogMode(this.mode)) {
+      if (this.phase !== 'recall' || this.isWaveHit(index)) return { type: 'ignored' };
+      const expectedIndex = this.waveCells[this.waveStep];
+      if (index !== expectedIndex) {
+        this.lives--;
+        this.mistakes++;
+        this.combo = 0;
+        const revealIds = this.waveCells.slice(this.waveStep);
+        if (this.lives <= 0) {
+          for (let k = 0; k < this.waveStep; k++) this.completed.add(this.waveCells[k]);
+          this.phase = 'reveal';
+          this.freeze('finished');
+          return { type: 'finish', ids: [index], masterClear: false, failed: true, revealIds };
+        }
+        this.phase = 'reveal';
+        this.freeze('transition');
+        return { type: 'wave-fail', ids: [index], lives: this.lives, revealIds };
+      }
+      this.waveStep++;
+      this.combo++;
+      if (this.waveStep === this.waveCells.length) {
+        this.waveCells.forEach(id => this.completed.add(id));
+        this.wavesCleared = this.wave;
+        if (this.completed.size === 60) {
+          this.freeze('finished');
+          return { type: 'finish', ids: [index], masterClear: true };
+        }
+        this.freeze('transition');
+        return { type: 'wave', ids: [index], clearedWave: this.wave };
+      }
+      return { type: 'correct', ids: [index] };
+    }
     if (isChromaMode(this.mode)) {
       const value = this.values[index];
       const color = this.colors[index];
@@ -472,6 +563,15 @@ export class Game {
   nextRound() { if (this.status === 'transition') { this.round++; this.newBoard(); this.start(); } }
   result(shape, daily = null) {
     const rawMs = Math.round(this.time());
+    if (isMemoryFogMode(this.mode)) {
+      const clearedCells = this.completed.size;
+      const wavesCleared = this.wavesCleared;
+      const totalCs = memoryFogRankCs(clearedCells, rawMs);
+      const progressRatio = clearedCells / 60;
+      const speedBonus = Math.max(0, 25 - rawMs / 1000 / 120 * 20);
+      const score = Math.max(80, Math.min(200, Math.round(80 + progressRatio * (95 + speedBonus) - this.mistakes * 4)));
+      return { id: globalThis.crypto.randomUUID(), mode: this.mode, shape, daily, rawMs, penaltyMs: 0, totalCs, mistakes: this.mistakes, score, clearedCells, wavesCleared, achievedAt: Date.now() };
+    }
     const totalCs = Math.round((rawMs + this.penalty) / 10);
     const benchmark = { order: 150, extreme: 45, pair: 45, snake: 115, snake_hard: 150, chroma_single: 45, chroma_cycle: 65 }[this.mode];
     const score = Math.max(80, Math.min(200, Math.round(200 - totalCs / 100 / benchmark * 70 - this.mistakes * 3)));
@@ -495,14 +595,27 @@ export function boardKey(mode, daily = null) {
 }
 export function isCurrentRun(run) {
   if (!run || !Object.hasOwn(MODES, run.mode)) return false;
-  return typeof run.id === 'string' && ['circle', 'heart', 'rectangle'].includes(run.shape)
+  const baseValid = typeof run.id === 'string' && ['circle', 'heart', 'rectangle'].includes(run.shape)
     && (run.daily === null || typeof run.daily === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(run.daily))
     && Number.isSafeInteger(run.rawMs) && run.rawMs >= 0
     && Number.isSafeInteger(run.mistakes) && run.mistakes >= 0
+    && Number.isSafeInteger(run.achievedAt) && run.achievedAt > 0
+    && Number.isInteger(run.score) && run.score >= 80 && run.score <= 200;
+  if (!baseValid) return false;
+  if (isMemoryFogMode(run.mode)) {
+    if ('rounds' in run) return false;
+    if (!Number.isInteger(run.clearedCells) || run.clearedCells < 0 || run.clearedCells > 60) return false;
+    if (!Number.isInteger(run.wavesCleared) || run.wavesCleared < 0 || run.wavesCleared > MEMORY_FOG_WAVES) return false;
+    const minCells = memoryFogMinCells(run.wavesCleared);
+    const maxExclusive = run.wavesCleared === MEMORY_FOG_WAVES ? 61 : memoryFogMinCells(run.wavesCleared + 1);
+    if (run.clearedCells < minCells || run.clearedCells >= maxExclusive) return false;
+    if (run.clearedCells === 60 && run.wavesCleared !== MEMORY_FOG_WAVES) return false;
+    if (run.clearedCells === 60 ? run.mistakes > MEMORY_FOG_LIVES - 1 : run.mistakes !== MEMORY_FOG_LIVES) return false;
+    return run.penaltyMs === 0 && run.totalCs === memoryFogRankCs(run.clearedCells, run.rawMs);
+  }
+  return !('clearedCells' in run) && !('wavesCleared' in run)
     && run.penaltyMs === run.mistakes * MODES[run.mode].penalty
     && run.totalCs === Math.round((run.rawMs + run.penaltyMs) / 10)
-    && Number.isSafeInteger(run.achievedAt) && run.achievedAt > 0
-    && Number.isInteger(run.score) && run.score >= 80 && run.score <= 200
-    && (run.mode !== 'extreme' || run.rounds === EXTREME_ROUNDS);
+    && (run.mode === 'extreme' ? run.rounds === EXTREME_ROUNDS : !('rounds' in run));
 }
 export function nicknameKey(value) { return value.trim().toLowerCase(); }
