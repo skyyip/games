@@ -393,12 +393,17 @@ function renderLobby() {
   );
   duelCard.append(text('span', '1v1', 'mode-symbol'), duelCopy, text('span', '挑戰好友', 'play-label'));
   duelCard.addEventListener('click', () => showDuelHub('create'));
+  const duelFrame = text('div', '', 'duel-flame-frame');
+  const duelEmbers = text('span', '', 'duel-embers');
+  duelEmbers.setAttribute('aria-hidden', 'true');
+  duelEmbers.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+  duelFrame.append(duelEmbers, duelCard);
   $('#arcade-mode-list').append(
+    duelFrame,
     buildLabGroup('攀峰路徑模式', 'data-peak-scope', [
       { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
       { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
-    ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); }),
-    duelCard
+    ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); })
   );
 }
 function renderPreview() {

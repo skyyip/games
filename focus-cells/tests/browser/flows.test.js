@@ -267,7 +267,8 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-arcade [data-mode=peak]:visible').count(),1);
   assert.equal(await page.locator('#panel-arcade [data-mode=blitz]').count(),0);
   assert.equal(await page.locator('#panel-arcade [data-mode=fuse]').count(),0);
-  assert.equal(await page.locator('#panel-arcade [data-mode=duel]:visible').count(),1);
+  assert.equal(await page.locator('#panel-arcade .duel-flame-frame [data-mode=duel]:visible').count(),1);
+  assert.equal(await page.locator('#panel-arcade .duel-flame-frame').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#panel-arcade [data-mode=peak]').getBoundingClientRect().top),true);
   assert.equal(await page.locator('#daily-button').count(),0);
 });
 test('lobby enlarged font sizes (+5%) and landing footer all-games link behave cleanly',async t=>{

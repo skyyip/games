@@ -1873,10 +1873,106 @@ dialog[open] {
   }
 }
 
-/* 1v1 Turf Duel card, room modal, Sky Blue vs Coral Pink board & tug-of-war HUD. */
+/* 1v1 Turf Duel card (with animated flame border), room modal, Sky Blue vs Coral Pink board & tug-of-war HUD. */
+@property --flame-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.duel-flame-frame {
+  position: relative;
+  border-radius: 16px;
+  padding: 3px;
+  isolation: isolate;
+}
+.duel-flame-frame::before,
+.duel-flame-frame::after {
+  content: '';
+  position: absolute;
+  border-radius: 16px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--flame-angle),
+    #ff3b1f 0deg,
+    #ff8800 52deg,
+    #fff3a8 104deg,
+    #ff5400 156deg,
+    #d90429 212deg,
+    #ffbe0b 268deg,
+    #ff6d00 318deg,
+    #ff3b1f 360deg
+  );
+  animation: duel-flame-spin 3s linear infinite;
+}
+.duel-flame-frame::before {
+  inset: 0;
+  z-index: 0;
+  box-shadow: 0 3px 0 #9f2214;
+}
+.duel-flame-frame::after {
+  inset: -4px;
+  z-index: -1;
+  border-radius: 20px;
+  filter: blur(8px);
+  opacity: .72;
+  animation:
+    duel-flame-spin 3s linear infinite,
+    duel-flame-flicker 1.7s ease-in-out infinite alternate;
+}
+.duel-flame-frame:hover::after,
+.duel-flame-frame:focus-within::after {
+  opacity: .92;
+  filter: blur(10px);
+}
+.duel-embers {
+  position: absolute;
+  inset: -10px 8px auto;
+  height: 18px;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+.duel-embers i {
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff7c2 0%, #ff8800 58%, #ff3b1f 100%);
+  box-shadow: 0 0 6px #ff6d00;
+  opacity: 0;
+  animation: duel-ember-rise 2.1s ease-out infinite;
+}
+.duel-embers i:nth-child(1) { left: 18%; animation-delay: 0s; }
+.duel-embers i:nth-child(2) { left: 54%; width: 4px; height: 4px; animation-delay: .75s; animation-duration: 1.85s; }
+.duel-embers i:nth-child(3) { left: 82%; width: 4.5px; height: 4.5px; animation-delay: 1.35s; animation-duration: 2.35s; }
+@keyframes duel-flame-spin {
+  to { --flame-angle: 360deg; }
+}
+@keyframes duel-flame-flicker {
+  0% { opacity: .62; transform: translateY(0) scale(1); }
+  45% { opacity: .82; transform: translateY(-1.5px) scale(1.012, 1.03); }
+  75% { opacity: .68; transform: translateY(-.5px) scale(1.004, 1.012); }
+  100% { opacity: .88; transform: translateY(-2px) scale(1.016, 1.038); }
+}
+@keyframes duel-ember-rise {
+  0% { opacity: 0; transform: translate(0, 4px) scale(.6); }
+  22% { opacity: .95; }
+  75% { opacity: .55; }
+  100% { opacity: 0; transform: translate(6px, -14px) scale(.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duel-embers { display: none; }
+}
 #arcade-mode-list .mode-card[data-mode=duel] {
+  position: relative;
+  z-index: 1;
   background: linear-gradient(125deg, color-mix(in srgb, #62b8ff 24%, #fffcf5) 0%, #fffcf5 50%, color-mix(in srgb, #ff7b92 24%, #fffcf5) 100%);
-  border-color: #d6c5d4;
+  border-color: transparent;
+  box-shadow: none;
+}
+#arcade-mode-list .mode-card[data-mode=duel]:hover {
+  border-color: transparent;
 }
 #arcade-mode-list .mode-card[data-mode=duel] .mode-symbol {
   background: linear-gradient(135deg, #59b5ff 0%, #ff7a90 100%);
