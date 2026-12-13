@@ -105,5 +105,14 @@ await check('higher blitzPoints overwrites lower PB',()=>assertSucceeds(setDoc(d
 await check('lower blitzPoints cannot overwrite higher PB',()=>assertFails(setDoc(doc(alice,'fc_boards','blitz','records','alice'),blitzLow)));
 await check('blitz rejects forged points above hits ceiling',()=>assertFails(setDoc(doc(alice,'fc_boards','blitz','records','alice'),{...blitzHigh,blitzPoints:90000,hits:10,maxCombo:10,totalCs:1000000-90000})));
 await check('non-blitz mode rejects blitzPoints field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:7500,totalCs:950,blitzPoints:1000,hits:10,maxCombo:5})));
+const peakShort={...snake,mode:'peak',shape:'circle',rawMs:12000,penaltyMs:0,mistakes:1,pathLength:18,optimalLength:45,totalCs:(60-18)*10000000+1200};
+const peakLong={...peakShort,rawMs:45000,mistakes:0,pathLength:41,optimalLength:45,totalCs:(60-41)*10000000+4500};
+const peakDaily={...peakLong,daily:'2026-12-13'};
+await check('valid peak run accepted on peak board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','peak','records','alice'),peakShort)));
+await check('longer peak path overwrites faster shorter PB',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','peak','records','alice'),peakLong)));
+await check('shorter peak path cannot overwrite longer PB',()=>assertFails(setDoc(doc(alice,'fc_boards','peak','records','alice'),peakShort)));
+await check('daily peak run accepted on daily_YYYY-MM-DD_peak board',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','daily_2026-12-13_peak','records','alice'),peakDaily)));
+await check('peak rejects pathLength exceeding optimalLength',()=>assertFails(setDoc(doc(alice,'fc_boards','peak','records','alice'),{...peakLong,pathLength:46,optimalLength:45,totalCs:(60-46)*10000000+4500})));
+await check('non-peak mode rejects pathLength field',()=>assertFails(setDoc(doc(alice,'fc_boards','order','records','alice'),{...run,nickname:'專注旅人',rawMs:7000,totalCs:900,pathLength:30,optimalLength:45})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }

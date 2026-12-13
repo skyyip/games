@@ -648,6 +648,10 @@ dialog[open] {
 .lab-subtabs button[data-chroma-difficulty=chroma_single][aria-pressed=true] small { color: #d8f0ff; }
 .lab-subtabs button[data-chroma-difficulty=chroma_cycle][aria-pressed=true] { background: #75246f; color: #fff; }
 .lab-subtabs button[data-chroma-difficulty=chroma_cycle][aria-pressed=true] small { color: #fce3fa; }
+.lab-subtabs button[data-peak-scope=daily][aria-pressed=true] { background: #165949; color: #fff; }
+.lab-subtabs button[data-peak-scope=daily][aria-pressed=true] small { color: #d6f5ea; }
+.lab-subtabs button[data-peak-scope=free][aria-pressed=true] { background: #26648e; color: #fff; }
+.lab-subtabs button[data-peak-scope=free][aria-pressed=true] small { color: #dceeff; }
 #lab-mode-list .mode-symbol { font-size: 15px; letter-spacing: -.02em; }
 #lab-mode-list .mode-card[data-mode=snake] {
   background: linear-gradient(125deg, color-mix(in srgb, #82e8bc 30%, #fffcf5), color-mix(in srgb, #7de6f5 28%, #fffcf5) 55%, color-mix(in srgb, #f4a9ee 24%, #fffcf5));
@@ -707,6 +711,16 @@ dialog[open] {
 }
 #arcade-mode-list .mode-card[data-mode=blitz] .mode-copy strong,
 #arcade-mode-list .mode-card[data-mode=blitz] .mode-copy small { color: #8a2e16; }
+#arcade-mode-list .mode-card[data-mode=peak] {
+  background: linear-gradient(125deg, color-mix(in srgb, #82e8bc 34%, #fffcf5), color-mix(in srgb, #7de6f5 28%, #fffcf5) 55%, color-mix(in srgb, #fbf068 32%, #fffcf5));
+}
+#arcade-mode-list .mode-card[data-mode=peak] .mode-symbol {
+  background: linear-gradient(135deg, #1d7a64, #2885b8 58%, #d9a726);
+  color: #fff;
+  font-size: 13px;
+}
+#arcade-mode-list .mode-card[data-mode=peak] .mode-copy strong,
+#arcade-mode-list .mode-card[data-mode=peak] .mode-copy small { color: #165949; }
 
 #timer.urgent { color: #bd3037; }
 #penalty .bonus { color: #0f6b47; }
@@ -719,13 +733,32 @@ dialog[open] {
 .task.chroma_single,
 .task.chroma_cycle,
 .task.memory_fog,
-.task.blitz {
+.task.blitz,
+.task.peak {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 35px;
   line-height: 1;
   gap: 8px;
+}
+.task.peak {
+  padding: 5px 13px;
+  color: #145347;
+  background: linear-gradient(120deg, #e5f7ee, #e9f5fc 56%, #fef8dc);
+  border-color: #267c6a;
+  font-size: 13px;
+}
+.task.peak strong { line-height: 1; margin-left: 0; color: #0f443a; }
+.peak-moves {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #145347 12%, transparent);
+  color: #145347;
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  flex: none;
 }
 .task.blitz {
   padding: 5px 12px;
@@ -1063,6 +1096,53 @@ dialog[open] {
   font-weight: 900;
   opacity: 1;
 }
+/* Peak Climber: alpine elevation trail with subtle uphill neighbor cues. */
+.cell.peak-path {
+  cursor: default;
+}
+.cell.peak-path polygon {
+  fill: var(--fill);
+  stroke: #fffaf2;
+  stroke-width: 1.4;
+}
+.cell.peak-head {
+  cursor: default;
+}
+.cell.peak-head polygon {
+  fill: var(--fill);
+  stroke: #145347;
+  stroke-width: 3.1;
+}
+.cell.peak-cand polygon {
+  fill: #f3fbf6;
+  stroke: #3f9882;
+  stroke-width: 1.8;
+}
+.cell.peak-cand:hover polygon {
+  fill: #dff4e8;
+  stroke: #1d6f5f;
+}
+.cell.peak-dim polygon {
+  fill: #fffdf8;
+  stroke: #d7d1c5;
+}
+.cell-label.peak-path {
+  fill: #1f2d30;
+  opacity: .84;
+}
+.cell-label.peak-head {
+  fill: #0d3d34;
+  font-weight: 900;
+  opacity: 1;
+}
+.cell-label.peak-cand {
+  fill: #155348;
+  font-weight: 850;
+}
+.cell-label.peak-dim {
+  fill: #9b9284;
+  opacity: .55;
+}
 .snake-ribbon-aura {
   fill: none;
   stroke: #fffdf5;
@@ -1109,13 +1189,15 @@ dialog[open] {
 .chart[data-mode=memory_fog] circle { fill: #c26d1f; }
 .chart[data-mode=blitz] polyline { stroke: #c84b26; }
 .chart[data-mode=blitz] circle { fill: #c84b26; }
+.chart[data-mode=peak] polyline { stroke: #1d6f5f; }
+.chart[data-mode=peak] circle { fill: #1d6f5f; }
 #modal-content .result-time.survival { font-size: 36px; }
 .ranking .seconds small { font-size: 10px; font-weight: 600; color: var(--muted); display: block; }
 
-/* Balanced 3 + 2 + 2 + 2 grid for 9 leaderboard modes across desktop and narrow phones. */
+/* Balanced 3 + 2 + 2 + 3 grid for 10 leaderboard modes across desktop and narrow phones. */
 .tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .tabs button { grid-column: span 2; padding: 8px 4px; }
-.tabs button:nth-child(n+4) { grid-column: span 3; }
+.tabs button:nth-child(n+4):nth-child(-n+7) { grid-column: span 3; }
 @media (max-width: 430px) {
   .tabs { gap: 3px; }
   #modal.leaderboard-modal .tabs button { font-size: 12px; }
@@ -1131,6 +1213,10 @@ dialog[open] {
   .cell.chroma-cleared:hover polygon { fill: #fffef9; }
   .cell.fog-blank:hover polygon { fill: #fffdf8; }
   .cell.fog-painted:hover polygon { fill: var(--fill); }
+  .cell.peak-path:hover polygon { fill: var(--fill); }
+  .cell.peak-head:hover polygon { fill: var(--fill); }
+  .cell.peak-cand:hover polygon { fill: #f3fbf6; }
+  .cell.peak-dim:hover polygon { fill: #fffdf8; }
 }
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 550px) {
   .task-wrap { flex-direction: column; gap: 4px; }

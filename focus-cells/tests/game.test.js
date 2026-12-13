@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLITZ_DURATION_MS, memoryFogWaveSize, memoryFogRankCs, blitzMultiplier, blitzRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLITZ_DURATION_MS, memoryFogWaveSize, memoryFogRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -492,4 +492,115 @@ test('blitz directives remain solvable across full board clear, trigger combo mu
   assert.ok(compareRecords(highRun, lowRun) < 0);
   // Forged points exceeding hits ceiling rejected.
   assert.equal(isCurrentRun({ ...lowRun, blitzPoints: 99999, totalCs: blitzRankCs(99999) }), false);
+});
+
+test('peak climber builds 42-52 optimal boards across shapes, enforces Next > Current, ends on dead-end, and ranks by length then speed', () => {
+  for (const shape of ['circle', 'heart', 'rectangle']) {
+    const adj = buildAdjacency(makeCells(shape, seededRandom(`focuscells-v1-${shape}`)));
+    for (let s = 0; s < 5; s++) {
+      const a = makeBoard('peak', seededRandom(`daily-v1-2026-12-1${s}-peak`), adj);
+      const b = makeBoard('peak', seededRandom(`daily-v1-2026-12-1${s}-peak`), adj);
+      assert.deepEqual(a.values, b.values);
+      assert.equal(a.startIndex, b.startIndex);
+      assert.equal(a.values.length, 60);
+      assert.equal(new Set(a.values).size, 60);
+      assert.ok(a.values.every(v => v >= -999 && v <= 999));
+      assert.equal(a.values[a.startIndex], Math.min(...a.values));
+      assert.equal(a.optimalLength, peakOptimalLength(adj.neighbors, a.values, a.startIndex));
+      assert.ok(a.optimalLength >= 42 && a.optimalLength <= 52, `Unexpected optimalLength ${a.optimalLength} on ${shape}`);
+    }
+  }
+
+  const adj = buildAdjacency(makeCells('circle', seededRandom('focuscells-v1-circle')));
+  // Reconstruct the exact optimal DAG path and verify full perfect climb.
+  let clock = 0;
+  const optGame = new Game('peak', seededRandom('daily-v1-2026-12-13-peak'), () => clock, { adjacency: adj });
+  optGame.start();
+  assert.deepEqual(optGame.path, [optGame.startIndex]);
+  // Re-clicking startIndex is ignored (no mistake).
+  assert.equal(optGame.click(optGame.startIndex).type, 'ignored');
+  assert.equal(optGame.mistakes, 0);
+  // Clicking a non-adjacent cell records a mistake with 0 penalty and does not end the game.
+  const nonAdj = Array.from({ length: 60 }, (_, i) => i).find(i => i !== optGame.startIndex && !adj.neighbors[optGame.startIndex].includes(i));
+  const errNonAdj = optGame.click(nonAdj);
+  assert.equal(errNonAdj.type, 'error');
+  assert.equal(errNonAdj.reason, 'not-adjacent');
+  assert.equal(errNonAdj.penalty, 0);
+  assert.equal(optGame.mistakes, 1);
+  assert.equal(optGame.status, 'playing');
+
+  // Reconstruct an optimal path from startIndex using exact DAG lengths.
+  const memo = new Int16Array(60);
+  const longestFrom = u => {
+    if (memo[u]) return memo[u];
+    let best = 1;
+    for (const v of adj.neighbors[u]) if (optGame.values[v] > optGame.values[u]) best = Math.max(best, 1 + longestFrom(v));
+    return (memo[u] = best);
+  };
+  longestFrom(optGame.startIndex);
+  let cur = optGame.startIndex;
+  const optimalPath = [cur];
+  while (true) {
+    let nextBest = -1;
+    for (const v of adj.neighbors[cur]) {
+      if (optGame.values[v] > optGame.values[cur] && memo[v] === memo[cur] - 1) { nextBest = v; break; }
+    }
+    if (nextBest === -1) break;
+    optimalPath.push(nextBest);
+    cur = nextBest;
+  }
+  assert.equal(optimalPath.length, optGame.optimalLength);
+  for (let step = 1; step < optimalPath.length; step++) {
+    clock += 1000;
+    const out = optGame.click(optimalPath[step]);
+    if (step < optimalPath.length - 1) assert.equal(out.type, 'correct');
+    else { assert.equal(out.type, 'finish'); assert.equal(out.perfect, true); }
+  }
+  assert.equal(optGame.status, 'finished');
+  const perfectRun = optGame.result('circle', '2026-12-13');
+  assert.equal(perfectRun.pathLength, optGame.optimalLength);
+  assert.equal(perfectRun.optimalLength, optGame.optimalLength);
+  assert.equal(perfectRun.penaltyMs, 0);
+  assert.equal(perfectRun.totalCs, peakRankCs(perfectRun.pathLength, perfectRun.rawMs));
+  assert.ok(isCurrentRun(perfectRun));
+
+  // Verify stepping into a smaller neighbor triggers not-greater error, and greedy largest-jump dead-ends fast.
+  let clock2 = 0;
+  const greedyHigh = new Game('peak', seededRandom('daily-v1-2026-12-13-peak'), () => clock2, { adjacency: adj });
+  greedyHigh.start();
+  let steps = 1;
+  let testedNotGreater = false;
+  while (greedyHigh.status === 'playing' && steps < 60) {
+    const moves = greedyHigh.peakNextMoves();
+    assert.ok(moves.length > 0);
+    // Test clicking an adjacent cell with smaller value when available (after step 1).
+    if (!testedNotGreater && greedyHigh.path.length >= 2) {
+      const head = greedyHigh.path[greedyHigh.path.length - 1];
+      const lowerNb = adj.neighbors[head].find(nb => !greedyHigh.completed.has(nb) && greedyHigh.values[nb] < greedyHigh.values[head]);
+      if (lowerNb !== undefined) {
+        const err = greedyHigh.click(lowerNb);
+        assert.equal(err.type, 'error');
+        assert.equal(err.reason, 'not-greater');
+        testedNotGreater = true;
+      }
+    }
+    // Always pick the LARGEST adjacent value to trigger an early dead-end!
+    moves.sort((a, b) => greedyHigh.values[b] - greedyHigh.values[a]);
+    clock2 += 1200;
+    greedyHigh.click(moves[0]);
+    steps++;
+  }
+  assert.equal(greedyHigh.status, 'finished');
+  const shortRun = greedyHigh.result('circle', '2026-12-13');
+  assert.ok(shortRun.pathLength < perfectRun.pathLength);
+  assert.ok(isCurrentRun(shortRun));
+  // Longer path strictly beats faster shorter path.
+  assert.ok(compareRecords(perfectRun, shortRun) < 0);
+  // Invalid pathLength > optimalLength rejected.
+  assert.equal(isCurrentRun({ ...shortRun, pathLength: shortRun.optimalLength + 1, totalCs: peakRankCs(shortRun.optimalLength + 1, shortRun.rawMs) }), false);
+  // Daily settings preserve peakShape deterministically.
+  const d1 = dailySettings(new Date('2026-12-13T00:00:00Z'));
+  const d2 = dailySettings(new Date('2026-12-13T23:59:59Z'));
+  assert.equal(d1.peakShape, d2.peakShape);
+  assert.ok(['circle', 'heart', 'rectangle'].includes(d1.peakShape));
 });
