@@ -34,8 +34,81 @@ function symmetricLoop(rightHalfSegs, stepsPerSeg = 14) {
   }
   return [...right, ...left];
 }
+function roundedPolygon(vertices, cornerRadius = 18, stepsPerCorner = 5) {
+  const pts = [];
+  const n = vertices.length;
+  for (let i = 0; i < n; i++) {
+    const prev = vertices[(i - 1 + n) % n];
+    const curr = vertices[i];
+    const next = vertices[(i + 1) % n];
+    const d1 = Math.hypot(prev[0] - curr[0], prev[1] - curr[1]) || 1;
+    const d2 = Math.hypot(next[0] - curr[0], next[1] - curr[1]) || 1;
+    const r = Math.min(cornerRadius, d1 * 0.35, d2 * 0.35);
+    const a = [curr[0] + (prev[0] - curr[0]) * (r / d1), curr[1] + (prev[1] - curr[1]) * (r / d1)];
+    const b = [curr[0] + (next[0] - curr[0]) * (r / d2), curr[1] + (next[1] - curr[1]) * (r / d2)];
+    for (let s = 0; s <= stepsPerCorner; s++) {
+      const t = s / stepsPerCorner, mt = 1 - t;
+      pts.push([
+        mt * mt * a[0] + 2 * mt * t * curr[0] + t * t * b[0],
+        mt * mt * a[1] + 2 * mt * t * curr[1] + t * t * b[1]
+      ]);
+    }
+  }
+  return pts;
+}
 export function outline(shape) {
-  if (shape === 'rectangle') return [[12, 32], [488, 32], [488, 468], [12, 468]];
+  if (shape === 'hexagon') {
+    const verts = Array.from({ length: 6 }, (_, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI) / 3;
+      return [250 + 238 * Math.cos(a), 250 + 238 * Math.sin(a)];
+    });
+    return roundedPolygon(verts, 20, 5);
+  }
+  if (shape === 'octagram') {
+    const verts = Array.from({ length: 16 }, (_, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI) / 8;
+      const r = i % 2 === 0 ? 242 : 190;
+      return [250 + r * Math.cos(a), 250 + r * Math.sin(a)];
+    });
+    return roundedPolygon(verts, 24, 5);
+  }
+  if (shape === 'butterfly') {
+    return symmetricLoop([
+      [[250, 96], [274, 96], [288, 108], [298, 128]],
+      [[298, 128], [344, 56], [468, 48], [478, 148]],
+      [[478, 148], [484, 210], [448, 256], [394, 266]],
+      [[394, 266], [452, 286], [460, 368], [418, 424]],
+      [[418, 424], [380, 470], [318, 462], [290, 428]],
+      [[290, 428], [278, 456], [266, 468], [250, 468]]
+    ], 14);
+  }
+  if (shape === 'brain') {
+    return symmetricLoop([
+      [[250, 74], [268, 46], [312, 38], [350, 56]],
+      [[350, 56], [394, 54], [438, 86], [438, 134]],
+      [[438, 134], [476, 154], [486, 218], [456, 256]],
+      [[456, 256], [486, 294], [474, 362], [434, 386]],
+      [[434, 386], [428, 444], [372, 472], [322, 458]],
+      [[322, 458], [292, 466], [266, 456], [250, 434]]
+    ], 14);
+  }
+  if (shape === 'cat') {
+    return symmetricLoop([
+      [[250, 124], [276, 124], [298, 126], [318, 132]],
+      [[318, 132], [352, 66], [392, 22], [416, 28]],
+      [[416, 28], [438, 34], [442, 114], [438, 184]],
+      [[438, 184], [482, 226], [492, 314], [458, 374]],
+      [[458, 374], [420, 436], [344, 468], [250, 468]]
+    ], 14);
+  }
+  if (shape === 'dog') {
+    return symmetricLoop([
+      [[250, 62], [312, 62], [362, 82], [394, 126]],
+      [[394, 126], [450, 146], [486, 232], [478, 324]],
+      [[478, 324], [474, 376], [444, 396], [414, 388]],
+      [[414, 388], [398, 444], [338, 472], [250, 472]]
+    ], 16);
+  }
   if (shape === 'chiikawa') {
     return symmetricLoop([
       [[250, 96], [286, 96], [312, 102], [332, 114]],

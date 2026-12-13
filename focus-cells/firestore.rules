@@ -82,7 +82,7 @@ service cloud.firestore {
               && 'fuseScore' in d && d.fuseScore is int && d.fuseScore >= d.defused * 100 && d.fuseScore <= d.defused * 450 && d.fuseScore <= 1000000)
             : (!('fuseScore' in d) && !('defused' in d)))
           && (d.mode in ['blitz', 'fuse'] || !('maxCombo' in d))
-          && d.shape in ['circle', 'heart', 'rectangle', 'chiikawa', 'hachiware', 'usagi', 'rakko']
+          && d.shape in ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain', 'cat', 'dog']
           && ((d.daily == null && board == format) || (d.mode == 'peak' && d.daily is string && d.daily.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && board == 'daily_' + d.daily + '_peak'))
           && d.rawMs is int && d.rawMs >= floor && d.rawMs <= 86400000
           && (d.mode == 'memory_fog'

@@ -126,7 +126,7 @@ for (const shape of SHAPES) test(`${shape} Voronoi adjacency is connected with v
 });
 
 test('hardcore snake generator builds 3 start 1s, >=2 deep 6-8 step traps, >=2 three-way junctions, and 0 winning fake starts over 100 seeds', () => {
-  const shapes = ['circle', 'heart', 'rectangle'];
+  const shapes = ['circle', 'heart', 'hexagon', 'octagram', 'butterfly', 'brain', 'cat', 'dog'];
   const adjacencies = Object.fromEntries(shapes.map(s => [s, buildAdjacency(makeCells(s, seededRandom(`focuscells-v1-${s}`)))]));
   const canReach30 = (neighbors, values, start) => {
     const vis = new Uint8Array(60);
@@ -502,7 +502,7 @@ test('blitz directives remain solvable across full board clear, trigger combo mu
 });
 
 test('peak climber builds 42-52 optimal boards across shapes, enforces Next > Current, ends on dead-end, and ranks by length then speed', () => {
-  for (const shape of ['circle', 'heart', 'rectangle']) {
+  for (const shape of ['circle', 'heart', 'hexagon', 'octagram', 'butterfly', 'brain', 'cat', 'dog']) {
     const adj = buildAdjacency(makeCells(shape, seededRandom(`focuscells-v1-${shape}`)));
     for (let s = 0; s < 5; s++) {
       const a = makeBoard('peak', seededRandom(`daily-v1-2026-12-1${s}-peak`), adj);
@@ -875,7 +875,8 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core 
   assert.equal(run.totalCs, 900);
   assert.ok(isCurrentRun(run));
   assert.equal(isCurrentRun({ ...run, daily: '2026-12-13' }), false);
-  for (const s of ['chiikawa', 'hachiware', 'usagi', 'rakko']) {
+  assert.deepEqual(SHAPES, ['circle', 'heart', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain', 'cat', 'dog']);
+  for (const s of ['chiikawa', 'hachiware', 'usagi', 'rakko', 'hexagon', 'octagram', 'butterfly', 'brain', 'cat', 'dog']) {
     assert.ok(isCurrentRun({ ...run, shape: s }));
     const adj = buildAdjacency(makeCells(s, seededRandom(`focuscells-v1-${s}`)));
     const sn = makeBoard('snake', seededRandom(`sn-${s}`), adj);
@@ -883,5 +884,6 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core 
     const pk = makeBoard('peak', seededRandom(`pk-${s}`), adj);
     assert.ok(pk.optimalLength >= 42 && pk.optimalLength <= 52);
   }
+  assert.equal(isCurrentRun({ ...run, shape: 'rectangle' }), false);
   assert.equal(isCurrentRun({ ...run, shape: 'star' }), false);
 });

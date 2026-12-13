@@ -37,15 +37,16 @@
   flex-wrap: wrap;
   justify-content: center;
   width: fit-content;
-  max-width: calc(100% - 32px);
-  border-radius: 20px;
+  max-width: calc(100% - 28px);
+  border-radius: 18px;
+  padding: 5px;
   gap: 4px;
   margin-bottom: 16px;
 }
 #lobby .shapes button {
-  min-height: 40px;
+  min-height: 38px;
   gap: 5px;
-  padding: 0 12px;
+  padding: 0 10px;
   white-space: nowrap;
 }
 #lobby .shapes button span {
@@ -152,8 +153,8 @@
   #lobby .intro h1 { font-size: 22px; }
   #lobby .intro h1 span { font-size: 38px; }
   #lobby .preview { height: 166px; }
-  #lobby .shapes { max-width: calc(100% - 24px); }
-  #lobby .shapes button { padding: 0 9px; gap: 4px; }
+  #lobby .shapes { max-width: calc(100% - 20px); }
+  #lobby .shapes button { padding: 0 8px; gap: 4px; }
   #lobby .mode-card { padding: 10px 12px; gap: 10px; }
   #lobby .play-label { top: 10px; right: 12px; }
 }

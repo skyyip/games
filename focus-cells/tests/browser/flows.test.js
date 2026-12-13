@@ -164,7 +164,7 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_cycle]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake]').click();
   await page.locator('[data-chroma-difficulty=chroma_single]').click();
-  assert.equal(await page.locator('#panel-lab [data-shape]').count(),7);
+  assert.equal(await page.locator('#panel-lab [data-shape]').count(),12);
   await page.locator('#panel-lab [data-shape=chiikawa]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('aria-pressed'),'true');
   await page.locator('#panel-lab [data-shape=heart]').click();
@@ -301,11 +301,16 @@ test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and compl
   await page.clock.runFor(500);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
-test('chiikawa character silhouettes render 60 Voronoi cells and sync across lobby tabs',async t=>{
+test('all 12 ordered silhouettes omit rectangle, render 60 Voronoi cells, and sync across lobby tabs',async t=>{
   const page=await pageFor(t);
-  for(const character of ['chiikawa','hachiware','usagi','rakko']){
-    await page.locator(`#panel-classic [data-shape=${character}]`).click();
-    assert.equal(await page.locator(`#panel-lab [data-shape=${character}]`).getAttribute('aria-pressed'),'true');
+  const expected=['circle','heart','chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain','cat','dog'];
+  assert.equal(await page.locator('[data-shape=rectangle]').count(),0);
+  const order=await page.locator('#panel-classic .shapes button').evaluateAll(els=>els.map(el=>el.dataset.shape));
+  assert.deepEqual(order,expected);
+  for(const id of ['chiikawa','hachiware','usagi','rakko','hexagon','octagram','butterfly','brain','cat','dog']){
+    await page.locator(`#panel-classic [data-shape=${id}]`).click();
+    assert.equal(await page.locator(`#panel-lab [data-shape=${id}]`).getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator(`#panel-arcade [data-shape=${id}]`).getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#preview polygon').count(),60);
   }
   await start(page,'order');
@@ -421,16 +426,6 @@ test('anomaly hunt runs 6 unique 59:1 rounds and finishes cleanly',async t=>{
   }
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
-test('chiikawa character silhouettes render 60 Voronoi cells and sync across lobby tabs',async t=>{
-  const page=await pageFor(t);
-  for(const character of ['chiikawa','hachiware','usagi','rakko']){
-    await page.locator(`#panel-classic [data-shape=${character}]`).click();
-    assert.equal(await page.locator(`#panel-lab [data-shape=${character}]`).getAttribute('aria-pressed'),'true');
-    assert.equal(await page.locator('#preview polygon').count(),60);
-  }
-  await start(page,'order');
-  assert.equal(await page.locator('#board-cells .cell').count(),60);
-});
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
   const page=await pageFor(t);
   await start(page,'snake_hard');
@@ -445,9 +440,9 @@ test('voronoi snake torment obscures cells outside the 2-ring lantern and ignore
 });
 test('leaderboards show each recorded shape above its mistake count',async t=>{
   const page=await pageFor(t);
-  await page.evaluate(()=>{window.boardRows=['circle','heart','rectangle'].map((shape,index)=>({uid:'player'+index,nickname:'Player_'+index,shape,mistakes:index,totalCs:1234+index,achievedAt:Date.now()}))});
+  await page.evaluate(()=>{window.boardRows=['circle','heart','hexagon'].map((shape,index)=>({uid:'player'+index,nickname:'Player_'+index,shape,mistakes:index,totalCs:1234+index,achievedAt:Date.now()}))});
   await page.locator('#leader-button').click();await page.locator('.ranking li').last().waitFor();
-  assert.deepEqual(await page.locator('.record-shape').allTextContents(),['圓形','愛心','矩形']);
+  assert.deepEqual(await page.locator('.record-shape').allTextContents(),['圓形','愛心','六角蜂巢']);
   assert.deepEqual(await page.locator('.record-details small').allTextContents(),['零失誤','1 失誤','2 失誤']);
   assert.equal(await page.locator('.record-details').first().evaluate(e=>e.querySelector('span').getBoundingClientRect().bottom<=e.querySelector('small').getBoundingClientRect().top),true);
 });

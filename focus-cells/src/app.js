@@ -1851,11 +1851,63 @@ for (const button of document.querySelectorAll('[data-lobby-tab]')) button.addEv
     $(`#panel-${tab.dataset.lobbyTab}`).hidden = !selected;
   }
 });
-for (const button of document.querySelectorAll('[data-shape]')) button.addEventListener('click', () => {
-  shape = button.dataset.shape;
-  for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
-  renderPreview();
-});
+const SHAPE_ICON_SPECS = {
+  circle: [['circle', { cx: 12, cy: 12, r: 8 }]],
+  heart: [['path', { d: 'M12 20 4 12C-2 5 7-1 12 6c5-7 14-1 8 6Z' }]],
+  chiikawa: [['path', { d: 'M8.5 7.2a2.6 2.6 0 1 0-3.7 3A7.6 7.6 0 0 0 12 20.5a7.6 7.6 0 0 0 7.2-10.3 2.6 2.6 0 1 0-3.7-3 7.5 7.5 0 0 0-7 0Z' }]],
+  hachiware: [
+    ['path', { d: 'M5.5 11.2 4.8 4.4l4.8 3a7.5 7.5 0 0 1 4.8 0l4.8-3-.7 6.8A7.4 7.4 0 0 1 12 20.5a7.4 7.4 0 0 1-6.5-9.3Z' }],
+    ['path', { d: 'M7.2 10.6 12 8.8l4.8 1.8' }]
+  ],
+  usagi: [['path', { d: 'M10.4 9.2C9.8 5.2 8.7 2.5 7.4 2.7 6 2.9 5.9 6.3 6.6 10.3A6.8 6.8 0 0 0 12 21a6.8 6.8 0 0 0 5.4-10.7c.7-4 .6-7.4-.8-7.6-1.3-.2-2.4 2.5-3 6.5a6.6 6.6 0 0 0-3.2 0Z' }]],
+  rakko: [
+    ['path', { d: 'M5.2 9.5a2.3 2.3 0 0 0 .2 4.5 7.4 7.4 0 0 0 13.2 0 2.3 2.3 0 0 0 .2-4.5 7.3 7.3 0 0 0-13.6 0Z' }],
+    ['path', { d: 'm10.8 7.6 2.4 2.2m0-2.2-2.4 2.2' }]
+  ],
+  hexagon: [
+    ['path', { d: 'M12 3 19.8 7.5v9L12 21 4.2 16.5v-9Z' }],
+    ['path', { d: 'M12 8.2 15.3 10.1v3.8L12 15.8l-3.3-1.9v-3.8Z' }]
+  ],
+  octagram: [['path', { d: 'M12 3 14.1 7 18.4 5.6 17 9.9 21 12 17 14.1 18.4 18.4 14.1 17 12 21 9.9 17 5.6 18.4 7 14.1 3 12 7 9.9 5.6 5.6 9.9 7Z' }]],
+  butterfly: [
+    ['path', { d: 'M12 7v11' }],
+    ['path', { d: 'M12 10.5C9.5 5.8 3.6 5.2 3.8 10c.1 2.2 1.8 3.4 4.2 3.6-2.5.7-3.4 3.2-1.8 5 1.7 1.8 4.4.8 5.8-2.2 1.4 3 4.1 4 5.8 2.2 1.6-1.8.7-4.3-1.8-5 2.4-.2 4.1-1.4 4.2-3.6.2-4.8-5.7-4.2-8.2.5Z' }]
+  ],
+  brain: [
+    ['path', { d: 'M12 5.2v13.6' }],
+    ['path', { d: 'M12 6.5c-1.3-1.7-4.3-1.5-5.3.7-2.2.4-3.4 2.7-2.4 4.8-1.2 1.7-.4 4.4 1.8 5 .9 2.2 4.2 2.6 5.9.8 1.7 1.8 5 1.4 5.9-.8 2.2-.6 3-3.3 1.8-5 1-2.1-.2-4.4-2.4-4.8-1-2.2-4-2.4-5.3-.7Z' }]
+  ],
+  cat: [
+    ['path', { d: 'M5.5 11.4 4.8 3.8l4.9 3.1a7.4 7.4 0 0 1 4.6 0l4.9-3.1-.7 7.6A7.2 7.2 0 0 1 12 20.4a7.2 7.2 0 0 1-6.5-9Z' }],
+    ['path', { d: 'M3.2 13.8h3.1M3.6 16.4l2.9-.5M20.8 13.8h-3.1M20.4 16.4l-2.9-.5' }]
+  ],
+  dog: [
+    ['path', { d: 'M7.2 7.4A6.2 6.2 0 0 1 16.8 7.4c2.8.6 4.4 4 3.8 7.6-.4 2.1-1.8 3.1-3.1 2.2a6.4 6.4 0 0 1-11 0c-1.3.9-2.7-.1-3.1-2.2-.6-3.6 1-7 3.8-7.6Z' }],
+    ['circle', { cx: 12, cy: 14.5, r: 1 }]
+  ]
+};
+function renderShapeSelectors() {
+  for (const fieldset of document.querySelectorAll('#lobby .shapes')) {
+    const legend = fieldset.querySelector('legend') || text('legend', '選擇盤面');
+    fieldset.replaceChildren(legend);
+    for (const id of SHAPES) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.shape = id;
+      button.setAttribute('aria-pressed', String(id === shape));
+      const icon = svgNode('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+      for (const [tag, attrs] of SHAPE_ICON_SPECS[id] || []) icon.append(svgNode(tag, attrs));
+      button.append(icon, text('span', SHAPE_LABELS[id]));
+      button.addEventListener('click', () => {
+        shape = id;
+        for (const item of document.querySelectorAll('[data-shape]')) item.setAttribute('aria-pressed', String(item.dataset.shape === shape));
+        renderPreview();
+      });
+      fieldset.append(button);
+    }
+  }
+}
+renderShapeSelectors();
 $('#modal').addEventListener('cancel', event => {
   if ($('#modal').dataset.dismissible === 'false') event.preventDefault();
 });
