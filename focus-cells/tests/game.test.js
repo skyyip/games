@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -69,7 +69,7 @@ test('tie breakers use hundredths, errors, then achievement date', () => {
   assert.deepEqual(rows.sort(compareRecords).map(n=>n.achievedAt), [2,3,1,2]);
   assert.ok(validNickname('專注旅人_12')); assert.ok(!validNickname('<script>')); assert.ok(!validNickname('fuck123')); assert.ok(!validNickname('ab'));
 });
-for (const shape of ['circle','heart','rectangle']) test(`${shape} has 60 readable cells, inner labels, nonadjacent duplicate pair`, () => {
+for (const shape of SHAPES) test(`${shape} has 60 readable cells, inner labels, nonadjacent duplicate pair`, () => {
   const cells = makeCells(shape, seededRandom(`focuscells-v1-${shape}`));
   assert.equal(cells.length, 60);
   const average = cells.reduce((sum,c) => sum+c.radius, 0)/60;
@@ -107,7 +107,7 @@ test('three-round scores use fresh boards and exclude five-round saves', () => {
   assert.equal(nicknameKey(' Focus_123 '), nicknameKey('focus_123'));
 });
 
-for (const shape of ['circle', 'heart', 'rectangle']) test(`${shape} Voronoi adjacency is connected with visible shared edges`, () => {
+for (const shape of SHAPES) test(`${shape} Voronoi adjacency is connected with visible shared edges`, () => {
   const cells = makeCells(shape, seededRandom(`focuscells-v1-${shape}`));
   const adj = buildAdjacency(cells);
   assert.equal(adj.neighbors.length, 60);
@@ -609,7 +609,7 @@ test('peak climber builds 42-52 optimal boards across shapes, enforces Next > Cu
   const d1 = dailySettings(new Date('2026-12-13T00:00:00Z'));
   const d2 = dailySettings(new Date('2026-12-13T23:59:59Z'));
   assert.equal(d1.peakShape, d2.peakShape);
-  assert.ok(['circle', 'heart', 'rectangle'].includes(d1.peakShape));
+  assert.ok(SHAPES.includes(d1.peakShape));
 });
 
 test('fuse triage ignites 3-6 fuses, enforces min/max order flips, 5s candy cooldown refill, burnout game-over, and score ranking', () => {
@@ -875,4 +875,13 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, covers core 
   assert.equal(run.totalCs, 900);
   assert.ok(isCurrentRun(run));
   assert.equal(isCurrentRun({ ...run, daily: '2026-12-13' }), false);
+  for (const s of ['chiikawa', 'hachiware', 'usagi', 'rakko']) {
+    assert.ok(isCurrentRun({ ...run, shape: s }));
+    const adj = buildAdjacency(makeCells(s, seededRandom(`focuscells-v1-${s}`)));
+    const sn = makeBoard('snake', seededRandom(`sn-${s}`), adj);
+    assert.equal(sn.solution.length, SNAKE_LENGTH);
+    const pk = makeBoard('peak', seededRandom(`pk-${s}`), adj);
+    assert.ok(pk.optimalLength >= 42 && pk.optimalLength <= 52);
+  }
+  assert.equal(isCurrentRun({ ...run, shape: 'star' }), false);
 });

@@ -1,5 +1,15 @@
 export const EXTREME_ROUNDS = 3;
 export const ANOMALY_ROUNDS = 6;
+export const SHAPES = ['circle', 'heart', 'rectangle', 'chiikawa', 'hachiware', 'usagi', 'rakko'];
+export const SHAPE_LABELS = {
+  circle: '圓形',
+  heart: '愛心',
+  rectangle: '矩形',
+  chiikawa: 'Chiikawa',
+  hachiware: 'Hachiware',
+  usagi: 'Usagi',
+  rakko: '海獺師傅'
+};
 export const SNAKE_LENGTH = 30;
 export const CHROMA_LENGTH = 20;
 export const MEMORY_FOG_LIVES = 3;
@@ -695,7 +705,7 @@ export function dailySettings(date = new Date()) {
   const peakRandom = seededRandom(`peak-shape-${day}`);
   return {
     day,
-    peakShape: ['circle', 'heart', 'rectangle'][Math.floor(peakRandom() * 3)]
+    peakShape: SHAPES[Math.floor(peakRandom() * SHAPES.length)]
   };
 }
 export class Game {
@@ -1433,7 +1443,7 @@ export function boardKey(mode, daily = null) {
 }
 export function isCurrentRun(run) {
   if (!run || !Object.hasOwn(MODES, run.mode)) return false;
-  const baseValid = typeof run.id === 'string' && ['circle', 'heart', 'rectangle'].includes(run.shape)
+  const baseValid = typeof run.id === 'string' && SHAPES.includes(run.shape)
     && (run.daily === null || (isPeakMode(run.mode) && typeof run.daily === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(run.daily)))
     && Number.isSafeInteger(run.rawMs) && run.rawMs >= 0
     && Number.isSafeInteger(run.mistakes) && run.mistakes >= 0

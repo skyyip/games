@@ -163,7 +163,9 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_cycle]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake]').click();
   await page.locator('[data-chroma-difficulty=chroma_single]').click();
-  assert.equal(await page.locator('#panel-lab [data-shape]').count(),3);
+  assert.equal(await page.locator('#panel-lab [data-shape]').count(),7);
+  await page.locator('#panel-lab [data-shape=chiikawa]').click();
+  assert.equal(await page.locator('#panel-classic [data-shape=chiikawa]').getAttribute('aria-pressed'),'true');
   await page.locator('#panel-lab [data-shape=heart]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=heart]').getAttribute('aria-pressed'),'true');
   await page.locator('[data-lobby-tab=arcade]').click();
@@ -297,6 +299,16 @@ test('chroma filter cycle pre-stains 60 cells, clears with gold stars, and compl
   await page.clock.runFor(500);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
 });
+test('chiikawa character silhouettes render 60 Voronoi cells and sync across lobby tabs',async t=>{
+  const page=await pageFor(t);
+  for(const character of ['chiikawa','hachiware','usagi','rakko']){
+    await page.locator(`#panel-classic [data-shape=${character}]`).click();
+    assert.equal(await page.locator(`#panel-lab [data-shape=${character}]`).getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#preview polygon').count(),60);
+  }
+  await start(page,'order');
+  assert.equal(await page.locator('#board-cells .cell').count(),60);
+});
 test('memory fog flashes wave 1 for 2.2s, hides into mist, paints permanently, and advances to wave 2',async t=>{
   const page=await pageFor(t);
   await start(page,'memory_fog');
@@ -406,6 +418,16 @@ test('anomaly hunt runs 6 unique 59:1 rounds and finishes cleanly',async t=>{
     await page.clock.runFor(500);
   }
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
+});
+test('chiikawa character silhouettes render 60 Voronoi cells and sync across lobby tabs',async t=>{
+  const page=await pageFor(t);
+  for(const character of ['chiikawa','hachiware','usagi','rakko']){
+    await page.locator(`#panel-classic [data-shape=${character}]`).click();
+    assert.equal(await page.locator(`#panel-lab [data-shape=${character}]`).getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#preview polygon').count(),60);
+  }
+  await start(page,'order');
+  assert.equal(await page.locator('#board-cells .cell').count(),60);
 });
 test('voronoi snake torment obscures cells outside the 2-ring lantern and ignores fog clicks',async t=>{
   const page=await pageFor(t);

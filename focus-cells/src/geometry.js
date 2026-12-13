@@ -12,8 +12,64 @@ function clip(polygon, a, b, c) {
   }
   return output;
 }
+function cubic(p0, p1, p2, p3, steps) {
+  const pts = [];
+  for (let i = 0; i < steps; i++) {
+    const t = i / steps, mt = 1 - t;
+    pts.push([
+      mt ** 3 * p0[0] + 3 * mt ** 2 * t * p1[0] + 3 * mt * t ** 2 * p2[0] + t ** 3 * p3[0],
+      mt ** 3 * p0[1] + 3 * mt ** 2 * t * p1[1] + 3 * mt * t ** 2 * p2[1] + t ** 3 * p3[1]
+    ]);
+  }
+  return pts;
+}
+function symmetricLoop(rightHalfSegs, stepsPerSeg = 14) {
+  const right = [];
+  for (const [p0, p1, p2, p3] of rightHalfSegs) right.push(...cubic(p0, p1, p2, p3, stepsPerSeg));
+  const left = [];
+  for (let i = right.length - 1; i >= 1; i--) {
+    const [x, y] = right[i];
+    if (Math.abs(x - 250) < 0.01 && (i === right.length - 1 || i === 0)) continue;
+    left.push([500 - x, y]);
+  }
+  return [...right, ...left];
+}
 export function outline(shape) {
   if (shape === 'rectangle') return [[12, 32], [488, 32], [488, 468], [12, 468]];
+  if (shape === 'chiikawa') {
+    return symmetricLoop([
+      [[250, 96], [286, 96], [312, 102], [332, 114]],
+      [[332, 114], [356, 36], [442, 68], [412, 166]],
+      [[412, 166], [468, 224], [482, 326], [434, 404]],
+      [[434, 404], [392, 464], [322, 474], [250, 474]]
+    ], 16);
+  }
+  if (shape === 'hachiware') {
+    return symmetricLoop([
+      [[250, 118], [284, 118], [306, 120], [326, 126]],
+      [[326, 126], [358, 72], [396, 32], [418, 42]],
+      [[418, 42], [444, 54], [442, 134], [434, 188]],
+      [[434, 188], [476, 246], [482, 342], [434, 412]],
+      [[434, 412], [392, 466], [320, 474], [250, 474]]
+    ], 14);
+  }
+  if (shape === 'usagi') {
+    return symmetricLoop([
+      [[250, 184], [268, 184], [280, 178], [286, 164]],
+      [[286, 164], [286, 78], [306, 18], [350, 18]],
+      [[350, 18], [404, 18], [414, 104], [402, 200]],
+      [[402, 200], [462, 246], [470, 346], [422, 416]],
+      [[422, 416], [380, 468], [316, 476], [250, 476]]
+    ], 14);
+  }
+  if (shape === 'rakko') {
+    return symmetricLoop([
+      [[250, 74], [312, 74], [372, 94], [408, 140]],
+      [[408, 140], [468, 134], [488, 200], [446, 246]],
+      [[446, 246], [482, 298], [474, 380], [422, 428]],
+      [[422, 428], [378, 468], [318, 476], [250, 476]]
+    ], 16);
+  }
   if (shape === 'heart') {
     const heart = Array.from({ length: 120 }, (_, i) => {
     const t = i / 120 * Math.PI * 2;

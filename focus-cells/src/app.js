@@ -1,4 +1,4 @@
-import { Game, MODES, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, SHAPES, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud } from './storage.js';
 import * as cloud from './cloud.js';
@@ -280,7 +280,7 @@ function renderLobby() {
   $('#mode-list').replaceChildren();
   $('#lab-mode-list').replaceChildren();
   $('#arcade-mode-list').replaceChildren();
-  const shapeNames = { circle: '圓形', heart: '愛心', rectangle: '矩形' };
+  const shapeNames = SHAPE_LABELS;
   const symbols = { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2', snake: '1→30', snake_hard: '1→30', chroma_single: '1→20', chroma_cycle: '1→20', memory_fog: 'W1→8', blink: '5W', anomaly: '59:1', blitz: '60s', peak: '▲ 40+', fuse: '3♥' };
   for (const [mode, info] of Object.entries(MODES)) {
     if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info, symbols[mode]));
@@ -1365,7 +1365,7 @@ async function showLeaderboard(mode = 'order', day = null) {
       const item = text('li', '');
       const name = text('span', run.nickname, 'name'); name.append(text('small', new Date(run.achievedAt).toLocaleDateString('zh-TW')));
       const details = text('div', '', 'record-details');
-      details.append(text('span', { circle: '圓形', heart: '愛心', rectangle: '矩形' }[run.shape] || '未記錄', 'record-shape'), text('small', isMemoryFog ? `第 ${run.wavesCleared} 波` : isBlink ? (run.flashbacks ? `${run.flashbacks} 閃回` : '零閃回') : (isBlitz || isFuse) ? `${run.maxCombo} 連擊` : isPeak ? (run.pathLength === run.optimalLength ? '★ 極限' : `極限 ${run.optimalLength} 格`) : (run.mistakes ? `${run.mistakes} 失誤` : '零失誤')));
+      details.append(text('span', SHAPE_LABELS[run.shape] || '未記錄', 'record-shape'), text('small', isMemoryFog ? `第 ${run.wavesCleared} 波` : isBlink ? (run.flashbacks ? `${run.flashbacks} 閃回` : '零閃回') : (isBlitz || isFuse) ? `${run.maxCombo} 連擊` : isPeak ? (run.pathLength === run.optimalLength ? '★ 極限' : `極限 ${run.optimalLength} 格`) : (run.mistakes ? `${run.mistakes} 失誤` : '零失誤')));
       const metric = text('span', isMemoryFog ? (run.clearedCells === 60 ? '完美 60/60' : `${run.clearedCells}/60 格`) : isBlink ? (run.wavesCleared === BLINK_WAVES.length ? '全破 5/5' : `${run.wavesCleared}/${BLINK_WAVES.length} 波`) : isBlitz ? `${run.blitzPoints.toLocaleString()} 分` : isPeak ? `${run.pathLength} 格` : isFuse ? `${run.fuseScore.toLocaleString()} 分` : `${(run.totalCs / 100).toFixed(2)}s`, 'seconds');
       if (isMemoryFog || isPeak) metric.append(text('small', `${(run.rawMs / 1000).toFixed(2)}s`));
       else if (isBlink) metric.append(text('small', `${((run.rawMs + run.penaltyMs) / 1000).toFixed(2)}s`));

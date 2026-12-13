@@ -135,5 +135,7 @@ await check('valid anomaly run accepted on anomaly board',()=>assertSucceeds(set
 await check('anomaly rejects wrong penalty arithmetic',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,penaltyMs:2000,totalCs:1600})));
 await check('anomaly rejects impossible speed under 2000ms',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,rawMs:1500,penaltyMs:0,mistakes:0,totalCs:150})));
 await check('anomaly rejects daily board writes',()=>assertFails(setDoc(doc(alice,'fc_boards','daily_2026-12-13_anomaly','records','alice'),{...anomaly,daily:'2026-12-13'})));
+await check('chiikawa character silhouettes accepted by rules',()=>assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'chiikawa',rawMs:12000,totalCs:1500})));
+await check('unknown board shape rejected by rules',()=>assertFails(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:'star',rawMs:10000,totalCs:1300})));
 console.log(`${count} security checks passed.`);
 } finally { await env.cleanup(); }
