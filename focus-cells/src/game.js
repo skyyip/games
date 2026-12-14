@@ -40,18 +40,22 @@ export const BLITZ_BOARD_BONUS_PTS = 1000;
 export const BLITZ_RANK_MAX = 1000000;
 export const PEAK_RANK_UNIT = 10000000;
 export const FUSE_LIVES = 3;
-export const FUSE_BASE_MS = 7500;
-export const FUSE_MIN_MS = 4800;
+export const FUSE_BASE_MS = 10500;
+export const FUSE_MIN_MS = 6800;
 export const FUSE_COOLDOWN_MS = 5000;
 export const FUSE_FLIP_STEP = 10;
+export const FUSE_FLIP_BUFFER_MS = 2200;
 export const FUSE_RANK_MAX = 1000000;
-export const BLINK_WAVES = [12, 20, 30, 45, 60];
+export const BLINK_WAVES = [8, 12, 18, 26, 36];
 export const BLINK_LIVES = 3;
-export const BLINK_STUDY_MS = 2500;
+export const BLINK_STUDY_MS = 3500;
 export const BLINK_MASK_MS = 300;
-export const BLINK_FLASHBACK_MS = 1000;
+export const BLINK_FLASHBACK_MS = 2000;
 export const BLINK_FLASHBACK_PENALTY_MS = 1500;
 export const BLINK_RANK_UNIT = 10000000;
+export function blinkStudyMs(wave = 1) {
+  return BLINK_STUDY_MS + Math.max(0, Math.min(BLINK_WAVES.length - 1, wave - 1)) * 500;
+}
 export const CHROMA_ORDER = ['blue', 'pink', 'yellow'];
 export const CHROMA_COLORS = {
   blue: { name: '藍色', short: '藍', symbol: '●', marker: 'circle', fill: '#8AD8FF', stroke: '#6ab8df', badgeBg: '#e2f4ff', badgeInk: '#0f507a' },
@@ -65,13 +69,13 @@ export const MODES = {
   pair: { name: '唯一雙生', english: 'Two of a kind', rule: '找出唯一相同的兩格，配錯加 3 秒。', penalty: 3000, category: 'classic' },
   // 腦力實驗室
   blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'lab', family: 'blitz', kind: 'score' },
-  fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從 3–6 個燃燒晶格中專點最小（每 10 彈切換最大），冷卻 5 秒換新數。', penalty: 0, category: 'lab', family: 'fuse', kind: 'triage' },
+  fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從燃燒晶格中專點最小（每 10 彈切換最大並獲 +2.2 秒緩衝），冷卻 5 秒換新數。', penalty: 0, category: 'lab', family: 'fuse', kind: 'triage' },
   snake: { name: '細胞蛇行(標準)', english: 'Voronoi Snake · Standard', rule: '3 個起點 1 含三岔路與 6–8 步深坑，接龍至 30，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'standard' },
   snake_hard: { name: '細胞蛇行(苦難)', english: 'Voronoi Snake · Torment', rule: '標準硬核迷宮＋2 圈局部視野迷霧，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'hard' },
   chroma_single: { name: '濾色專注(單色)', english: 'Chroma Filter · Single', rule: '只點指定糖果色的 1–20，忽略他色誘餌，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'single' },
   chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' },
   memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' },
-  blink: { name: '瞬息變臉', english: 'Blink Morph', rule: '看 2.5 秒閃 0.3 秒，抓出唯一變異數字！5 波由 12 擴至 60 格，3 次失誤額度，閃回 +1.5 秒。', penalty: BLINK_FLASHBACK_PENALTY_MS, category: 'lab', family: 'blink', kind: 'detective' },
+  blink: { name: '瞬息變臉', english: 'Blink Morph', rule: '看 3.5–5.5 秒閃 0.3 秒，抓出唯一變異數字！5 波由 8 擴至 36 格，3 次失誤額度，閃回看 2 秒（+1.5 秒）。', penalty: BLINK_FLASHBACK_PENALTY_MS, category: 'lab', family: 'blink', kind: 'detective' },
   anomaly: { name: '異類獵手', english: 'Anomaly Hunt', rule: '連闖 3 題！每題 60 格隨機出題，59 格守同一規則，抓出唯一破例異類，點錯加 3 秒。', penalty: 3000, category: 'lab', family: 'anomaly' },
   // 每日街機
   peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' }
@@ -560,32 +564,24 @@ export function morphBlinkValue(original, wave, usedSet, random = Math.random) {
     if (val !== original && !usedSet.has(val)) swaps.push({ afterVal: val, kind: 'swap' });
   }
   const flips = !usedSet.has(-original) ? [{ afterVal: -original, kind: 'sign' }] : [];
-  const twinMods = [];
-  for (let i = 0; i < digits.length; i++) {
-    for (const rep of BLINK_TWINS[digits[i]] || []) {
-      if (i === 0 && rep === 0) continue;
-      const modded = digits.slice(0, i) + String(rep) + digits.slice(i + 1);
-      const val = sign * Number(modded);
-      if (val !== original && !usedSet.has(val)) twinMods.push({ afterVal: val, kind: 'digit' });
-    }
+  const boldMods = [];
+  const lead = Number(digits[0]);
+  for (let d = 1; d <= 9; d++) {
+    if (Math.abs(d - lead) < 3) continue;
+    const val = sign * Number(String(d) + digits.slice(1));
+    if (val !== original && !usedSet.has(val)) boldMods.push({ afterVal: val, kind: 'digit' });
   }
   const buckets = [];
-  if (wave >= 3) {
-    if (twinMods.length) buckets.push(twinMods, twinMods, twinMods);
-    if (swaps.length) buckets.push(swaps, swaps);
-    if (flips.length) buckets.push(flips);
-  } else {
-    if (swaps.length) buckets.push(swaps, swaps);
-    if (flips.length) buckets.push(flips, flips);
-    if (twinMods.length) buckets.push(twinMods, twinMods);
-  }
+  if (flips.length) buckets.push(flips, flips);
+  if (swaps.length) buckets.push(swaps, swaps);
+  if (boldMods.length) buckets.push(boldMods, boldMods);
   if (buckets.length) {
     const group = buckets[Math.floor(random() * buckets.length)];
     return group[Math.floor(random() * group.length)];
   }
-  for (let d = 1; d <= 90; d++) {
+  for (let d = 10; d <= 80; d++) {
     const candidate = original + (original > 0 ? d : -d);
-    if (Math.abs(candidate) >= 12 && Math.abs(candidate) <= 999 && !usedSet.has(candidate)) {
+    if (Math.abs(candidate) >= 12 && Math.abs(candidate) <= 99 && !usedSet.has(candidate)) {
       return { afterVal: candidate, kind: 'digit' };
     }
   }
@@ -599,8 +595,8 @@ export function makeBlinkWave(centerOrder, wave, random = Math.random) {
   const activeIndices = order.slice(0, count);
   const used = new Set();
   const negTarget = Math.round(count * 0.35);
-  while (used.size < negTarget) used.add(-(12 + Math.floor(random() * 978)));
-  while (used.size < count) used.add(12 + Math.floor(random() * 978));
+  while (used.size < negTarget) used.add(-(12 + Math.floor(random() * 88)));
+  while (used.size < count) used.add(12 + Math.floor(random() * 88));
   const pool = shuffle([...used], random);
   const beforeValues = new Array(60).fill(null);
   const afterValues = new Array(60).fill(null);
@@ -915,7 +911,7 @@ export class Game {
     this.excluded.clear();
     this.flashbackActive = false;
     this.phase = 'study';
-    this.studyRemaining = BLINK_STUDY_MS;
+    this.studyRemaining = blinkStudyMs(this.wave);
     this.blinkRemaining = BLINK_MASK_MS;
   }
   beginBlinkMask() {
@@ -965,13 +961,13 @@ export class Game {
     }
   }
   fuseTargetCount() {
-    return this.defused >= 35 ? 6 : this.defused >= 20 ? 5 : this.defused >= 8 ? 4 : 3;
+    return this.defused >= 45 ? 6 : this.defused >= 28 ? 5 : this.defused >= 14 ? 4 : 3;
   }
   fuseDurationMs() {
-    return Math.max(FUSE_MIN_MS, FUSE_BASE_MS - Math.floor(this.defused / 5) * 200);
+    return Math.max(FUSE_MIN_MS, FUSE_BASE_MS - Math.floor(this.defused / 6) * 180);
   }
   fuseSpawnIntervalMs() {
-    return Math.max(320, 1050 - this.defused * 18);
+    return Math.max(650, 1550 - this.defused * 15);
   }
   freshFuseValue() {
     const used = new Set(this.values);
@@ -997,7 +993,7 @@ export class Game {
   }
   initFuses(nowMs) {
     this.fuseInitialized = true;
-    for (let k = 0; k < 3; k++) this.igniteOneFuse(nowMs, k * 450);
+    for (let k = 0; k < 3; k++) this.igniteOneFuse(nowMs, k * 800);
     this.nextSpawnAt = nowMs + this.fuseSpawnIntervalMs();
   }
   fuseTargetIndex() {
@@ -1203,7 +1199,7 @@ export class Game {
       if (this.defused % FUSE_FLIP_STEP === 0) {
         this.fuseRule = this.fuseRule === 'min' ? 'max' : 'min';
         ruleFlipped = true;
-        for (const f of this.fuses.values()) f.ignitedAt = Math.min(nowMs, f.ignitedAt + 1200);
+        for (const f of this.fuses.values()) f.ignitedAt = Math.min(nowMs, f.ignitedAt + FUSE_FLIP_BUFFER_MS);
       }
       if (this.fuses.size < 2) {
         this.igniteOneFuse(nowMs);

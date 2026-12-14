@@ -1327,7 +1327,7 @@ function applyOutcome(outcome) {
       const targetStr = String(outcome.targetValue).replace('-', '−');
       banner(`順序錯誤 −1 ♥（剩餘 ${outcome.lives} 顆愛心）`, `目前應優先拆除${game.fuseRule === 'max' ? '最大' : '最小'}燃燒格 ${targetStr}！`, true);
     } else if (isBlinkMode(game.mode)) {
-      banner(`找錯了 −1 ♥（剩餘 ${outcome.lives} 次額度）`, '可按住底部「記憶閃回」偷看原盤面 1 秒（+1.5s）。', true);
+      banner(`找錯了 −1 ♥（剩餘 ${outcome.lives} 次額度）`, '可按住底部「記憶閃回」偷看原盤面 2 秒（+1.5s）。', true);
     } else {
       showPenaltyBadge(outcome.penalty);
       if (isSnakeMode(game.mode) && outcome.reason === 'need-start') {
@@ -1397,7 +1397,7 @@ function applyOutcome(outcome) {
     showTimeDelta(outcome.timeBonus);
     banner(outcome.mult === 5 ? `FEVER x5！連擊 ${game.combo} (+1.5 秒)` : `連擊 ${game.combo} 獎勵 +1.5 秒！`, '火力全開，持續搶分！', true);
   } else if (isFuseMode(game.mode) && outcome.ruleFlipped) {
-    banner(`⚡ 階段切換！改拆${outcome.fuseRule === 'max' ? '最大 ▲' : '最小 ▼'}`, '場上引信獲得 +1.2 秒緩衝，迅速反轉優先級！', true);
+    banner(`⚡ 階段切換！改拆${outcome.fuseRule === 'max' ? '最大 ▲' : '最小 ▼'}`, '場上引信獲得 +2.2 秒緩衝，迅速反轉優先級！', true);
   } else if (isFuseMode(game.mode) && outcome.clutch) {
     banner(`極限搶救！+${outcome.gained} 分`, '千鈞一髮拆除臨界引信！', true);
   }

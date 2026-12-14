@@ -1620,7 +1620,7 @@ dialog[open] {
   height: 3px;
   background: #9e6616;
   transform-origin: left center;
-  animation: memorize-drain 1000ms linear forwards;
+  animation: memorize-drain 2000ms linear forwards;
 }
 .snake-ribbon-aura {
   fill: none;
