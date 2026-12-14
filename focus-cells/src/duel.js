@@ -18,7 +18,9 @@ export const DUEL_TACTIC_COOLDOWN_MS = 3000;
 export const DUEL_FREEZE_TAPS = 30;
 export const DUEL_INVERT_MS = 8000;
 export const DUEL_FOG_MS = 7000;
-export const DUEL_INK_MS = 6000;
+export const DUEL_INK_MS = 8000;
+export const DUEL_INK_SPLATS = 8;
+export const DUEL_INK_RUBS = 7;
 export const DUEL_RADAR_STEPS = 2;
 
 export const DUEL_TACTIC_IDS = ['shuffle', 'freeze', 'invert', 'fog', 'steal', 'radar', 'ink'];
@@ -29,7 +31,7 @@ export const DUEL_TACTICS = {
   fog: { id: 'fog', name: '探照迷霧', target: 'opponent', durationMs: DUEL_FOG_MS, desc: '對手盤面起霧，僅手勢探照燈可見 7 秒' },
   steal: { id: 'steal', name: '偷天換日', target: 'shared', desc: '奪取對手最近佔領的 1 格領地' },
   radar: { id: 'radar', name: '鷹眼雷達', target: 'self', steps: DUEL_RADAR_STEPS, desc: '接下來 2 題柔光鎖定目標所在小區域' },
-  ink: { id: 'ink', name: '顏料潑濺', target: 'opponent', durationMs: DUEL_INK_MS, desc: '向對手潑上 4 團顏料，滑動擦除或 6 秒淡出' }
+  ink: { id: 'ink', name: '顏料潑濺', target: 'opponent', durationMs: DUEL_INK_MS, desc: '向對手潑上 8 團濃稠顏料，反覆擦拭或 8 秒淡出' }
 };
 
 export function pickDuelTactics(seed) {

@@ -196,9 +196,16 @@ await check('new board silhouettes accepted by rules',async()=>{
   }
 });
 await check('new chiikawa character silhouettes accepted on fc_boards',async()=>{
-  const shapes=['momonga','kurimanju','shisa','furuhonya','ningyo','siren','hitoha','futaba','shimajiro'];
+  const shapes=['momonga','kurimanju','shisa','furuhonya','ningyo','siren','hitoha','futaba','shimajiro','yoroisan','chimera','kabutomushi','anoko','goblin','pajama'];
   for(let i=0;i<shapes.length;i++){
-    const rawMs=9900-i*100;
+    const rawMs=9900-i*50;
+    await assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:shapes[i],rawMs,totalCs:(rawMs+3000)/10}));
+  }
+});
+await check('sanrio, pokemon, and popular anime silhouettes accepted on fc_boards',async()=>{
+  const shapes=['hellokitty','mymelody','kuromi','cinnamoroll','pompompurin','pochacco','pikachu','eevee','snorlax','jigglypuff','gengar','psyduck','totoro','calcifer','kirby','noface','snoopy','shirokuma'];
+  for(let i=0;i<shapes.length;i++){
+    const rawMs=9100-i*30;
     await assertSucceeds(setDoc(doc(alice,'fc_boards','anomaly','records','alice'),{...anomaly,shape:shapes[i],rawMs,totalCs:(rawMs+3000)/10}));
   }
 });

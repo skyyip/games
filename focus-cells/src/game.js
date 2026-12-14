@@ -1,8 +1,11 @@
 export const EXTREME_ROUNDS = 3;
 export const ANOMALY_ROUNDS = 3;
 export const SHAPE_GROUPS = [
-  { id: 'geometry', label: '幾何圖形', shapes: ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'] },
-  { id: 'cartoon', label: '卡通圖形', shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro'] }
+  { id: 'geometry', label: '幾何圖形', free: true, shapes: ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'] },
+  { id: 'chiikawa', label: 'Chiikawa 系列', free: false, shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro', 'yoroisan', 'chimera', 'kabutomushi', 'anoko', 'goblin', 'pajama'] },
+  { id: 'sanrio', label: '三麗鷗系列', free: false, shapes: ['hellokitty', 'mymelody', 'kuromi', 'cinnamoroll', 'pompompurin', 'pochacco'] },
+  { id: 'pokemon', label: '寶可夢系列', free: false, shapes: ['pikachu', 'eevee', 'snorlax', 'jigglypuff', 'gengar', 'psyduck'] },
+  { id: 'anime', label: '人氣療癒系列', free: false, shapes: ['totoro', 'calcifer', 'kirby', 'noface', 'snoopy', 'shirokuma'] }
 ];
 export const SHAPES = SHAPE_GROUPS.flatMap(group => group.shapes);
 export const SHAPE_LABELS = {
@@ -24,7 +27,31 @@ export const SHAPE_LABELS = {
   siren: '賽蓮',
   hitoha: '一葉',
   futaba: '二葉',
-  shimajiro: '島二郎'
+  shimajiro: '島二郎',
+  yoroisan: '盔甲先生',
+  chimera: '奇美拉',
+  kabutomushi: '獨角仙',
+  anoko: '那孩子',
+  goblin: '哥布林',
+  pajama: '睡衣派對',
+  hellokitty: 'Hello Kitty',
+  mymelody: '美樂蒂',
+  kuromi: '庫洛米',
+  cinnamoroll: '大耳狗',
+  pompompurin: '布丁狗',
+  pochacco: '帕恰狗',
+  pikachu: '皮卡丘',
+  eevee: '伊布',
+  snorlax: '卡比獸',
+  jigglypuff: '胖丁',
+  gengar: '耿鬼',
+  psyduck: '可達鴨',
+  totoro: '龍貓',
+  calcifer: '卡西法',
+  kirby: '星之卡比',
+  noface: '無臉男',
+  snoopy: '史努比',
+  shirokuma: '角落白熊'
 };
 export const SNAKE_LENGTH = 30;
 export const CHROMA_LENGTH = 20;

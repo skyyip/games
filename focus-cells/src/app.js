@@ -3,7 +3,7 @@ import { makeCells, separatePair, inside, insideXY, outline, buildAdjacency, edg
 import { saved, persist, record, mergeCloud, clearAccountUnlocks } from './storage.js';
 import * as cloud from './cloud.js';
 import { buildSupportUrl, consumeTippedFlag } from './support.js';
-import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, DUEL_TACTIC_COOLDOWN_MS, DUEL_FREEZE_TAPS, DUEL_INVERT_MS, DUEL_FOG_MS, DUEL_INK_MS, DUEL_RADAR_STEPS, DUEL_TACTICS, getDuelRadarCells, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget, materializeDuelRoom } from './duel.js';
+import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, DUEL_TACTIC_COOLDOWN_MS, DUEL_FREEZE_TAPS, DUEL_INVERT_MS, DUEL_FOG_MS, DUEL_INK_MS, DUEL_INK_SPLATS, DUEL_INK_RUBS, DUEL_RADAR_STEPS, DUEL_TACTICS, getDuelRadarCells, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget, materializeDuelRoom } from './duel.js';
 import { COIN_CLEAR_REWARD, COIN_ZERO_MISTAKE_BONUS, CARTOON_UNLOCK_COST, COIN_FIRST_CLEAR_BONUS, COIN_PB_BONUS, FREE_SHAPES, LOCKABLE_SHAPES, ALL_EXPLORE_MODES, isShapeUnlocked, dailyQuestsFor, sanitizeDailyQuestState, sanitizeStreak, streakBonusFor, settleRunRewards } from './collection.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
@@ -173,20 +173,20 @@ function hideLiveAlert() {
   const el = $('#live-alert');
   if (el) { el.hidden = true; el.textContent = ''; }
 }
-function showLiveAlert(message, sub = '') {
+function showDuelAlert(message) {
   const el = $('#live-alert');
-  if (!el || $('#play')?.hidden) return;
+  if (!el || !duelSession || $('#play')?.hidden) return;
   clearTimeout(liveAlertTimeout);
-  el.textContent = sub ? `${message} · ${sub}` : message;
+  el.textContent = message;
   el.hidden = false;
-  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 2400);
+  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 2200);
 }
 function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false) {
   clearTimeout(bannerTimeout);
   $('#banner').textContent = message;
   $('#banner-sub').textContent = sub;
   if (temporary) {
-    showLiveAlert(message, sub);
+    if (duelSession) showDuelAlert(message);
     bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game?.mode]?.name || '視覺放鬆，大腦高速運轉。'), 2400);
   }
 }
@@ -1190,7 +1190,6 @@ function startGame(mode, isDaily = false) {
   $('#modal').close();
   $('#play').classList.remove('is-duel');
   $('#duel-tug').hidden = true;
-  hideLiveAlert();
   $('#pause-button').classList.remove('duel-leave-btn');
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
@@ -1248,7 +1247,6 @@ function finishRun(token, outcome = {}) {
   if (!game || lastResult) return;
   clearMemorizeTimer();
   clearBlinkTimers();
-  hideLiveAlert();
   lastResult = game.result(shape, dailyDay);
   resultSaved = record(lastResult);
   lastReward = settleRunRewards(saved, lastResult, { day: daily.day, pb: resultSaved.pb, hadPreviousBest: resultSaved.hadPreviousBest });
@@ -1456,7 +1454,6 @@ function home() {
   $('#duel-tug').hidden = true;
   if ($('#duel-tactics')) $('#duel-tactics').hidden = true;
   clearDuelFx();
-  hideLiveAlert();
   $('#pause-button').classList.remove('duel-leave-btn');
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
@@ -1475,7 +1472,6 @@ function pauseGame() {
   generation++;
   if (!wasReady) game.pause();
   updateBoard(); updateHUD();
-  hideLiveAlert();
   $('#board-cover').hidden = false;
   $('#cover-label').textContent = '深呼吸，休息一下。';
   $('#countdown').textContent = '';
@@ -2314,6 +2310,89 @@ const SHAPE_ICON_SPECS = {
   shimajiro: [
     ['path', { d: 'M12 3.4 14.8 8c3-.4 5.2 1.4 4.2 4.2 1 1.6.8 4.4-1.2 6-1.4 1.4-3.6 2.2-5.8 2.2s-4.4-.8-5.8-2.2c-2-1.6-2.2-4.4-1.2-6-1-2.8 1.2-4.6 4.2-4.2Z' }]
   ],
+  yoroisan: [
+    ['path', { d: 'M6 10a6 6 0 0 1 12 0v4l1.6 2.6c.4 1.6-.6 3.4-2.6 3.4H7c-2 0-3-1.8-2.6-3.4L6 14Z' }],
+    ['path', { d: 'M7.5 11.2h9M12 11.2v3.6' }]
+  ],
+  chimera: [
+    ['path', { d: 'M8.5 8.5C7 4.5 4.2 4.5 5 9c-2 .5-2.5 3.2-1 5-.6 3 1.8 6.5 8 6.5s8.6-3.5 8-6.5c1.5-1.8 1-4.5-1-5 .8-4.5-2-4.5-3.5-.5a7.2 7.2 0 0 0-7 0Z' }]
+  ],
+  kabutomushi: [
+    ['path', { d: 'M9 8.8 7.6 4.2l2.4 1.8M15 8.8l1.4-4.6-2.4 1.8' }],
+    ['path', { d: 'M6 14a6 6.2 0 1 0 12 0 6 5.2 0 1 0-12 0Z' }]
+  ],
+  anoko: [
+    ['path', { d: 'M8.4 9.5C6.8 4.6 3.2 4.8 3.6 10c.2 1.8 1 2.8 1.8 3.2A7 7 0 0 0 12 20.6a7 7 0 0 0 6.6-7.4c.8-.4 1.6-1.4 1.8-3.2.4-5.2-3.2-5.4-4.8-.5a6.6 6.6 0 0 0-7.2 0Z' }]
+  ],
+  goblin: [
+    ['path', { d: 'M6.4 10.6C3.2 10 2.4 12.2 4.4 14l1.4.8A6.8 6.8 0 0 0 12 20.6a6.8 6.8 0 0 0 6.2-5.8l1.4-.8c2-1.8 1.2-4-2-3.4a6.4 6.4 0 0 0-11.2 0Z' }]
+  ],
+  pajama: [
+    ['path', { d: 'M7 8.4a5.4 5.4 0 0 1 10 0c2.2.4 3 3 1.4 4.8 1.2 2.2.6 5.6-2 6.8a9 9 0 0 1-8.8 0c-2.6-1.2-3.2-4.6-2-6.8-1.6-1.8-.8-4.4 1.4-4.8Z' }],
+    ['circle', { cx: 12, cy: 13.4, r: 3.4 }]
+  ],
+  hellokitty: [
+    ['path', { d: 'M8.4 8.2 5.4 4.6 5 10.6A7.2 7.2 0 0 0 12 20.4a7.2 7.2 0 0 0 7-9.8l-.4-6-3 3.6a7.4 7.4 0 0 0-7.2 0Z' }],
+    ['circle', { cx: 16.8, cy: 7.4, r: 1.5 }]
+  ],
+  mymelody: [
+    ['path', { d: 'M9.6 10.2C9.2 5.2 7.8 3 6.2 3.2 4.6 3.4 4.4 7.6 5.4 12A7 7 0 0 0 12 20.6a7 7 0 0 0 6.6-8.4c2.4-1.2 2.6-5.2.2-6.4-2-1-4.4 1.4-5.2 4.4a6 6 0 0 0-4 0Z' }]
+  ],
+  kuromi: [
+    ['path', { d: 'M8.2 9.4 4.2 4.4 5.6 11A7.2 7.2 0 0 0 12 20.6a7.2 7.2 0 0 0 6.4-9.6l1.4-6.6-4 5a7.2 7.2 0 0 0-7.6 0Z' }],
+    ['circle', { cx: 4, cy: 4.4, r: 1 }],
+    ['circle', { cx: 20, cy: 4.4, r: 1 }]
+  ],
+  cinnamoroll: [
+    ['path', { d: 'M7 11.4c-3.2 0-4.6 2.2-3.8 4.4.6 1.8 2.4 2.4 4.2 1.4A6.2 6.2 0 0 0 12 20a6.2 6.2 0 0 0 4.6-2.8c1.8 1 3.6.4 4.2-1.4.8-2.2-.6-4.4-3.8-4.4a5.4 5.4 0 0 0-10 0Z' }]
+  ],
+  pompompurin: [
+    ['path', { d: 'M8 8.4a4.6 3 0 0 1 8 0c2.8 1.6 4.4 5.2 3.4 8.2-1 2.8-3.8 4-7.4 4s-6.4-1.2-7.4-4C3.6 13.6 5.2 10 8 8.4Z' }],
+    ['path', { d: 'M12 4.2v1.6M8.2 8.2h7.6' }]
+  ],
+  pochacco: [
+    ['path', { d: 'M7.4 9.2C4.4 9.8 3.2 13 4.4 15.6c.8 1.6 2.2 1.8 3 1.4A5.8 5.8 0 0 0 12 20.6a5.8 5.8 0 0 0 4.6-3.6c.8.4 2.2.2 3-1.4 1.2-2.6 0-5.8-3-6.4a5.4 5.4 0 0 0-9.2 0Z' }]
+  ],
+  pikachu: [
+    ['path', { d: 'M8.4 10.2 3.8 4.2l2.4 7.8A6.8 6.8 0 0 0 12 20.6a6.8 6.8 0 0 0 5.8-8.6l2.4-7.8-4.6 6a7.2 7.2 0 0 0-7.2 0Z' }]
+  ],
+  eevee: [
+    ['path', { d: 'M8.8 10.4 4 4.2l2.2 8.2c-2.2 1.6-2.2 4.8 0 6.2 1.4 1.4 3.6 2 5.8 2s4.4-.6 5.8-2c2.2-1.4 2.2-4.6 0-6.2L20 4.2l-4.8 6.2a6.6 6.6 0 0 0-6.4 0Z' }]
+  ],
+  snorlax: [
+    ['path', { d: 'M8.4 7.4 6.6 4.6 6 8.8c-2 1.4-2.8 3.6-2.2 5.8-.6 3 1.8 6 8.2 6s8.8-3 8.2-6c.6-2.2-.2-4.4-2.2-5.8l-.6-4.2-1.8 2.8a6.8 6.8 0 0 0-7.2 0Z' }]
+  ],
+  jigglypuff: [
+    ['path', { d: 'M8.4 7.8 5.4 5l.4 5A7.2 7.2 0 0 0 12 20.6a7.2 7.2 0 0 0 6.2-10.6l.4-5-3 2.8a4 4 0 0 0-7.2 0Z' }],
+    ['path', { d: 'M10.4 8.2a2 2 0 1 1 3.2 0' }]
+  ],
+  gengar: [
+    ['path', { d: 'M8.8 8.4 4.2 4l1.4 7.4A7.4 7.4 0 0 0 12 20.6a7.4 7.4 0 0 0 6.4-9.2L19.8 4l-4.6 4.4-1.6-1.8L12 8.2l-1.6-1.6Z' }]
+  ],
+  psyduck: [
+    ['path', { d: 'M12 4v2.6M9.8 5l1.2 1.8M14.2 5 13 6.8' }],
+    ['path', { d: 'M7.4 11.4a4.8 4.8 0 0 1 9.2 0c2 1.4 2.6 4.6 1 6.8-1.2 1.6-3.4 2.4-5.6 2.4s-4.4-.8-5.6-2.4c-1.6-2.2-1-5.4 1-6.8Z' }]
+  ],
+  totoro: [
+    ['path', { d: 'M9.6 8.6 8 3.4 6.6 9.8C4 12.2 3.8 16.8 6.4 19.2c1.6 1.2 3.6 1.6 5.6 1.6s4-.4 5.6-1.6c2.6-2.4 2.4-7-.2-9.4L16 3.4l-1.6 5.2a6.4 6.4 0 0 0-4.8 0Z' }]
+  ],
+  calcifer: [
+    ['path', { d: 'M12 3.4c1.8 2.4 2.2 4.6 2.8 6.2 1.4-2.2 3.6-2 3.8.8 1.6 2.4 1.6 6.6-.8 8.6-1.4 1.2-3.4 1.6-5.8 1.6s-4.4-.4-5.8-1.6c-2.4-2-2.4-6.2-.8-8.6.2-2.8 2.4-3 3.8-.8.6-1.6 1-3.8 2.8-6.2Z' }]
+  ],
+  kirby: [
+    ['path', { d: 'M6.2 10.6a6.4 6.4 0 0 1 11.6 0c2.2.2 2.8 2.4 1 3.8 0 2-1 3.6-2.4 4.4.8 1.4-.6 2.2-2.6 1.6a6 6 0 0 1-3.6 0c-2 .6-3.4-.2-2.6-1.6-1.4-.8-2.4-2.4-2.4-4.4-1.8-1.4-1.2-3.6 1-3.8Z' }]
+  ],
+  noface: [
+    ['path', { d: 'M12 3.4c3.4 0 5.4 2.6 6 6.6l1 7.6c.2 2.2-2.2 3.2-7 3.2s-7.2-1-7-3.2l1-7.6c.6-4 2.6-6.6 6-6.6Z' }],
+    ['ellipse', { cx: 12, cy: 9.8, rx: 2.6, ry: 3.4 }]
+  ],
+  snoopy: [
+    ['path', { d: 'M11.6 5.4c3.2 0 4.8 2 5.2 4.2 2.6.2 4.4 1.6 4.2 4.2-.2 2.6-2.4 3.8-5.2 4-1 2-3.2 2.8-5.8 2.8-3.4 0-5.8-1.8-5.8-5 0-2.4.8-4.4 1.8-6 .8-2.6 2.8-4.2 5.6-4.2Z' }],
+    ['path', { d: 'M7.4 11.2c-.8 2-.8 4.4.6 5.4' }]
+  ],
+  shirokuma: [
+    ['path', { d: 'M8.6 7.4a2.2 2.2 0 1 0-3.2 2.6C3.8 12.6 3.8 16.8 6.4 19c1.4 1.2 3.4 1.6 5.6 1.6s4.2-.4 5.6-1.6c2.6-2.2 2.6-6.4 1-9a2.2 2.2 0 1 0-3.2-2.6 6.6 6.6 0 0 0-6.8 0Z' }]
+  ],
   hexagon: [
     ['path', { d: 'M12 3 19.8 7.5v9L12 21 4.2 16.5v-9Z' }],
     ['path', { d: 'M12 8.2 15.3 10.1v3.8L12 15.8l-3.3-1.9v-3.8Z' }]
@@ -2346,6 +2425,15 @@ function closeShapeMenus(except = null) {
     fieldset.classList.remove('is-open');
   }
 }
+function syncShapeGroupCounters() {
+  for (const group of SHAPE_GROUPS) {
+    if (group.free) continue;
+    const unlockedInGroup = group.shapes.filter(id => isShapeUnlocked(id, saved.unlockedShapes)).length;
+    for (const el of document.querySelectorAll(`#lobby .shape-group[data-shape-group="${group.id}"] .shape-group-title small`)) {
+      el.textContent = `${unlockedInGroup}/${group.shapes.length} · ${CARTOON_UNLOCK_COST} 幣`;
+    }
+  }
+}
 function syncShapeUI(allowLocked = false) {
   if (!allowLocked && !duelSession && !game && !isShapeUnlocked(shape, saved.unlockedShapes)) shape = 'circle';
   const label = SHAPE_LABELS[shape] || '圓形';
@@ -2375,10 +2463,7 @@ function syncShapeUI(allowLocked = false) {
       tag.remove();
     }
   }
-  const unlockedCartoon = saved.unlockedShapes?.length || 0;
-  for (const el of document.querySelectorAll('#lobby .shape-group[data-shape-group=cartoon] .shape-group-title small')) {
-    el.textContent = `${unlockedCartoon}/${LOCKABLE_SHAPES.length} · 免費 ${CARTOON_UNLOCK_COST} 幣（🪙 ${saved.coins || 0}）`;
-  }
+  syncShapeGroupCounters();
 }
 function renderShapePreviewSvg(shapeId) {
   const svg = svgNode('svg', { viewBox: '0 0 500 500', 'aria-hidden': 'true' });
@@ -2468,10 +2553,7 @@ function updateCollectionBar() {
   const quests = dailyQuestsFor(daily.day);
   const doneCount = quests.filter(q => qState.claimed.includes(q.id)).length;
   if (questsEl) questsEl.textContent = `任務 ${doneCount}/${quests.length}`;
-  const unlockedCartoon = saved.unlockedShapes?.length || 0;
-  for (const el of document.querySelectorAll('#lobby .shape-group[data-shape-group=cartoon] .shape-group-title small')) {
-    el.textContent = `${unlockedCartoon}/${LOCKABLE_SHAPES.length} · 免費 ${CARTOON_UNLOCK_COST} 幣（🪙 ${saved.coins || 0}）`;
-  }
+  syncShapeGroupCounters();
 }
 function buildRewardCard(reward) {
   if (!reward || !reward.total) return null;
@@ -2590,12 +2672,14 @@ function showCollectionHub(activeTab = 'shapes', { returnToProfile = false } = {
     stat.append(text('span', '🪙 目前專注幣餘額'), text('strong', `${saved.coins || 0} 幣`));
     body.append(stat);
     if (tab === 'shapes') {
+      let accountNoteShown = false;
       for (const group of SHAPE_GROUPS) {
         const unlockedInGroup = group.shapes.filter(id => isShapeUnlocked(id, saved.unlockedShapes)).length;
         const heading = text('h3', `${group.label}（${unlockedInGroup} / ${group.shapes.length}）`, 'footprint-section-title');
-        if (group.id === 'cartoon' && !cloud.user) {
+        if (!group.free && !cloud.user && !accountNoteShown) {
+          accountNoteShown = true;
           const accountNote = text('p', '☁ 卡通圖形解鎖紀錄跟隨玩家帳號（跨裝置同步），登入帳號後即可使用專注幣解鎖。', 'claim');
-          body.append(heading, accountNote);
+          body.append(accountNote, heading);
         } else {
           body.append(heading);
         }
@@ -2836,6 +2920,7 @@ function clearDuelFx() {
   if (ink) { ink.hidden = true; ink.replaceChildren(); }
   const badge = $('#duel-fx-badge');
   if (badge) { badge.hidden = true; badge.textContent = ''; }
+  hideLiveAlert();
 }
 function ensureDuelFxTicker() {
   if (!duelSession || duelSession.fxTickTimer) return;
@@ -2980,13 +3065,13 @@ function rubInkSplat(splat) {
   if (!splat || splat.classList.contains('is-cleared')) return;
   const now = Date.now();
   const lastRub = Number(splat.dataset.lastRub || 0);
-  if (now - lastRub < 70) return;
+  if (now - lastRub < 95) return;
   splat.dataset.lastRub = String(now);
   const rubs = Number(splat.dataset.rubs || 0) + 1;
   splat.dataset.rubs = String(rubs);
-  const opacity = Math.max(0, 1 - rubs / 3);
+  const opacity = Math.max(0.18, 0.98 - (rubs / DUEL_INK_RUBS) * 0.8);
   splat.style.opacity = String(opacity.toFixed(2));
-  if (rubs >= 3) {
+  if (rubs >= DUEL_INK_RUBS) {
     splat.classList.add('is-cleared');
     syncDuelFxState();
   }
@@ -2999,14 +3084,18 @@ function activateDuelInk(salt) {
     ink.replaceChildren();
     const rand = seededRandom(`focuscells-duel-ink-${duelSession.room?.seed || ''}-${salt}`);
     const spots = [
-      [26 + rand() * 16, 26 + rand() * 16],
-      [58 + rand() * 16, 26 + rand() * 16],
-      [26 + rand() * 16, 58 + rand() * 16],
-      [58 + rand() * 16, 58 + rand() * 16]
+      [20 + rand() * 14, 20 + rand() * 14],
+      [44 + rand() * 12, 18 + rand() * 14],
+      [66 + rand() * 14, 20 + rand() * 14],
+      [18 + rand() * 14, 45 + rand() * 12],
+      [68 + rand() * 14, 45 + rand() * 12],
+      [20 + rand() * 14, 68 + rand() * 14],
+      [44 + rand() * 12, 68 + rand() * 14],
+      [66 + rand() * 14, 68 + rand() * 14]
     ];
-    for (let i = 0; i < spots.length; i++) {
+    for (let i = 0; i < DUEL_INK_SPLATS; i++) {
       const [xPct, yPct] = spots[i];
-      const size = 25 + Math.round(rand() * 6);
+      const size = 27 + Math.round(rand() * 7);
       const splat = document.createElement('div');
       splat.className = 'duel-ink-splat';
       splat.style.left = `${xPct.toFixed(1)}%`;
@@ -3014,7 +3103,7 @@ function activateDuelInk(salt) {
       splat.style.width = `${size}%`;
       splat.style.height = `${size}%`;
       splat.style.background = PALETTE[(i + Math.floor(rand() * PALETTE.length)) % PALETTE.length];
-      splat.style.opacity = '0.96';
+      splat.style.opacity = '0.98';
       splat.addEventListener('pointerdown', event => {
         event.preventDefault();
         event.stopPropagation();
@@ -3028,7 +3117,7 @@ function activateDuelInk(salt) {
   ensureDuelFxTicker();
   syncDuelFxState();
   sound(false);
-  banner('🎨 對手施放「顏料潑濺」！', `滑動擦除顏料，或等待 ${DUEL_INK_MS / 1000} 秒自動淡出！`, true);
+  banner('🎨 對手施放「顏料潑濺」！', `反覆滑動擦除 ${DUEL_INK_SPLATS} 團顏料，或等待 ${DUEL_INK_MS / 1000} 秒淡出！`, true);
 }
 function renderDuelTacticsBar(room) {
   const bar = $('#duel-tactics');
@@ -3179,7 +3268,7 @@ function processDuelTacticEvents(room, { silent = false } = {}) {
         banner('🎯 對手啟動「鷹眼雷達」！', '注意防守，對手正鎖定目標區域！', true);
       }
     } else if (ev.id === 'ink') {
-      if (isMine) banner('🎨 已施放「顏料潑濺」！', '已向對手盤面潑上 4 團糖果顏料！', true);
+      if (isMine) banner('🎨 已施放「顏料潑濺」！', `已向對手盤面潑上 ${DUEL_INK_SPLATS} 團濃稠糖果顏料！`, true);
       else activateDuelInk(ev.salt || String(ev.at || ev.step));
     }
   }
@@ -3246,7 +3335,6 @@ async function exitDuel(forfeit = false) {
   $('#play').classList.remove('is-duel');
   $('#duel-tug').hidden = true;
   if ($('#duel-tactics')) $('#duel-tactics').hidden = true;
-  hideLiveAlert();
   $('#pause-button').classList.remove('duel-leave-btn');
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
@@ -3859,14 +3947,14 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
           opt.setAttribute('aria-pressed', String(opt.dataset.duelShape === shape));
         }
       };
-      const unlockedCartoon = saved.unlockedShapes?.length || 0;
       for (const group of SHAPE_GROUPS) {
         const section = document.createElement('section');
         section.className = 'shape-group';
         section.dataset.shapeGroup = group.id;
+        const unlockedInGroup = group.shapes.filter(id => isShapeUnlocked(id, saved.unlockedShapes)).length;
         const heading = text('div', group.label, 'shape-group-title');
-        heading.append(text('small', group.id === 'cartoon'
-          ? `${unlockedCartoon}/${LOCKABLE_SHAPES.length} · 免費 ${CARTOON_UNLOCK_COST} 幣（🪙 ${saved.coins || 0}）`
+        heading.append(text('small', !group.free
+          ? `${unlockedInGroup}/${group.shapes.length} · ${CARTOON_UNLOCK_COST} 幣`
           : String(group.shapes.length)));
         const options = text('div', '', 'shape-options');
         for (const id of group.shapes) {

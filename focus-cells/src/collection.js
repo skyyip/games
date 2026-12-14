@@ -10,8 +10,8 @@ export const STREAK_BASE_BONUS = 5;
 export const STREAK_STEP_BONUS = 3;
 export const STREAK_MAX_BONUS = 20;
 
-export const FREE_SHAPES = SHAPE_GROUPS.find(g => g.id === 'geometry')?.shapes || ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'];
-export const LOCKABLE_SHAPES = SHAPE_GROUPS.find(g => g.id === 'cartoon')?.shapes || [];
+export const FREE_SHAPES = SHAPE_GROUPS.filter(g => g.free).flatMap(g => g.shapes);
+export const LOCKABLE_SHAPES = SHAPE_GROUPS.filter(g => !g.free).flatMap(g => g.shapes);
 export const ALL_EXPLORE_MODES = [...Object.keys(MODES), 'duel'];
 
 const EXPLORE_QUEST_POOL = [

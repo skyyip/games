@@ -276,7 +276,7 @@ test('lobby categories separate playable classics, Brain Lab games, and arcade m
   assert.equal(await page.locator('#panel-lab [data-mode=chroma_cycle]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake]').click();
   await page.locator('[data-chroma-difficulty=chroma_single]').click();
-  assert.equal(await page.locator('#panel-lab [data-shape]').count(),19);
+  assert.equal(await page.locator('#panel-lab [data-shape]').count(),43);
   await page.locator('#panel-lab .shape-trigger').click();
   await page.locator('#panel-lab [data-shape=hexagon]').click();
   assert.equal(await page.locator('#panel-classic [data-shape=hexagon]').getAttribute('aria-pressed'),'true');
@@ -451,8 +451,8 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
       ]
     },
     {
-      id:'cartoon',
-      title:'卡通圖形',
+      id:'chiikawa',
+      title:'Chiikawa 系列',
       shapes:[
         {id:'chiikawa',hasIcon:true,label:'Chiikawa'},
         {id:'hachiware',hasIcon:true,label:'Hachiware'},
@@ -466,7 +466,49 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
         {id:'siren',hasIcon:true,label:'賽蓮'},
         {id:'hitoha',hasIcon:true,label:'一葉'},
         {id:'futaba',hasIcon:true,label:'二葉'},
-        {id:'shimajiro',hasIcon:true,label:'島二郎'}
+        {id:'shimajiro',hasIcon:true,label:'島二郎'},
+        {id:'yoroisan',hasIcon:true,label:'盔甲先生'},
+        {id:'chimera',hasIcon:true,label:'奇美拉'},
+        {id:'kabutomushi',hasIcon:true,label:'獨角仙'},
+        {id:'anoko',hasIcon:true,label:'那孩子'},
+        {id:'goblin',hasIcon:true,label:'哥布林'},
+        {id:'pajama',hasIcon:true,label:'睡衣派對'}
+      ]
+    },
+    {
+      id:'sanrio',
+      title:'三麗鷗系列',
+      shapes:[
+        {id:'hellokitty',hasIcon:true,label:'Hello Kitty'},
+        {id:'mymelody',hasIcon:true,label:'美樂蒂'},
+        {id:'kuromi',hasIcon:true,label:'庫洛米'},
+        {id:'cinnamoroll',hasIcon:true,label:'大耳狗'},
+        {id:'pompompurin',hasIcon:true,label:'布丁狗'},
+        {id:'pochacco',hasIcon:true,label:'帕恰狗'}
+      ]
+    },
+    {
+      id:'pokemon',
+      title:'寶可夢系列',
+      shapes:[
+        {id:'pikachu',hasIcon:true,label:'皮卡丘'},
+        {id:'eevee',hasIcon:true,label:'伊布'},
+        {id:'snorlax',hasIcon:true,label:'卡比獸'},
+        {id:'jigglypuff',hasIcon:true,label:'胖丁'},
+        {id:'gengar',hasIcon:true,label:'耿鬼'},
+        {id:'psyduck',hasIcon:true,label:'可達鴨'}
+      ]
+    },
+    {
+      id:'anime',
+      title:'人氣療癒系列',
+      shapes:[
+        {id:'totoro',hasIcon:true,label:'龍貓'},
+        {id:'calcifer',hasIcon:true,label:'卡西法'},
+        {id:'kirby',hasIcon:true,label:'星之卡比'},
+        {id:'noface',hasIcon:true,label:'無臉男'},
+        {id:'snoopy',hasIcon:true,label:'史努比'},
+        {id:'shirokuma',hasIcon:true,label:'角落白熊'}
       ]
     }
   ]);
@@ -474,10 +516,13 @@ test('categorized shape dropdown groups geometry and cartoon shapes with icons, 
   assert.equal(await page.locator('#panel-classic .shape-menu').isVisible(),false);
   await page.locator('#account-button').click();
   assert.equal(await page.locator('#modal #coins-count').textContent(),'0');
-  assert.equal(await page.locator('#modal #collection-progress').textContent(),'圖鑑 6/19');
+  assert.equal(await page.locator('#modal #collection-progress').textContent(),'圖鑑 6/43');
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   assert.equal(await page.locator('#panel-classic [data-shape-group=geometry] [data-locked=false]').count(),6);
-  assert.equal(await page.locator('#panel-classic [data-shape-group=cartoon] [data-locked=true]').count(),13);
+  assert.equal(await page.locator('#panel-classic [data-shape-group=chiikawa] [data-locked=true]').count(),19);
+  assert.equal(await page.locator('#panel-classic [data-shape-group=sanrio] [data-locked=true]').count(),6);
+  assert.equal(await page.locator('#panel-classic [data-shape-group=pokemon] [data-locked=true]').count(),6);
+  assert.equal(await page.locator('#panel-classic [data-shape-group=anime] [data-locked=true]').count(),6);
   for(const id of ['heart','hexagon','octagram','brain','butterfly']){
     await page.locator('#panel-classic .shape-trigger').click();
     await page.locator(`#panel-classic [data-shape=${id}]`).click();
@@ -560,7 +605,7 @@ export function cloudError(e){return e?.message||'error';}`;
   await page.locator('#account-button').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'你的專注足跡');
   assert.equal(await page.locator('#modal #coins-count').textContent(),'0');
-  assert.equal(await page.locator('#modal #collection-progress').textContent(),'圖鑑 7/19');
+  assert.equal(await page.locator('#modal #collection-progress').textContent(),'圖鑑 7/43');
   assert.equal(await page.locator('#modal #collection-bar').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#modal #stats-button').getBoundingClientRect().top),true);
   // Logout clears account-bound cartoon unlocks and resets shape to circle.
   await page.getByRole('button',{name:'登出',exact:true}).click();
@@ -896,6 +941,8 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   await page.locator('#panel-classic .shape-trigger').click();
   const hachiFit=await page.locator('#panel-classic .shape-option[data-shape="hachiware"] span').evaluate(el=>el.scrollWidth<=el.clientWidth+1);
   assert.equal(hachiFit,true,'Expected Hachiware label not to truncate');
+  const kittyFit=await page.locator('#panel-classic .shape-option[data-shape="hellokitty"] span').evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+  assert.equal(kittyFit,true,'Expected Hello Kitty label not to truncate');
   await page.keyboard.press('Escape');
   // Header uses crisp SVG icons for support & leaderboard.
   assert.equal(await page.locator('.topbar #support-button svg.nav-svg').count(),1);
@@ -929,7 +976,7 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   assert.ok(['●','▲','◆'].includes((await page.locator('#task .chroma-swatch').textContent()).trim()));
   const wrongIdx=await page.evaluate(()=>[...document.querySelectorAll('#board-labels text')].findIndex(el=>el.textContent==='2'));
   await page.locator('.cell').nth(wrongIdx).dispatchEvent('click');
-  assert.equal(await page.locator('#live-alert').isVisible(),true);
+  assert.equal(await page.locator('#live-alert').isVisible(),false);
   await page.locator('#pause-button').click();
   assert.equal(await page.locator('#modal .pause-rule-card strong').textContent(),'濾色專注(單色)');
   await page.getByRole('button',{name:'返回大廳'}).click();
@@ -1036,16 +1083,27 @@ test('1v1 duel tactics: toggle off hides dock; toggle on deals 3 random tactics 
   await p1.clock.runFor(3100);
   assert.equal(await p1.locator('#duel-tactics [data-tactic="freeze"]').isDisabled(),false);
 
-  // 3. Test invert (8s) + fog (7s) + ink (6s & erasable).
+  // 3. Test invert (8s) + fog (7s) + ink (8 splats, 7 rubs to wipe, 8s auto-fade) + single-line 1v1 live alert without score.
   const s2=findSeed(['invert','fog','ink']);
   const p2=await runSeededDuel(s2.seed);
   await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','invert'));
   assert.equal(await p2.locator('#board.duel-inverted').count(),1);
+  assert.equal(await p2.locator('#live-alert').isVisible(),true);
+  const alertText=await p2.locator('#live-alert').textContent();
+  assert.equal(alertText,'🔄 對手施放「乾坤倒轉」！');
+  assert.equal(alertText.includes(':'),false);
+  assert.equal(await p2.locator('#live-alert').evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap');
   await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','fog'));
   assert.equal(await p2.locator('#duel-fog').isVisible(),true);
   await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','ink'));
-  assert.equal(await p2.locator('#duel-ink .duel-ink-splat').count(),4);
-  // Wait 8.2s -> ink (6s), fog (7s), and invert (8s) all expire cleanly.
+  assert.equal(await p2.locator('#duel-ink .duel-ink-splat').count(),8);
+  // 3 rubs do NOT clear a splat; 7 rubs DO clear it cleanly.
+  const firstSplat=p2.locator('#duel-ink .duel-ink-splat').first();
+  for(let r=0;r<3;r++){ await firstSplat.dispatchEvent('pointerdown'); await p2.clock.runFor(110); }
+  assert.equal(await firstSplat.evaluate(el=>el.classList.contains('is-cleared')),false);
+  for(let r=0;r<4;r++){ await firstSplat.dispatchEvent('pointerdown'); await p2.clock.runFor(110); }
+  assert.equal(await firstSplat.evaluate(el=>el.classList.contains('is-cleared')),true);
+  // Wait 8.2s -> ink (8s), fog (7s), and invert (8s) all expire cleanly.
   await p2.clock.runFor(8200);
   assert.equal(await p2.locator('#duel-ink').isVisible(),false);
   assert.equal(await p2.locator('#duel-fog').isVisible(),false);

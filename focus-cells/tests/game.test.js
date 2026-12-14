@@ -887,18 +887,21 @@ test('anomaly hunt generates strict 59:1 boards across all 8 rules, randomly pic
   assert.ok(isCurrentRun(run));
   assert.equal(isCurrentRun({ ...run, daily: '2026-12-13' }), false);
   assert.deepEqual(SHAPE_GROUPS, [
-    { id: 'geometry', label: '幾何圖形', shapes: ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'] },
-    { id: 'cartoon', label: '卡通圖形', shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro'] }
+    { id: 'geometry', label: '幾何圖形', free: true, shapes: ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly'] },
+    { id: 'chiikawa', label: 'Chiikawa 系列', free: false, shapes: ['chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro', 'yoroisan', 'chimera', 'kabutomushi', 'anoko', 'goblin', 'pajama'] },
+    { id: 'sanrio', label: '三麗鷗系列', free: false, shapes: ['hellokitty', 'mymelody', 'kuromi', 'cinnamoroll', 'pompompurin', 'pochacco'] },
+    { id: 'pokemon', label: '寶可夢系列', free: false, shapes: ['pikachu', 'eevee', 'snorlax', 'jigglypuff', 'gengar', 'psyduck'] },
+    { id: 'anime', label: '人氣療癒系列', free: false, shapes: ['totoro', 'calcifer', 'kirby', 'noface', 'snoopy', 'shirokuma'] }
   ]);
-  assert.deepEqual(SHAPES, ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro']);
+  assert.equal(SHAPES.length, 43);
   assert.equal(SHAPES[0], 'circle');
-  for (const s of ['chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro', 'hexagon', 'octagram', 'butterfly', 'brain']) {
-    assert.ok(isCurrentRun({ ...run, shape: s }));
+  for (const s of SHAPES.filter(id => id !== 'circle' && id !== 'heart')) {
+    assert.ok(isCurrentRun({ ...run, shape: s }), `Expected isCurrentRun true for ${s}`);
     const adj = buildAdjacency(makeCells(s, seededRandom(`focuscells-v1-${s}`)));
     const sn = makeBoard('snake', seededRandom(`sn-${s}`), adj);
-    assert.equal(sn.solution.length, SNAKE_LENGTH);
+    assert.equal(sn.solution.length, SNAKE_LENGTH, `Snake failed for ${s}`);
     const pk = makeBoard('peak', seededRandom(`pk-${s}`), adj);
-    assert.ok(pk.optimalLength >= 42 && pk.optimalLength <= 52);
+    assert.ok(pk.optimalLength >= 42 && pk.optimalLength <= 52, `Peak optimal ${pk.optimalLength} out of range for ${s}`);
   }
   assert.equal(isCurrentRun({ ...run, shape: 'rectangle' }), false);
   assert.equal(isCurrentRun({ ...run, shape: 'cat' }), false);
