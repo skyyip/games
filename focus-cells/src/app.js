@@ -2459,7 +2459,7 @@ function updateCollectionBar() {
   if (coinsBtn) coinsBtn.classList.toggle('can-unlock', canUnlock);
   if (accountBtn) {
     accountBtn.classList.toggle('has-unlock', canUnlock);
-    if (canUnlock) accountBtn.title = '專注幣已滿 50，點此解鎖新盤面！';
+    if (canUnlock) accountBtn.title = `專注幣已滿 ${CARTOON_UNLOCK_COST}，點此解鎖新盤面！`;
     else accountBtn.removeAttribute('title');
   }
   const streak = sanitizeStreak(saved.streak);
@@ -3820,30 +3820,112 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
     notice.textContent = '';
     body.replaceChildren();
     if (mode === 'create') {
-      body.append(text('p', '支援匿名對戰，免登入即刻開打！可直接在下方切換已解鎖盤面。', 'muted'));
-      const sLabel = text('label', `對戰盤面（目前：${SHAPE_LABELS[shape]}）`, 'form-field');
-      const sRow = text('div', '', 'duel-shape-picker');
-      sRow.setAttribute('role', 'group');
-      sRow.setAttribute('aria-label', '選擇 1v1 對戰盤面');
-      const unlockedList = SHAPES.filter(id => isShapeUnlocked(id, saved.unlockedShapes));
-      for (const id of unlockedList) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'duel-shape-chip';
-        b.dataset.duelShape = id;
-        b.setAttribute('aria-pressed', String(shape === id));
-        b.append(makeShapeIcon(id), text('span', SHAPE_LABELS[id]));
-        b.addEventListener('click', () => {
-          shape = id;
-          syncShapeUI();
-          renderPreview();
-          sLabel.textContent = `對戰盤面（目前：${SHAPE_LABELS[shape]}）`;
-          for (const item of sRow.querySelectorAll('button')) {
-            item.setAttribute('aria-pressed', String(item.dataset.duelShape === shape));
-          }
-        });
-        sRow.append(b);
+      body.append(text('p', '支援匿名對戰，免登入即刻開打！', 'muted'));
+      const sLabel = text('label', '對戰盤面', 'form-field');
+      const shapeField = document.createElement('div');
+      shapeField.className = 'shapes duel-shape-select';
+      const menuId = 'duel-shape-menu';
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'shape-trigger';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('aria-controls', menuId);
+      const current = text('div', '', 'shape-trigger-current');
+      const groupBadge = text('em', '', 'shape-trigger-group');
+      const chevron = svgNode('svg', { viewBox: '0 0 24 24', class: 'shape-chevron', 'aria-hidden': 'true' });
+      chevron.append(svgNode('path', { d: 'm6 9 6 6 6-6' }));
+      const meta = text('div', '', 'shape-trigger-meta');
+      meta.append(groupBadge, chevron);
+      trigger.append(current, meta);
+      const menu = document.createElement('div');
+      menu.id = menuId;
+      menu.className = 'shape-menu';
+      menu.setAttribute('role', 'listbox');
+      menu.setAttribute('aria-label', '選擇 1v1 對戰盤面');
+      menu.hidden = true;
+      const closeDuelMenu = () => {
+        menu.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        shapeField.classList.remove('is-open');
+      };
+      const syncDuelShapeTrigger = () => {
+        const label = SHAPE_LABELS[shape] || '圓形';
+        const gLabel = shapeGroupLabel(shape);
+        current.replaceChildren(makeShapeIcon(shape), text('span', label, 'shape-trigger-label'));
+        groupBadge.textContent = gLabel;
+        trigger.setAttribute('aria-label', `選擇對戰盤面，目前為${label}（${gLabel}）`);
+        for (const opt of menu.querySelectorAll('.shape-option')) {
+          opt.setAttribute('aria-pressed', String(opt.dataset.duelShape === shape));
+        }
+      };
+      const unlockedCartoon = saved.unlockedShapes?.length || 0;
+      for (const group of SHAPE_GROUPS) {
+        const section = document.createElement('section');
+        section.className = 'shape-group';
+        section.dataset.shapeGroup = group.id;
+        const heading = text('div', group.label, 'shape-group-title');
+        heading.append(text('small', group.id === 'cartoon'
+          ? `${unlockedCartoon}/${LOCKABLE_SHAPES.length} · 免費 ${CARTOON_UNLOCK_COST} 幣（🪙 ${saved.coins || 0}）`
+          : String(group.shapes.length)));
+        const options = text('div', '', 'shape-options');
+        for (const id of group.shapes) {
+          const unlocked = isShapeUnlocked(id, saved.unlockedShapes);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `shape-option${unlocked ? '' : ' is-locked'}`;
+          b.dataset.duelShape = id;
+          b.dataset.locked = String(!unlocked);
+          b.setAttribute('aria-pressed', String(shape === id));
+          b.append(makeShapeIcon(id), text('span', SHAPE_LABELS[id]));
+          if (!unlocked) b.append(text('small', `🔒 ${CARTOON_UNLOCK_COST}`, 'shape-lock-tag'));
+          b.addEventListener('click', () => {
+            closeDuelMenu();
+            if (!unlocked) {
+              notice.textContent = `「${SHAPE_LABELS[id]}」尚未解鎖，請至「你的專注足跡 → 盤面圖鑑」花費 ${CARTOON_UNLOCK_COST} 專注幣解鎖。`;
+              trigger.focus();
+              return;
+            }
+            notice.textContent = '';
+            shape = id;
+            syncShapeUI();
+            renderPreview();
+            syncDuelShapeTrigger();
+            trigger.focus();
+          });
+          options.append(b);
+        }
+        section.append(heading, options);
+        menu.append(section);
       }
+      trigger.addEventListener('click', () => {
+        const opening = menu.hidden;
+        menu.hidden = !opening;
+        trigger.setAttribute('aria-expanded', String(opening));
+        shapeField.classList.toggle('is-open', opening);
+      });
+      menu.addEventListener('keydown', event => {
+        const items = [...menu.querySelectorAll('.shape-option')];
+        const idx = items.indexOf(document.activeElement);
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          closeDuelMenu();
+          trigger.focus();
+        } else if (event.key === 'ArrowDown' && items.length) {
+          event.preventDefault();
+          items[(idx + 1 + items.length) % items.length].focus();
+        } else if (event.key === 'ArrowUp' && items.length) {
+          event.preventDefault();
+          items[(idx - 1 + items.length) % items.length].focus();
+        }
+      });
+      body.addEventListener('click', event => {
+        if (!event.target.closest('.duel-shape-select')) closeDuelMenu();
+      });
+      shapeField.append(trigger, menu);
+      syncDuelShapeTrigger();
+      const sRow = shapeField;
       const vLabel = text('label', '搶地玩法', 'form-field');
       const vRow = text('div', '', 'duel-choice-row');
       for (const id of ['order', 'blitz']) {

@@ -510,16 +510,18 @@ export function cloudError(e){return e?.message||'error';}`);
   await guest.clock.runFor(600);
   await guest.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.match(await guest.locator('.reward-head').textContent(),/\+50 專注幣/);
-  await guest.locator('.reward-unlock-cta').click();
+  await guest.getByRole('button',{name:'關閉',exact:true}).click();
+  await guest.locator('#account-button').click();
+  await guest.locator('#coins-button').click();
   await guest.locator('[data-collection-shape=chiikawa]').click();
   assert.equal(await guest.locator('#confirm-unlock-shape').count(),0);
   assert.equal(await guest.locator('#login-to-unlock-shape').isVisible(),true);
 
-  // 2. Signed-in account unlocks chiikawa into account profile (never into localStorage) and logout clears it.
+  // 2. Signed-in account unlocks chiikawa (100 coins) into account profile (never into localStorage) and logout clears it.
   const authCloud=`import { unlockShapeInState } from './collection.js';
 export const firebaseReady=true;
 export let user={uid:'u-col',email:'col@example.com',isAnonymous:false};
-export let profile={nickname:'收藏玩家',nicknameKey:'收藏玩家',coins:0,unlockedShapes:[]};
+export let profile={nickname:'收藏玩家',nicknameKey:'收藏玩家',coins:50,unlockedShapes:[]};
 let listener=null;
 export async function initCloud(onChange){listener=onChange;await onChange(user,profile);}
 export async function submitRun(){}
@@ -906,9 +908,12 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   assert.equal(await page.locator('#arcade-mode-list .duel-paper-card').count(),1);
   assert.equal(await page.locator('#arcade-mode-list .daily-shape-note').count(),1);
   await page.locator('#panel-arcade [data-mode=duel]').click();
-  assert.ok(await page.locator('#modal .duel-shape-picker .duel-shape-chip').count()>=6);
-  await page.locator('#modal .duel-shape-chip[data-duel-shape="heart"]').click();
-  assert.equal(await page.locator('#modal .duel-shape-chip[data-duel-shape="heart"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#modal .duel-shape-select .shape-trigger-label').textContent(),'圓形');
+  await page.locator('#modal .duel-shape-select .shape-trigger').click();
+  assert.equal(await page.locator('#modal .duel-shape-select .shape-menu').isVisible(),true);
+  await page.locator('#modal .duel-shape-select .shape-option[data-duel-shape="heart"]').click();
+  assert.equal(await page.locator('#modal .duel-shape-select .shape-trigger-label').textContent(),'愛心');
+  assert.equal(await page.locator('#modal .duel-shape-select .shape-menu').isVisible(),false);
   await page.locator('#duel-create-btn').click();
   await page.locator('.duel-code-box strong').waitFor();
   await page.evaluate(()=>window.__duelSim.guestJoin('48291','粉方好友'));
@@ -936,7 +941,22 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   await page.locator('#modal .auth-mode-tabs [role=tab]').nth(1).click();
   assert.equal(await page.locator('#password').getAttribute('autocomplete'),'new-password');
   await page.getByRole('button',{name:'關閉',exact:true}).click();
-  // Leaderboard exposes horizontal scroll edge cues on narrow mobile screens.
+  // Leaderboard exposes horizontal scroll edge cues and enlarged tab (+10%) & ranking (+5%) typography.
+  await page.evaluate(()=>{window.boardRows=[{uid:'p1',nickname:'TopPlayer',shape:'circle',mistakes:0,totalCs:1234,achievedAt:Date.now()}];});
+  await page.setViewportSize({width:800,height:844});
+  await page.locator('#leader-button').click();
+  await page.locator('#modal .ranking li').first().waitFor();
+  const lbSizes=await page.evaluate(()=>({
+    tab:parseFloat(getComputedStyle(document.querySelector('#modal.leaderboard-modal .tabs button')).fontSize),
+    row:parseFloat(getComputedStyle(document.querySelector('#modal.leaderboard-modal .ranking li')).fontSize),
+    small:parseFloat(getComputedStyle(document.querySelector('#modal.leaderboard-modal .ranking small')).fontSize),
+    shape:parseFloat(getComputedStyle(document.querySelector('#modal.leaderboard-modal .record-shape')).fontSize)
+  }));
+  assert.ok(Math.abs(lbSizes.tab-13.9755)<0.05,`Expected tab font 13.9755, got ${lbSizes.tab}`);
+  assert.ok(Math.abs(lbSizes.row-14.553)<0.05,`Expected row font 14.553, got ${lbSizes.row}`);
+  assert.ok(Math.abs(lbSizes.small-10.91475)<0.05,`Expected small font 10.91475, got ${lbSizes.small}`);
+  assert.ok(Math.abs(lbSizes.shape-12.1275)<0.05,`Expected shape font 12.1275, got ${lbSizes.shape}`);
+  await page.getByRole('button',{name:'關閉',exact:true}).click();
   await page.setViewportSize({width:390,height:844});
   await page.locator('#leader-button').click();
   await page.locator('#modal .tabs-scroll-wrap').waitFor();

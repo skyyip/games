@@ -690,17 +690,18 @@ dialog[open] {
   #lobby .preview { height: clamp(112px, calc(100dvh - 670px), 160px); }
 }
 
-/* World leaderboard text is five percent larger than the shared modal scale. */
+/* World leaderboard text scale (+10% on tabs, +5% on ranking list). */
 #modal.leaderboard-modal #modal-content { font-size: 18.48px; }
 #modal.leaderboard-modal .modal-head h2 { font-size: 26.565px; }
 #modal.leaderboard-modal .modal-head button { font-size: 25.41px; }
 #modal.leaderboard-modal .muted,
 #modal.leaderboard-modal .text-button,
-#modal.leaderboard-modal .self-rank,
-#modal.leaderboard-modal .ranking li { font-size: 13.86px; }
-#modal.leaderboard-modal .tabs button { font-size: 12.705px; }
-#modal.leaderboard-modal .ranking small { font-size: 10.395px; }
-#modal.leaderboard-modal .record-shape { font-size: 11.55px; }
+#modal.leaderboard-modal .self-rank { font-size: 13.86px; }
+#modal.leaderboard-modal .tabs button { font-size: 13.9755px; }
+#modal.leaderboard-modal .ranking li { font-size: 14.553px; }
+#modal.leaderboard-modal .ranking small,
+#modal.leaderboard-modal .ranking .seconds small { font-size: 10.91475px; }
+#modal.leaderboard-modal .record-shape { font-size: 12.1275px; }
 #modal.leaderboard-modal .primary,
 #modal.leaderboard-modal .secondary { font-size: 15.015px; }
 
@@ -1784,7 +1785,7 @@ dialog[open] {
 @media (max-width: 430px) {
   #modal.leaderboard-modal { padding: 18px 16px 14px; }
   #modal.leaderboard-modal .self-rank { margin: 10px -16px -14px; padding: 12px 16px; }
-  #modal.leaderboard-modal .tabs button { font-size: 12px; padding: 8px 9px; min-height: 44px; }
+  #modal.leaderboard-modal .tabs button { font-size: 13.2px; padding: 8px 9px; min-height: 44px; }
 }
 @media (hover: none), (pointer: coarse) {
   .cell.snake-start:hover polygon { fill: #bdf2d8; }
@@ -2117,45 +2118,170 @@ dialog[open] {
   background: #ffe0e8;
   border-color: #d94c68;
 }
-.duel-shape-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+#modal.duel-modal .duel-shape-select {
+  position: relative;
+  display: block;
+  width: 100%;
   margin: 6px 0 12px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  z-index: 6;
 }
-.duel-shape-chip {
+#modal.duel-modal .duel-shape-select.is-open {
+  z-index: 30;
+}
+#modal.duel-modal .duel-shape-select .shape-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: #fffcf5;
+  border: 1px solid #d4c6ae;
+  box-shadow: 0 2px 0 #ded4c1;
+  color: var(--ink);
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+#modal.duel-modal .duel-shape-select .shape-trigger:hover,
+#modal.duel-modal .duel-shape-select .shape-trigger:focus-visible,
+#modal.duel-modal .duel-shape-select.is-open .shape-trigger {
+  border-color: var(--blue);
+  background: #fffdf8;
+}
+#modal.duel-modal .duel-shape-select .shape-trigger-current {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 38px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid #d4c6ae;
-  background: #fffcf5;
-  color: var(--ink);
-  font-size: 12.6px;
-  font-weight: 750;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+  gap: 8px;
+  min-width: 0;
 }
-.duel-shape-chip svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+#modal.duel-modal .duel-shape-select .shape-trigger-label {
+  font-size: 14.175px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+#modal.duel-modal .duel-shape-select .shape-trigger-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex: none;
 }
-.duel-shape-chip[aria-pressed=true] {
+#modal.duel-modal .duel-shape-select .shape-trigger-group {
+  font-style: normal;
+  font-size: 11.55px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #efe7d6;
+  color: var(--brown);
+  white-space: nowrap;
+}
+#modal.duel-modal .duel-shape-select .shape-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--brown);
+  transition: transform 160ms ease-out;
+}
+#modal.duel-modal .duel-shape-select.is-open .shape-chevron {
+  transform: rotate(180deg);
+}
+#modal.duel-modal .duel-shape-select .shape-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(290px, 48dvh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c5b79d transparent;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fffcf5;
+  border: 1px solid #d2c2a7;
+  box-shadow: 0 14px 34px #42341e2e;
+  z-index: 30;
+}
+#modal.duel-modal .duel-shape-select .shape-group + .shape-group {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1.5px dashed #c8b89b;
+}
+#modal.duel-modal .duel-shape-select .shape-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 2px 8px;
+  font-size: 12.6px;
+  font-weight: 850;
+  letter-spacing: .04em;
+  color: var(--brown);
+}
+#modal.duel-modal .duel-shape-select .shape-group-title small {
+  font-size: 11.55px;
+  font-weight: 700;
+  color: var(--muted);
+}
+#modal.duel-modal .duel-shape-select .shape-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#modal.duel-modal .duel-shape-select .shape-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 40px;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 12px;
+  background: #f5efe1;
+  border: 1px solid transparent;
+  color: var(--ink);
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+#modal.duel-modal .duel-shape-select .shape-option span {
+  font-size: 13.23px;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#modal.duel-modal .duel-shape-select .shape-option[aria-pressed=true] {
   background: var(--blue);
   border-color: var(--blue);
   color: #fff;
+  box-shadow: none;
 }
-.duel-shape-chip:not([aria-pressed=true]):hover {
+#modal.duel-modal .duel-shape-select .shape-option:not([aria-pressed=true]):hover {
   background: var(--surface-info);
-  border-color: var(--blue);
+  border-color: #b8c8ff;
   color: var(--blue);
+}
+#modal.duel-modal .duel-shape-select .shape-option.is-locked {
+  background: #efeae0;
+  color: var(--muted);
+  border-style: dashed;
+  border-color: #cfc5b4;
+}
+#modal.duel-modal .duel-shape-select .shape-option.is-locked:hover {
+  background: #f9eed4;
+  border-color: #c5962c;
+  color: var(--brown);
+}
+#modal.duel-modal .duel-shape-select svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
 }
 @media (hover: none), (pointer: coarse) {
   .cell.duel-a:hover polygon { fill: #62b8ff; }

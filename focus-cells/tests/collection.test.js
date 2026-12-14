@@ -27,14 +27,15 @@ function blankState() {
   };
 }
 
-test('geometric shapes are free by default while all 13 cartoon shapes require 50 coins to unlock', () => {
+test('geometric shapes are free by default while all 13 cartoon shapes require 100 coins to unlock', () => {
+  assert.equal(CARTOON_UNLOCK_COST, 100);
   assert.equal(FREE_SHAPES.length, 6);
   assert.equal(LOCKABLE_SHAPES.length, 13);
   for (const id of FREE_SHAPES) assert.equal(isShapeUnlocked(id, []), true);
   for (const id of LOCKABLE_SHAPES) assert.equal(isShapeUnlocked(id, []), false);
 
   const state = blankState();
-  state.coins = 45;
+  state.coins = 95;
   assert.deepEqual(unlockShapeInState(state, 'chiikawa'), { ok: false, reason: 'insufficient_coins', needed: 5 });
 
   state.coins = CARTOON_UNLOCK_COST + 15;

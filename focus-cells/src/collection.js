@@ -2,7 +2,7 @@ import { MODES, SHAPE_GROUPS, BLINK_WAVES, seededRandom } from './game.js';
 
 export const COIN_CLEAR_REWARD = 10;
 export const COIN_ZERO_MISTAKE_BONUS = 5;
-export const CARTOON_UNLOCK_COST = 50;
+export const CARTOON_UNLOCK_COST = 100;
 export const COIN_QUEST_REWARD = 15;
 export const COIN_FIRST_CLEAR_BONUS = 15;
 export const COIN_PB_BONUS = 5;
