@@ -2907,12 +2907,43 @@ dialog[open] {
   padding: 4px 8px;
 }
 
-/* 1v1 Turf Duel Tactics dock, 7-tactic visual overlays (ice, invert, fog, ink, radar), and preview chips. */
+/* 1v1 Turf Duel Tactics dock, 12-tactic visual overlays (ice, invert, mirror, ghost, fog, reflect, double, radar, amnesia, seal), and preview chips. */
 #board {
   transition: transform 320ms cubic-bezier(.22, 1, .36, 1);
 }
 #board.duel-inverted {
   transform: rotate(180deg);
+}
+#board.duel-mirrored {
+  transform: scaleX(-1);
+}
+#board.duel-inverted.duel-mirrored {
+  transform: rotate(180deg) scaleX(-1);
+}
+#board .cell-label {
+  transition: opacity 140ms ease;
+}
+#board.duel-ghost-hidden .cell-label:not(.is-claimed) {
+  opacity: 0;
+}
+.board-wrap.duel-has-reflect {
+  box-shadow: inset 0 0 0 3px #d99b18, 0 0 18px rgba(217, 155, 24, 0.34);
+  border-radius: 18px;
+}
+.board-wrap.duel-has-double {
+  box-shadow: inset 0 0 0 3px #d95d16, 0 0 18px rgba(217, 93, 22, 0.32);
+  border-radius: 18px;
+}
+.board-wrap.duel-has-reflect.duel-has-double {
+  box-shadow: inset 0 0 0 3px #d99b18, 0 0 0 3px rgba(217, 93, 22, 0.45), 0 0 20px rgba(217, 155, 24, 0.38);
+}
+#task.is-amnesia strong {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #ede3cf;
+  color: var(--brown);
+  letter-spacing: 0.08em;
 }
 .cell.duel-radar-zone polygon {
   fill: color-mix(in srgb, #fbf068 42%, #fffdf5);
@@ -2978,6 +3009,19 @@ dialog[open] {
   color: var(--muted);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+.duel-tactic-btn.is-sealed {
+  background: #f6e7e4;
+  border-style: dashed;
+  border-color: #c9685a;
+  box-shadow: none;
+  color: #96392d;
+  opacity: .72;
+  cursor: not-allowed;
+}
+.duel-tactic-btn.is-sealed .tactic-head span {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.8px;
 }
 .duel-tactic-btn.is-used {
   background: #efeae0;

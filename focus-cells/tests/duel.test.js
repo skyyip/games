@@ -148,31 +148,52 @@ test('RTDB database.rules.json declares explicit child rules alongside every $ot
     assert.ok(key in tacticRule, `Missing explicit tactic key in database.rules.json: ${key}`);
   }
   assert.equal(tacticRule.$other['.validate'], false);
+  assert.equal(tacticRule['.validate'].includes('ink'), false);
+  assert.equal(tacticRule.id['.validate'].includes('ink'), false);
+  for (const id of DUEL_TACTIC_IDS) {
+    assert.ok(tacticRule['.validate'].includes(id), `Missing ${id} in $tacticKey regex`);
+    assert.ok(tacticRule.id['.validate'].includes(`'${id}'`), `Missing ${id} in tactic id rule`);
+  }
 });
 
-test('pickDuelTactics draws 3 unique deterministic tactics per round across all 7 tactics', () => {
-  const seen = new Set();
-  for (let i = 0; i < 60; i++) {
+test('pickDuelTactics independently deals 3 random tactics per player across all 12 tactics (no ink), allowing overlap while keeping hands distinct', () => {
+  assert.equal(DUEL_TACTIC_IDS.length, 12);
+  assert.equal(DUEL_TACTIC_IDS.includes('ink'), false);
+  const seenA = new Set();
+  const seenB = new Set();
+  let overlapSeeds = 0;
+  for (let i = 0; i < 120; i++) {
     const seed = `duel-tactic-seed-${i}`;
     const first = pickDuelTactics(seed);
     const second = pickDuelTactics(seed);
     assert.deepEqual(first, second);
-    assert.equal(first.length, DUEL_TACTIC_SLOTS);
-    assert.equal(new Set(first).size, DUEL_TACTIC_SLOTS);
-    for (const id of first) {
+    assert.equal(first.A.length, DUEL_TACTIC_SLOTS);
+    assert.equal(first.B.length, DUEL_TACTIC_SLOTS);
+    assert.equal(new Set(first.A).size, DUEL_TACTIC_SLOTS);
+    assert.equal(new Set(first.B).size, DUEL_TACTIC_SLOTS);
+    const setA = new Set(first.A);
+    assert.equal(first.B.every(id => setA.has(id)), false, 'A and B hands should not be identical sets');
+    if (first.B.some(id => setA.has(id))) overlapSeeds++;
+    for (const id of first.A) {
       assert.ok(DUEL_TACTIC_IDS.includes(id));
-      seen.add(id);
+      seenA.add(id);
+    }
+    for (const id of first.B) {
+      assert.ok(DUEL_TACTIC_IDS.includes(id));
+      seenB.add(id);
     }
   }
-  assert.equal(seen.size, DUEL_TACTIC_IDS.length);
+  assert.ok(overlapSeeds > 10, `Expected overlapping hands to occur naturally, got ${overlapSeeds}`);
+  assert.equal(seenA.size, DUEL_TACTIC_IDS.length);
+  assert.equal(seenB.size, DUEL_TACTIC_IDS.length);
 });
 
 test('shuffle tactic rearranges only unclaimed cells and keeps 1..60 bijection even with concurrent claim', () => {
-  // Find a deterministic seed that includes 'shuffle'.
+  // Find a deterministic seed where A receives 'shuffle'.
   let seed = '';
   for (let i = 0; i < 100; i++) {
     const candidate = `shuffle-seed-${i}`;
-    if (pickDuelTactics(candidate).includes('shuffle')) { seed = candidate; break; }
+    if (pickDuelTactics(candidate).A.includes('shuffle')) { seed = candidate; break; }
   }
   assert.ok(seed);
   const initial = makeDuelBoard('order', seed);
@@ -217,13 +238,17 @@ test('shuffle tactic rearranges only unclaimed cells and keeps 1..60 bijection e
   assert.ok(moved > 30, `Expected unclaimed cells to shuffle, only ${moved} moved`);
 });
 
-test('steal tactic transfers opponent territory, supports counter-steal, and triggers 31-cell walk-off win', () => {
-  let seed = '';
-  for (let i = 0; i < 100; i++) {
+test('steal tactic transfers opponent territory, supports counter-steal on overlap, rejects undealt role cast, and triggers 31-cell walk-off win', () => {
+  let seedAOnly = '';
+  let seedBoth = '';
+  for (let i = 0; i < 200; i++) {
     const candidate = `steal-seed-${i}`;
-    if (pickDuelTactics(candidate).includes('steal')) { seed = candidate; break; }
+    const dealt = pickDuelTactics(candidate);
+    if (!seedAOnly && dealt.A.includes('steal') && !dealt.B.includes('steal')) seedAOnly = candidate;
+    if (!seedBoth && dealt.A.includes('steal') && dealt.B.includes('steal')) seedBoth = candidate;
+    if (seedAOnly && seedBoth) break;
   }
-  assert.ok(seed);
+  assert.ok(seedAOnly && seedBoth);
   const claims = {};
   for (let s = 1; s <= 30; s++) claims[String(s)] = { cell: s - 1, by: 'A', at: 1000 + s * 10 };
   claims['31'] = { cell: 30, by: 'B', at: 1500 };
@@ -232,7 +257,7 @@ test('steal tactic transfers opponent territory, supports counter-steal, and tri
     status: 'playing',
     variant: 'order',
     winMode: 'majority',
-    seed,
+    seed: seedAOnly,
     round: 1,
     tacticsEnabled: true,
     claims: { r1: claims },
@@ -249,13 +274,13 @@ test('steal tactic transfers opponent territory, supports counter-steal, and tri
   assert.equal(winMat.winner, 'A');
   assert.equal(winMat.status, 'finished');
 
-  // Counter-steal in non-finished state returns cell back to B.
-  const midRaw = {
+  // When only A holds 'steal', B's forged cast is rejected.
+  const forgedRaw = {
     code: '48291',
     status: 'playing',
     variant: 'order',
     winMode: 'majority',
-    seed,
+    seed: seedAOnly,
     round: 1,
     tacticsEnabled: true,
     claims: {
@@ -271,7 +296,17 @@ test('steal tactic transfers opponent territory, supports counter-steal, and tri
       }
     }
   };
-  const counterMat = materializeDuelRoom(midRaw);
+  const forgedMat = materializeDuelRoom(forgedRaw);
+  assert.equal(forgedMat.owners['12'], 'A');
+  assert.equal(forgedMat.scoreA, 2);
+  assert.equal(forgedMat.scoreB, 0);
+  assert.deepEqual(forgedMat.usedTactics.B, []);
+
+  // When both A and B overlap on 'steal', counter-steal transfers cell 12 back to B.
+  const counterMat = materializeDuelRoom({
+    ...forgedRaw,
+    seed: seedBoth
+  });
   assert.equal(counterMat.owners['12'], 'B');
   assert.equal(counterMat.scoreA, 1);
   assert.equal(counterMat.scoreB, 1);
@@ -286,4 +321,182 @@ test('getDuelRadarCells returns target cell and its Voronoi neighbors', () => {
   assert.equal(zone[0], targetIdx);
   assert.ok(zone.length >= 4 && zone.length <= 10);
   for (const nb of adj.neighbors[targetIdx]) assert.ok(zone.includes(nb));
+});
+
+test('reflect tactic bounces opponent freeze, steal, and seal once within 12s and stops after consumption or expiry', () => {
+  let seedFreeze = '', seedSteal = '', seedSeal = '';
+  for (let i = 0; i < 4000; i++) {
+    const c = `reflect-seed-${i}`;
+    const d = pickDuelTactics(c);
+    if (!seedFreeze && d.A.includes('reflect') && d.B.includes('freeze') && d.B.includes('invert')) seedFreeze = c;
+    if (!seedSteal && d.A.includes('reflect') && d.B.includes('steal')) seedSteal = c;
+    if (!seedSeal && d.A.includes('reflect') && d.B.includes('seal')) seedSeal = c;
+    if (seedFreeze && seedSteal && seedSeal) break;
+  }
+  assert.ok(seedFreeze && seedSteal && seedSeal);
+
+  // 1. Freeze bounces back onto B; subsequent invert hits A normally because shield was consumed.
+  const mat1 = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed: seedFreeze, round: 1, tacticsEnabled: true,
+    claims: {},
+    tactics: {
+      r1: {
+        A_reflect: { id: 'reflect', by: 'A', step: 1, at: 1000 },
+        B_freeze: { id: 'freeze', by: 'B', step: 1, at: 4000 },
+        B_invert: { id: 'invert', by: 'B', step: 1, at: 8000 }
+      }
+    }
+  });
+  assert.equal(mat1.reflectConsumed.A, true);
+  const freezeEv = mat1.tacticEvents.find(e => e.id === 'freeze');
+  const invertEv = mat1.tacticEvents.find(e => e.id === 'invert');
+  assert.equal(freezeEv.reflected, true);
+  assert.equal(freezeEv.effectiveTarget, 'B');
+  assert.equal(invertEv.reflected, false);
+  assert.equal(invertEv.effectiveTarget, 'A');
+
+  // 2. Expired shield (> 12s) does not bounce.
+  const matExp = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed: seedFreeze, round: 1, tacticsEnabled: true,
+    claims: {},
+    tactics: {
+      r1: {
+        A_reflect: { id: 'reflect', by: 'A', step: 1, at: 1000 },
+        B_freeze: { id: 'freeze', by: 'B', step: 1, at: 14000 }
+      }
+    }
+  });
+  assert.equal(matExp.reflectConsumed.A, false);
+  assert.equal(matExp.tacticEvents.find(e => e.id === 'freeze').reflected, false);
+
+  // 3. Reflected steal transfers B's last owned cell to A instead of stealing A's cell.
+  const matSteal = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed: seedSteal, round: 1, tacticsEnabled: true,
+    claims: {
+      r1: {
+        1: { cell: 4, by: 'A', at: 1000 },
+        2: { cell: 9, by: 'B', at: 1100 }
+      }
+    },
+    tactics: {
+      r1: {
+        A_reflect: { id: 'reflect', by: 'A', step: 3, at: 1200 },
+        B_steal: { id: 'steal', by: 'B', step: 3, targetCell: 4, at: 1500 }
+      }
+    }
+  });
+  assert.equal(matSteal.owners['4'], 'A');
+  assert.equal(matSteal.owners['9'], 'A');
+  assert.equal(matSteal.scoreA, 2);
+  assert.equal(matSteal.scoreB, 0);
+
+  // 4. Reflected seal seals one of B's own remaining unused tactics.
+  const matSeal = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed: seedSeal, round: 1, tacticsEnabled: true,
+    claims: {},
+    tactics: {
+      r1: {
+        A_reflect: { id: 'reflect', by: 'A', step: 1, at: 1000 },
+        B_seal: { id: 'seal', by: 'B', step: 1, salt: 's1', at: 2000 }
+      }
+    }
+  });
+  assert.equal(matSeal.sealedTactics.A.length, 0);
+  assert.equal(matSeal.sealedTactics.B.length, 1);
+  assert.notEqual(matSeal.sealedTactics.B[0], 'seal');
+});
+
+test('double tactic auto-claims next target (+2 territory) within 8s in order & blitz, respects expiry, and preserves shuffle bijection', () => {
+  let seed = '';
+  for (let i = 0; i < 4000; i++) {
+    const c = `double-seed-${i}`;
+    const d = pickDuelTactics(c);
+    if (d.A.includes('double') && d.B.includes('shuffle')) { seed = c; break; }
+  }
+  assert.ok(seed);
+  const board = makeDuelBoard('order', seed);
+  const idx1 = board.indexOf(1);
+  const idx2 = board.indexOf(2);
+  const idx3 = board.indexOf(3);
+  const matOrder = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed, round: 1, tacticsEnabled: true,
+    claims: {
+      r1: {
+        1: { cell: idx1, by: 'A', at: 2000 },
+        // Step 2 is auto-claimed by A's double; next player writes step 3!
+        3: { cell: idx3, by: 'B', at: 4000 }
+      }
+    },
+    tactics: {
+      r1: {
+        A_double: { id: 'double', by: 'A', step: 1, at: 1500 },
+        B_shuffle: { id: 'shuffle', by: 'B', step: 3, salt: 'sh1', at: 3000 }
+      }
+    }
+  });
+  assert.equal(matOrder.doubleConsumed.A, true);
+  assert.equal(matOrder.owners[String(idx1)], 'A');
+  assert.equal(matOrder.owners[String(idx2)], 'A');
+  assert.equal(matOrder.owners[String(idx3)], 'B');
+  assert.equal(matOrder.scoreA, 2);
+  assert.equal(matOrder.scoreB, 1);
+  assert.equal(matOrder.step, 4);
+  assert.equal(matOrder.bonusClaims.length, 1);
+  assert.equal(new Set(matOrder.boardValues).size, 60);
+  assert.equal(matOrder.boardValues[idx1], 1);
+  assert.equal(matOrder.boardValues[idx2], 2);
+  assert.equal(matOrder.boardValues[idx3], 3);
+
+  // Blitz variant also grants +2 territory cleanly.
+  const blitzBoard = makeDuelBoard('blitz', seed);
+  const t1 = getDuelTarget('blitz', blitzBoard, {}, 1, seed);
+  const bIdx1 = blitzBoard.findIndex(v => t1.matches(v));
+  const matBlitz = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'blitz', winMode: 'majority', seed, round: 1, tacticsEnabled: true,
+    claims: { r1: { 1: { cell: bIdx1, by: 'A', at: 2000 } } },
+    tactics: { r1: { A_double: { id: 'double', by: 'A', step: 1, at: 1000 } } }
+  });
+  assert.equal(matBlitz.doubleConsumed.A, true);
+  assert.equal(matBlitz.scoreA, 2);
+  assert.equal(matBlitz.step, 3);
+
+  // Claim after 8s expiry does NOT trigger double.
+  const matLate = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed, round: 1, tacticsEnabled: true,
+    claims: { r1: { 1: { cell: idx1, by: 'A', at: 11000 } } },
+    tactics: { r1: { A_double: { id: 'double', by: 'A', step: 1, at: 1000 } } }
+  });
+  assert.equal(matLate.doubleConsumed.A, false);
+  assert.equal(matLate.scoreA, 1);
+  assert.equal(matLate.step, 2);
+});
+
+test('seal tactic deterministically locks an unused opponent tactic and rejects later cast of that sealed tactic', () => {
+  let seed = '';
+  for (let i = 0; i < 4000; i++) {
+    const c = `seal-seed-${i}`;
+    if (pickDuelTactics(c).A.includes('seal')) { seed = c; break; }
+  }
+  assert.ok(seed);
+  const probe = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed, round: 1, tacticsEnabled: true,
+    claims: {},
+    tactics: { r1: { A_seal: { id: 'seal', by: 'A', step: 1, salt: 'fixedsalt', at: 1000 } } }
+  });
+  assert.equal(probe.sealedTactics.B.length, 1);
+  const sealedId = probe.sealedTactics.B[0];
+
+  // If B later tries to cast that sealed tactic, parseRoundTactics ignores it.
+  const blocked = materializeDuelRoom({
+    code: '48291', status: 'playing', variant: 'order', winMode: 'majority', seed, round: 1, tacticsEnabled: true,
+    claims: {},
+    tactics: {
+      r1: {
+        A_seal: { id: 'seal', by: 'A', step: 1, salt: 'fixedsalt', at: 1000 },
+        [`B_${sealedId}`]: { id: sealedId, by: 'B', step: 1, at: 2000 }
+      }
+    }
+  });
+  assert.deepEqual(blocked.usedTactics.B, []);
+  assert.equal(blocked.tacticEvents.some(e => e.by === 'B' && e.id === sealedId), false);
 });
