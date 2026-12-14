@@ -13,6 +13,116 @@ export const DUEL_WIN_LABELS = {
 export const DUEL_MAJORITY = 31;
 export const DUEL_WRONG_LOCK_MS = 800;
 export const DUEL_COUNTDOWN_MS = 3000;
+export const DUEL_TACTIC_SLOTS = 3;
+export const DUEL_TACTIC_COOLDOWN_MS = 3000;
+export const DUEL_FREEZE_TAPS = 30;
+export const DUEL_INVERT_MS = 8000;
+export const DUEL_FOG_MS = 7000;
+export const DUEL_INK_MS = 6000;
+export const DUEL_RADAR_STEPS = 2;
+
+export const DUEL_TACTIC_IDS = ['shuffle', 'freeze', 'invert', 'fog', 'steal', 'radar', 'ink'];
+export const DUEL_TACTICS = {
+  shuffle: { id: 'shuffle', name: '移形換位', target: 'shared', desc: '雙方未佔晶格即時隨機重排' },
+  freeze: { id: 'freeze', name: '冰凍盤面', target: 'opponent', taps: DUEL_FREEZE_TAPS, desc: '凍結對手盤面，須連點 30 下破冰' },
+  invert: { id: 'invert', name: '乾坤倒轉', target: 'opponent', durationMs: DUEL_INVERT_MS, desc: '對手盤面旋轉 180° 持續 8 秒' },
+  fog: { id: 'fog', name: '探照迷霧', target: 'opponent', durationMs: DUEL_FOG_MS, desc: '對手盤面起霧，僅手勢探照燈可見 7 秒' },
+  steal: { id: 'steal', name: '偷天換日', target: 'shared', desc: '奪取對手最近佔領的 1 格領地' },
+  radar: { id: 'radar', name: '鷹眼雷達', target: 'self', steps: DUEL_RADAR_STEPS, desc: '接下來 2 題柔光鎖定目標所在小區域' },
+  ink: { id: 'ink', name: '顏料潑濺', target: 'opponent', durationMs: DUEL_INK_MS, desc: '向對手潑上 4 團顏料，滑動擦除或 6 秒淡出' }
+};
+
+export function pickDuelTactics(seed) {
+  return shuffle(DUEL_TACTIC_IDS, seededRandom(`focuscells-duel-tactics-${seed}`)).slice(0, DUEL_TACTIC_SLOTS);
+}
+
+export function getDuelRadarCells(variant, values, owners = {}, step = 1, seed = '', adjacency = null) {
+  if (!Array.isArray(values) || !values.length) return [];
+  const target = getDuelTarget(variant, values, owners, step, seed);
+  let targetIdx = -1;
+  for (let i = 0; i < values.length; i++) {
+    if (!owners[String(i)] && target.matches(values[i], i)) {
+      targetIdx = i;
+      break;
+    }
+  }
+  if (targetIdx < 0) return [];
+  const neighbors = adjacency?.neighbors?.[targetIdx] || [];
+  return [targetIdx, ...neighbors];
+}
+
+export function parseRoundTactics(raw, round, tacticsList) {
+  const allowed = new Set(tacticsList || []);
+  const roundMap = raw?.tactics?.[`r${round}`] || {};
+  const events = [];
+  const usedTactics = { A: [], B: [] };
+  for (const [key, item] of Object.entries(roundMap)) {
+    if (!item || (item.by !== 'A' && item.by !== 'B')) continue;
+    if (!allowed.has(item.id)) continue;
+    if (key !== `${item.by}_${item.id}`) continue;
+    const step = Number(item.step);
+    if (!Number.isInteger(step) || step < 1 || step > 60) continue;
+    const at = typeof item.at === 'number' && Number.isFinite(item.at) ? item.at : 0;
+    const ev = {
+      key,
+      id: item.id,
+      by: item.by,
+      step,
+      at,
+      salt: typeof item.salt === 'string' ? item.salt : '',
+      targetCell: Number.isInteger(item.targetCell) && item.targetCell >= 0 && item.targetCell < 60 ? item.targetCell : null
+    };
+    events.push(ev);
+    usedTactics[item.by].push(item.id);
+  }
+  events.sort((a, b) => a.at - b.at || a.step - b.step || a.by.localeCompare(b.by) || a.id.localeCompare(b.id));
+  return { tacticEvents: events, usedTactics };
+}
+
+export function computeDuelBoardValues(variant, seed, raw, tacticEvents = []) {
+  const values = makeDuelBoard(variant, seed);
+  const shuffles = tacticEvents.filter(ev => ev.id === 'shuffle');
+  if (!shuffles.length) return values;
+
+  const round = raw?.round || 1;
+  const roundClaims = raw?.claims?.[`r${round}`] || {};
+  const timeline = [];
+  for (let s = 1; s <= 60; s++) {
+    const c = roundClaims[String(s)];
+    if (!c) break;
+    if ((c.by !== 'A' && c.by !== 'B') || !Number.isInteger(c.cell) || c.cell < 0 || c.cell >= 60) continue;
+    timeline.push({ kind: 'claim', step: s, cell: c.cell, by: c.by, at: typeof c.at === 'number' && Number.isFinite(c.at) ? c.at : 0 });
+  }
+  for (const ev of shuffles) {
+    timeline.push({ kind: 'shuffle', step: ev.step, by: ev.by, salt: ev.salt || String(ev.at || 0), at: ev.at });
+  }
+  timeline.sort((a, b) => {
+    if (a.at !== b.at) return a.at - b.at;
+    if (a.kind !== b.kind) return a.kind === 'claim' ? -1 : 1;
+    if (a.step !== b.step) return a.step - b.step;
+    return a.by.localeCompare(b.by);
+  });
+
+  const claimed = new Set();
+  for (const item of timeline) {
+    if (item.kind === 'claim') {
+      if (variant === 'order' && values[item.cell] !== item.step) {
+        const other = values.findIndex((v, idx) => !claimed.has(idx) && v === item.step);
+        if (other >= 0) [values[item.cell], values[other]] = [values[other], values[item.cell]];
+      }
+      claimed.add(item.cell);
+    } else {
+      const unclaimed = [];
+      for (let i = 0; i < values.length; i++) if (!claimed.has(i)) unclaimed.push(i);
+      if (unclaimed.length > 1) {
+        const pool = unclaimed.map(i => values[i]);
+        const nextPool = shuffle(pool, seededRandom(`focuscells-duel-shuffle-${seed}-${item.by}-${item.salt}`));
+        for (let k = 0; k < unclaimed.length; k++) values[unclaimed[k]] = nextPool[k];
+      }
+    }
+  }
+  return values;
+}
 
 export function generateRoomCode(random = Math.random) {
   return String(Math.floor(random() * 100000)).padStart(5, '0');
@@ -250,7 +360,13 @@ export function materializeDuelRoom(raw, optimisticClaims = null) {
   if (!raw) return null;
   const round = raw.round || 1;
   const roundClaims = raw.claims?.[`r${round}`] || {};
+  const tacticsEnabled = Boolean(raw.tacticsEnabled);
+  const tacticsList = tacticsEnabled && raw.seed ? pickDuelTactics(raw.seed) : [];
+  const { tacticEvents, usedTactics } = tacticsEnabled
+    ? parseRoundTactics(raw, round, tacticsList)
+    : { tacticEvents: [], usedTactics: { A: [], B: [] } };
   const owners = {};
+  const ownedHistory = { A: [], B: [] };
   let scoreA = 0;
   let scoreB = 0;
   let step = 1;
@@ -262,6 +378,7 @@ export function materializeDuelRoom(raw, optimisticClaims = null) {
     const key = String(claim.cell);
     if (key in owners) return false;
     owners[key] = claim.by;
+    ownedHistory[claim.by].push(claim.cell);
     if (claim.by === 'A') scoreA++;
     else scoreB++;
     lastClaim = { cell: claim.cell, by: claim.by, step: stepNum };
@@ -275,8 +392,26 @@ export function materializeDuelRoom(raw, optimisticClaims = null) {
     step++;
   }
 
+  // Apply authoritative Steal tactics deterministically in chronological order.
+  for (const ev of tacticEvents) {
+    if (ev.id !== 'steal' || ev.targetCell === null) continue;
+    const key = String(ev.targetCell);
+    const victim = ev.by === 'A' ? 'B' : 'A';
+    if (owners[key] !== victim) continue;
+    owners[key] = ev.by;
+    if (ev.by === 'A') { scoreA++; scoreB--; }
+    else { scoreB++; scoreA--; }
+    const idx = ownedHistory[victim].lastIndexOf(ev.targetCell);
+    if (idx >= 0) ownedHistory[victim].splice(idx, 1);
+    ownedHistory[ev.by].push(ev.targetCell);
+  }
+
   const authoritativeStep = step;
   const authoritativeOwners = { ...owners };
+  const lastOwnedBy = {
+    A: ownedHistory.A.length ? ownedHistory.A[ownedHistory.A.length - 1] : null,
+    B: ownedHistory.B.length ? ownedHistory.B[ownedHistory.B.length - 1] : null
+  };
 
   // Layer any in-flight local optimistic claims for steps not yet confirmed by RTDB.
   if (optimisticClaims && !raw.forfeitBy && raw.status === 'playing') {
@@ -296,10 +431,21 @@ export function materializeDuelRoom(raw, optimisticClaims = null) {
     winner = evaluateDuelWinner(scoreA, scoreB, raw.winMode || 'majority');
   }
   const status = forfeitBy || winner ? 'finished' : raw.status;
+  const shuffleCount = tacticEvents.reduce((acc, ev) => acc + (ev.id === 'shuffle' ? 1 : 0), 0);
+  const boardValues = raw.seed
+    ? computeDuelBoardValues(raw.variant || 'order', raw.seed, raw, tacticEvents)
+    : null;
 
   return {
     ...raw,
     round,
+    tacticsEnabled,
+    tacticsList,
+    usedTactics,
+    tacticEvents,
+    shuffleCount,
+    boardValues,
+    lastOwnedBy,
     owners,
     authoritativeOwners,
     authoritativeStep,

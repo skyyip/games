@@ -1,6 +1,6 @@
 import { firebaseConfig, firebaseReady } from './config.js';
 import { MODES, compareRecords, validNickname, nicknameKey, nicknameChangeStatus, formatCooldownDate, boardKey, isCurrentRun } from './game.js';
-import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig } from './duel.js';
+import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig, DUEL_TACTIC_IDS } from './duel.js';
 import { sanitizeUnlockedShapes, sanitizeClearedModes, sanitizeStreak, unlockShapeInState } from './collection.js';
 export { firebaseReady };
 const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/12.5.0';
@@ -251,7 +251,7 @@ function isExpiredRtdbRoom(data) {
   const updatedMs = typeof data.updatedAt === 'number' ? data.updatedAt : 0;
   return updatedMs > 0 && Date.now() - updatedMs > 2 * 60 * 60 * 1000;
 }
-export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'circle', hostName = '' } = {}) {
+export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'circle', hostName = '', tacticsEnabled = true } = {}) {
   await ensureRtdb();
   if (!validDuelConfig({ variant, winMode, shape })) throw new Error('對戰設定無效，請重新選擇。');
   const current = await ensureDuelAuth();
@@ -276,6 +276,7 @@ export async function createDuelRoom({ variant = 'order', winMode = 'majority', 
         hostName: displayName,
         rematchA: false,
         rematchB: false,
+        tacticsEnabled: Boolean(tacticsEnabled),
         createdAt: rtdbSdk.serverTimestamp(),
         updatedAt: rtdbSdk.serverTimestamp()
       });
@@ -380,6 +381,31 @@ export async function claimDuelCell({ code, round, step, cellIndex, role }) {
     const msg = `${error?.code || ''} ${error?.message || ''}`;
     if (/PERMISSION_DENIED|permission_denied/i.test(msg)) {
       return { ok: false, reason: 'stale' };
+    }
+    throw error;
+  }
+}
+export async function castDuelTactic({ code, round, role, tacticId, step, salt = '', targetCell = null }) {
+  requireRtdb();
+  if (!DUEL_TACTIC_IDS.includes(tacticId)) throw new Error('無效的錦囊類型。');
+  if (role !== 'A' && role !== 'B') throw new Error('無效的玩家身分。');
+  const safeStep = Math.max(1, Math.min(60, Math.floor(Number(step) || 1)));
+  const tacticRef = rtdbSdk.ref(rtdb, `fc_duels/${code}/tactics/r${round}/${role}_${tacticId}`);
+  const payload = {
+    id: tacticId,
+    by: role,
+    step: safeStep,
+    at: rtdbSdk.serverTimestamp()
+  };
+  if (typeof salt === 'string' && salt.length >= 1 && salt.length <= 32) payload.salt = salt;
+  if (Number.isInteger(targetCell) && targetCell >= 0 && targetCell < 60) payload.targetCell = targetCell;
+  try {
+    await rtdbSdk.set(tacticRef, payload);
+    return { ok: true };
+  } catch (error) {
+    const msg = `${error?.code || ''} ${error?.message || ''}`;
+    if (/PERMISSION_DENIED|permission_denied/i.test(msg)) {
+      return { ok: false, reason: 'used' };
     }
     throw error;
   }

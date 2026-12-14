@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   DUEL_MAJORITY,
+  DUEL_TACTIC_IDS,
+  DUEL_TACTIC_SLOTS,
+  pickDuelTactics,
+  getDuelRadarCells,
   generateRoomCode,
   normalizeRoomCode,
   isValidRoomCode,
@@ -15,6 +19,7 @@ import {
   validDuelConfig
 } from '../src/duel.js';
 import { seededRandom } from '../src/game.js';
+import { makeCells, buildAdjacency } from '../src/geometry.js';
 
 test('room code generation, normalization, and validation enforce strict 5-digit codes', () => {
   for (let i = 0; i < 40; i++) {
@@ -130,7 +135,7 @@ test('materializeDuelRoom derives scores, optimistic overlay, win detection, and
 test('RTDB database.rules.json declares explicit child rules alongside every $other false guard', () => {
   const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
   const roomRule = rules.rules.fc_duels.$code;
-  for (const key of ['code', 'status', 'variant', 'winMode', 'shape', 'seed', 'round', 'hostUid', 'hostName', 'guestUid', 'guestName', 'startedAt', 'forfeitBy', 'rematchA', 'rematchB', 'createdAt', 'updatedAt', 'claims']) {
+  for (const key of ['code', 'status', 'variant', 'winMode', 'shape', 'seed', 'round', 'hostUid', 'hostName', 'guestUid', 'guestName', 'startedAt', 'forfeitBy', 'rematchA', 'rematchB', 'tacticsEnabled', 'createdAt', 'updatedAt', 'claims', 'tactics']) {
     assert.ok(key in roomRule, `Missing explicit room key in database.rules.json: ${key}`);
   }
   const stepRule = roomRule.claims.$roundKey.$step;
@@ -138,4 +143,147 @@ test('RTDB database.rules.json declares explicit child rules alongside every $ot
     assert.ok(key in stepRule, `Missing explicit claim key in database.rules.json: ${key}`);
   }
   assert.equal(stepRule.$other['.validate'], false);
+  const tacticRule = roomRule.tactics.$roundKey.$tacticKey;
+  for (const key of ['id', 'by', 'step', 'at', 'salt', 'targetCell']) {
+    assert.ok(key in tacticRule, `Missing explicit tactic key in database.rules.json: ${key}`);
+  }
+  assert.equal(tacticRule.$other['.validate'], false);
+});
+
+test('pickDuelTactics draws 3 unique deterministic tactics per round across all 7 tactics', () => {
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const seed = `duel-tactic-seed-${i}`;
+    const first = pickDuelTactics(seed);
+    const second = pickDuelTactics(seed);
+    assert.deepEqual(first, second);
+    assert.equal(first.length, DUEL_TACTIC_SLOTS);
+    assert.equal(new Set(first).size, DUEL_TACTIC_SLOTS);
+    for (const id of first) {
+      assert.ok(DUEL_TACTIC_IDS.includes(id));
+      seen.add(id);
+    }
+  }
+  assert.equal(seen.size, DUEL_TACTIC_IDS.length);
+});
+
+test('shuffle tactic rearranges only unclaimed cells and keeps 1..60 bijection even with concurrent claim', () => {
+  // Find a deterministic seed that includes 'shuffle'.
+  let seed = '';
+  for (let i = 0; i < 100; i++) {
+    const candidate = `shuffle-seed-${i}`;
+    if (pickDuelTactics(candidate).includes('shuffle')) { seed = candidate; break; }
+  }
+  assert.ok(seed);
+  const initial = makeDuelBoard('order', seed);
+  const idx1 = initial.indexOf(1);
+  const idx2 = initial.indexOf(2);
+  const idx3 = initial.indexOf(3);
+  const raw = {
+    code: '48291',
+    status: 'playing',
+    variant: 'order',
+    winMode: 'majority',
+    seed,
+    round: 1,
+    tacticsEnabled: true,
+    claims: {
+      r1: {
+        1: { cell: idx1, by: 'A', at: 1000 },
+        2: { cell: idx2, by: 'B', at: 1050 },
+        // Concurrent in-flight claim right after shuffle at t=1080.
+        3: { cell: idx3, by: 'A', at: 1085 }
+      }
+    },
+    tactics: {
+      r1: {
+        A_shuffle: { id: 'shuffle', by: 'A', step: 3, salt: 'abc123', at: 1080 }
+      }
+    }
+  };
+  const mat = materializeDuelRoom(raw);
+  assert.equal(mat.shuffleCount, 1);
+  assert.equal(mat.boardValues.length, 60);
+  assert.equal(new Set(mat.boardValues).size, 60);
+  // Claimed cells keep their claimed numbers intact.
+  assert.equal(mat.boardValues[idx1], 1);
+  assert.equal(mat.boardValues[idx2], 2);
+  assert.equal(mat.boardValues[idx3], 3);
+  // Unclaimed cells moved compared to initial layout.
+  let moved = 0;
+  for (let i = 0; i < 60; i++) {
+    if (!mat.owners[String(i)] && mat.boardValues[i] !== initial[i]) moved++;
+  }
+  assert.ok(moved > 30, `Expected unclaimed cells to shuffle, only ${moved} moved`);
+});
+
+test('steal tactic transfers opponent territory, supports counter-steal, and triggers 31-cell walk-off win', () => {
+  let seed = '';
+  for (let i = 0; i < 100; i++) {
+    const candidate = `steal-seed-${i}`;
+    if (pickDuelTactics(candidate).includes('steal')) { seed = candidate; break; }
+  }
+  assert.ok(seed);
+  const claims = {};
+  for (let s = 1; s <= 30; s++) claims[String(s)] = { cell: s - 1, by: 'A', at: 1000 + s * 10 };
+  claims['31'] = { cell: 30, by: 'B', at: 1500 };
+  const raw = {
+    code: '48291',
+    status: 'playing',
+    variant: 'order',
+    winMode: 'majority',
+    seed,
+    round: 1,
+    tacticsEnabled: true,
+    claims: { r1: claims },
+    tactics: {
+      r1: {
+        A_steal: { id: 'steal', by: 'A', step: 32, targetCell: 30, at: 1600 }
+      }
+    }
+  };
+  const winMat = materializeDuelRoom(raw);
+  assert.equal(winMat.owners['30'], 'A');
+  assert.equal(winMat.scoreA, 31);
+  assert.equal(winMat.scoreB, 0);
+  assert.equal(winMat.winner, 'A');
+  assert.equal(winMat.status, 'finished');
+
+  // Counter-steal in non-finished state returns cell back to B.
+  const midRaw = {
+    code: '48291',
+    status: 'playing',
+    variant: 'order',
+    winMode: 'majority',
+    seed,
+    round: 1,
+    tacticsEnabled: true,
+    claims: {
+      r1: {
+        1: { cell: 5, by: 'A', at: 1000 },
+        2: { cell: 12, by: 'B', at: 1100 }
+      }
+    },
+    tactics: {
+      r1: {
+        A_steal: { id: 'steal', by: 'A', step: 3, targetCell: 12, at: 1200 },
+        B_steal: { id: 'steal', by: 'B', step: 3, targetCell: 12, at: 1300 }
+      }
+    }
+  };
+  const counterMat = materializeDuelRoom(midRaw);
+  assert.equal(counterMat.owners['12'], 'B');
+  assert.equal(counterMat.scoreA, 1);
+  assert.equal(counterMat.scoreB, 1);
+});
+
+test('getDuelRadarCells returns target cell and its Voronoi neighbors', () => {
+  const seed = 'radar-seed-1';
+  const board = makeDuelBoard('order', seed);
+  const adj = buildAdjacency(makeCells('circle', seededRandom('focuscells-v1-circle')));
+  const zone = getDuelRadarCells('order', board, {}, 1, seed, adj);
+  const targetIdx = board.indexOf(1);
+  assert.equal(zone[0], targetIdx);
+  assert.ok(zone.length >= 4 && zone.length <= 10);
+  for (const nb of adj.neighbors[targetIdx]) assert.ok(zone.includes(nb));
 });

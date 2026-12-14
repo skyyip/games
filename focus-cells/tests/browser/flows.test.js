@@ -45,12 +45,35 @@ window.__duelSim={
       r.status='countdown';r.round+=1;r.seed=makeDuelSeed(code,r.round);r.rematchA=false;r.rematchB=false;r.startedAt=null;r.forfeitBy=null;
     } else { r.rematchB=true; }
     emit(code);
-  }
+  },
+  opponentCastTactic(code,tacticId,extra={}){
+    const r=rooms.get(code);if(!r||r.status!=='playing')return {ok:false};
+    const mat=materializeDuelRoom(r);
+    const rk='r'+r.round;
+    r.tactics||={};r.tactics[rk]||={};
+    const key='B_'+tacticId;
+    if(r.tactics[rk][key])return {ok:false,reason:'used'};
+    r.tactics[rk][key]={id:tacticId,by:'B',step:mat.authoritativeStep,at:Date.now(),salt:extra.salt||'oppsalt',...(Number.isInteger(extra.targetCell)?{targetCell:extra.targetCell}:{})};
+    emit(code);
+    return {ok:true};
+  },
+  setNextSeed(seed){ window.__duelNextSeed=seed; }
 };
-export async function createDuelRoom({variant='order',winMode='majority',shape='circle',hostName=''}={}){
+export async function createDuelRoom({variant='order',winMode='majority',shape='circle',hostName='',tacticsEnabled=true}={}){
   const code='48291';
-  rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed:'duel-48291-r1-fixed',round:1,hostUid:'host-uid',hostName:hostName||'藍方玩家',guestUid:null,guestName:null,rematchA:false,rematchB:false,startedAt:null,forfeitBy:null,claims:{}});
+  const seed=window.__duelNextSeed||'duel-48291-r1-fixed';
+  rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed,round:1,hostUid:'host-uid',hostName:hostName||'藍方玩家',guestUid:null,guestName:null,rematchA:false,rematchB:false,tacticsEnabled:Boolean(tacticsEnabled),startedAt:null,forfeitBy:null,claims:{},tactics:{}});
   return {code,role:'A',uid:'host-uid'};
+}
+export async function castDuelTactic({code,round,role,tacticId,step,salt='',targetCell=null}){
+  const r=rooms.get(code);if(!r||r.round!==round||r.status!=='playing'||!r.tacticsEnabled)return {ok:false,reason:'disabled'};
+  const rk='r'+round;
+  r.tactics||={};r.tactics[rk]||={};
+  const key=role+'_'+tacticId;
+  if(r.tactics[rk][key])return {ok:false,reason:'used'};
+  r.tactics[rk][key]={id:tacticId,by:role,step,at:Date.now(),...(salt?{salt}:{}),...(Number.isInteger(targetCell)?{targetCell}:{})};
+  emit(code);
+  return {ok:true};
 }
 export async function joinDuelRoom({code,guestName=''}){
   const r=rooms.get(code);if(!r)throw new Error('找不到此 5 位數房間碼');
@@ -918,4 +941,110 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   await page.locator('#leader-button').click();
   await page.locator('#modal .tabs-scroll-wrap').waitFor();
   assert.equal(await page.locator('#modal .tabs-scroll-wrap.can-scroll-right').count(),1);
+});
+
+test('1v1 duel tactics: toggle off hides dock; toggle on deals 3 random tactics with 3s cooldown, shuffle, 30-tap freeze (castable while frozen), invert, fog, steal, radar & ink',async t=>{
+  // 1. Toggle OFF ('純粹無道具') hides tactics dock completely.
+  const pageOff=await pageFor(t,'2026-12-14T12:00:00Z',duelCloud);
+  await pageOff.locator('[data-lobby-tab=arcade]').click();
+  await pageOff.locator('#panel-arcade [data-mode=duel]').click();
+  assert.equal(await pageOff.locator('[data-duel-tactics="true"]').getAttribute('aria-pressed'),'true');
+  await pageOff.locator('[data-duel-tactics="false"]').click();
+  await pageOff.locator('#duel-create-btn').click();
+  await pageOff.locator('.duel-code-box strong').waitFor();
+  assert.equal(await pageOff.locator('.duel-tactic-preview-pill').count(),0);
+  await pageOff.evaluate(()=>window.__duelSim.guestJoin('48291','粉方好友'));
+  await pageOff.clock.runFor(3200);
+  assert.equal(await pageOff.locator('#duel-tactics').isVisible(),false);
+
+  // Helper to run a duel room with a seed guaranteed to contain specific tactics.
+  const runSeededDuel=async (seed)=>{
+    const page=await pageFor(t,'2026-12-14T12:00:00Z',duelCloud);
+    await page.evaluate(s=>window.__duelSim.setNextSeed(s),seed);
+    await page.locator('[data-lobby-tab=arcade]').click();
+    await page.locator('#panel-arcade [data-mode=duel]').click();
+    await page.locator('#duel-create-btn').click();
+    await page.locator('.duel-code-box strong').waitFor();
+    assert.equal(await page.locator('.duel-tactic-preview-pill').count(),3);
+    await page.evaluate(()=>window.__duelSim.guestJoin('48291','粉方好友'));
+    await page.clock.runFor(3200);
+    assert.equal(await page.locator('#duel-tactics .duel-tactic-btn').count(),3);
+    return page;
+  };
+
+  // Find a seed containing both 'shuffle' and 'freeze'.
+  const {pickDuelTactics}=await import('../../src/duel.js');
+  const findSeed=(required)=>{
+    for(let i=0;i<500;i++){
+      const s='test-tactic-seed-'+i;
+      const drawn=pickDuelTactics(s);
+      if(required.every(id=>drawn.includes(id)))return {seed:s,drawn};
+    }
+    throw new Error('Seed not found for '+required.join(','));
+  };
+
+  // 2. Test shuffle + 30-tap freeze + 3s cooldown + casting while frozen.
+  const s1=findSeed(['shuffle','freeze']);
+  const p1=await runSeededDuel(s1.seed);
+  // Claim cell 1 first so we can verify claimed cell stays locked after shuffle.
+  const idx1=await p1.evaluate(()=>[...document.querySelectorAll('#board-labels text')].findIndex(el=>el.textContent==='1'));
+  await p1.locator('.cell[aria-label="1"]').dispatchEvent('click');
+  const beforeShuffle=await p1.locator('#board-labels text').allTextContents();
+  // Opponent casts freeze -> ice overlay appears with 30 taps required & blocks cell clicks.
+  await p1.evaluate(()=>window.__duelSim.opponentCastTactic('48291','freeze'));
+  assert.equal(await p1.locator('#duel-ice').isVisible(),true);
+  assert.equal(await p1.locator('#duel-ice .duel-ice-count').textContent(),'剩餘 30 下');
+  await p1.locator('.cell[aria-label="2"]').dispatchEvent('click');
+  assert.equal(await p1.locator('#task strong').textContent(),'2');
+  // While frozen, player CAN still cast 'shuffle' to counter-attack!
+  await p1.locator('#duel-tactics [data-tactic="shuffle"]').click();
+  assert.equal(await p1.locator('#duel-tactics [data-tactic="shuffle"]').isDisabled(),true);
+  assert.equal(await p1.locator('#duel-tactics [data-tactic="shuffle"] .tactic-status').textContent(),'已用');
+  // Other tactics enter 3-second cooldown.
+  assert.equal(await p1.locator('#duel-tactics [data-tactic="freeze"]').isDisabled(),true);
+  assert.match(await p1.locator('#duel-tactics [data-tactic="freeze"] .tactic-status').textContent(),/冷卻/);
+  // Unclaimed cells shuffled while claimed cell 1 stayed intact.
+  const afterShuffle=await p1.locator('#board-labels text').allTextContents();
+  assert.equal(afterShuffle[idx1],'1');
+  const diffCount=beforeShuffle.filter((v,i)=>v!==afterShuffle[i]).length;
+  assert.ok(diffCount>20,`Expected unclaimed cells to rearrange, diff=${diffCount}`);
+  // Rapidly tap ice 30 times -> unlocks cleanly!
+  for(let tap=0;tap<30;tap++) await p1.locator('#duel-ice').dispatchEvent('pointerdown');
+  assert.equal(await p1.locator('#duel-ice').isVisible(),false);
+  // After 3s cooldown, 'freeze' becomes available again.
+  await p1.clock.runFor(3100);
+  assert.equal(await p1.locator('#duel-tactics [data-tactic="freeze"]').isDisabled(),false);
+
+  // 3. Test invert (8s) + fog (7s) + ink (6s & erasable).
+  const s2=findSeed(['invert','fog','ink']);
+  const p2=await runSeededDuel(s2.seed);
+  await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','invert'));
+  assert.equal(await p2.locator('#board.duel-inverted').count(),1);
+  await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','fog'));
+  assert.equal(await p2.locator('#duel-fog').isVisible(),true);
+  await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','ink'));
+  assert.equal(await p2.locator('#duel-ink .duel-ink-splat').count(),4);
+  // Wait 8.2s -> ink (6s), fog (7s), and invert (8s) all expire cleanly.
+  await p2.clock.runFor(8200);
+  assert.equal(await p2.locator('#duel-ink').isVisible(),false);
+  assert.equal(await p2.locator('#duel-fog').isVisible(),false);
+  assert.equal(await p2.locator('#board.duel-inverted').count(),0);
+
+  // 4. Test steal + radar.
+  const s3=findSeed(['steal','radar']);
+  const p3=await runSeededDuel(s3.seed);
+  // Steal disabled when opponent owns 0 cells.
+  assert.equal(await p3.locator('#duel-tactics [data-tactic="steal"]').isDisabled(),true);
+  // Cast radar -> highlights target + Voronoi neighbors.
+  await p3.locator('#duel-tactics [data-tactic="radar"]').click();
+  assert.ok(await p3.locator('#board .cell.duel-radar-zone').count()>=4);
+  // Opponent claims step 1, wait 3s cooldown -> steal enabled -> flips opponent cell to A!
+  const idxOne=await p3.evaluate(()=>[...document.querySelectorAll('#board-labels text')].findIndex(el=>el.textContent==='1'));
+  await p3.evaluate(i=>window.__duelSim.opponentClaim('48291',i),idxOne);
+  assert.equal(await p3.locator('#board .cell.duel-b').count(),1);
+  await p3.clock.runFor(3100);
+  assert.equal(await p3.locator('#duel-tactics [data-tactic="steal"]').isDisabled(),false);
+  await p3.locator('#duel-tactics [data-tactic="steal"]').click();
+  assert.equal(await p3.locator('#board .cell.duel-b').count(),0);
+  assert.equal(await p3.locator('#board .cell.duel-a').count(),1);
 });
