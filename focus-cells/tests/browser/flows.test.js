@@ -630,16 +630,16 @@ test('fuse triage ignites 3 burning fuses, defuses minimum into cooldown, and fi
   await page.locator('.cell').nth(minLit).dispatchEvent('click');
   assert.equal(await page.locator('.cell.fuse-cooling').count(),1);
   assert.match(await page.locator('#progress-label').textContent(),/已拆 1 彈/);
-  await page.clock.runFor(20000);
+  await page.clock.runFor(25000);
   await page.getByRole('heading',{name:'引信排爆結算！',exact:true}).waitFor();
 });
-test('blink morph studies 12 cells, blinks 0.3s, morphs 1 cell, supports +1.5s flashback, and expands to 20 cells',async t=>{
+test('blink morph studies 8 cells for 3.5s, blinks 0.3s, morphs 1 cell, supports 2s flashback (+1.5s), and expands to 12 cells',async t=>{
   const page=await pageFor(t);
   await start(page,'blink');
-  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),12);
+  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),8);
   assert.equal(await page.locator('#flashback-button').isDisabled(),true);
   const before=await page.locator('#board-labels text').allTextContents();
-  await page.clock.runFor(2600);
+  await page.clock.runFor(3600);
   assert.equal(await page.locator('#blink-veil').isVisible(),true);
   await page.clock.runFor(350);
   assert.equal(await page.locator('#blink-veil').isVisible(),false);
@@ -647,16 +647,17 @@ test('blink morph studies 12 cells, blinks 0.3s, morphs 1 cell, supports +1.5s f
   const after=await page.locator('#board-labels text').allTextContents();
   const changed=before.map((v,i)=>v!==after[i]?i:-1).filter(i=>i>=0);
   assert.equal(changed.length,1);
-  // Hold flashback -> restores original board and adds +1.5s penalty.
+  // Hold flashback -> restores original board for up to 2s and adds +1.5s penalty.
   await page.locator('#flashback-button').dispatchEvent('pointerdown');
+  await page.clock.runFor(1500);
   assert.deepEqual(await page.locator('#board-labels text').allTextContents(),before);
   await page.locator('#flashback-button').dispatchEvent('pointerup');
   assert.deepEqual(await page.locator('#board-labels text').allTextContents(),after);
   assert.match(await page.locator('#mistakes').textContent(),/閃回 1 次/);
-  // Click the single morphed cell -> advances to Wave 2 with 20 active cells.
+  // Click the single morphed cell -> advances to Wave 2 with 12 active cells.
   await page.locator('.cell').nth(changed[0]).dispatchEvent('click');
   await page.clock.runFor(900);
-  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),20);
+  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),12);
 });
 test('anomaly hunt runs 3 unique random 59:1 rounds and finishes cleanly',async t=>{
   const page=await pageFor(t);

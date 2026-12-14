@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, MODES, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, NICKNAME_CHANGE_COOLDOWN_DAYS, NICKNAME_CHANGE_COOLDOWN_MS, timestampToMs, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_PENALTY_MS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, MODES, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, NICKNAME_CHANGE_COOLDOWN_DAYS, NICKNAME_CHANGE_COOLDOWN_MS, timestampToMs, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, BLINK_FLASHBACK_PENALTY_MS, blinkStudyMs, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_BASE_MS, FUSE_MIN_MS, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -666,7 +666,9 @@ test('fuse triage ignites 3-6 fuses, enforces min/max order flips, 5s candy cool
   }
   assert.equal(flippedAtTen, true);
   assert.equal(game.defused, 10);
-  assert.equal(game.fuseTargetCount(), 4);
+  assert.equal(FUSE_BASE_MS, 10500);
+  assert.equal(FUSE_MIN_MS, 6800);
+  assert.equal(game.fuseTargetCount(), 3);
 
   // Advance past 5s cooldown of firstDefusedId (while still before burning fuses expire) -> cools and refreshes unique value.
   clock += 2000;
@@ -713,7 +715,10 @@ test('fuse triage ignites 3-6 fuses, enforces min/max order flips, 5s candy cool
   assert.equal(isCurrentRun({ ...lowRun, mistakes: 2 }), false);
 });
 
-test('blink morph expands 12->20->30->45->60 centrally, morphs exactly 1 cell, supports +1.5s flashback, and ranks full clear by total time', () => {
+test('blink morph expands 8->12->18->26->36 centrally with progressive 3.5s-5.5s study, morphs 1 two-digit cell, supports 2s flashback (+1.5s), and ranks full clear by total time', () => {
+  assert.deepEqual(BLINK_WAVES, [8, 12, 18, 26, 36]);
+  assert.equal(BLINK_FLASHBACK_MS, 2000);
+  assert.deepEqual([1, 2, 3, 4, 5].map(w => blinkStudyMs(w)), [3500, 4000, 4500, 5000, 5500]);
   const cells = makeCells('circle', seededRandom('focuscells-v1-circle'));
   const cx = cells.reduce((s, c) => s + c.x, 0) / 60;
   const cy = cells.reduce((s, c) => s + c.y, 0) / 60;
@@ -726,17 +731,19 @@ test('blink morph expands 12->20->30->45->60 centrally, morphs exactly 1 cell, s
   for (let w = 1; w <= BLINK_WAVES.length; w++) {
     assert.equal(game.wave, w);
     assert.equal(game.activeCells.size, BLINK_WAVES[w - 1]);
+    assert.equal(game.studyRemaining, blinkStudyMs(w));
     assert.equal(game.phase, 'study');
-    // Verify active cells have unique non-null values and inactive cells are null.
+    // Verify active cells have unique 2-digit non-null values and inactive cells are null.
     const activeVals = [...game.activeCells].map(i => game.beforeValues[i]);
     assert.equal(new Set(activeVals).size, BLINK_WAVES[w - 1]);
+    assert.ok(activeVals.every(v => Math.abs(v) >= 12 && Math.abs(v) <= 99));
     // Exactly 1 active cell morphs between beforeValues and afterValues!
     const diffs = [...game.activeCells].filter(i => game.beforeValues[i] !== game.afterValues[i]);
     assert.deepEqual(diffs, [game.morphIndex]);
     assert.equal(new Set([...game.activeCells].map(i => game.afterValues[i])).size, BLINK_WAVES[w - 1]);
     // Clicks ignored during study and blink phases.
     assert.equal(game.click(game.morphIndex).type, 'ignored');
-    clock += 2500;
+    clock += blinkStudyMs(w);
     game.beginBlinkMask();
     assert.equal(game.phase, 'blink');
     assert.equal(game.click(game.morphIndex).type, 'ignored');
