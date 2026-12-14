@@ -18,24 +18,24 @@ export const DUEL_TACTIC_COOLDOWN_MS = 3000;
 export const DUEL_FREEZE_TAPS = 30;
 export const DUEL_INVERT_MS = 8000;
 export const DUEL_FOG_MS = 7000;
-export const DUEL_INK_MS = 8000;
-export const DUEL_INK_SPLATS = 8;
-export const DUEL_INK_RUBS = 7;
 export const DUEL_RADAR_STEPS = 2;
 
-export const DUEL_TACTIC_IDS = ['shuffle', 'freeze', 'invert', 'fog', 'steal', 'radar', 'ink'];
+export const DUEL_TACTIC_IDS = ['shuffle', 'freeze', 'invert', 'fog', 'steal', 'radar'];
 export const DUEL_TACTICS = {
   shuffle: { id: 'shuffle', name: '移形換位', target: 'shared', desc: '雙方未佔晶格即時隨機重排' },
   freeze: { id: 'freeze', name: '冰凍盤面', target: 'opponent', taps: DUEL_FREEZE_TAPS, desc: '凍結對手盤面，須連點 30 下破冰' },
   invert: { id: 'invert', name: '乾坤倒轉', target: 'opponent', durationMs: DUEL_INVERT_MS, desc: '對手盤面旋轉 180° 持續 8 秒' },
   fog: { id: 'fog', name: '探照迷霧', target: 'opponent', durationMs: DUEL_FOG_MS, desc: '對手盤面起霧，僅手勢探照燈可見 7 秒' },
   steal: { id: 'steal', name: '偷天換日', target: 'shared', desc: '奪取對手最近佔領的 1 格領地' },
-  radar: { id: 'radar', name: '鷹眼雷達', target: 'self', steps: DUEL_RADAR_STEPS, desc: '接下來 2 題柔光鎖定目標所在小區域' },
-  ink: { id: 'ink', name: '顏料潑濺', target: 'opponent', durationMs: DUEL_INK_MS, desc: '向對手潑上 8 團濃稠顏料，反覆擦拭或 8 秒淡出' }
+  radar: { id: 'radar', name: '鷹眼雷達', target: 'self', steps: DUEL_RADAR_STEPS, desc: '接下來 2 題柔光鎖定目標所在小區域' }
 };
 
 export function pickDuelTactics(seed) {
-  return shuffle(DUEL_TACTIC_IDS, seededRandom(`focuscells-duel-tactics-${seed}`)).slice(0, DUEL_TACTIC_SLOTS);
+  const deck = shuffle(DUEL_TACTIC_IDS, seededRandom(`focuscells-duel-tactics-${seed}`));
+  return {
+    A: deck.slice(0, DUEL_TACTIC_SLOTS),
+    B: deck.slice(DUEL_TACTIC_SLOTS, DUEL_TACTIC_SLOTS * 2)
+  };
 }
 
 export function getDuelRadarCells(variant, values, owners = {}, step = 1, seed = '', adjacency = null) {
@@ -53,14 +53,17 @@ export function getDuelRadarCells(variant, values, owners = {}, step = 1, seed =
   return [targetIdx, ...neighbors];
 }
 
-export function parseRoundTactics(raw, round, tacticsList) {
-  const allowed = new Set(tacticsList || []);
+export function parseRoundTactics(raw, round, tacticsByRole) {
+  const allowedByRole = {
+    A: new Set(Array.isArray(tacticsByRole) ? tacticsByRole : tacticsByRole?.A || []),
+    B: new Set(Array.isArray(tacticsByRole) ? tacticsByRole : tacticsByRole?.B || [])
+  };
   const roundMap = raw?.tactics?.[`r${round}`] || {};
   const events = [];
   const usedTactics = { A: [], B: [] };
   for (const [key, item] of Object.entries(roundMap)) {
     if (!item || (item.by !== 'A' && item.by !== 'B')) continue;
-    if (!allowed.has(item.id)) continue;
+    if (!allowedByRole[item.by]?.has(item.id)) continue;
     if (key !== `${item.by}_${item.id}`) continue;
     const step = Number(item.step);
     if (!Number.isInteger(step) || step < 1 || step > 60) continue;
@@ -363,9 +366,9 @@ export function materializeDuelRoom(raw, optimisticClaims = null) {
   const round = raw.round || 1;
   const roundClaims = raw.claims?.[`r${round}`] || {};
   const tacticsEnabled = Boolean(raw.tacticsEnabled);
-  const tacticsList = tacticsEnabled && raw.seed ? pickDuelTactics(raw.seed) : [];
+  const tacticsByRole = tacticsEnabled && raw.seed ? pickDuelTactics(raw.seed) : { A: [], B: [] };
   const { tacticEvents, usedTactics } = tacticsEnabled
-    ? parseRoundTactics(raw, round, tacticsList)
+    ? parseRoundTactics(raw, round, tacticsByRole)
     : { tacticEvents: [], usedTactics: { A: [], B: [] } };
   const owners = {};
   const ownedHistory = { A: [], B: [] };
@@ -442,7 +445,7 @@ export function materializeDuelRoom(raw, optimisticClaims = null) {
     ...raw,
     round,
     tacticsEnabled,
-    tacticsList,
+    tacticsByRole,
     usedTactics,
     tacticEvents,
     shuffleCount,

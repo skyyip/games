@@ -432,17 +432,14 @@ function renderLobby() {
   );
   duelCard.append(text('span', '1v1', 'mode-symbol'), duelCopy, text('span', '挑戰好友', 'play-label'));
   duelCard.addEventListener('click', () => showDuelHub('create'));
-  const arcadeNodes = [duelCard];
+  const peakGroup = buildLabGroup('攀峰路徑模式', 'data-peak-scope', [
+    { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
+    { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
+  ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); });
   if (isDailyPeak) {
-    arcadeNodes.push(text('p', `☀ 今日攀峰同盤固定為「${shapeNames[daily.peakShape]}」（上方盤面選單適用於 1v1 搶地與自由盤）`, 'daily-shape-note'));
+    peakGroup.prepend(text('p', `☀ 今日攀峰同盤固定為「${shapeNames[daily.peakShape]}」（上方盤面選單適用於 1v1 搶地與自由盤）`, 'daily-shape-note'));
   }
-  arcadeNodes.push(
-    buildLabGroup('攀峰路徑模式', 'data-peak-scope', [
-      { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
-      { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
-    ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); })
-  );
-  $('#arcade-mode-list').append(...arcadeNodes);
+  $('#arcade-mode-list').append(duelCard, peakGroup);
 }
 function shapeViewBox(name) {
   let cached = viewBoxCache.get(name);

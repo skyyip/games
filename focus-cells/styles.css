@@ -817,7 +817,7 @@ dialog[open] {
 }
 .lab-game-group { display: grid; gap: 6px; }
 .daily-shape-note {
-  margin: -22px 0 0;
+  margin: 0;
   padding: 9px 12px;
   border-radius: 10px;
   background: #f7eed6;
@@ -826,9 +826,6 @@ dialog[open] {
   font-size: 12px;
   font-weight: 700;
   line-height: 1.5;
-}
-#arcade-mode-list > .daily-shape-note::before {
-  display: none;
 }
 .lab-subtabs {
   border: 0;
@@ -3050,29 +3047,6 @@ dialog[open] {
     rgba(245, 239, 225, 0.96) 76%,
     #f5efe1 100%
   );
-}
-.duel-ink-overlay {
-  position: absolute;
-  inset: 0;
-  border-radius: 18px;
-  pointer-events: none;
-  z-index: 3;
-  overflow: hidden;
-}
-.duel-ink-splat {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  border-radius: 46% 54% 58% 42% / 48% 44% 56% 52%;
-  pointer-events: auto;
-  touch-action: none;
-  cursor: grab;
-  box-shadow: inset 0 -6px 12px rgba(46, 40, 34, 0.16), 0 4px 14px rgba(46, 40, 34, 0.18);
-  transition: opacity 150ms ease-out, transform 160ms ease-out;
-}
-.duel-ink-splat.is-cleared {
-  opacity: 0 !important;
-  pointer-events: none;
-  transform: translate(-50%, -50%) scale(1.12);
 }
 .duel-ice-overlay {
   position: absolute;

@@ -954,7 +954,7 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   await page.locator('[data-lobby-tab=arcade]').click();
   assert.equal(await page.locator('.duel-flame-frame').count(),0);
   assert.equal(await page.locator('#arcade-mode-list .duel-paper-card').count(),1);
-  assert.equal(await page.locator('#arcade-mode-list .daily-shape-note').count(),1);
+  assert.equal(await page.locator('#arcade-mode-list .lab-game-group > .daily-shape-note:first-child').count(),1);
   await page.locator('#panel-arcade [data-mode=duel]').click();
   assert.equal(await page.locator('#modal .duel-shape-select .shape-trigger-label').textContent(),'圓形');
   await page.locator('#modal .duel-shape-select .shape-trigger').click();
