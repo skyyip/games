@@ -1140,9 +1140,13 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   await p1.locator('#duel-tactics [data-tactic="radar"]').click();
   assert.ok(await p1.locator('#board .cell.duel-radar-zone').count()>=4);
   const idxTwo=await p1.evaluate(()=>[...document.querySelectorAll('#board-labels text')].findIndex(el=>el.textContent==='2'));
+  await p1.clock.runFor(1600);
+  assert.equal(await p1.locator('#live-alert').isVisible(),false);
   await p1.evaluate(i=>window.__duelSim.opponentClaim('48291',i),idxTwo);
   assert.equal(await p1.locator('#board .cell.duel-b').count(),1);
-  await p1.clock.runFor(3100);
+  // Opponent claiming a cell must NOT pop up #live-alert.
+  assert.equal(await p1.locator('#live-alert').isVisible(),false);
+  await p1.clock.runFor(1600);
   await p1.locator('#duel-tactics [data-tactic="steal"]').click();
   assert.equal(await p1.locator('#board .cell.duel-b').count(),0);
   assert.equal(await p1.locator('#board .cell.duel-a').count(),2);
@@ -1165,11 +1169,11 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   assert.equal(alertText.includes(':'),false);
   assert.equal(await p2.locator('#live-alert').evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap');
   assert.ok(Math.abs(await p2.locator('#live-alert').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))-11.4)<0.05);
-  await p2.clock.runFor(2050);
+  await p2.clock.runFor(1550);
   assert.equal(await p2.locator('#live-alert').isVisible(),false);
   await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','fog'));
   assert.equal(await p2.locator('#duel-fog').isVisible(),true);
-  await p2.clock.runFor(1100);
+  await p2.clock.runFor(1600);
   // Cast double -> clicking 1 immediately claims BOTH 1 and 2 (+2 territory, next target jumps to 3)!
   await p2.locator('#duel-tactics [data-tactic="double"]').click();
   assert.equal(await p2.locator('.board-wrap.duel-has-double').count(),1);

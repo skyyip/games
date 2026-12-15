@@ -179,14 +179,14 @@ function showDuelAlert(message) {
   clearTimeout(liveAlertTimeout);
   el.textContent = message;
   el.hidden = false;
-  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 2000);
+  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 1500);
 }
-function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false) {
+function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false, showPopup = true) {
   clearTimeout(bannerTimeout);
   $('#banner').textContent = message;
   $('#banner-sub').textContent = sub;
   if (temporary) {
-    if (duelSession) showDuelAlert(message);
+    if (duelSession && showPopup) showDuelAlert(message);
     bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game?.mode]?.name || '視覺放鬆，大腦高速運轉。'), 2400);
   }
 }
@@ -3750,7 +3750,7 @@ function applyDuelView({ notifyOpponent = false, prevStatus = null } = {}) {
     const oppClaimed = newlyClaimed.some(idx => !(String(idx) in duelSession.prevOwners) && owners[String(idx)] !== duelSession.role);
     if (oppClaimed && prevStatus === 'playing') {
       sound(false);
-      banner('對手搶先佔領！自動跳下一目標', `${view.hostName} ${view.scoreA} : ${view.scoreB} ${view.guestName}`, true);
+      banner('對手搶先佔領！自動跳下一目標', `${view.hostName} ${view.scoreA} : ${view.scoreB} ${view.guestName}`, true, false);
     }
   }
   duelSession.prevOwners = { ...owners };
@@ -3825,7 +3825,7 @@ function onDuelSnapshot(serverRoom) {
     // Discard subsequent optimistic chain steps after a contested loss so state snaps cleanly to truth.
     duelSession.optimisticClaims.clear();
     sound(false);
-    banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true);
+    banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true, false);
   }
   if (serverRoom.status === 'countdown') {
     duelSession.room = serverRoom;
@@ -3908,7 +3908,7 @@ async function clickDuelCell(index) {
       applyDuelView();
       if (res?.reason === 'stale' || res?.reason === 'claimed') {
         sound(false);
-        banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true);
+        banner('慢了一步！對手搶先佔領', '已自動切至下一個目標', true, false);
       }
     }
   } catch (error) {
