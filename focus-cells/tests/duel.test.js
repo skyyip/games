@@ -5,6 +5,8 @@ import {
   DUEL_MAJORITY,
   DUEL_TACTIC_IDS,
   DUEL_TACTIC_SLOTS,
+  DUEL_LOBBY_TTL_MS,
+  DUEL_LOBBY_LIMIT,
   pickDuelTactics,
   getDuelRadarCells,
   generateRoomCode,
@@ -16,7 +18,9 @@ import {
   evaluateDuelWinner,
   materializeDuelRoom,
   applyDuelClaim,
-  validDuelConfig
+  validDuelConfig,
+  normalizeDuelLobbyList,
+  formatDuelRoomAge
 } from '../src/duel.js';
 import { seededRandom } from '../src/game.js';
 import { makeCells, buildAdjacency } from '../src/geometry.js';
@@ -135,7 +139,7 @@ test('materializeDuelRoom derives scores, optimistic overlay, win detection, and
 test('RTDB database.rules.json declares explicit child rules alongside every $other false guard', () => {
   const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'));
   const roomRule = rules.rules.fc_duels.$code;
-  for (const key of ['code', 'status', 'variant', 'winMode', 'shape', 'seed', 'round', 'hostUid', 'hostName', 'guestUid', 'guestName', 'startedAt', 'forfeitBy', 'rematchA', 'rematchB', 'tacticsEnabled', 'createdAt', 'updatedAt', 'claims', 'tactics']) {
+  for (const key of ['code', 'status', 'variant', 'winMode', 'shape', 'seed', 'round', 'hostUid', 'hostName', 'guestUid', 'guestName', 'startedAt', 'forfeitBy', 'rematchA', 'rematchB', 'tacticsEnabled', 'isPublic', 'createdAt', 'updatedAt', 'claims', 'tactics']) {
     assert.ok(key in roomRule, `Missing explicit room key in database.rules.json: ${key}`);
   }
   const stepRule = roomRule.claims.$roundKey.$step;
@@ -154,6 +158,43 @@ test('RTDB database.rules.json declares explicit child rules alongside every $ot
     assert.ok(tacticRule['.validate'].includes(id), `Missing ${id} in $tacticKey regex`);
     assert.ok(tacticRule.id['.validate'].includes(`'${id}'`), `Missing ${id} in tactic id rule`);
   }
+  const lobbyRoot = rules.rules.fc_duel_lobby;
+  assert.equal(lobbyRoot['.read'], 'auth != null');
+  assert.deepEqual(lobbyRoot['.indexOn'], ['createdAt']);
+  const lobbyEntry = lobbyRoot.$code;
+  for (const key of ['code', 'hostUid', 'hostName', 'shape', 'variant', 'winMode', 'tacticsEnabled', 'createdAt']) {
+    assert.ok(key in lobbyEntry, `Missing explicit lobby key in database.rules.json: ${key}`);
+  }
+  assert.equal(lobbyEntry.$other['.validate'], false);
+});
+
+test('normalizeDuelLobbyList filters stale/invalid rooms, sorts newest-first, caps at 30, and formatDuelRoomAge formats relative age', () => {
+  const now = 2_000_000_000;
+  const raw = {
+    '10001': { code: '10001', hostUid: 'u1', hostName: '房主甲', shape: 'circle', variant: 'order', winMode: 'majority', tacticsEnabled: true, createdAt: now - 30_000 },
+    '10002': { code: '10002', hostUid: 'u2', hostName: '房主乙', shape: 'heart', variant: 'blitz', winMode: 'full', tacticsEnabled: false, createdAt: now - 5_000 },
+    // Stale (> 15 min) should be dropped.
+    '10003': { code: '10003', hostUid: 'u3', hostName: '過期房', shape: 'circle', variant: 'order', winMode: 'majority', tacticsEnabled: true, createdAt: now - DUEL_LOBBY_TTL_MS - 1000 },
+    // Invalid shape & mismatched code should be dropped.
+    '10004': { code: '10004', hostUid: 'u4', hostName: '壞形狀', shape: 'rectangle', variant: 'order', winMode: 'majority', tacticsEnabled: true, createdAt: now - 1000 },
+    '10005': { code: '99999', hostUid: 'u5', hostName: '碼不符', shape: 'circle', variant: 'order', winMode: 'majority', tacticsEnabled: true, createdAt: now - 1000 }
+  };
+  const list = normalizeDuelLobbyList(raw, now);
+  assert.deepEqual(list.map(r => r.code), ['10002', '10001']);
+  assert.equal(list[0].tacticsEnabled, false);
+  assert.equal(list[1].tacticsEnabled, true);
+
+  // Verify 30-room cap.
+  const bulk = {};
+  for (let i = 0; i < 40; i++) {
+    const c = String(20000 + i);
+    bulk[c] = { code: c, hostUid: `u${i}`, hostName: `P${i}`, shape: 'circle', variant: 'order', winMode: 'majority', tacticsEnabled: true, createdAt: now - i * 1000 };
+  }
+  assert.equal(normalizeDuelLobbyList(bulk, now).length, DUEL_LOBBY_LIMIT);
+
+  assert.equal(formatDuelRoomAge(now - 4_000, now), '剛剛');
+  assert.equal(formatDuelRoomAge(now - 35_000, now), '35 秒前');
+  assert.equal(formatDuelRoomAge(now - 180_000, now), '3 分鐘前');
 });
 
 test('pickDuelTactics independently deals 3 random tactics per player across all 12 tactics (no ink), allowing overlap while keeping hands distinct', () => {

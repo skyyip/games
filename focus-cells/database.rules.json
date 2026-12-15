@@ -25,6 +25,7 @@
         "rematchA": { ".validate": "newData.isBoolean()" },
         "rematchB": { ".validate": "newData.isBoolean()" },
         "tacticsEnabled": { ".validate": "newData.isBoolean()" },
+        "isPublic": { ".validate": "newData.isBoolean()" },
         "createdAt": { ".validate": "newData.isNumber()" },
         "updatedAt": { ".validate": "newData.isNumber()" },
         "claims": {
@@ -52,6 +53,23 @@
             }
           }
         },
+        "$other": { ".validate": false }
+      }
+    },
+    "fc_duel_lobby": {
+      ".read": "auth != null",
+      ".indexOn": ["createdAt"],
+      "$code": {
+        ".write": "auth != null && $code.matches(/^[0-9]{5}$/) && ((!newData.exists() && (data.child('hostUid').val() === auth.uid || root.child('fc_duels/' + $code + '/guestUid').val() === auth.uid || root.child('fc_duels/' + $code + '/status').val() !== 'waiting' || (data.child('createdAt').isNumber() && data.child('createdAt').val() < now - 900000))) || (newData.exists() && root.child('fc_duels/' + $code + '/hostUid').val() === auth.uid && root.child('fc_duels/' + $code + '/status').val() === 'waiting' && !root.child('fc_duels/' + $code + '/guestUid').exists() && newData.child('hostUid').val() === auth.uid))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['code', 'hostUid', 'hostName', 'shape', 'variant', 'winMode', 'tacticsEnabled', 'createdAt']) && newData.child('code').val() === $code)",
+        "code": { ".validate": "newData.isString() && newData.val() === $code" },
+        "hostUid": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128" },
+        "hostName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
+        "shape": { ".validate": "newData.isString() && (newData.val() === 'circle' || newData.val() === 'heart' || newData.val() === 'hexagon' || newData.val() === 'octagram' || newData.val() === 'brain' || newData.val() === 'butterfly' || newData.val() === 'chiikawa' || newData.val() === 'hachiware' || newData.val() === 'usagi' || newData.val() === 'rakko' || newData.val() === 'momonga' || newData.val() === 'kurimanju' || newData.val() === 'shisa' || newData.val() === 'furuhonya' || newData.val() === 'ningyo' || newData.val() === 'siren' || newData.val() === 'hitoha' || newData.val() === 'futaba' || newData.val() === 'shimajiro' || newData.val() === 'yoroisan' || newData.val() === 'chimera' || newData.val() === 'kabutomushi' || newData.val() === 'anoko' || newData.val() === 'goblin' || newData.val() === 'pajama' || newData.val() === 'hellokitty' || newData.val() === 'mymelody' || newData.val() === 'kuromi' || newData.val() === 'cinnamoroll' || newData.val() === 'pompompurin' || newData.val() === 'pochacco' || newData.val() === 'pikachu' || newData.val() === 'eevee' || newData.val() === 'snorlax' || newData.val() === 'jigglypuff' || newData.val() === 'gengar' || newData.val() === 'psyduck' || newData.val() === 'totoro' || newData.val() === 'calcifer' || newData.val() === 'kirby' || newData.val() === 'noface' || newData.val() === 'snoopy' || newData.val() === 'shirokuma')" },
+        "variant": { ".validate": "newData.isString() && (newData.val() === 'order' || newData.val() === 'blitz')" },
+        "winMode": { ".validate": "newData.isString() && (newData.val() === 'majority' || newData.val() === 'full')" },
+        "tacticsEnabled": { ".validate": "newData.isBoolean()" },
+        "createdAt": { ".validate": "newData.isNumber()" },
         "$other": { ".validate": false }
       }
     }

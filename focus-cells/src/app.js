@@ -3,7 +3,7 @@ import { makeCells, separatePair, inside, insideXY, outline, buildAdjacency, edg
 import { saved, persist, record, mergeCloud, clearAccountUnlocks } from './storage.js';
 import * as cloud from './cloud.js';
 import { buildSupportUrl, consumeTippedFlag } from './support.js';
-import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, DUEL_TACTIC_COOLDOWN_MS, DUEL_FREEZE_TAPS, DUEL_INVERT_MS, DUEL_FOG_MS, DUEL_RADAR_STEPS, DUEL_REFLECT_MS, DUEL_DOUBLE_MS, DUEL_GHOST_MS, DUEL_GHOST_VISIBLE_MS, DUEL_GHOST_HIDDEN_MS, DUEL_MIRROR_MS, DUEL_AMNESIA_MS, DUEL_AMNESIA_PEEK_MS, DUEL_TACTICS, getDuelRadarCells, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget, materializeDuelRoom } from './duel.js';
+import { DUEL_VARIANT_LABELS, DUEL_WIN_LABELS, DUEL_MAJORITY, DUEL_WRONG_LOCK_MS, DUEL_TACTIC_COOLDOWN_MS, DUEL_FREEZE_TAPS, DUEL_INVERT_MS, DUEL_FOG_MS, DUEL_RADAR_STEPS, DUEL_REFLECT_MS, DUEL_DOUBLE_MS, DUEL_GHOST_MS, DUEL_GHOST_VISIBLE_MS, DUEL_GHOST_HIDDEN_MS, DUEL_MIRROR_MS, DUEL_AMNESIA_MS, DUEL_AMNESIA_PEEK_MS, DUEL_TACTICS, getDuelRadarCells, normalizeRoomCode, isValidRoomCode, makeDuelBoard, getDuelTarget, materializeDuelRoom, formatDuelRoomAge } from './duel.js';
 import { COIN_CLEAR_REWARD, COIN_ZERO_MISTAKE_BONUS, CARTOON_UNLOCK_COST, COIN_FIRST_CLEAR_BONUS, COIN_PB_BONUS, FREE_SHAPES, LOCKABLE_SHAPES, ALL_EXPLORE_MODES, isShapeUnlocked, dailyQuestsFor, sanitizeDailyQuestState, sanitizeStreak, streakBonusFor, settleRunRewards } from './collection.js';
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
@@ -12,7 +12,7 @@ let shape = 'circle', snakeMode = 'snake', chromaMode = 'chroma_single', peakSco
 let lastResult = null, bannerTimeout, toastTimeout, audioContext, memorizeTimer = null, memorizeStartedAt = 0, blinkTimer = null, blinkPhaseStartedAt = 0, flashbackTimer = null;
 let returnToPause = false, timerFrame = null, liveAlertTimeout = null;
 let returningToResult = false, resultSaved = null, resultRank = null, lastReward = null, resultSyncState = 'idle', resultSyncMessage = '';
-let duelSession = null, duelVariant = 'order', duelWinMode = 'majority', duelTacticsEnabled = true;
+let duelSession = null, duelVariant = 'order', duelWinMode = 'majority', duelTacticsEnabled = true, duelIsPublic = true, duelLobbyUnsub = null;
 const geometryCache = new Map();
 const adjacencyCache = new Map();
 const centerOrderCache = new Map();
@@ -431,7 +431,7 @@ function renderLobby() {
     text('small', `${DUEL_VARIANT_LABELS.order} · ${DUEL_VARIANT_LABELS.blitz}`)
   );
   duelCard.append(text('span', '1v1', 'mode-symbol'), duelCopy, text('span', '挑戰好友', 'play-label'));
-  duelCard.addEventListener('click', () => showDuelHub('create'));
+  duelCard.addEventListener('click', () => showDuelHub('lobby'));
   const peakGroup = buildLabGroup('攀峰路徑模式', 'data-peak-scope', [
     { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
     { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
@@ -1418,13 +1418,14 @@ function undoSnake() {
   applyOutcome(game.stepBack());
 }
 function modal(title, content, canClose = true) {
+  stopDuelLobby();
   $('#modal').classList.remove('leaderboard-modal', 'collection-modal', 'duel-modal');
   const area = $('#modal-content');
   area.replaceChildren();
   const head = text('div', '', 'modal-head');
   const heading = text('h2', title); heading.id = 'dialog-title';
   head.append(heading);
-  if (canClose) head.append(action('×', () => $('#modal').close(), '', '關閉'));
+  if (canClose) head.append(action('×', () => { stopDuelLobby(); $('#modal').close(); }, '', '關閉'));
   area.append(head, content);
   $('#modal').setAttribute('aria-labelledby', 'dialog-title');
   $('#modal').dataset.dismissible = String(canClose);
@@ -2846,9 +2847,11 @@ document.addEventListener('keydown', event => {
 });
 renderShapeSelectors();
 $('#modal').addEventListener('cancel', event => {
-  if ($('#modal').dataset.dismissible === 'false') event.preventDefault();
+  if ($('#modal').dataset.dismissible === 'false') { event.preventDefault(); return; }
+  stopDuelLobby();
 });
 $('#modal').addEventListener('close', () => {
+  stopDuelLobby();
   if (returningToResult && duelSession?.room?.status === 'finished') { showDuelResult(duelSession.room); return; }
   if (returningToResult && game?.status === 'finished' && lastResult) { showResult(); return; }
   if (!returnToPause) return;
@@ -3512,7 +3515,14 @@ function confirmLeaveDuel() {
   );
   modal('離開 1v1 搶地？', content);
 }
+function stopDuelLobby() {
+  if (duelLobbyUnsub) {
+    try { duelLobbyUnsub(); } catch { /* ignore */ }
+    duelLobbyUnsub = null;
+  }
+}
 function attachDuelSession({ code, role }) {
+  stopDuelLobby();
   if (duelSession) {
     clearDuelTimers();
     try { duelSession.unsubscribe?.(); } catch { /* ignore */ }
@@ -3912,9 +3922,10 @@ async function clickDuelCell(index) {
 function showDuelWaiting(room) {
   const content = text('div', '', 'center');
   const box = text('div', '', 'duel-code-box');
+  const isPublicRoom = room.isPublic !== false;
   box.append(
     text('strong', room.code),
-    text('small', `${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]} · ${DUEL_WIN_LABELS[room.winMode]} · ${room.tacticsEnabled ? '含各 3 招隨機錦囊' : '無道具'}`)
+    text('small', `${SHAPE_LABELS[room.shape]} · ${DUEL_VARIANT_LABELS[room.variant]} · ${DUEL_WIN_LABELS[room.winMode]} · ${room.tacticsEnabled ? '含各 3 招隨機錦囊' : '無道具'} · ${isPublicRoom ? '公開大廳' : '私密房'}`)
   );
   const waitingTactics = myDuelTactics(room, duelSession?.role || 'A');
   if (room.tacticsEnabled && waitingTactics.length) {
@@ -3936,9 +3947,9 @@ function showDuelWaiting(room) {
     catch { toast(`請分享房間碼：${room.code}`); }
   }, 'secondary');
   content.append(
-    text('p', '把 5 位數房間碼告訴朋友，對方輸入後 3 秒內同步開搶！', 'muted'),
+    text('p', isPublicRoom ? '已同步上架即時大廳，任何人皆可一鍵加入；也可分享 5 位數房號直接邀好友！' : '私密房間不會顯示於大廳，請將 5 位數房間碼分享給好友加入。', 'muted'),
     box,
-    text('p', '等待朋友加入中…（你是晴空藍）', 'claim'),
+    text('p', isPublicRoom ? '等待對手加入中…（你是晴空藍）' : '等待朋友加入中…（你是晴空藍）', 'claim'),
     copyCode,
     copyLink,
     action('取消房間', () => exitDuel(true), 'text-button')
@@ -4069,7 +4080,8 @@ async function shareDuelResult(room) {
     }
   } catch (error) { if (error.name !== 'AbortError') toast('分享未完成，請再次嘗試。'); }
 }
-function showDuelHub(activeTab = 'create', prefillCode = '') {
+function showDuelHub(activeTab = 'lobby', prefillCode = '') {
+  stopDuelLobby();
   cloud.preloadDuel?.();
   const content = text('div', '');
   if (!cloud.firebaseReady) {
@@ -4078,17 +4090,114 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
     $('#modal').classList.add('duel-modal');
     return;
   }
+  const initialMode = activeTab === 'create' ? 'create' : 'lobby';
+  let currentMode = initialMode;
+  let lobbyRooms = [];
+  let lobbyUid = null;
+  let lobbyLoaded = !cloud.subscribeDuelLobby;
+  let lobbyError = '';
+  let lobbyListEl = null;
+  let lobbyStatusEl = null;
+  let joinNameInputEl = null;
+  let joiningRoom = false;
+
   const tabs = text('div', '', 'duel-hub-tabs');
   tabs.setAttribute('role', 'tablist');
-  const createTab = text('button', '建立房間 (挑戰好友)'); createTab.type = 'button'; createTab.setAttribute('role', 'tab');
-  const joinTab = text('button', '輸入房間碼加入'); joinTab.type = 'button'; joinTab.setAttribute('role', 'tab');
-  tabs.append(createTab, joinTab);
+  const lobbyTab = document.createElement('button');
+  lobbyTab.type = 'button';
+  lobbyTab.dataset.duelTab = 'lobby';
+  lobbyTab.setAttribute('role', 'tab');
+  const liveCountBadge = text('em', '0', 'duel-live-count');
+  liveCountBadge.hidden = true;
+  lobbyTab.append(text('span', '即時大廳'), liveCountBadge);
+  const createTab = text('button', '建立房間 (挑戰好友)');
+  createTab.type = 'button';
+  createTab.dataset.duelTab = 'create';
+  createTab.setAttribute('role', 'tab');
+  tabs.append(lobbyTab, createTab);
   const body = text('div', '');
   const notice = text('p', '', 'notice'); notice.setAttribute('role', 'status');
-  const renderTab = mode => {
-    createTab.setAttribute('aria-selected', String(mode === 'create'));
-    joinTab.setAttribute('aria-selected', String(mode === 'join'));
+
+  const joinByCode = async (code, triggerBtn = null) => {
+    if (joiningRoom) return;
+    if (!isValidRoomCode(code)) { notice.textContent = '請輸入完整的 5 位數字房間碼。'; return; }
+    joiningRoom = true;
+    if (triggerBtn) triggerBtn.disabled = true;
     notice.textContent = '';
+    try {
+      const joined = await cloud.joinDuelRoom({ code, guestName: joinNameInputEl?.value || '' });
+      attachDuelSession(joined);
+    } catch (error) {
+      notice.textContent = cloud.cloudError(error);
+      if (triggerBtn) triggerBtn.disabled = false;
+      joiningRoom = false;
+    }
+  };
+
+  const renderLobbyList = () => {
+    liveCountBadge.textContent = String(lobbyRooms.length);
+    liveCountBadge.hidden = lobbyRooms.length === 0;
+    if (!lobbyListEl) return;
+    lobbyListEl.replaceChildren();
+    if (lobbyStatusEl) {
+      lobbyStatusEl.textContent = lobbyError
+        ? '連線中斷'
+        : !lobbyLoaded
+          ? '同步中…'
+          : lobbyRooms.length
+            ? `${lobbyRooms.length} 間等待中`
+            : '目前無公開房';
+    }
+    if (lobbyError) {
+      lobbyListEl.append(text('p', lobbyError, 'duel-lobby-empty'));
+      return;
+    }
+    if (!lobbyLoaded) {
+      lobbyListEl.append(text('p', '正在同步即時對戰房間…', 'duel-lobby-empty'));
+      return;
+    }
+    if (!lobbyRooms.length) {
+      const empty = text('div', '', 'duel-lobby-empty');
+      empty.append(
+        text('p', '目前還沒有等待中的公開房間，率先開房等人來戰！'),
+        action('立即開房等人挑戰 →', () => renderTab('create'), 'secondary')
+      );
+      lobbyListEl.append(empty);
+      return;
+    }
+    for (const entry of lobbyRooms) {
+      const isMine = Boolean(lobbyUid && entry.hostUid === lobbyUid);
+      const card = text('div', '', `duel-lobby-card${isMine ? ' is-mine' : ''}`);
+      card.dataset.roomCode = entry.code;
+      const iconWrap = text('span', '', 'duel-lobby-icon');
+      iconWrap.append(makeShapeIcon(entry.shape));
+      const info = text('div', '', 'duel-lobby-info');
+      const head = text('div', '', 'duel-lobby-card-head');
+      head.append(
+        text('strong', entry.hostName),
+        text('span', `#${entry.code}`, 'duel-lobby-code'),
+        text('small', formatDuelRoomAge(entry.createdAt), 'duel-lobby-age')
+      );
+      const tags = `${SHAPE_LABELS[entry.shape] || entry.shape} · ${DUEL_VARIANT_LABELS[entry.variant] || entry.variant} · ${entry.winMode === 'majority' ? '先達 31' : '60 格'} · ${entry.tacticsEnabled ? '含錦囊' : '無道具'}`;
+      info.append(head, text('small', tags, 'duel-lobby-meta'));
+      const joinAction = document.createElement('button');
+      joinAction.type = 'button';
+      joinAction.className = `duel-lobby-join-btn${isMine ? ' is-mine' : ''}`;
+      joinAction.textContent = isMine ? '返回等待' : '加入開戰';
+      joinAction.addEventListener('click', () => joinByCode(entry.code, joinAction));
+      card.append(iconWrap, info, joinAction);
+      lobbyListEl.append(card);
+    }
+  };
+
+  const renderTab = mode => {
+    currentMode = mode;
+    lobbyTab.setAttribute('aria-selected', String(mode === 'lobby'));
+    createTab.setAttribute('aria-selected', String(mode === 'create'));
+    notice.textContent = '';
+    lobbyListEl = null;
+    lobbyStatusEl = null;
+    joinNameInputEl = null;
     body.replaceChildren();
     if (mode === 'create') {
       body.append(text('p', '支援匿名對戰，免登入即刻開打！', 'muted'));
@@ -4231,6 +4340,17 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
         tRow.append(b);
       }
       const tNote = text('p', '雙方各自從 12 種錦囊獨立隨機抽 3 招，每人每招限用 1 次，兩次施放間隔 3 秒。', 'duel-tactic-note');
+      const pLabel = text('label', '房間公開設定', 'form-field');
+      const pRow = text('div', '', 'duel-choice-row');
+      for (const [val, label] of [[true, '公開大廳（預設）'], [false, '私密房（僅限房號）']]) {
+        const b = text('button', label, 'duel-choice');
+        b.type = 'button'; b.dataset.duelPublic = String(val); b.setAttribute('aria-pressed', String(duelIsPublic === val));
+        b.addEventListener('click', () => {
+          duelIsPublic = val;
+          for (const item of pRow.querySelectorAll('button')) item.setAttribute('aria-pressed', String(item.dataset.duelPublic === String(duelIsPublic)));
+        });
+        pRow.append(b);
+      }
       const nameLabel = text('label', '你的對戰暱稱（選填，預設藍方玩家）', 'form-field'); nameLabel.htmlFor = 'duel-host-name';
       const nameInput = document.createElement('input');
       nameInput.id = 'duel-host-name'; nameInput.maxLength = 16; nameInput.placeholder = '藍方玩家';
@@ -4238,7 +4358,14 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
       const createBtn = action('建立房間 · 產生 5 位數房間碼', async () => {
         createBtn.disabled = true; notice.textContent = '';
         try {
-          const created = await cloud.createDuelRoom({ variant: duelVariant, winMode: duelWinMode, shape, hostName: nameInput.value, tacticsEnabled: duelTacticsEnabled });
+          const created = await cloud.createDuelRoom({
+            variant: duelVariant,
+            winMode: duelWinMode,
+            shape,
+            hostName: nameInput.value,
+            tacticsEnabled: duelTacticsEnabled,
+            isPublic: duelIsPublic
+          });
           attachDuelSession(created);
         } catch (error) {
           notice.textContent = cloud.cloudError(error);
@@ -4246,45 +4373,68 @@ function showDuelHub(activeTab = 'create', prefillCode = '') {
         }
       });
       createBtn.id = 'duel-create-btn';
-      body.append(sLabel, sRow, vLabel, vRow, wLabel, wRow, tLabel, tRow, tNote, nameLabel, nameInput, createBtn);
+      body.append(sLabel, sRow, vLabel, vRow, wLabel, wRow, tLabel, tRow, tNote, pLabel, pRow, nameLabel, nameInput, createBtn);
     } else {
-      body.append(text('p', '輸入好友提供的 5 位數房間碼，雙方 3 秒內同步開打（支援匿名加入）。', 'muted'));
-      const form = document.createElement('form');
-      const codeLabel = text('label', '5 位數房間碼', 'form-field'); codeLabel.htmlFor = 'duel-code-input';
-      const codeInput = document.createElement('input');
-      codeInput.id = 'duel-code-input'; codeInput.className = 'duel-code-input';
-      codeInput.inputMode = 'numeric'; codeInput.maxLength = 5; codeInput.placeholder = '00000';
-      codeInput.autocomplete = 'one-time-code'; codeInput.required = true;
-      codeInput.value = normalizeRoomCode(prefillCode);
-      codeInput.addEventListener('input', () => { codeInput.value = normalizeRoomCode(codeInput.value); });
       const nameLabel = text('label', '你的對戰暱稱（選填，預設粉方玩家）', 'form-field'); nameLabel.htmlFor = 'duel-join-name';
       const nameInput = document.createElement('input');
       nameInput.id = 'duel-join-name'; nameInput.maxLength = 16; nameInput.placeholder = '粉方玩家';
       nameInput.value = cloud.profile?.nickname || '';
-      const joinBtn = text('button', '加入房間 · 3 秒開戰', 'primary'); joinBtn.type = 'submit'; joinBtn.id = 'duel-join-btn';
+      joinNameInputEl = nameInput;
+
+      const lobbyHead = text('div', '', 'duel-lobby-head');
+      const liveTitle = text('span', '', 'duel-lobby-title');
+      liveTitle.append(text('i', '', 'duel-live-dot'), text('span', '即時等待中的公開房間'));
+      lobbyStatusEl = text('small', '同步中…', 'duel-lobby-status');
+      lobbyHead.append(liveTitle, lobbyStatusEl);
+
+      lobbyListEl = text('div', '', 'duel-lobby-list');
+      lobbyListEl.setAttribute('aria-live', 'polite');
+
+      const codeSection = text('div', '', 'duel-code-inline');
+      codeSection.append(text('span', '或輸入 5 位數房號加入私密房', 'duel-code-divider'));
+      const form = document.createElement('form');
+      form.className = 'duel-code-form';
+      const codeInput = document.createElement('input');
+      codeInput.id = 'duel-code-input'; codeInput.className = 'duel-code-input';
+      codeInput.inputMode = 'numeric'; codeInput.maxLength = 5; codeInput.placeholder = '00000';
+      codeInput.setAttribute('aria-label', '5 位數房間碼');
+      codeInput.autocomplete = 'one-time-code'; codeInput.required = true;
+      codeInput.value = normalizeRoomCode(prefillCode);
+      codeInput.addEventListener('input', () => { codeInput.value = normalizeRoomCode(codeInput.value); });
+      const joinBtn = text('button', '加入房間', 'primary'); joinBtn.type = 'submit'; joinBtn.id = 'duel-join-btn';
       form.addEventListener('submit', async event => {
         event.preventDefault();
-        const code = normalizeRoomCode(codeInput.value);
-        if (!isValidRoomCode(code)) { notice.textContent = '請輸入完整的 5 位數字房間碼。'; return; }
-        joinBtn.disabled = true; notice.textContent = '';
-        try {
-          const joined = await cloud.joinDuelRoom({ code, guestName: nameInput.value });
-          attachDuelSession(joined);
-        } catch (error) {
-          notice.textContent = cloud.cloudError(error);
-          joinBtn.disabled = false;
-        }
+        await joinByCode(normalizeRoomCode(codeInput.value), joinBtn);
       });
-      form.append(codeLabel, codeInput, nameLabel, nameInput, joinBtn);
-      body.append(form);
+      form.append(codeInput, joinBtn);
+      codeSection.append(form);
+
+      body.append(nameLabel, nameInput, lobbyHead, lobbyListEl, codeSection);
+      renderLobbyList();
     }
   };
+  lobbyTab.addEventListener('click', () => renderTab('lobby'));
   createTab.addEventListener('click', () => renderTab('create'));
-  joinTab.addEventListener('click', () => renderTab('join'));
   content.append(tabs, body, notice);
-  renderTab(activeTab);
+  renderTab(initialMode);
   modal('好友 1v1 搶地', content);
   $('#modal').classList.add('duel-modal');
+  if (cloud.subscribeDuelLobby) {
+    duelLobbyUnsub = cloud.subscribeDuelLobby(
+      (list, uid) => {
+        lobbyRooms = list || [];
+        lobbyUid = uid || null;
+        lobbyLoaded = true;
+        lobbyError = '';
+        renderLobbyList();
+      },
+      error => {
+        lobbyLoaded = true;
+        lobbyError = cloud.cloudError(error);
+        renderLobbyList();
+      }
+    );
+  }
 }
 updateSound(); updateSupportLink(); updateCollectionBar(); renderLobby(); renderPreview();
 if (consumeTippedFlag(location.search, next => history.replaceState(null, '', next + location.hash))) showTipThanks();
@@ -4294,7 +4444,7 @@ if (isValidRoomCode(inviteDuelCode)) {
   params.delete('duel');
   const next = params.toString() ? `?${params}` : './';
   history.replaceState(null, '', next + location.hash);
-  showDuelHub('join', inviteDuelCode);
+  showDuelHub('lobby', inviteDuelCode);
 }
 cloud.initCloud(async (user, profile, error) => {
   $('#account-button').textContent = profile?.nickname || (user ? '設定暱稱' : '訪客 / 登入');

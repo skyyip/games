@@ -13,6 +13,8 @@ export const DUEL_WIN_LABELS = {
 export const DUEL_MAJORITY = 31;
 export const DUEL_WRONG_LOCK_MS = 800;
 export const DUEL_COUNTDOWN_MS = 3000;
+export const DUEL_LOBBY_TTL_MS = 15 * 60 * 1000;
+export const DUEL_LOBBY_LIMIT = 30;
 export const DUEL_TACTIC_SLOTS = 3;
 export const DUEL_TACTIC_COOLDOWN_MS = 3000;
 export const DUEL_FREEZE_TAPS = 30;
@@ -646,4 +648,39 @@ export function applyDuelClaim(room, role, cellIndex, values) {
 
 export function validDuelConfig({ variant, winMode, shape }) {
   return DUEL_VARIANTS.includes(variant) && DUEL_WIN_MODES.includes(winMode) && SHAPES.includes(shape);
+}
+
+export function normalizeDuelLobbyList(rawMap, now = Date.now()) {
+  if (!rawMap || typeof rawMap !== 'object') return [];
+  const entries = [];
+  for (const [key, item] of Object.entries(rawMap)) {
+    if (!item || typeof item !== 'object') continue;
+    const code = typeof item.code === 'string' ? item.code : key;
+    if (!isValidRoomCode(code) || key !== code) continue;
+    if (!validDuelConfig({ variant: item.variant, winMode: item.winMode, shape: item.shape })) continue;
+    if (typeof item.hostUid !== 'string' || !item.hostUid.trim()) continue;
+    const createdAt = typeof item.createdAt === 'number' && Number.isFinite(item.createdAt) ? item.createdAt : 0;
+    if (createdAt > 0 && now - createdAt > DUEL_LOBBY_TTL_MS) continue;
+    entries.push({
+      code,
+      hostUid: item.hostUid,
+      hostName: cleanDuelName(item.hostName, '藍方玩家'),
+      shape: item.shape,
+      variant: item.variant,
+      winMode: item.winMode,
+      tacticsEnabled: Boolean(item.tacticsEnabled),
+      createdAt
+    });
+  }
+  entries.sort((a, b) => b.createdAt - a.createdAt || a.code.localeCompare(b.code));
+  return entries.slice(0, DUEL_LOBBY_LIMIT);
+}
+
+export function formatDuelRoomAge(createdAt, now = Date.now()) {
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt <= 0) return '剛剛';
+  const diffSec = Math.max(0, Math.floor((now - createdAt) / 1000));
+  if (diffSec < 15) return '剛剛';
+  if (diffSec < 60) return `${diffSec} 秒前`;
+  const diffMin = Math.floor(diffSec / 60);
+  return `${diffMin} 分鐘前`;
 }

@@ -2296,6 +2296,10 @@ dialog[open] {
   margin: 0 0 14px;
 }
 .duel-hub-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 40px;
   border-radius: 9px;
   background: transparent;
@@ -2306,6 +2310,202 @@ dialog[open] {
 .duel-hub-tabs button[aria-selected=true] {
   background: var(--blue);
   color: #fff;
+}
+.duel-live-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #1f8a5b;
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.duel-hub-tabs button[aria-selected=true] .duel-live-count {
+  background: #fff;
+  color: var(--blue);
+}
+.duel-lobby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.duel-lobby-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 850;
+  color: var(--ink);
+}
+.duel-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1f8a5b;
+  box-shadow: 0 0 0 3px rgba(31, 138, 91, 0.22);
+  flex: none;
+}
+.duel-lobby-status {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.duel-lobby-list {
+  display: grid;
+  gap: 8px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.duel-lobby-card {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 13px;
+  border: 1.5px solid #d4c6ae;
+  background: #fffdf7;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.duel-lobby-card:hover {
+  border-color: var(--blue);
+  background: #f5f9ff;
+}
+.duel-lobby-card.is-mine {
+  border-style: dashed;
+  border-color: #93b8e8;
+  background: #f2f8ff;
+}
+.duel-lobby-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #f3ecdd;
+  color: var(--brown);
+}
+.duel-lobby-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.duel-lobby-info {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.duel-lobby-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.duel-lobby-card-head strong {
+  font-size: 14.5px;
+  font-weight: 850;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duel-lobby-code {
+  font: 800 11.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--blue);
+  background: #eaf3ff;
+  padding: 2px 6px;
+  border-radius: 6px;
+  flex: none;
+}
+.duel-lobby-age {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  flex: none;
+}
+.duel-lobby-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.duel-lobby-join-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.duel-lobby-join-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.duel-lobby-join-btn.is-mine {
+  background: var(--brown);
+}
+.duel-lobby-empty {
+  padding: 18px 14px;
+  border-radius: 13px;
+  border: 1.5px dashed #d4c6ae;
+  background: #faf5ea;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+.duel-lobby-empty p { margin: 0; }
+.duel-lobby-empty .secondary { width: auto; padding: 9px 16px; min-height: 40px; }
+.duel-code-inline {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1.5px dashed #d4c6ae;
+  display: grid;
+  gap: 8px;
+}
+.duel-code-divider {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--muted);
+}
+.duel-code-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+#modal.duel-modal .duel-code-form .duel-code-input {
+  margin: 0;
+  font-size: 22px !important;
+  letter-spacing: .2em;
+  text-align: center;
+  padding: 8px 10px;
+}
+#modal.duel-modal .duel-code-form #duel-join-btn {
+  width: auto;
+  min-width: 104px;
+  margin: 0;
+  padding: 0 16px;
 }
 .duel-choice-row {
   display: grid;

@@ -1,6 +1,6 @@
 import { firebaseConfig, firebaseReady } from './config.js';
 import { MODES, compareRecords, validNickname, nicknameKey, nicknameChangeStatus, formatCooldownDate, boardKey, isCurrentRun } from './game.js';
-import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig, DUEL_TACTIC_IDS } from './duel.js';
+import { generateRoomCode, isValidRoomCode, cleanDuelName, makeDuelSeed, materializeDuelRoom, validDuelConfig, DUEL_TACTIC_IDS, DUEL_LOBBY_LIMIT, normalizeDuelLobbyList } from './duel.js';
 import { sanitizeUnlockedShapes, sanitizeClearedModes, sanitizeStreak, unlockShapeInState } from './collection.js';
 export { firebaseReady };
 const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/12.5.0';
@@ -251,12 +251,17 @@ function isExpiredRtdbRoom(data) {
   const updatedMs = typeof data.updatedAt === 'number' ? data.updatedAt : 0;
   return updatedMs > 0 && Date.now() - updatedMs > 2 * 60 * 60 * 1000;
 }
-export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'circle', hostName = '', tacticsEnabled = true } = {}) {
+function removeLobbyEntry(code) {
+  if (!rtdb || !rtdbSdk || !code) return Promise.resolve();
+  return rtdbSdk.remove(rtdbSdk.ref(rtdb, `fc_duel_lobby/${code}`)).catch(() => {});
+}
+export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'circle', hostName = '', tacticsEnabled = true, isPublic = true } = {}) {
   await ensureRtdb();
   if (!validDuelConfig({ variant, winMode, shape })) throw new Error('對戰設定無效，請重新選擇。');
   const current = await ensureDuelAuth();
   const uid = current.uid;
   const displayName = cleanDuelName(hostName || profile?.nickname, '藍方玩家');
+  const publicRoom = Boolean(isPublic);
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = generateRoomCode();
     const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
@@ -277,9 +282,26 @@ export async function createDuelRoom({ variant = 'order', winMode = 'majority', 
         rematchA: false,
         rematchB: false,
         tacticsEnabled: Boolean(tacticsEnabled),
+        isPublic: publicRoom,
         createdAt: rtdbSdk.serverTimestamp(),
         updatedAt: rtdbSdk.serverTimestamp()
       });
+      if (publicRoom) {
+        const lobbyRef = rtdbSdk.ref(rtdb, `fc_duel_lobby/${code}`);
+        await rtdbSdk.set(lobbyRef, {
+          code,
+          hostUid: uid,
+          hostName: displayName,
+          shape,
+          variant,
+          winMode,
+          tacticsEnabled: Boolean(tacticsEnabled),
+          createdAt: rtdbSdk.serverTimestamp()
+        }).catch(() => {});
+        rtdbSdk.onDisconnect(lobbyRef).remove().catch(() => {});
+      } else {
+        removeLobbyEntry(code);
+      }
       return { code, role: 'A', uid };
     } catch (error) {
       const msg = `${error?.code || ''} ${error?.message || ''}`;
@@ -297,7 +319,10 @@ export async function joinDuelRoom({ code, guestName = '' }) {
   const displayName = cleanDuelName(guestName || profile?.nickname, '粉方玩家');
   const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
   const snap = await rtdbSdk.get(roomRef);
-  if (!snap.exists()) throw new Error('找不到此 5 位數房間碼，請確認房號是否正確。');
+  if (!snap.exists()) {
+    removeLobbyEntry(code);
+    throw new Error('找不到此 5 位數房間碼，請確認房號是否正確。');
+  }
   const currentData = snap.val();
   if (currentData.hostUid === uid && currentData.status !== 'finished' && !currentData.forfeitBy) {
     return { code, role: 'A', uid, rejoined: true };
@@ -306,6 +331,7 @@ export async function joinDuelRoom({ code, guestName = '' }) {
     return { code, role: 'B', uid, rejoined: true };
   }
   if (currentData.status !== 'waiting' || currentData.guestUid || currentData.forfeitBy) {
+    removeLobbyEntry(code);
     throw new Error('這個房間已經滿員或對戰已結束。');
   }
   try {
@@ -320,18 +346,52 @@ export async function joinDuelRoom({ code, guestName = '' }) {
   } catch (error) {
     const msg = `${error?.code || ''} ${error?.message || ''}`;
     if (/PERMISSION_DENIED|permission_denied/i.test(msg)) {
+      removeLobbyEntry(code);
       throw new Error('這個房間已經滿員或對戰已結束。');
     }
     throw error;
   }
+  removeLobbyEntry(code);
   return { code, role: 'B', uid, rejoined: false };
+}
+export function subscribeDuelLobby(onUpdate, onError) {
+  let disposed = false;
+  let unsub = null;
+  (async () => {
+    try {
+      await ensureRtdb();
+      const current = await ensureDuelAuth();
+      if (disposed) return;
+      const lobbyQuery = rtdbSdk.query(
+        rtdbSdk.ref(rtdb, 'fc_duel_lobby'),
+        rtdbSdk.orderByChild('createdAt'),
+        rtdbSdk.limitToLast(DUEL_LOBBY_LIMIT)
+      );
+      unsub = rtdbSdk.onValue(lobbyQuery, snap => {
+        if (disposed) return;
+        const list = normalizeDuelLobbyList(snap.exists() ? snap.val() : null);
+        onUpdate(list, current?.uid || null);
+      }, error => {
+        if (!disposed && onError) onError(error);
+      });
+    } catch (error) {
+      if (!disposed && onError) onError(error);
+    }
+  })();
+  return () => {
+    disposed = true;
+    try { unsub?.(); } catch { /* ignore */ }
+    unsub = null;
+  };
 }
 export function subscribeDuelRoom(code, role, onUpdate, onError) {
   requireRtdb();
   const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
   const forfeitRef = rtdbSdk.ref(rtdb, `fc_duels/${code}/forfeitBy`);
+  const lobbyRef = rtdbSdk.ref(rtdb, `fc_duel_lobby/${code}`);
   let disconnectArmed = false;
-  const syncDisconnect = active => {
+  let lobbyDisconnectArmed = false;
+  const syncDisconnect = (active, waitingPublic) => {
     if (active && !disconnectArmed) {
       disconnectArmed = true;
       rtdbSdk.onDisconnect(forfeitRef).set(role).catch(() => {});
@@ -339,17 +399,29 @@ export function subscribeDuelRoom(code, role, onUpdate, onError) {
       disconnectArmed = false;
       rtdbSdk.onDisconnect(forfeitRef).cancel().catch(() => {});
     }
+    if (role === 'A') {
+      if (waitingPublic && !lobbyDisconnectArmed) {
+        lobbyDisconnectArmed = true;
+        rtdbSdk.onDisconnect(lobbyRef).remove().catch(() => {});
+      } else if (!waitingPublic && lobbyDisconnectArmed) {
+        lobbyDisconnectArmed = false;
+        rtdbSdk.onDisconnect(lobbyRef).cancel().catch(() => {});
+        removeLobbyEntry(code);
+      }
+    }
   };
   const unsubscribe = rtdbSdk.onValue(roomRef, snap => {
     const raw = snap.exists() ? snap.val() : null;
     const room = materializeDuelRoom(raw);
-    syncDisconnect(Boolean(room && ['waiting', 'countdown', 'playing'].includes(room.status)));
+    const active = Boolean(room && ['waiting', 'countdown', 'playing'].includes(room.status));
+    const waitingPublic = Boolean(room && room.status === 'waiting' && room.isPublic !== false);
+    syncDisconnect(active, waitingPublic);
     onUpdate(room);
   }, error => {
     if (onError) onError(error);
   });
   return () => {
-    syncDisconnect(false);
+    syncDisconnect(false, false);
     unsubscribe();
   };
 }
@@ -456,8 +528,11 @@ export async function requestDuelRematch(code, role) {
 export async function leaveDuelRoom(code, role) {
   if (!rtdb || !rtdbSdk || !code) return;
   const roomRef = rtdbSdk.ref(rtdb, `fc_duels/${code}`);
+  const lobbyRef = rtdbSdk.ref(rtdb, `fc_duel_lobby/${code}`);
   try {
     await rtdbSdk.onDisconnect(rtdbSdk.ref(rtdb, `fc_duels/${code}/forfeitBy`)).cancel();
+    await rtdbSdk.onDisconnect(lobbyRef).cancel().catch(() => {});
+    await removeLobbyEntry(code);
     const snap = await rtdbSdk.get(roomRef);
     if (!snap.exists()) return;
     const room = materializeDuelRoom(snap.val());

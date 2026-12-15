@@ -12,23 +12,40 @@ const cloud=`export const firebaseReady=false;export let user=null,profile=null;
 export async function initCloud(){}
 export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}
 export function cloudError(e){return e?.message||'error'}`;
-const duelCloud=`import { materializeDuelRoom, makeDuelSeed } from './duel.js';
+const duelCloud=`import { materializeDuelRoom, makeDuelSeed, normalizeDuelLobbyList } from './duel.js';
 export const firebaseReady=true;export let user=null,profile=null;
 export async function initCloud(){}
 export async function leaderboard(mode,day){(window.queries||=[]).push({mode,day});return window.boardRows||[]}
 export function cloudError(e){return e?.message||'error'}
-const rooms=new Map(), subs=new Map();
+const rooms=new Map(), subs=new Map(), lobby=new Map(), lobbySubs=new Set();
 function nextTs(r){ const now=Date.now(); r._lastTs=Math.max(now,(r._lastTs||0)+1); return r._lastTs; }
 function emit(code){
   const raw=rooms.get(code);
   const snap=raw?materializeDuelRoom(structuredClone(raw)):null;
   (subs.get(code)||[]).forEach(fn=>fn(snap));
 }
+function emitLobby(){
+  const raw=Object.fromEntries([...lobby.entries()].map(([k,v])=>[k,structuredClone(v)]));
+  const list=normalizeDuelLobbyList(raw);
+  lobbySubs.forEach(fn=>fn(list,'local-uid'));
+}
 window.__duelSim={
   rooms,
+  lobby,
+  lobbySubCount(){ return lobbySubs.size; },
+  publishLobbyRoom({code='55123',hostUid='remote-host',hostName='線上高手',shape='heart',variant='blitz',winMode='majority',tacticsEnabled=true,seed='duel-55123-r1-live'}={}){
+    const createdAt=Date.now();
+    rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed,round:1,hostUid,hostName,guestUid:null,guestName:null,rematchA:false,rematchB:false,tacticsEnabled,isPublic:true,startedAt:null,forfeitBy:null,claims:{},tactics:{}});
+    lobby.set(code,{code,hostUid,hostName,shape,variant,winMode,tacticsEnabled,createdAt});
+    emitLobby();
+  },
+  removeLobbyRoom(code){
+    lobby.delete(code);
+    emitLobby();
+  },
   guestJoin(code,guestName='粉方挑戰者'){
     const r=rooms.get(code);if(!r)return;
-    r.guestUid='guest-uid';r.guestName=guestName;r.status='countdown';emit(code);
+    r.guestUid='guest-uid';r.guestName=guestName;r.status='countdown';lobby.delete(code);emit(code);emitLobby();
   },
   opponentClaim(code,cellIndex){
     const r=rooms.get(code);if(!r)return null;
@@ -74,10 +91,18 @@ window.__duelSim={
     rooms.set(code,{code,status:'waiting',variant:'order',winMode:'majority',shape:'circle',seed,round:1,hostUid:'host-uid',hostName:'藍方房主',guestUid:null,guestName:null,rematchA:false,rematchB:false,tacticsEnabled:true,startedAt:null,forfeitBy:null,claims:{},tactics:{}});
   }
 };
-export async function createDuelRoom({variant='order',winMode='majority',shape='circle',hostName='',tacticsEnabled=true}={}){
+export async function createDuelRoom({variant='order',winMode='majority',shape='circle',hostName='',tacticsEnabled=true,isPublic=true}={}){
   const code='48291';
   const seed=window.__duelNextSeed||'duel-48291-r1-fixed';
-  rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed,round:1,hostUid:'host-uid',hostName:hostName||'藍方玩家',guestUid:null,guestName:null,rematchA:false,rematchB:false,tacticsEnabled:Boolean(tacticsEnabled),startedAt:null,forfeitBy:null,claims:{},tactics:{}});
+  const publicRoom=Boolean(isPublic);
+  const name=hostName||'藍方玩家';
+  rooms.set(code,{code,status:'waiting',variant,winMode,shape,seed,round:1,hostUid:'host-uid',hostName:name,guestUid:null,guestName:null,rematchA:false,rematchB:false,tacticsEnabled:Boolean(tacticsEnabled),isPublic:publicRoom,startedAt:null,forfeitBy:null,claims:{},tactics:{}});
+  if(publicRoom){
+    lobby.set(code,{code,hostUid:'host-uid',hostName:name,shape,variant,winMode,tacticsEnabled:Boolean(tacticsEnabled),createdAt:Date.now()});
+  } else {
+    lobby.delete(code);
+  }
+  emitLobby();
   return {code,role:'A',uid:'host-uid'};
 }
 export async function castDuelTactic({code,round,role,tacticId,step,salt='',targetCell=null}){
@@ -92,8 +117,14 @@ export async function castDuelTactic({code,round,role,tacticId,step,salt='',targ
 }
 export async function joinDuelRoom({code,guestName=''}){
   const r=rooms.get(code);if(!r)throw new Error('找不到此 5 位數房間碼');
-  r.guestUid='guest-uid';r.guestName=guestName||'粉方玩家';r.status='countdown';emit(code);
+  if(r.status!=='waiting'||r.guestUid||r.forfeitBy)throw new Error('這個房間已經滿員或對戰已結束。');
+  r.guestUid='guest-uid';r.guestName=guestName||'粉方玩家';r.status='countdown';lobby.delete(code);emit(code);emitLobby();
   return {code,role:'B',uid:'guest-uid'};
+}
+export function subscribeDuelLobby(onUpdate){
+  lobbySubs.add(onUpdate);
+  emitLobby();
+  return ()=>lobbySubs.delete(onUpdate);
 }
 export function subscribeDuelRoom(code,role,onUpdate){
   if(!subs.has(code))subs.set(code,new Set());
@@ -800,6 +831,7 @@ test('1v1 turf duel creates 5-digit room, syncs 3s start, paints blue/pink terri
   assert.equal(await page.locator('#preview').isVisible(),true);
   await page.locator('#panel-arcade [data-mode=duel]').click();
   assert.equal(await page.locator('#dialog-title').textContent(),'好友 1v1 搶地');
+  await page.locator('[data-duel-tab="create"]').click();
   const duelFonts=await page.evaluate(()=>({
     hasClass:document.querySelector('#modal').classList.contains('duel-modal'),
     title:parseFloat(getComputedStyle(document.querySelector('#modal .modal-head h2')).fontSize),
@@ -971,6 +1003,7 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   assert.equal(await page.locator('#arcade-mode-list .duel-paper-card').count(),1);
   assert.equal(await page.locator('#arcade-mode-list .lab-game-group > .daily-shape-note:first-child').count(),1);
   await page.locator('#panel-arcade [data-mode=duel]').click();
+  await page.locator('[data-duel-tab="create"]').click();
   assert.equal(await page.locator('#modal .duel-shape-select .shape-trigger-label').textContent(),'圓形');
   await page.locator('#modal .duel-shape-select .shape-trigger').click();
   assert.equal(await page.locator('#modal .duel-shape-select .shape-menu').isVisible(),true);
@@ -1032,6 +1065,7 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   assert.equal(await pageOff.locator('#duel-ink').count(),0);
   await pageOff.locator('[data-lobby-tab=arcade]').click();
   await pageOff.locator('#panel-arcade [data-mode=duel]').click();
+  await pageOff.locator('[data-duel-tab="create"]').click();
   assert.equal(await pageOff.locator('[data-duel-tactics="true"]').getAttribute('aria-pressed'),'true');
   await pageOff.locator('[data-duel-tactics="false"]').click();
   await pageOff.locator('#duel-create-btn').click();
@@ -1047,6 +1081,7 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
     await page.evaluate(s=>window.__duelSim.setNextSeed(s),seed);
     await page.locator('[data-lobby-tab=arcade]').click();
     await page.locator('#panel-arcade [data-mode=duel]').click();
+    await page.locator('[data-duel-tab="create"]').click();
     await page.locator('#duel-create-btn').click();
     await page.locator('.duel-code-box strong').waitFor();
     assert.equal(await page.locator('.duel-tactic-preview-pill').count(),3);
@@ -1161,7 +1196,6 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   await pGuest.evaluate(s=>window.__duelSim.seedWaitingRoom('48291',s),sOverlap.seed);
   await pGuest.locator('[data-lobby-tab=arcade]').click();
   await pGuest.locator('#panel-arcade [data-mode=duel]').click();
-  await pGuest.locator('.duel-hub-tabs button').nth(1).click();
   await pGuest.locator('#duel-code-input').fill('48291');
   await pGuest.locator('#duel-join-btn').click();
   await pGuest.clock.runFor(3200);
@@ -1171,4 +1205,47 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   await pGuest.evaluate(()=>window.__duelSim.hostCastTactic('48291','seal'));
   assert.equal(await pGuest.locator('#duel-tactics .duel-tactic-btn.is-sealed').count(),1);
   assert.equal(await pGuest.locator('#duel-tactics .duel-tactic-btn.is-sealed .tactic-status').textContent(),'已封印');
+});
+
+test('1v1 live lobby opens by default, streams public rooms in real time, joins with 1 click, hides private rooms, and cleans up listener on close',async t=>{
+  const page=await pageFor(t,'2026-12-15T12:00:00Z',duelCloud);
+  await page.locator('[data-lobby-tab=arcade]').click();
+  await page.locator('#panel-arcade [data-mode=duel]').click();
+  // Default tab is live lobby with empty state and active subscription.
+  assert.equal(await page.locator('[data-duel-tab="lobby"]').getAttribute('aria-selected'),'true');
+  assert.equal(await page.locator('.duel-lobby-empty').isVisible(),true);
+  assert.equal(await page.evaluate(()=>window.__duelSim.lobbySubCount()),1);
+
+  // Another player creates a public room -> appears live without refresh + badge updates.
+  await page.evaluate(()=>window.__duelSim.publishLobbyRoom({code:'55123',hostName:'線上高手',shape:'heart',variant:'blitz',tacticsEnabled:true}));
+  assert.equal(await page.locator('.duel-lobby-card[data-room-code="55123"]').isVisible(),true);
+  assert.equal(await page.locator('.duel-live-count').textContent(),'1');
+  assert.match(await page.locator('.duel-lobby-card[data-room-code="55123"]').textContent(),/線上高手/);
+  assert.match(await page.locator('.duel-lobby-card[data-room-code="55123"]').textContent(),/愛心/);
+
+  // Closing modal unsubscribes live lobby listener cleanly.
+  await page.locator('#modal .modal-head button[aria-label="關閉"]').click();
+  await page.locator('#modal').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.__duelSim.lobbySubCount()),0);
+
+  // Reopen, create a private room -> does NOT appear in live lobby.
+  await page.locator('#panel-arcade [data-mode=duel]').click();
+  await page.locator('[data-duel-tab="create"]').click();
+  assert.equal(await page.locator('[data-duel-public="true"]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-duel-public="false"]').click();
+  await page.locator('#duel-create-btn').click();
+  await page.locator('.duel-code-box strong').waitFor();
+  assert.match(await page.locator('.duel-code-box small').textContent(),/私密房/);
+  assert.equal(await page.evaluate(()=>window.__duelSim.lobby.has('48291')),false);
+  await page.getByRole('button',{name:'取消房間'}).click();
+
+  // Reopen lobby -> click 1-click join on live room 55123 -> enters 3s countdown and removes from lobby!
+  await page.locator('#panel-arcade [data-mode=duel]').click();
+  await page.locator('#duel-join-name').fill('閃電挑戰者');
+  await page.locator('.duel-lobby-card[data-room-code="55123"] .duel-lobby-join-btn').click();
+  assert.equal(await page.evaluate(()=>window.__duelSim.lobby.has('55123')),false);
+  assert.equal(await page.evaluate(()=>window.__duelSim.lobbySubCount()),0);
+  await page.clock.runFor(3200);
+  assert.equal(await page.locator('#duel-tug').isVisible(),true);
+  assert.match(await page.locator('#duel-score-b').textContent(),/閃電挑戰者/);
 });
