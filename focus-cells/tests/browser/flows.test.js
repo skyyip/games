@@ -1281,8 +1281,23 @@ test('arcade UI/UX overhaul: interactive preview, showcase strip, lobby coins ba
   // Showcase quick-switch changes shape to heart immediately.
   await page.locator('#shape-showcase [data-showcase-shape="heart"]').click();
   assert.equal(await page.locator('#lobby-shapes .shape-trigger-label').textContent(),'愛心');
-  // Shape dropdown series filter narrows visible groups.
+  // Shape dropdown series filter narrows visible groups, stays above right-column cards, and keeps high contrast.
   await page.locator('#lobby-shapes .shape-trigger').click();
+  const menuCheck=await page.evaluate(()=>{
+    const menu=document.querySelector('#lobby-shapes .shape-menu');
+    const r=menu.getBoundingClientRect();
+    const rightHit=document.elementFromPoint(r.right-12,r.top+80);
+    const activePill=document.querySelector('#lobby-shapes .shape-filter-pill[aria-pressed="true"]');
+    const pillStyle=getComputedStyle(activePill);
+    return {
+      menuTopmost: Boolean(rightHit && menu.contains(rightHit)),
+      pillBg: pillStyle.backgroundColor,
+      pillColor: pillStyle.color
+    };
+  });
+  assert.equal(menuCheck.menuTopmost,true,'Expected opened shape menu to sit above right-column catalog cards');
+  assert.equal(menuCheck.pillBg,'rgb(18, 72, 158)');
+  assert.equal(menuCheck.pillColor,'rgb(255, 255, 255)');
   await page.locator('#lobby-shapes .shape-filter-pill[data-filter-group="pokemon"]').click();
   assert.equal(await page.locator('#lobby-shapes .shape-group:not([hidden])').count(),1);
   await page.keyboard.press('Escape');

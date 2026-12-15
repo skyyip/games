@@ -3576,9 +3576,16 @@ dialog[open] {
   align-items: start;
 }
 .lobby-stage {
+  position: relative;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+#lobby:has(.shapes.is-open),
+.lobby-stage:has(.shapes.is-open),
+.stage-showcase-area:has(.shapes.is-open) {
+  z-index: 80;
 }
 #lobby .intro {
   padding: 4px 4px 0;
@@ -3682,6 +3689,7 @@ dialog[open] {
   background: #fffdf8;
   border: 1.5px solid #cdb998;
   box-shadow: 0 18px 44px rgba(66, 52, 30, 0.24);
+  z-index: 90;
 }
 .shape-filter-bar {
   display: flex;
@@ -3693,21 +3701,41 @@ dialog[open] {
   border-bottom: 1px solid #e6dac4;
 }
 .shape-filter-bar::-webkit-scrollbar { display: none; }
+#lobby .shapes .shape-filter-pill,
 .shape-filter-pill {
   flex: none;
-  min-height: 36px;
-  padding: 4px 11px;
+  min-height: 38px;
+  padding: 4px 10px;
   border-radius: 999px;
-  background: #f1e8d6;
-  color: var(--brown);
-  font-size: var(--text-xs);
-  font-weight: 800;
+  background: #ede3cf;
+  border: 1.5px solid #d5c5a7;
+  color: #3a2e1f;
+  font-size: 10.5px;
+  font-weight: 850;
   white-space: nowrap;
-  transition: background-color 130ms ease-out, color 130ms ease-out;
+  box-shadow: none;
+  transition: background-color 130ms ease-out, border-color 130ms ease-out, color 130ms ease-out;
 }
+#lobby .shapes .shape-group-title,
+.duel-shape-select .shape-group-title {
+  font-size: 10.2px;
+}
+#lobby .shapes .shape-group-title small,
+.duel-shape-select .shape-group-title small {
+  font-size: 9.5px;
+}
+#lobby .shapes .shape-filter-pill:hover,
+#lobby .shapes .shape-filter-pill:focus-visible {
+  background: #dce8ff;
+  border-color: #12489e;
+  color: #12489e;
+}
+#lobby .shapes .shape-filter-pill[aria-pressed=true],
 .shape-filter-pill[aria-pressed=true] {
-  background: var(--arcade-blue);
-  color: #fff;
+  background: #12489e;
+  border-color: #12489e;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(18, 72, 158, 0.28);
 }
 .shape-menu-scroll {
   max-height: min(310px, 48dvh);
@@ -4013,7 +4041,7 @@ dialog[open] {
 #arcade-mode-list .mode-card[data-mode=peak] {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
   width: 100%;
   min-height: 92px;
@@ -4224,6 +4252,19 @@ dialog[open] {
   color: #2c528c;
   font-size: 18px;
   font-weight: 800;
+}
+
+/* Prevent desktop .paper overflow:hidden from clipping the floating shape dropdown. */
+@media (min-width: 700px) {
+  .paper:has(#lobby:not([hidden])) {
+    overflow: visible;
+  }
+  .paper:has(#lobby:not([hidden])) .topbar {
+    border-radius: 17px 17px 0 0;
+  }
+  .paper:has(#lobby:not([hidden])) .kraft {
+    border-radius: 0 0 17px 17px;
+  }
 }
 
 /* Desktop Two-Column Widescreen Stage (F17: eliminates 57.8% empty desktop margins). */
@@ -4761,7 +4802,6 @@ dialog[open] {
 .undo-button,
 .flashback-button,
 .stats-try-btn,
-.shape-filter-pill,
 .inline-retry-btn,
 #modal .duel-shape-select .shape-option {
   min-height: 44px;
