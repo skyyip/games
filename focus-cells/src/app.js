@@ -1,4 +1,4 @@
-import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, blinkStudyMs, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, insideXY, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud, clearAccountUnlocks } from './storage.js';
 import * as cloud from './cloud.js';
@@ -8,9 +8,10 @@ import { COIN_CLEAR_REWARD, COIN_ZERO_MISTAKE_BONUS, CARTOON_UNLOCK_COST, COIN_F
 const $ = selector => document.querySelector(selector);
 const NS = 'http://www.w3.org/2000/svg';
 let daily = dailySettings(), dailyRefreshTimeout;
-let shape = 'circle', snakeMode = 'snake', chromaMode = 'chroma_single', peakScope = 'daily', game = null, cells = [], currentAdjacency = null, dailyDay = null, generation = 0;
+let shape = 'butterfly', snakeMode = 'snake', chromaMode = 'chroma_single', peakScope = 'daily', game = null, cells = [], currentAdjacency = null, dailyDay = null, generation = 0;
 let lastResult = null, bannerTimeout, toastTimeout, audioContext, memorizeTimer = null, memorizeStartedAt = 0, blinkTimer = null, blinkPhaseStartedAt = 0, flashbackTimer = null;
-let returnToPause = false, timerFrame = null, liveAlertTimeout = null;
+let returnToPause = false, timerFrame = null, liveAlertTimeout = null, pendingPauseResume = null, restartArmedUntil = 0, restartArmTimer = null;
+const ACTIVE_RUN_KEY = 'focuscells-active-run-v1';
 let returningToResult = false, resultSaved = null, resultRank = null, lastReward = null, resultSyncState = 'idle', resultSyncMessage = '';
 let duelSession = null, duelVariant = 'order', duelWinMode = 'majority', duelTacticsEnabled = true, duelIsPublic = true, duelLobbyUnsub = null;
 const geometryCache = new Map();
@@ -82,30 +83,82 @@ function toast(message) {
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => $('#toast').hidden = true, 5000);
 }
-function sound(success = true) {
+const PENTATONIC_RATIOS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2];
+function sound(success = true, stepOverride = null) {
   if (!saved.sound) return;
   try {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     audioContext.resume();
-    const oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = success ? 520 * 2 ** (Math.floor((game?.combo || 0) / 5) % 6 / 12) : 150;
-    gain.gain.setValueAtTime(.08, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .18);
-    oscillator.connect(gain).connect(audioContext.destination);
-    oscillator.start(); oscillator.stop(audioContext.currentTime + .2);
+    const now = audioContext.currentTime;
+    if (success) {
+      const step = stepOverride !== null ? stepOverride : Math.floor((game?.combo || 0) / 3);
+      const baseFreq = 440 * PENTATONIC_RATIOS[Math.abs(step) % PENTATONIC_RATIOS.length];
+      const osc1 = audioContext.createOscillator(), osc2 = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      osc1.type = 'triangle';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(baseFreq, now);
+      osc2.frequency.setValueAtTime(baseFreq * 2, now);
+      const gain2 = audioContext.createGain();
+      gain2.gain.setValueAtTime(0.28, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.095, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc1.connect(gain);
+      osc2.connect(gain2).connect(gain);
+      gain.connect(audioContext.destination);
+      osc1.start(now); osc2.start(now);
+      osc1.stop(now + 0.21); osc2.stop(now + 0.21);
+    } else {
+      const osc = audioContext.createOscillator(), gain = audioContext.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(92, now + 0.15);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain).connect(audioContext.destination);
+      osc.start(now); osc.stop(now + 0.19);
+    }
+  } catch { /* Audio feedback is optional on restricted devices. */ }
+}
+function soundFanfare() {
+  if (!saved.sound) return;
+  try {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    audioContext.resume();
+    const now = audioContext.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.075;
+      const osc = audioContext.createOscillator(), gain = audioContext.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.085, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      osc.connect(gain).connect(audioContext.destination);
+      osc.start(t); osc.stop(t + 0.36);
+    });
   } catch { /* Audio feedback is optional on restricted devices. */ }
 }
 function updateSound() {
   const button = $('#sound-button');
-  if (!button) return;
-  const icon = button.querySelector('.footprint-icon');
-  const label = button.querySelector('.footprint-sound-label');
-  if (icon) icon.textContent = saved.sound ? '♪' : '♩';
-  if (label) label.textContent = saved.sound ? '音效：開啟' : '音效：關閉';
-  button.classList.toggle('is-muted', !saved.sound);
-  button.setAttribute('aria-label', saved.sound ? '關閉音效' : '開啟音效');
-  button.setAttribute('aria-pressed', String(saved.sound));
+  if (button) {
+    const icon = button.querySelector('.footprint-icon');
+    const label = button.querySelector('.footprint-sound-label');
+    if (icon) icon.textContent = saved.sound ? '♪' : '♩';
+    if (label) label.textContent = saved.sound ? '音效：開啟' : '音效：關閉';
+    button.classList.toggle('is-muted', !saved.sound);
+    button.setAttribute('aria-label', saved.sound ? '關閉音效' : '開啟音效');
+    button.setAttribute('aria-pressed', String(saved.sound));
+  }
+  const topBtn = $('#topbar-sound-button');
+  if (topBtn) {
+    topBtn.classList.toggle('is-muted', !saved.sound);
+    topBtn.setAttribute('aria-label', saved.sound ? '關閉音效' : '開啟音效');
+    topBtn.setAttribute('aria-pressed', String(saved.sound));
+    topBtn.title = saved.sound ? '關閉音效' : '開啟音效';
+  }
 }
 function supportHref(user = cloud.user) {
   return buildSupportUrl({ uid: user?.uid || '', email: user?.email || '' });
@@ -171,26 +224,166 @@ function hideLiveAlert() {
   clearTimeout(liveAlertTimeout);
   liveAlertTimeout = null;
   const el = $('#live-alert');
-  if (el) { el.hidden = true; el.textContent = ''; }
+  if (el) { el.hidden = true; el.textContent = ''; el.classList.remove('is-error', 'is-accent'); }
 }
-function showDuelAlert(message) {
+function showLiveAlert(message, tone = 'info') {
   const el = $('#live-alert');
-  if (!el || !duelSession || $('#play')?.hidden) return;
+  if (!el || $('#play')?.hidden) return;
   clearTimeout(liveAlertTimeout);
   el.textContent = message;
+  el.classList.toggle('is-error', tone === 'error');
+  el.classList.toggle('is-accent', tone === 'accent');
   el.hidden = false;
   liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 1500);
 }
-function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false, showPopup = true) {
+function showDuelAlert(message) {
+  if (!duelSession) return;
+  showLiveAlert(message, 'duel');
+}
+function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false, showPopup = true, tone = 'info') {
   clearTimeout(bannerTimeout);
   $('#banner').textContent = message;
   $('#banner-sub').textContent = sub;
   if (temporary) {
-    if (duelSession && showPopup) showDuelAlert(message);
+    if (showPopup && !$('#play')?.hidden) showLiveAlert(message, duelSession ? 'duel' : tone);
     bannerTimeout = setTimeout(() => banner(baseBanner(), MODES[game?.mode]?.name || '視覺放鬆，大腦高速運轉。'), 2400);
   }
 }
-function baseBanner() { return { order: 'FIND YOUR FLOW.', extreme: 'SHIFT YOUR PERSPECTIVE.', pair: 'FIND YOUR OTHER HALF.', snake: 'TRACE THE LIVING RIBBON.', snake_hard: 'FEEL THE EDGE IN THE MIST.', chroma_single: 'CLEAR THE NOISE.', chroma_cycle: 'RIDE THE SPECTRUM.', memory_fog: 'PAINT FROM MEMORY.', blink: 'SPOT THE SILENT SHIFT.', anomaly: 'BREAK THE PATTERN.', blitz: 'BEAT THE CLOCK.', peak: 'CHART THE LONGEST ASCENT.', fuse: 'TRIAGE UNDER FIRE.' }[game?.mode] || 'SMALL CELLS. BIG FOCUS.'; }
+function spawnBoardFloat(cellIdx, label, tone = 'hit') {
+  const svg = $('#board');
+  const cell = cells[cellIdx];
+  if (!svg || !cell) return;
+  const node = svgNode('text', {
+    x: cell.x.toFixed(1),
+    y: Math.max(24, cell.y - 10).toFixed(1),
+    class: `board-float is-${tone}`,
+    'aria-hidden': 'true'
+  });
+  node.textContent = label;
+  svg.append(node);
+  setTimeout(() => node.remove(), 620);
+}
+function pulseBoardError() {
+  const wrap = $('.board-wrap');
+  if (!wrap) return;
+  wrap.classList.remove('hit-error');
+  void wrap.offsetWidth;
+  wrap.classList.add('hit-error');
+  setTimeout(() => wrap.classList.remove('hit-error'), 360);
+}
+function spawnConfetti(container) {
+  const burst = text('div', '', 'confetti-burst');
+  burst.setAttribute('aria-hidden', 'true');
+  const colors = ['#FBF068', '#F4A9EE', '#82E8BC', '#7DE6F5', '#FF7B92', '#62B8FF', '#F59E0B'];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('i');
+    const angle = (i / 18) * Math.PI * 2 + (i % 3) * 0.14;
+    const dist = 56 + (i % 4) * 24;
+    p.style.setProperty('--cx', `${Math.round(Math.cos(angle) * dist)}px`);
+    p.style.setProperty('--cy', `${Math.round(Math.sin(angle) * dist - 18)}px`);
+    p.style.setProperty('--rot', `${(i * 47) % 360}deg`);
+    p.style.setProperty('--delay', `${(i % 5) * 28}ms`);
+    p.style.background = colors[i % colors.length];
+    burst.append(p);
+  }
+  container.append(burst);
+}
+function hasGameProgress() {
+  if (!game || game.status === 'finished') return false;
+  if (game.mode === 'order') return game.next > 1;
+  if (game.mode === 'extreme' || isAnomalyMode(game.mode)) return game.round > 1 || game.mistakes > 0;
+  if (isSnakeMode(game.mode) || isPeakMode(game.mode)) return game.path.length > 0;
+  if (isChromaMode(game.mode) || isMemoryFogMode(game.mode)) return game.completed.size > 0;
+  if (isBlinkMode(game.mode)) return game.wavesCleared > 0 || game.mistakes > 0;
+  if (isBlitzMode(game.mode)) return game.hits > 0 || game.blitzPoints > 0;
+  if (isFuseMode(game.mode)) return game.defused > 0;
+  return game.mistakes > 0;
+}
+function disarmRestartButton() {
+  clearTimeout(restartArmTimer);
+  restartArmTimer = null;
+  restartArmedUntil = 0;
+  const btn = $('#restart-button');
+  if (!btn) return;
+  btn.classList.remove('is-armed');
+  btn.textContent = '↻';
+  btn.setAttribute('aria-label', '重開一局，捨棄目前進度');
+}
+function clearSavedActiveRun() {
+  try { sessionStorage.removeItem(ACTIVE_RUN_KEY); } catch { /* ignore */ }
+  const el = $('#resume-banner');
+  if (el) { el.hidden = true; el.replaceChildren(); }
+}
+function saveActiveRunSnapshot() {
+  if (!game || duelSession || game.status !== 'playing' || !hasGameProgress()) return;
+  try {
+    const snap = {
+      v: 1,
+      savedAt: Date.now(),
+      mode: game.mode,
+      shape,
+      dailyDay,
+      progressText: $('#progress-label')?.textContent || '',
+      elapsedMs: Math.round(game.time()),
+      penalty: game.penalty || 0,
+      mistakes: game.mistakes || 0,
+      values: game.mode === 'order' ? [...game.values] : null,
+      next: game.mode === 'order' ? game.next : null,
+      completed: game.mode === 'order' ? [...game.completed] : null
+    };
+    sessionStorage.setItem(ACTIVE_RUN_KEY, JSON.stringify(snap));
+  } catch { /* ignore private mode quota */ }
+}
+function renderResumeBanner() {
+  const host = $('#resume-banner');
+  if (!host) return;
+  let snap = null;
+  try {
+    const raw = sessionStorage.getItem(ACTIVE_RUN_KEY);
+    if (raw) snap = JSON.parse(raw);
+  } catch { snap = null; }
+  if (!snap || snap.v !== 1 || !MODES[snap.mode] || (Date.now() - snap.savedAt > 30 * 60 * 1000)) {
+    host.hidden = true;
+    host.replaceChildren();
+    return;
+  }
+  const copy = text('div', '', 'resume-banner-copy');
+  copy.append(
+    text('strong', `上次「${MODES[snap.mode].name}」尚未完成`),
+    text('small', `${SHAPE_LABELS[snap.shape] || snap.shape} · ${snap.progressText || formatTime(snap.elapsedMs)}`)
+  );
+  const actions = text('div', '', 'resume-banner-actions');
+  const goBtn = text('button', '繼續開玩', 'resume-btn');
+  goBtn.type = 'button';
+  goBtn.addEventListener('click', () => {
+    clearSavedActiveRun();
+    if (isShapeUnlocked(snap.shape, saved.unlockedShapes)) {
+      shape = snap.shape;
+      syncShapeUI();
+    }
+    startGame(snap.mode, Boolean(snap.dailyDay));
+    if (snap.mode === 'order' && Array.isArray(snap.values) && snap.values.length === 60 && Number.isInteger(snap.next)) {
+      generation++;
+      game.values = [...snap.values];
+      game.next = snap.next;
+      game.completed = new Set(snap.completed || []);
+      game.elapsed = snap.elapsedMs || 0;
+      game.penalty = snap.penalty || 0;
+      game.mistakes = snap.mistakes || 0;
+      game.start();
+      $('#board-cover').hidden = true;
+      prepareBoard();
+    }
+  });
+  const closeBtn = text('button', '×', 'resume-dismiss');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', '捨棄上次對局紀錄');
+  closeBtn.addEventListener('click', clearSavedActiveRun);
+  actions.append(goBtn, closeBtn);
+  host.replaceChildren(copy, actions);
+  host.hidden = false;
+}
+function baseBanner() { return { order: '依序點亮 1 到 60，進入心流。', extreme: '掃描全盤極值，快速切換視角。', pair: '從 60 格裡揪出唯一雙生。', snake: '沿著相鄰邊界，串起彩虹長龍。', snake_hard: '穿透兩圈迷霧，摸索真實路徑。', chroma_single: '鎖定目標色系，濾除所有干擾。', chroma_cycle: '藍、粉、黃輪轉，節奏不斷線。', memory_fog: '瞬間記憶落點，盲點彩繪全盤。', blink: '眨眼前後比對，抓出唯一變異。', anomaly: '打破視覺慣性，揪出唯一異類。', blitz: '60 秒全速衝刺，連擊翻倍搶分！', peak: '只往更大鄰格攀登，衝破極限！', fuse: '多線引信倒數，緊急排爆優先拆！' }[game?.mode] || '小晶格，大專注。'; }
 function clearBlinkTimers() {
   clearTimeout(blinkTimer);
   blinkTimer = null;
@@ -338,15 +531,140 @@ function refreshDaily() {
     if (!$('#lobby').hidden) renderLobby();
   }, 86400000 - Date.now() % 86400000 + 20);
 }
-function buildModeCard(mode, info, symbolText, options = {}) {
-  const card = text('button', '', 'mode-card');
+const UI_ICON_SPECS = {
+  coin: [
+    ['circle', { cx: 12, cy: 12, r: 8.5 }],
+    ['path', { d: 'M12 7.5v9M9.5 10c0-1.2 1.1-2 2.5-2s2.5.8 2.5 2-1.1 1.8-2.5 2-2.5.8-2.5 2 1.1 2 2.5 2 2.5-.8 2.5-2' }]
+  ],
+  gallery: [
+    ['rect', { x: 3.5, y: 3.5, width: 7, height: 7, rx: 1.8 }],
+    ['rect', { x: 13.5, y: 3.5, width: 7, height: 7, rx: 1.8 }],
+    ['rect', { x: 3.5, y: 13.5, width: 7, height: 7, rx: 1.8 }],
+    ['rect', { x: 13.5, y: 13.5, width: 7, height: 7, rx: 1.8 }]
+  ],
+  flame: [
+    ['path', { d: 'M12 3.2c1.8 2.6 5.2 5.2 5.2 9.4a5.2 5.2 0 0 1-10.4 0c0-2 .8-3.8 2-5.1.2 1.5 1.1 2.4 2.1 2.7-.4-2.4-.1-4.8 1.1-7Z' }]
+  ],
+  lock: [
+    ['rect', { x: 5.5, y: 11, width: 13, height: 9, rx: 2.2 }],
+    ['path', { d: 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3' }]
+  ],
+  chevron: [
+    ['path', { d: 'm9 6 6 6-6 6' }]
+  ]
+};
+function makeUiIcon(name, className = 'ui-svg') {
+  const icon = svgNode('svg', { viewBox: '0 0 24 24', class: className, 'aria-hidden': 'true' });
+  for (const [tag, attrs] of UI_ICON_SPECS[name] || []) icon.append(svgNode(tag, attrs));
+  return icon;
+}
+const MODE_ICON_SPECS = {
+  order: [
+    ['path', { d: 'M5 17 10 7l4 6 5-7' }],
+    ['circle', { cx: 5, cy: 17, r: 1.8 }],
+    ['circle', { cx: 19, cy: 6, r: 1.8 }]
+  ],
+  extreme: [
+    ['path', { d: 'm7 9 5-5 5 5' }],
+    ['path', { d: 'm17 15-5 5-5-5' }],
+    ['path', { d: 'M12 4v16' }]
+  ],
+  pair: [
+    ['rect', { x: 3.5, y: 6, width: 9, height: 12, rx: 2.2 }],
+    ['rect', { x: 11.5, y: 6, width: 9, height: 12, rx: 2.2 }]
+  ],
+  blitz: [
+    ['path', { d: 'M13.5 2.5 5.5 13h6l-1 8.5 8-10.5h-6l1-8.5Z' }]
+  ],
+  fuse: [
+    ['circle', { cx: 10.5, cy: 14, r: 6.2 }],
+    ['path', { d: 'M14.5 9.2c1-1.6 2.3-2.4 4-2.2' }],
+    ['path', { d: 'M19 4v2.2M21 6.8h-2.2M17.2 4.8l1.2 1.2' }]
+  ],
+  snake: [
+    ['path', { d: 'M4.5 17.5c0-3 2.5-3.5 5-3.5h5c2.5 0 4.5-1 4.5-3.5S17 7 14.5 7H8' }],
+    ['circle', { cx: 7, cy: 7, r: 2 }],
+    ['path', { d: 'm17.5 17.5 2.5-2.5' }]
+  ],
+  snake_hard: [
+    ['path', { d: 'M4.5 17.5c0-3 2.5-3.5 5-3.5h5c2.5 0 4.5-1 4.5-3.5S17 7 14.5 7H8' }],
+    ['circle', { cx: 12, cy: 12, r: 8.5, 'stroke-dasharray': '3 3' }]
+  ],
+  chroma_single: [
+    ['circle', { cx: 12, cy: 9, r: 4.5 }],
+    ['circle', { cx: 8.2, cy: 15.2, r: 3.8 }],
+    ['circle', { cx: 15.8, cy: 15.2, r: 3.8 }]
+  ],
+  chroma_cycle: [
+    ['path', { d: 'M19.5 12A7.5 7.5 0 0 1 7.2 17.8M4.5 12A7.5 7.5 0 0 1 16.8 6.2' }],
+    ['path', { d: 'm17.5 3.8.5 3.3-3.3.5M6.5 20.2 6 16.9l3.3-.5' }]
+  ],
+  memory_fog: [
+    ['path', { d: 'M6 15.5a4 4 0 0 1 .4-8A5.5 5.5 0 0 1 17 9a3.5 3.5 0 0 1 .5 6.9' }],
+    ['path', { d: 'M5 19h14M8 16h8' }]
+  ],
+  blink: [
+    ['path', { d: 'M2.5 12s3.8-6.2 9.5-6.2S21.5 12 21.5 12s-3.8 6.2-9.5 6.2S2.5 12 2.5 12Z' }],
+    ['circle', { cx: 12, cy: 12, r: 2.8 }]
+  ],
+  anomaly: [
+    ['circle', { cx: 7, cy: 7, r: 2 }],
+    ['circle', { cx: 17, cy: 7, r: 2 }],
+    ['circle', { cx: 7, cy: 17, r: 2 }],
+    ['path', { d: 'm17 14 2.8 5.2h-5.6Z' }]
+  ],
+  peak: [
+    ['path', { d: 'm3.5 18.5 5.8-8.5 4.2 4.8 4-6.8 3 10.5Z' }],
+    ['path', { d: 'M17.5 5v3' }]
+  ],
+  duel: [
+    ['path', { d: 'm5 19 14-14M14 5h5v5' }],
+    ['path', { d: 'm19 19-5.5-5.5M5 5l5.5 5.5M5 10V5h5' }]
+  ]
+};
+const MODE_CARD_META = {
+  order: { theme: 'mint', badge: '推薦首玩', featured: true, hook: '依序點亮 1–60，最純粹的視覺心流暖身。', chips: ['60 格', '點錯 +2s'] },
+  extreme: { theme: 'amber', hook: '3 關高速切換最大／最小值，極限全域掃描。', chips: ['連闖 3 關', '點錯 +3s'] },
+  pair: { theme: 'berry', hook: '從 60 格中一眼揪出唯一完全相同的雙生數。', chips: ['60 選 2', '點錯 +3s'] },
+  blitz: { theme: 'coral', badge: '熱門街機', featured: true, hook: '限時 60 秒狂刷隨機微任務，連擊倍數狂飆！', chips: ['60 秒', '5 連擊 +1.5s'] },
+  fuse: { theme: 'flame', hook: '多格引信同時燃燒倒數，專拆最小（每 10 彈反轉）！', chips: ['3 顆愛心', '無盡生存'] },
+  snake: { theme: 'teal', hook: '3 個起點 1 暗藏深坑假路，沿鄰邊接龍到 30。', chips: ['30 步接龍', '支援倒退'] },
+  snake_hard: { theme: 'indigo', hook: '硬核迷宮加上 2 圈視野迷霧，邊探路邊破局。', chips: ['30 步', '2 圈迷霧'] },
+  chroma_single: { theme: 'sky', hook: '只點指定糖果色的 1–20，完全無視他色誘餌。', chips: ['單色 1–20', '點錯 +2s'] },
+  chroma_cycle: { theme: 'violet', hook: '依藍 1 → 粉 2 → 黃 3 循環連點至 20！', chips: ['三色輪轉', '點錯 +2s'] },
+  memory_fog: { theme: 'slate', hook: '亮 2.2 秒即化霧盲點，3 顆愛心闖 8 波全彩繪。', chips: ['8 波 60 格', '3 顆愛心'] },
+  blink: { theme: 'amber', hook: '眨眼 0.3 秒後揪出全盤唯一悄悄變臉的數字！', chips: ['5 波擴張', '記憶閃回'] },
+  anomaly: { theme: 'berry', hook: '3 道隨機 59:1 視覺異類題，秒破大腦慣性。', chips: ['連闖 3 題', '59:1 找碴'] },
+  peak: { theme: 'emerald', hook: '從最小數值出發，只走共享邊界的更大鄰格！', chips: ['極限長龍', '每日同盤'] }
+};
+function makeModeIcon(mode) {
+  const svg = svgNode('svg', { viewBox: '0 0 24 24', class: 'mode-svg', 'aria-hidden': 'true' });
+  for (const [tag, attrs] of MODE_ICON_SPECS[mode] || MODE_ICON_SPECS.order) svg.append(svgNode(tag, attrs));
+  return svg;
+}
+function buildModeCard(mode, info, options = {}) {
+  const meta = MODE_CARD_META[mode] || { theme: 'mint', hook: info.rule, chips: [] };
+  const card = text('button', '', `mode-card${meta.featured && !options.plain ? ' is-featured' : ''}`);
+  card.type = 'button';
   card.dataset.mode = mode;
-  card.setAttribute('aria-label', `開始${info.name}。${info.rule}`);
-  const symbol = text('span', symbolText, 'mode-symbol');
+  card.dataset.theme = options.theme || meta.theme;
+  card.setAttribute('aria-label', `開始${options.title || info.name}。${options.rule || info.rule}`);
+  const symbol = text('span', '', 'mode-symbol');
+  symbol.append(makeModeIcon(mode));
   const copy = text('span', '', 'mode-copy');
+  const titleEl = text('strong', options.title || info.name);
+  const badgeText = options.badge ?? meta.badge;
+  if (badgeText) titleEl.append(text('em', badgeText, 'mode-badge'));
   const dailyForCard = options.daily ?? null;
   const best = saved.best[boardKey(mode, dailyForCard)];
-  copy.append(text('strong', options.title || info.name), text('p', options.rule || info.rule), text('small', formatBestSummary(mode, best, Boolean(dailyForCard && isPeakMode(mode)))));
+  const chipsWrap = text('span', '', 'mode-chips');
+  for (const chip of options.chips || meta.chips || []) chipsWrap.append(text('span', chip, 'mode-chip'));
+  copy.append(
+    titleEl,
+    text('p', options.rule || meta.hook || info.rule),
+    chipsWrap,
+    text('small', formatBestSummary(mode, best, Boolean(dailyForCard && isPeakMode(mode))))
+  );
   card.append(symbol, copy, text('span', options.playLabel || '開始', 'play-label'));
   card.addEventListener('click', () => (options.onPlay ? options.onPlay() : startGame(mode)));
   return card;
@@ -371,13 +689,13 @@ function buildLabGroup(legendText, attrName, options, activeValue, cardNode, onS
 function renderLobby() {
   refreshDaily();
   updateCollectionBar();
+  renderShapeShowcase();
   $('#mode-list').replaceChildren();
   $('#lab-mode-list').replaceChildren();
   $('#arcade-mode-list').replaceChildren();
   const shapeNames = SHAPE_LABELS;
-  const symbols = { order: '1→60', extreme: '▲ MAX\n▼ MIN', pair: '×2', snake: '1→30', snake_hard: '1→30', chroma_single: '1→20', chroma_cycle: '1→20', memory_fog: 'W1→8', blink: '5W', anomaly: '59:1', blitz: '60s', peak: '▲ 40+', fuse: '3♥' };
   for (const [mode, info] of Object.entries(MODES)) {
-    if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info, symbols[mode]));
+    if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info));
   }
   const labSection = (title, ...nodes) => {
     const sec = text('section', '', 'lab-category');
@@ -387,57 +705,65 @@ function renderLobby() {
   $('#lab-mode-list').append(
     labSection(
       '極速高壓',
-      buildModeCard('blitz', MODES.blitz, symbols.blitz),
-      buildModeCard('fuse', MODES.fuse, symbols.fuse)
+      buildModeCard('blitz', MODES.blitz),
+      buildModeCard('fuse', MODES.fuse)
     ),
     labSection(
       '路徑與濾色',
       buildLabGroup('細胞蛇行難度', 'data-snake-difficulty', [
         { mode: 'snake', label: '標準', sub: '深坑＋假起點' },
         { mode: 'snake_hard', label: '苦難', sub: '＋2 圈迷霧' }
-      ], snakeMode, buildModeCard(snakeMode, MODES[snakeMode], symbols[snakeMode]), mode => { snakeMode = mode; renderLobby(); }),
+      ], snakeMode, buildModeCard(snakeMode, MODES[snakeMode]), mode => { snakeMode = mode; renderLobby(); }),
       buildLabGroup('濾色專注玩法', 'data-chroma-difficulty', [
         { mode: 'chroma_single', label: '單色濾鏡', sub: '指定色 1–20' },
         { mode: 'chroma_cycle', label: '三色輪轉', sub: '藍→粉→黃' }
-      ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode], symbols[chromaMode]), mode => { chromaMode = mode; renderLobby(); })
+      ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode]), mode => { chromaMode = mode; renderLobby(); })
     ),
     labSection(
       '記憶與洞察',
-      buildModeCard('memory_fog', MODES.memory_fog, symbols.memory_fog),
-      buildModeCard('blink', MODES.blink, symbols.blink),
-      buildModeCard('anomaly', MODES.anomaly, symbols.anomaly)
+      buildModeCard('memory_fog', MODES.memory_fog),
+      buildModeCard('blink', MODES.blink),
+      buildModeCard('anomaly', MODES.anomaly)
     )
   );
   const isDailyPeak = peakScope === 'daily';
-  const peakCard = buildModeCard('peak', MODES.peak, symbols.peak, {
+  const peakCard = buildModeCard('peak', MODES.peak, {
     daily: isDailyPeak ? daily.day : null,
-    title: isDailyPeak ? `攀峰路徑 · 今日同盤` : '攀峰路徑 · 自由盤',
+    title: isDailyPeak ? '攀峰路徑 · 今日同盤' : '攀峰路徑 · 自由盤',
+    badge: isDailyPeak ? `今日：${shapeNames[daily.peakShape]}` : '',
     rule: isDailyPeak
-      ? `今日全球相同 60 格（${shapeNames[daily.peakShape]}），比拼誰能連出突破 40 格的神路徑！`
-      : MODES.peak.rule,
+      ? `全球同盤「${shapeNames[daily.peakShape]}」60 格，比拼誰能連出突破 40 格的神路徑！`
+      : MODE_CARD_META.peak.hook,
+    chips: isDailyPeak ? [`固定 ${shapeNames[daily.peakShape]}`, '全球同盤'] : ['自選盤面', '無限練圖'],
     playLabel: isDailyPeak ? '挑戰' : '開始',
     onPlay: () => startGame('peak', isDailyPeak)
   });
   const duelCard = document.createElement('button');
   duelCard.type = 'button';
-  duelCard.className = 'mode-card duel-paper-card';
+  duelCard.className = 'mode-card duel-paper-card is-featured';
   duelCard.dataset.mode = 'duel';
+  duelCard.dataset.theme = 'duel';
+  const duelSymbol = text('span', '', 'mode-symbol');
+  duelSymbol.append(makeModeIcon('duel'));
   const duelCopy = text('span', '', 'mode-copy');
   const duelHead = text('strong', '好友 1v1 搶地');
   duelHead.append(text('em', 'LIVE 1v1', 'duel-seal-badge'));
+  const duelChips = text('span', '', 'mode-chips');
+  duelChips.append(text('span', '即時大廳', 'mode-chip'), text('span', '12 款隨機錦囊', 'mode-chip'));
   duelCopy.append(
     duelHead,
-    text('p', '產生 5 位數房間碼 3 秒開戰！支援匿名對戰，晴空藍 vs 珊瑚粉即時搶佔 60 格領地。'),
+    text('p', '一鍵加入即時大廳或產生 5 位數房號 3 秒開打！藍粉搶佔 60 格領地。'),
+    duelChips,
     text('small', `${DUEL_VARIANT_LABELS.order} · ${DUEL_VARIANT_LABELS.blitz}`)
   );
-  duelCard.append(text('span', '1v1', 'mode-symbol'), duelCopy, text('span', '挑戰好友', 'play-label'));
+  duelCard.append(duelSymbol, duelCopy, text('span', '即時開戰', 'play-label'));
   duelCard.addEventListener('click', () => showDuelHub('lobby'));
   const peakGroup = buildLabGroup('攀峰路徑模式', 'data-peak-scope', [
     { mode: 'daily', label: '今日全球同盤', sub: `${daily.day.slice(5).replace('-', '/')} · ${shapeNames[daily.peakShape]}` },
     { mode: 'free', label: '隨機自由盤', sub: '自選盤面無限練' }
   ], peakScope, peakCard, scope => { peakScope = scope; renderLobby(); });
   if (isDailyPeak) {
-    peakGroup.prepend(text('p', `☀ 今日攀峰同盤固定為「${shapeNames[daily.peakShape]}」（上方盤面選單適用於 1v1 搶地與自由盤）`, 'daily-shape-note'));
+    peakGroup.prepend(text('p', `今日攀峰同盤固定為「${shapeNames[daily.peakShape]}」（左側盤面選單適用於 1v1 搶地與自由盤）`, 'daily-shape-note'));
   }
   $('#arcade-mode-list').append(duelCard, peakGroup);
 }
@@ -459,14 +785,88 @@ function shapeViewBox(name) {
   }
   return cached;
 }
+const SHOWCASE_PRESETS = ['butterfly', 'heart', 'chiikawa', 'pikachu', 'kirby'];
+let previewPaintCounter = 0;
 function renderPreview() {
-  const svg = svgNode('svg', { viewBox: '0 0 500 500' });
+  const svg = svgNode('svg', { viewBox: shapeViewBox(shape), class: 'preview-svg' });
   const frag = document.createDocumentFragment();
   for (const [i, cell] of geometry(shape).entries()) {
-    frag.append(svgNode('polygon', { points: cell.pointsStr || cell.polygon.map(p => p.join(',')).join(' '), fill: i % 4 === 0 ? '#fffdf8' : PALETTE[i % 6], stroke: '#b9b5ab', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }));
+    const g = svgNode('g', { class: 'preview-cell', 'data-preview-index': i });
+    const poly = svgNode('polygon', {
+      points: cell.pointsStr || cell.polygon.map(p => p.join(',')).join(' '),
+      fill: i % 4 === 0 ? '#fffdf8' : PALETTE[i % 6],
+      stroke: '#b9b5ab',
+      'stroke-width': 1.4,
+      'stroke-linejoin': 'round'
+    });
+    g.append(poly);
+    frag.append(g);
   }
   svg.append(frag);
+  svg.addEventListener('click', event => {
+    const g = event.target.closest('.preview-cell');
+    if (!g) return;
+    const poly = g.querySelector('polygon');
+    if (!poly) return;
+    const nextColor = PALETTE[(previewPaintCounter++) % PALETTE.length];
+    poly.setAttribute('fill', nextColor);
+    const ripple = poly.cloneNode();
+    ripple.setAttribute('class', 'paint-ripple');
+    g.style.setProperty('--fill', nextColor);
+    g.classList.add('painting');
+    g.append(ripple);
+    sound(true, previewPaintCounter);
+    setTimeout(() => { ripple.remove(); g.classList.remove('painting'); }, 240);
+  });
   $('#preview').replaceChildren(svg);
+}
+function renderShapeShowcase() {
+  const strip = $('#shape-showcase');
+  if (!strip) return;
+  const picks = [];
+  if (SHAPES.includes(shape) && !SHOWCASE_PRESETS.includes(shape)) picks.push(shape);
+  for (const id of SHOWCASE_PRESETS) {
+    if (picks.length >= 5) break;
+    if (!picks.includes(id)) picks.push(id);
+  }
+  const frag = document.createDocumentFragment();
+  for (const id of picks) {
+    const unlocked = isShapeUnlocked(id, saved.unlockedShapes);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `showcase-chip${id === shape ? ' is-active' : ''}${unlocked ? '' : ' is-locked'}`;
+    btn.dataset.showcaseShape = id;
+    btn.setAttribute('aria-pressed', String(id === shape));
+    btn.setAttribute('aria-label', unlocked ? `切換為${SHAPE_LABELS[id]}盤面` : `預覽並解鎖${SHAPE_LABELS[id]}盤面（需 ${CARTOON_UNLOCK_COST} 專注幣）`);
+    const thumb = text('span', '', 'showcase-thumb');
+    thumb.append(renderShapePreviewSvg(id));
+    if (!unlocked) {
+      const lockBadge = text('span', '', 'showcase-lock');
+      lockBadge.append(makeUiIcon('lock', 'showcase-lock-svg'));
+      thumb.append(lockBadge);
+    }
+    btn.append(thumb, text('span', SHAPE_LABELS[id], 'showcase-label'));
+    btn.addEventListener('click', () => {
+      if (!unlocked) { showUnlockShapeModal(id, false); return; }
+      shape = id;
+      syncShapeUI();
+      renderPreview();
+      renderShapeShowcase();
+      sound(true, 2);
+    });
+    frag.append(btn);
+  }
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = 'showcase-chip showcase-more';
+  allBtn.id = 'showcase-all-button';
+  allBtn.setAttribute('aria-label', `瀏覽全部 ${SHAPES.length} 款盤面圖鑑`);
+  const moreIcon = text('span', '', 'showcase-thumb showcase-more-thumb');
+  moreIcon.append(makeUiIcon('gallery', 'ui-svg'));
+  allBtn.append(moreIcon, text('span', `共 ${SHAPES.length} 款`, 'showcase-label'));
+  allBtn.addEventListener('click', () => showCollectionHub('shapes'));
+  frag.append(allBtn);
+  strip.replaceChildren(frag);
 }
 const measure = document.createElement('canvas').getContext('2d');
 if (measure) measure.font = '800 20px Nunito, sans-serif';
@@ -922,6 +1322,7 @@ function updateHUD() {
   fill.style.width = `${Math.max(0, progress * 100)}%`;
   fill.classList.toggle('fever', (isBlitz && blitzMult === 5) || (isFuse && fuseMult === 4));
   fill.classList.toggle('urgent', (isBlitz && game.status === 'playing' && blitzRem <= 10000) || (isFuse && game.status === 'playing' && game.lives === 1));
+  $('.board-wrap')?.classList.toggle('is-fever', !finished && ((isBlitz && blitzMult >= 3) || (isFuse && fuseMult >= 3) || (game.mode === 'order' && (game.combo || 0) >= 8)));
   $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : isAnomaly ? `第 ${game.round} / ${ANOMALY_ROUNDS} 題` : isSnake ? `${game.path.length} / ${SNAKE_LENGTH}` : isChroma ? `${game.completed.size} / ${CHROMA_LENGTH}` : isMemoryFog ? `${painted} / 60` : isBlink ? (finished && game.wavesCleared === BLINK_WAVES.length ? '神探全破 5 / 5' : `第 ${game.wave} / ${BLINK_WAVES.length} 波 · ${game.activeCells.size} 格`) : isBlitz ? `${game.blitzPoints.toLocaleString()} 分 · x${blitzMult}${blitzMult === 5 ? ' FEVER' : ''} · 連擊 ${game.combo}` : isPeak ? `已攀登 ${game.path.length} 格` : isFuse ? `${game.fuseScore.toLocaleString()} 分 · 已拆 ${game.defused} 彈 · x${fuseMult}` : finished ? '配對完成' : '配對搜尋中';
   const progressTrack = $('.progress-track');
   const maximum = game.mode === 'order' || isMemoryFog || isPeak ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : isAnomaly ? ANOMALY_ROUNDS : isSnake ? SNAKE_LENGTH : isChroma ? CHROMA_LENGTH : isFuse ? FUSE_FLIP_STEP : isBlink ? BLINK_WAVES.length : 100;
@@ -1179,6 +1580,9 @@ function prepareBoard() {
 function startGame(mode, isDaily = false) {
   clearMemorizeTimer();
   clearBlinkTimers();
+  clearSavedActiveRun();
+  disarmRestartButton();
+  pendingPauseResume = null;
   const dailyPeak = Boolean(isDaily && isPeakMode(mode));
   if (dailyPeak) refreshDaily();
   returningToResult = false;
@@ -1190,7 +1594,7 @@ function startGame(mode, isDaily = false) {
   $('#pause-button').classList.remove('duel-leave-btn');
   $('#pause-button').textContent = 'Ⅱ';
   $('#pause-button').setAttribute('aria-label', '暫停遊戲');
-  shape = dailyPeak ? daily.peakShape : (isShapeUnlocked(shape, saved.unlockedShapes) ? shape : 'circle');
+  shape = dailyPeak ? daily.peakShape : (isShapeUnlocked(shape, saved.unlockedShapes) ? shape : 'butterfly');
   syncShapeUI(dailyPeak);
   dailyDay = dailyPeak ? daily.day : null;
   cells = geometry(shape);
@@ -1210,20 +1614,30 @@ function countdown() {
   game.status = 'ready';
   updateBoard();
   $('#board-cover').hidden = false;
-  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : game.mode === 'snake' ? '3 個起點 1 含假分支 · 接龍至 30' : game.mode === 'snake_hard' ? '2 圈視野迷霧 · 找出真起點接龍至 30' : game.mode === 'chroma_single' ? `只點擊 ${CHROMA_COLORS[game.targetColor].name}格 的 1 → 20` : game.mode === 'chroma_cycle' ? '依 藍 1 → 粉 2 → 黃 3 輪轉至 20' : game.mode === 'memory_fog' ? '亮 2.2 秒後化霧盲點 · 8 波填滿 60 格' : game.mode === 'blink' ? '觀察 2.5 秒 · 閃過 0.3 秒後抓出唯一變異格' : game.mode === 'anomaly' ? `${ANOMALY_ROUNDS} 道隨機 59:1 異類快刷 · 找出唯一破例數字` : game.mode === 'blitz' ? '限時 60 秒狂刷隨機微任務 · 連擊衝高分' : game.mode === 'peak' ? (dailyDay ? `☀ 今日全球同盤 ${dailyDay} · 只走嚴格更大的相鄰格` : '從最低數值出發 · 只走嚴格更大的相鄰格') : game.mode === 'fuse' ? '3–6 個燃燒引信同時倒數 · 專點最小（每 10 彈換最大）' : '找出唯一相同的兩個數字');
+  $('#cover-label').textContent = MODES[game.mode].name + '\n' + (game.mode === 'order' ? '依序找出 1 → 60' : game.mode === 'extreme' ? '找出' + (game.direction === 'max' ? '最大值 ▲' : '最小值 ▼') : game.mode === 'snake' ? '3 個起點 1 含假分支 · 接龍至 30' : game.mode === 'snake_hard' ? '2 圈視野迷霧 · 找出真起點接龍至 30' : game.mode === 'chroma_single' ? `只點擊 ${CHROMA_COLORS[game.targetColor].name}格 的 1 → 20` : game.mode === 'chroma_cycle' ? '依 藍 1 → 粉 2 → 黃 3 輪轉至 20' : game.mode === 'memory_fog' ? '亮 2.2 秒後化霧盲點 · 8 波填滿 60 格' : game.mode === 'blink' ? `觀察 ${(blinkStudyMs(1) / 1000).toFixed(1)} 秒 · 閃過 0.3 秒後抓出唯一變異格` : game.mode === 'anomaly' ? `${ANOMALY_ROUNDS} 道隨機 59:1 異類快刷 · 找出唯一破例數字` : game.mode === 'blitz' ? '限時 60 秒狂刷隨機微任務 · 連擊衝高分' : game.mode === 'peak' ? (dailyDay ? `今日全球同盤 ${dailyDay} · 只走嚴格更大的相鄰格` : '從最低數值出發 · 只走嚴格更大的相鄰格') : game.mode === 'fuse' ? '3–6 個燃燒引信同時倒數 · 專點最小（每 10 彈換最大）' : '找出唯一相同的兩個數字');
   let count = 3;
+  const cover = $('#board-cover');
+  const finishCountdown = () => {
+    if (generation !== token || !game || game.status !== 'ready') return;
+    game.start();
+    cover.hidden = true;
+    cover.onclick = null;
+    updateBoard(); updateHUD();
+    if (document.hidden) pauseGame();
+    else { scheduleMemorize(); scheduleBlinkPhase(); }
+  };
+  cover.onclick = () => {
+    if (generation !== token || game?.status !== 'ready') return;
+    finishCountdown();
+  };
   const next = () => {
     if (generation !== token) return;
     if (count === 0) {
-      game.start();
-      $('#board-cover').hidden = true;
-      updateBoard(); updateHUD();
-      if (document.hidden) pauseGame();
-      else { scheduleMemorize(); scheduleBlinkPhase(); }
+      finishCountdown();
       return;
     }
     $('#countdown').replaceChildren(text('span', count--));
-    sound();
+    sound(true, 3 - count);
     setTimeout(next, 1000);
   };
   next();
@@ -1244,6 +1658,9 @@ function finishRun(token, outcome = {}) {
   if (!game || lastResult) return;
   clearMemorizeTimer();
   clearBlinkTimers();
+  clearSavedActiveRun();
+  disarmRestartButton();
+  $('.board-wrap')?.classList.remove('is-fever');
   lastResult = game.result(shape, dailyDay);
   resultSaved = record(lastResult);
   lastReward = settleRunRewards(saved, lastResult, { day: daily.day, pb: resultSaved.pb, hadPreviousBest: resultSaved.hadPreviousBest });
@@ -1255,7 +1672,7 @@ function finishRun(token, outcome = {}) {
   if (!resultSaved.durable) toast('此瀏覽器無法保存紀錄。本局暫存於此頁面，離開前請分享戰績圖。');
   const fmt = v => String(v).replace('-', '−');
   banner(
-    isBlinkMode(game.mode) ? (outcome.masterClear ? 'MASTER DETECTIVE!' : 'CHANGE REVEALED.') : isFuseMode(game.mode) ? 'FUSE EXHAUSTED. RUN COMPLETE.' : isPeakMode(game.mode) ? (outcome.perfect ? 'SUMMIT CONQUERED!' : 'TRAIL COMPLETE.') : isBlitzMode(game.mode) ? 'TIME UP! BLITZ COMPLETE.' : outcome.masterClear ? 'MASTER OF MEMORY!' : outcome.failed ? 'MIST CLEARS, COLOR REMAINS.' : 'A MOMENT WELL SPENT.',
+    isBlinkMode(game.mode) ? (outcome.masterClear ? '神探全破！眼力滿分！' : '眨眼真相揭曉！') : isFuseMode(game.mode) ? '引信排爆結算完成！' : isPeakMode(game.mode) ? (outcome.perfect ? '登峰造極！達成當盤極限！' : '攀峰路徑完成！') : isBlitzMode(game.mode) ? '時間到！狂潮結算！' : outcome.masterClear ? '迷霧大師！60 格全破！' : outcome.failed ? '迷霧散去，留下你的色彩。' : '專注完成，每一格都發光！',
     isBlinkMode(game.mode) ? (outcome.masterClear ? `5 波全破！最終變異 ${fmt(outcome.beforeVal)} → ${fmt(outcome.afterVal)}。` : `答案：${fmt(outcome.beforeVal)} → ${fmt(outcome.afterVal)}（通過 ${lastResult.wavesCleared}/${BLINK_WAVES.length} 波）。`) : isFuseMode(game.mode) ? `排爆結束 · 總分 ${lastResult.fuseScore.toLocaleString()} 分 · 成功拆彈 ${lastResult.defused} 顆！` : isPeakMode(game.mode) ? (outcome.perfect ? `達成當盤理論極限 ${lastResult.pathLength} / ${lastResult.optimalLength} 格！` : `本局攀登 ${lastResult.pathLength} 格（當盤理論極限 ${lastResult.optimalLength} 格）！`) : isBlitzMode(game.mode) ? `狂潮結束 · 總分 ${lastResult.blitzPoints.toLocaleString()} 分 · 最高 ${lastResult.maxCombo} 連擊！` : outcome.masterClear ? '8 波全破，60 格迷霧繪畫完美綻放！' : outcome.failed ? `愛心耗盡 · 累計彩繪 ${lastResult.clearedCells} / 60 格。` : '每一格，都是專注留下的顏色。'
   );
   setTimeout(() => { if (token === generation) showResult(); }, outcome.failed ? 950 : isBlinkMode(game.mode) ? 750 : 450);
@@ -1289,6 +1706,9 @@ function applyOutcome(outcome) {
       if (outcome.type === 'error' || outcome.type === 'wave-fail' || outcome.failed || outcome.error || outcome.wrongOrder) {
         group.classList.add('error');
         label?.classList.add('error');
+        pulseBoardError();
+        if (outcome.penalty) spawnBoardFloat(id, isBlitzMode(game.mode) ? `−${outcome.penalty / 1000}s` : `+${outcome.penalty / 1000}s`, 'error');
+        else if (isFuseMode(game.mode) || isBlinkMode(game.mode) || isMemoryFogMode(game.mode)) spawnBoardFloat(id, '−1 ♥', 'error');
         group.errorTimeout = setTimeout(() => {
           group.classList.remove('error');
           label?.classList.remove('error');
@@ -1297,11 +1717,15 @@ function applyOutcome(outcome) {
         const pigment = group.querySelector('polygon').cloneNode();
         pigment.setAttribute('class', 'paint-ripple');
         const animClass = isChromaMode(game.mode) ? 'bleaching' : 'painting';
-        group.classList.add(animClass);
+        group.classList.add(animClass, 'hit-pop');
         group.append(pigment);
+        if (outcome.clutch) spawnBoardFloat(id, `極限 +${outcome.gained}`, 'accent');
+        else if (isBlitzMode(game.mode) && outcome.gained) spawnBoardFloat(id, outcome.timeBonus ? `FEVER +${outcome.gained}` : `+${outcome.gained}`, outcome.timeBonus ? 'accent' : 'hit');
+        else if (isFuseMode(game.mode) && outcome.gained) spawnBoardFloat(id, `+${outcome.gained}`, outcome.ruleFlipped ? 'accent' : 'hit');
+        else if (game.combo && game.combo >= 5 && game.combo % 5 === 0) spawnBoardFloat(id, `連擊 x${game.combo}`, 'accent');
         setTimeout(() => {
           pigment.remove();
-          group.classList.remove(animClass);
+          group.classList.remove(animClass, 'hit-pop');
         }, 240);
       }
     }
@@ -1310,31 +1734,31 @@ function applyOutcome(outcome) {
     if (saved.vibration) navigator.vibrate?.(30);
     if (isBlitzMode(game.mode)) {
       showTimeDelta(-outcome.penalty);
-      banner('點錯扣 3 秒 · 倍率歸零', '穩住節奏，重新累積連擊！', true);
+      banner('點錯扣 3 秒 · 倍率歸零', '穩住節奏，重新累積連擊！', true, true, 'error');
     } else if (isPeakMode(game.mode)) {
       const headVal = String(game.values[game.path[game.path.length - 1]]).replace('-', '−');
       if (outcome.reason === 'not-greater') {
-        banner(`必須嚴格大於 ${headVal}`, '下一格數值必須嚴格大於目前所在晶格。', true);
+        banner(`必須嚴格大於 ${headVal}`, '下一格數值必須嚴格大於目前所在晶格。', true, true, 'error');
       } else {
-        banner('請點共享邊界的相鄰晶格', '只能往與目前位置相連的鄰格前進。', true);
+        banner('請點共享邊界的相鄰晶格', '只能往與目前位置相連的鄰格前進。', true, true, 'error');
       }
     } else if (isFuseMode(game.mode)) {
       const targetStr = String(outcome.targetValue).replace('-', '−');
-      banner(`順序錯誤 −1 ♥（剩餘 ${outcome.lives} 顆愛心）`, `目前應優先拆除${game.fuseRule === 'max' ? '最大' : '最小'}燃燒格 ${targetStr}！`, true);
+      banner(`順序錯誤 −1 ♥（剩餘 ${outcome.lives} 顆愛心）`, `目前應優先拆除${game.fuseRule === 'max' ? '最大' : '最小'}燃燒格 ${targetStr}！`, true, true, 'error');
     } else if (isBlinkMode(game.mode)) {
-      banner(`找錯了 −1 ♥（剩餘 ${outcome.lives} 次額度）`, '可按住底部「記憶閃回」偷看原盤面 2 秒（+1.5s）。', true);
+      banner(`找錯了 −1 ♥（剩餘 ${outcome.lives} 次額度）`, '可按住底部「記憶閃回」偷看原盤面 2 秒（+1.5s）。', true, true, 'error');
     } else {
       showPenaltyBadge(outcome.penalty);
       if (isSnakeMode(game.mode) && outcome.reason === 'need-start') {
-        banner(`請先選擇起點 1（+${outcome.penalty / 1000} 秒）`, '盤面有 3 個起點 1，只有一個能通往 30。', true);
+        banner(`請先選擇起點 1（+${outcome.penalty / 1000} 秒）`, '盤面有 3 個起點 1，只有一個能通往 30。', true, true, 'error');
       } else if (isSnakeMode(game.mode) && outcome.reason === 'not-adjacent') {
-        banner(`請點相鄰晶格（+${outcome.penalty / 1000} 秒）`, '只能往共享邊界的鄰格移動。', true);
+        banner(`請點相鄰晶格（+${outcome.penalty / 1000} 秒）`, '只能往共享邊界的鄰格移動。', true, true, 'error');
       } else if (isChromaMode(game.mode) && outcome.reason === 'wrong-color') {
-        banner(`顏色不符（+${outcome.penalty / 1000} 秒）`, '專注目標色，忽略其他顏色誘餌。', true);
+        banner(`顏色不符（+${outcome.penalty / 1000} 秒）`, '專注目標色，忽略其他顏色誘餌。', true, true, 'error');
       } else if (isAnomalyMode(game.mode)) {
-        banner(`點錯加 ${outcome.penalty / 1000} 秒`, game.anomalyHint, true);
+        banner(`點錯加 ${outcome.penalty / 1000} 秒`, game.anomalyHint, true, true, 'error');
       } else {
-        banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true);
+        banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true, true, 'error');
       }
     }
   } else if (outcome.type === 'backtrack') {
@@ -1390,11 +1814,11 @@ function applyOutcome(outcome) {
     finishRun(token, outcome);
   } else if (isBlitzMode(game.mode) && outcome.timeBonus > 0) {
     showTimeDelta(outcome.timeBonus);
-    banner(outcome.mult === 5 ? `FEVER x5！連擊 ${game.combo} (+1.5 秒)` : `連擊 ${game.combo} 獎勵 +1.5 秒！`, '火力全開，持續搶分！', true);
+    banner(outcome.mult === 5 ? `FEVER x5！連擊 ${game.combo} (+1.5 秒)` : `連擊 ${game.combo} 獎勵 +1.5 秒！`, '火力全開，持續搶分！', true, true, 'accent');
   } else if (isFuseMode(game.mode) && outcome.ruleFlipped) {
-    banner(`⚡ 階段切換！改拆${outcome.fuseRule === 'max' ? '最大 ▲' : '最小 ▼'}`, '場上引信獲得 +2.2 秒緩衝，迅速反轉優先級！', true);
+    banner(`階段切換！改拆${outcome.fuseRule === 'max' ? '最大 ▲' : '最小 ▼'}`, '場上引信獲得 +2.2 秒緩衝，迅速反轉優先級！', true, true, 'accent');
   } else if (isFuseMode(game.mode) && outcome.clutch) {
-    banner(`極限搶救！+${outcome.gained} 分`, '千鈞一髮拆除臨界引信！', true);
+    banner(`極限搶救！+${outcome.gained} 分`, '千鈞一髮拆除臨界引信！', true, true, 'accent');
   }
 }
 function clickCell(index) {
@@ -1425,7 +1849,16 @@ function modal(title, content, canClose = true) {
   const head = text('div', '', 'modal-head');
   const heading = text('h2', title); heading.id = 'dialog-title';
   head.append(heading);
-  if (canClose) head.append(action('×', () => { stopDuelLobby(); $('#modal').close(); }, '', '關閉'));
+  if (canClose) head.append(action('×', () => {
+    stopDuelLobby();
+    if (pendingPauseResume) {
+      const resume = pendingPauseResume;
+      pendingPauseResume = null;
+      resume();
+      return;
+    }
+    $('#modal').close();
+  }, '', '關閉'));
   area.append(head, content);
   $('#modal').setAttribute('aria-labelledby', 'dialog-title');
   $('#modal').dataset.dismissible = String(canClose);
@@ -1442,6 +1875,9 @@ function home() {
   if (duelSession) { exitDuel(false); return; }
   clearMemorizeTimer();
   clearBlinkTimers();
+  clearSavedActiveRun();
+  disarmRestartButton();
+  pendingPauseResume = null;
   returningToResult = false;
   returnToPause = false;
   generation++;
@@ -1449,6 +1885,7 @@ function home() {
   tick();
   $('#modal').close();
   $('#play').classList.remove('is-duel');
+  $('.board-wrap')?.classList.remove('is-fever');
   $('#duel-tug').hidden = true;
   if ($('#duel-tactics')) $('#duel-tactics').hidden = true;
   clearDuelFx();
@@ -1459,7 +1896,7 @@ function home() {
   $('#play').hidden = true;
   syncShapeUI();
   renderLobby(); renderPreview();
-  banner('SMALL CELLS. BIG FOCUS.');
+  banner('小晶格，大專注。');
 }
 function pauseGame() {
   if (duelSession) { confirmLeaveDuel(); return; }
@@ -1482,11 +1919,14 @@ function pauseGame() {
   content.append(ruleCard);
   content.append(text('p', `${isBlitzMode(game.mode) ? formatTime(game.remainingTime()) : formatTime(game.time() + game.penalty)} · ${$('#progress-label').textContent}`, 'muted'));
   content.append(text('p', '暫停時不計時，數字已隱藏。重新開始會捨棄本局進度。', 'muted pause-note'));
-  content.append(action('繼續遊戲', () => {
-    $('#modal').close();
+  const resumeFromPause = () => {
+    pendingPauseResume = null;
+    if ($('#modal').open) $('#modal').close();
+    if (!game) return;
     if (wasReady) countdown();
     else { game.start(); $('#board-cover').hidden = true; updateBoard(); updateHUD(); scheduleMemorize(); scheduleBlinkPhase(); }
-  }), action('重新開始', () => startGame(game.mode, !!dailyDay), 'secondary'), action('返回大廳', home, 'text-button'));
+  };
+  content.append(action('繼續遊戲', resumeFromPause), action('重新開始', () => { pendingPauseResume = null; startGame(game.mode, !!dailyDay); }, 'secondary'), action('返回大廳', () => { pendingPauseResume = null; home(); }, 'secondary pause-home-btn'));
   const settings = text('div', '', 'settings');
   for (const [key, label] of [['sound', '音效'], ['vibration', '震動']]) {
     const wrapper = text('label', '');
@@ -1495,7 +1935,8 @@ function pauseGame() {
     wrapper.append(input, document.createTextNode(label)); settings.append(wrapper);
   }
   content.append(settings);
-  modal('遊戲已暫停', content, false);
+  modal('遊戲已暫停', content, true);
+  pendingPauseResume = resumeFromPause;
 }
 function resultPreview() {
   const wrap = text('div', '', 'result-preview');
@@ -1515,13 +1956,18 @@ function showResult() {
   if (!lastResult) return;
   returningToResult = false;
   const run = lastResult, content = text('div', '', 'center');
-  content.append(resultPreview());
-  if (resultSaved.pb) content.append(text('span', '刷新個人最佳', 'pb-badge'));
   const isMemoryFog = isMemoryFogMode(run.mode);
   const isBlink = isBlinkMode(run.mode);
   const isBlitz = isBlitzMode(run.mode);
   const isPeak = isPeakMode(run.mode);
   const isFuse = isFuseMode(run.mode);
+  const celebrate = Boolean(resultSaved.pb || (!isMemoryFog && !isBlink && !isBlitz && !isFuse && !isPeak) || run.clearedCells === 60 || run.wavesCleared === BLINK_WAVES.length || run.pathLength === run.optimalLength);
+  if (celebrate) {
+    soundFanfare();
+    spawnConfetti(content);
+  }
+  content.append(resultPreview());
+  if (resultSaved.pb) content.append(text('span', '刷新個人最佳', 'pb-badge'));
   if (isMemoryFog) {
     const hero = text('div', run.clearedCells === 60 ? '完美大師 60/60' : `第 ${run.wavesCleared} 波 · ${run.clearedCells}/60`, 'result-time survival');
     content.append(hero, text('p', `耗時 ${(run.rawMs / 1000).toFixed(2)}s · 剩餘 ${MEMORY_FOG_LIVES - run.mistakes} 顆愛心 · ${run.mistakes} 次失誤`, 'muted'));
@@ -1549,11 +1995,21 @@ function showResult() {
   metrics.append(focus, rank); content.append(metrics);
   const rewardCard = buildRewardCard(lastReward);
   if (rewardCard) content.append(rewardCard);
-  if (cloud.firebaseReady) cloud.rankFor(run).then(estimate => {
-    if (lastResult?.id === run.id) resultRank = estimate;
-    rank.firstChild.textContent = `#${estimate.rank}`;
-    rank.lastChild.textContent = estimate.population ? `本局預估名次 · 超越 ${estimate.percentile}%` : '本局預估名次 · 目前榜單無紀錄';
-  }).catch(() => { rank.lastChild.textContent = '排名暫不可用，稍後再試'; });
+  const fetchRank = () => {
+    rank.firstChild.textContent = '—';
+    rank.lastChild.textContent = '正在查詢世界排名…';
+    cloud.rankFor(run).then(estimate => {
+      if (lastResult?.id === run.id) resultRank = estimate;
+      rank.firstChild.textContent = `#${estimate.rank}`;
+      rank.lastChild.textContent = estimate.population ? `本局預估名次 · 超越 ${estimate.percentile}%` : '本局預估名次 · 目前榜單無紀錄';
+    }).catch(() => {
+      rank.lastChild.replaceChildren(
+        document.createTextNode('排名暫不可用 '),
+        action('重試', fetchRank, 'inline-retry-btn')
+      );
+    });
+  };
+  if (cloud.firebaseReady) fetchRank();
   if (!cloud.user) {
     const claim = text('div', '', 'claim');
     claim.append(text('p', !resultSaved.durable ? '本局暫存於此頁面。請在離開前分享戰績圖，或登入嘗試保存成績。' : cloud.firebaseReady ? '本局已保存在此瀏覽器。登入後可提交成績，並同步跨裝置紀錄。' : '本局已保存在此瀏覽器，雲端功能尚未設定。'));
@@ -1629,22 +2085,46 @@ async function showLeaderboard(mode = 'order', day = null) {
   const isFuse = isFuseMode(mode);
   day = isPeak ? day : null;
   const content = text('div', '', 'leaderboard-body');
+  const catFilter = text('div', '', 'lb-cat-filter');
+  catFilter.setAttribute('role', 'group');
+  catFilter.setAttribute('aria-label', '依分類篩選排行榜模式');
   const tabsWrap = text('div', '', 'tabs-scroll-wrap');
   const tabs = text('div', '', 'tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', '排行榜模式');
   for (const [key, info] of Object.entries(MODES)) {
     const button = action(info.name, () => showLeaderboard(key, null), '');
+    button.dataset.lbCategory = info.category;
     button.setAttribute('role', 'tab'); button.setAttribute('aria-selected', String(mode === key)); tabs.append(button);
   }
   const updateTabScrollCues = () => {
     tabsWrap.classList.toggle('can-scroll-left', tabs.scrollLeft > 4);
     tabsWrap.classList.toggle('can-scroll-right', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 4);
   };
+  let activeLbCat = 'all';
+  const applyLbCat = nextCat => {
+    activeLbCat = nextCat;
+    for (const btn of catFilter.querySelectorAll('button')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.cat === activeLbCat));
+    }
+    for (const tabBtn of tabs.querySelectorAll('button')) {
+      tabBtn.hidden = activeLbCat !== 'all' && tabBtn.dataset.lbCategory !== activeLbCat;
+    }
+    tabs.scrollLeft = 0;
+    requestAnimationFrame(updateTabScrollCues);
+  };
+  for (const [catId, catLabel] of [['all', '全部'], ['classic', '經典'], ['lab', '實驗室'], ['arcade', '街機']]) {
+    const btn = text('button', catLabel, 'lb-cat-pill');
+    btn.type = 'button';
+    btn.dataset.cat = catId;
+    btn.setAttribute('aria-pressed', String(catId === 'all'));
+    btn.addEventListener('click', () => applyLbCat(catId));
+    catFilter.append(btn);
+  }
   tabs.addEventListener('scroll', updateTabScrollCues, { passive: true });
   tabsWrap.append(tabs);
   const status = text('p', '正在載入前 50 名成績…', 'muted center leaderboard-status');
   const feedback = text('div', '', 'leaderboard-feedback');
   const list = text('ol', '', 'ranking');
-  content.append(tabsWrap);
+  content.append(catFilter, tabsWrap);
   if (isPeak) {
     const scope = action(day ? `☀ 今日攀峰同盤榜 · ${day}（${formatResetCountdown()}）· 切換總榜` : '查看今日攀峰同盤榜 ↗', () => {
       if (day) showLeaderboard('peak', null);
@@ -2199,7 +2679,22 @@ async function shareResult() {
   } catch (error) { if (error.name !== 'AbortError') toast('分享未完成，請再次嘗試。'); }
 }
 $('#pause-button').addEventListener('click', pauseGame);
-$('#restart-button').addEventListener('click', () => startGame(game.mode, !!dailyDay));
+$('#restart-button').addEventListener('click', () => {
+  if (!game) return;
+  if (game.status === 'playing' && hasGameProgress() && Date.now() > restartArmedUntil) {
+    restartArmedUntil = Date.now() + 3000;
+    const btn = $('#restart-button');
+    btn.classList.add('is-armed');
+    btn.textContent = '重開?';
+    btn.setAttribute('aria-label', '再按一次確認重新開始本局');
+    showLiveAlert('再按一次「重開?」確認捨棄本局進度', 'accent');
+    clearTimeout(restartArmTimer);
+    restartArmTimer = setTimeout(disarmRestartButton, 3000);
+    return;
+  }
+  disarmRestartButton();
+  startGame(game.mode, !!dailyDay);
+});
 $('#undo-button').addEventListener('click', undoSnake);
 const flashbackBtn = $('#flashback-button');
 if (flashbackBtn) {
@@ -2214,8 +2709,28 @@ $('#home-button').addEventListener('click', () => {
   else home();
 });
 document.addEventListener('keydown', event => {
-  if ($('#modal').open) return;
   if (event.target && ['INPUT', 'TEXTAREA'].includes(event.target.tagName)) return;
+  if ($('#modal').open) {
+    if ((event.key === 'r' || event.key === 'R') && !event.repeat && game?.status === 'finished' && lastResult && !duelSession) {
+      event.preventDefault();
+      startGame(lastResult.mode, !!lastResult.daily);
+    }
+    return;
+  }
+  if (duelSession?.room?.status === 'playing' && ['1', '2', '3'].includes(event.key) && !event.repeat) {
+    const idx = Number(event.key) - 1;
+    const tacticId = myDuelTactics(duelSession.room)[idx];
+    if (tacticId) {
+      event.preventDefault();
+      castDuelTacticAction(tacticId);
+    }
+    return;
+  }
+  if ((event.key === 'p' || event.key === 'P' || event.key === 'Escape') && !event.repeat && !duelSession && game && ['playing', 'ready'].includes(game.status)) {
+    event.preventDefault();
+    pauseGame();
+    return;
+  }
   if (isBlinkMode(game?.mode) && game.status === 'playing' && (event.key === 'f' || event.key === 'F') && !event.repeat) {
     event.preventDefault();
     triggerFlashbackStart();
@@ -2242,10 +2757,17 @@ function openTool(callback) {
   if (game?.status === 'transition') { toast('正在換關，請稍後再開啟。'); return; }
   if (game && ['playing', 'ready'].includes(game.status)) {
     pauseGame();
+    pendingPauseResume = null;
     returnToPause = true;
   }
   callback();
 }
+$('#topbar-sound-button')?.addEventListener('click', () => {
+  saved.sound = !saved.sound;
+  persist();
+  updateSound();
+  if (saved.sound) sound(true);
+});
 $('#support-button').addEventListener('click', event => {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
   event.preventDefault();
@@ -2433,8 +2955,8 @@ function syncShapeGroupCounters() {
   }
 }
 function syncShapeUI(allowLocked = false) {
-  if (!allowLocked && !duelSession && !game && !isShapeUnlocked(shape, saved.unlockedShapes)) shape = 'circle';
-  const label = SHAPE_LABELS[shape] || '圓形';
+  if (!allowLocked && !duelSession && !game && !isShapeUnlocked(shape, saved.unlockedShapes)) shape = 'butterfly';
+  const label = SHAPE_LABELS[shape] || '蝴蝶';
   const groupLabel = shapeGroupLabel(shape);
   for (const trigger of document.querySelectorAll('#lobby .shape-trigger')) {
     const current = trigger.querySelector('.shape-trigger-current');
@@ -2526,6 +3048,47 @@ function buildCollectionBar() {
   bar.append(coinsBtn, questsBtn);
   return bar;
 }
+function renderLobbyProgress() {
+  const host = $('#lobby-progress');
+  if (!host) return;
+  const coins = saved.coins || 0;
+  const unlockedTotal = FREE_SHAPES.length + (saved.unlockedShapes?.length || 0);
+  const allTotal = SHAPES.length;
+  const remainingLocked = LOCKABLE_SHAPES.length - (saved.unlockedShapes?.length || 0);
+  const canUnlock = coins >= CARTOON_UNLOCK_COST && remainingLocked > 0;
+  const pct = remainingLocked > 0 ? Math.min(100, Math.round((coins / CARTOON_UNLOCK_COST) * 100)) : 100;
+  const streak = sanitizeStreak(saved.streak);
+  const qState = sanitizeDailyQuestState(saved.dailyQuestState, daily.day);
+  const quests = dailyQuestsFor(daily.day);
+  const doneCount = quests.filter(q => qState.claimed.includes(q.id)).length;
+
+  const coinBtn = document.createElement('button');
+  coinBtn.type = 'button';
+  coinBtn.id = 'lobby-coins-pill';
+  coinBtn.className = `lobby-stat-pill coin-stat${canUnlock ? ' can-unlock' : ''}`;
+  coinBtn.setAttribute('aria-label', `目前 ${coins} 專注幣，已解鎖 ${unlockedTotal}/${allTotal} 款盤面，點擊開啟圖鑑`);
+  const coinTop = text('span', '', 'lobby-stat-top');
+  coinTop.append(makeUiIcon('coin', 'ui-svg'), text('strong', `${coins} 幣`), text('em', canUnlock ? '可解鎖' : `圖鑑 ${unlockedTotal}/${allTotal}`, 'lobby-stat-tag'));
+  const meter = text('span', '', 'lobby-stat-meter');
+  const fill = document.createElement('span');
+  fill.style.width = `${pct}%`;
+  meter.append(fill);
+  coinBtn.append(coinTop, meter);
+  coinBtn.addEventListener('click', () => showCollectionHub('shapes'));
+
+  const questBtn = document.createElement('button');
+  questBtn.type = 'button';
+  questBtn.id = 'lobby-quests-pill';
+  questBtn.className = 'lobby-stat-pill quest-stat';
+  questBtn.setAttribute('aria-label', `連續專注 ${streak.count} 天，今日任務完成 ${doneCount}/${quests.length}，點擊查看`);
+  const questTop = text('span', '', 'lobby-stat-top');
+  questTop.append(makeUiIcon('flame', 'ui-svg'), text('strong', `${streak.count} 天連勝`), text('em', `任務 ${doneCount}/${quests.length}`, 'lobby-stat-tag'));
+  const questSub = text('span', doneCount >= quests.length ? '今日任務已全數領取' : '通關＋零失誤速賺專注幣', 'lobby-stat-sub');
+  questBtn.append(questTop, questSub);
+  questBtn.addEventListener('click', () => showCollectionHub('quests'));
+
+  host.replaceChildren(coinBtn, questBtn);
+}
 function updateCollectionBar() {
   const coinsEl = $('#coins-count');
   const progressEl = $('#collection-progress');
@@ -2551,6 +3114,8 @@ function updateCollectionBar() {
   const quests = dailyQuestsFor(daily.day);
   const doneCount = quests.filter(q => qState.claimed.includes(q.id)).length;
   if (questsEl) questsEl.textContent = `任務 ${doneCount}/${quests.length}`;
+  renderLobbyProgress();
+  renderShapeShowcase();
   syncShapeGroupCounters();
 }
 function buildRewardCard(reward) {
@@ -2778,6 +3343,33 @@ function renderShapeSelectors() {
     menu.setAttribute('role', 'listbox');
     menu.setAttribute('aria-label', '選擇盤面');
     menu.hidden = true;
+    const filterBar = text('div', '', 'shape-filter-bar');
+    const filterDefs = [
+      { id: 'all', label: `全部 ${SHAPES.length}` },
+      ...SHAPE_GROUPS.map(g => ({ id: g.id, label: g.label.replace('系列', '').replace('圖形', '') }))
+    ];
+    let activeFilter = 'all';
+    const applyFilter = nextId => {
+      activeFilter = nextId;
+      for (const pill of filterBar.querySelectorAll('.shape-filter-pill')) {
+        pill.setAttribute('aria-pressed', String(pill.dataset.filterGroup === activeFilter));
+      }
+      for (const sec of menu.querySelectorAll('.shape-group')) {
+        sec.hidden = activeFilter !== 'all' && sec.dataset.shapeGroup !== activeFilter;
+      }
+    };
+    for (const f of filterDefs) {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'shape-filter-pill';
+      pill.dataset.filterGroup = f.id;
+      pill.setAttribute('aria-pressed', String(f.id === 'all'));
+      pill.textContent = f.label;
+      pill.addEventListener('click', () => applyFilter(f.id));
+      filterBar.append(pill);
+    }
+    const menuScroll = text('div', '', 'shape-menu-scroll');
+    menu.append(filterBar, menuScroll);
     for (const group of SHAPE_GROUPS) {
       const section = document.createElement('section');
       section.className = 'shape-group';
@@ -2801,12 +3393,13 @@ function renderShapeSelectors() {
           shape = id;
           syncShapeUI();
           renderPreview();
+          renderShapeShowcase();
           trigger.focus();
         });
         options.append(button);
       }
       section.append(heading, options);
-      menu.append(section);
+      menuScroll.append(section);
     }
     trigger.addEventListener('click', () => {
       const opening = menu.hidden;
@@ -2816,7 +3409,7 @@ function renderShapeSelectors() {
       fieldset.classList.toggle('is-open', opening);
     });
     menu.addEventListener('keydown', event => {
-      const items = [...menu.querySelectorAll('.shape-option')];
+      const items = [...menu.querySelectorAll('.shape-group:not([hidden]) .shape-option')];
       const idx = items.indexOf(document.activeElement);
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -2849,9 +3442,21 @@ renderShapeSelectors();
 $('#modal').addEventListener('cancel', event => {
   if ($('#modal').dataset.dismissible === 'false') { event.preventDefault(); return; }
   stopDuelLobby();
+  if (pendingPauseResume) {
+    event.preventDefault();
+    const resume = pendingPauseResume;
+    pendingPauseResume = null;
+    resume();
+  }
 });
 $('#modal').addEventListener('close', () => {
   stopDuelLobby();
+  if (pendingPauseResume) {
+    const resume = pendingPauseResume;
+    pendingPauseResume = null;
+    resume();
+    return;
+  }
   if (returningToResult && duelSession?.room?.status === 'finished') { showDuelResult(duelSession.room); return; }
   if (returningToResult && game?.status === 'finished' && lastResult) { showResult(); return; }
   if (!returnToPause) return;
@@ -2860,10 +3465,10 @@ $('#modal').addEventListener('close', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshDaily();
-  else if (game && ['playing', 'ready'].includes(game.status)) pauseGame();
+  else if (game && ['playing', 'ready'].includes(game.status)) { saveActiveRunSnapshot(); pauseGame(); }
 });
 window.addEventListener('focus', refreshDaily);
-window.addEventListener('pagehide', () => { if (game?.status === 'playing') { pauseMemorizeTimer(); pauseBlinkTimers(); game.pause(); updateBoard(); updateHUD(); } });
+window.addEventListener('pagehide', () => { if (game?.status === 'playing') { saveActiveRunSnapshot(); pauseMemorizeTimer(); pauseBlinkTimers(); game.pause(); updateBoard(); updateHUD(); } });
 const DUEL_COLORS = { A: '#62b8ff', B: '#ff7b92' };
 const TACTIC_ICON_SPECS = {
   shuffle: [
@@ -3212,19 +3817,22 @@ function renderDuelTacticsBar(room) {
     return;
   }
   bar.replaceChildren();
-  for (const id of list) {
+  for (const [idx, id] of list.entries()) {
     const info = DUEL_TACTICS[id];
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'duel-tactic-btn';
     btn.dataset.tactic = id;
+    btn.dataset.tacticTarget = info.target || 'shared';
     btn.title = `${info.name}：${info.desc}`;
     const head = text('span', '', 'tactic-head');
     head.append(makeTacticIcon(id), text('span', info.name));
-    const sub = text('small', '可用', 'tactic-status');
+    const keycap = text('kbd', String(idx + 1), 'tactic-key');
+    keycap.setAttribute('aria-hidden', 'true');
+    const sub = text('small', info.short || '可用', 'tactic-status');
     const cdBar = text('span', '', 'tactic-cd-bar');
     cdBar.hidden = true;
-    btn.append(head, sub, cdBar);
+    btn.append(keycap, head, sub, cdBar);
     btn.addEventListener('click', () => castDuelTacticAction(id));
     bar.append(btn);
   }
@@ -3263,7 +3871,8 @@ function updateDuelTacticsBar() {
     const statusEl = btn.querySelector('.tactic-status');
     const cdBar = btn.querySelector('.tactic-cd-bar');
     if (statusEl) {
-      statusEl.textContent = isSealed ? '已封印' : isUsed ? '已用' : inCd ? `冷卻 ${(cdLeft / 1000).toFixed(1)}s` : needTarget ? (id === 'seal' ? '對手無招' : '對手 0 格') : playing ? '可用' : '待開戰';
+      const shortLabel = DUEL_TACTICS[id]?.short || '可用';
+      statusEl.textContent = isSealed ? '已封印' : isUsed ? '已用' : inCd ? `冷卻 ${(cdLeft / 1000).toFixed(1)}s` : needTarget ? (id === 'seal' ? '對手無招' : '對手 0 格') : playing ? shortLabel : '待開戰';
     }
     if (cdBar) {
       cdBar.hidden = !inCd;
@@ -3930,21 +4539,18 @@ function showDuelWaiting(room) {
   const waitingTactics = myDuelTactics(room, duelSession?.role || 'A');
   if (room.tacticsEnabled && waitingTactics.length) {
     const pills = text('div', '', 'duel-tactic-preview-row');
-    const descBox = text('p', '點選上方錦囊查看施放效果', 'duel-tactic-preview-desc is-hint');
+    const descBox = text('p', '', 'duel-tactic-preview-desc');
     descBox.setAttribute('role', 'status');
     descBox.setAttribute('aria-live', 'polite');
-    let selectedTactic = null;
+    let selectedTactic = waitingTactics[0];
     const syncPreviewDesc = () => {
       for (const btn of pills.querySelectorAll('.duel-tactic-preview-pill')) {
         btn.setAttribute('aria-pressed', String(btn.dataset.tactic === selectedTactic));
       }
-      if (!selectedTactic) {
-        descBox.classList.add('is-hint');
-        descBox.textContent = '點選上方錦囊查看施放效果';
-      } else {
-        const info = DUEL_TACTICS[selectedTactic];
+      const info = DUEL_TACTICS[selectedTactic];
+      if (info) {
         descBox.classList.remove('is-hint');
-        descBox.replaceChildren(text('strong', info.name), text('span', `：${info.desc}`));
+        descBox.replaceChildren(text('b', `${info.name}（${info.short}）`, 'duel-tactic-preview-name'), text('span', `：${info.desc}`));
       }
     };
     for (const id of waitingTactics) {
@@ -3953,15 +4559,17 @@ function showDuelWaiting(room) {
       pill.type = 'button';
       pill.className = 'duel-tactic-preview-pill';
       pill.dataset.tactic = id;
-      pill.setAttribute('aria-pressed', 'false');
+      pill.dataset.tacticTarget = info.target || 'shared';
+      pill.setAttribute('aria-pressed', String(id === selectedTactic));
       pill.title = info.desc;
       pill.append(makeTacticIcon(id), text('span', info.name));
       pill.addEventListener('click', () => {
-        selectedTactic = selectedTactic === id ? null : id;
+        selectedTactic = id;
         syncPreviewDesc();
       });
       pills.append(pill);
     }
+    syncPreviewDesc();
     box.append(pills, descBox);
   }
   const copyCode = action('複製 5 位數房間碼', async () => {
@@ -3973,10 +4581,12 @@ function showDuelWaiting(room) {
     try { await navigator.clipboard.writeText(invite); toast('已複製邀請連結，傳給好友點擊即開戰！'); }
     catch { toast(`請分享房間碼：${room.code}`); }
   }, 'secondary');
+  const waitingPill = text('p', '', 'claim duel-waiting-pill');
+  waitingPill.append(text('i', '', 'duel-waiting-dot'), text('span', isPublicRoom ? '等待對手加入中…（你是晴空藍）' : '等待朋友加入中…（你是晴空藍）'));
   content.append(
     text('p', isPublicRoom ? '已同步上架即時大廳，任何人皆可一鍵加入；也可分享 5 位數房號直接邀好友！' : '私密房間不會顯示於大廳，請將 5 位數房間碼分享給好友加入。', 'muted'),
     box,
-    text('p', isPublicRoom ? '等待對手加入中…（你是晴空藍）' : '等待朋友加入中…（你是晴空藍）', 'claim'),
+    waitingPill,
     copyCode,
     copyLink,
     action('取消房間', () => exitDuel(true), 'text-button')
@@ -4024,6 +4634,10 @@ function showDuelResult(room) {
     : iWon ? (role === 'A' ? '勝利！晴空藍稱霸盤面' : '勝利！珊瑚粉稱霸盤面')
     : (room.winner === 'A' ? '惜敗！晴空藍搶先勝出' : '惜敗！珊瑚粉搶先勝出');
   const content = text('div', '', 'center');
+  if (iWon) {
+    soundFanfare();
+    spawnConfetti(content);
+  }
   content.append(resultPreview());
   const cards = text('div', '', 'duel-metrics');
   const cardA = text('div', '', 'duel-metric-card role-a');
@@ -4176,7 +4790,12 @@ function showDuelHub(activeTab = 'lobby', prefillCode = '') {
             : '目前無公開房';
     }
     if (lobbyError) {
-      lobbyListEl.append(text('p', lobbyError, 'duel-lobby-empty'));
+      const errBox = text('div', '', 'duel-lobby-empty');
+      errBox.append(
+        text('p', lobbyError),
+        action('重新連線大廳', () => connectDuelLobby(), 'secondary')
+      );
+      lobbyListEl.append(errBox);
       return;
     }
     if (!lobbyLoaded) {
@@ -4257,7 +4876,7 @@ function showDuelHub(activeTab = 'lobby', prefillCode = '') {
         shapeField.classList.remove('is-open');
       };
       const syncDuelShapeTrigger = () => {
-        const label = SHAPE_LABELS[shape] || '圓形';
+        const label = SHAPE_LABELS[shape] || '蝴蝶';
         const gLabel = shapeGroupLabel(shape);
         current.replaceChildren(makeShapeIcon(shape), text('span', label, 'shape-trigger-label'));
         groupBadge.textContent = gLabel;
@@ -4289,7 +4908,10 @@ function showDuelHub(activeTab = 'lobby', prefillCode = '') {
           b.addEventListener('click', () => {
             closeDuelMenu();
             if (!unlocked) {
-              notice.textContent = `「${SHAPE_LABELS[id]}」尚未解鎖，請至「你的專注足跡 → 盤面圖鑑」花費 ${CARTOON_UNLOCK_COST} 專注幣解鎖。`;
+              notice.replaceChildren(
+                document.createTextNode(`「${SHAPE_LABELS[id]}」尚未解鎖（需 ${CARTOON_UNLOCK_COST} 專注幣）。`),
+                action('前往圖鑑解鎖 →', () => showUnlockShapeModal(id, false), 'inline-retry-btn')
+              );
               trigger.focus();
               return;
             }
@@ -4383,7 +5005,7 @@ function showDuelHub(activeTab = 'lobby', prefillCode = '') {
       nameInput.id = 'duel-host-name'; nameInput.maxLength = 16; nameInput.placeholder = '藍方玩家';
       nameInput.value = cloud.profile?.nickname || '';
       const createBtn = action('建立房間 · 產生 5 位數房間碼', async () => {
-        createBtn.disabled = true; notice.textContent = '';
+        createBtn.disabled = true; createBtn.classList.add('is-busy'); notice.textContent = '';
         try {
           const created = await cloud.createDuelRoom({
             variant: duelVariant,
@@ -4397,10 +5019,22 @@ function showDuelHub(activeTab = 'lobby', prefillCode = '') {
         } catch (error) {
           notice.textContent = cloud.cloudError(error);
           createBtn.disabled = false;
+          createBtn.classList.remove('is-busy');
         }
       });
       createBtn.id = 'duel-create-btn';
-      body.append(sLabel, sRow, vLabel, vRow, wLabel, wRow, tLabel, tRow, tNote, pLabel, pRow, nameLabel, nameInput, createBtn);
+      createBtn.classList.add('duel-create-cta');
+      const formGrid = text('div', '', 'duel-create-compact');
+      const pairGrid = text('div', '', 'duel-compact-pair');
+      const winCol = text('div', '', 'duel-compact-col');
+      winCol.append(wLabel, wRow);
+      const pubCol = text('div', '', 'duel-compact-col');
+      pubCol.append(pLabel, pRow);
+      pairGrid.append(winCol, pubCol);
+      formGrid.append(sLabel, sRow, vLabel, vRow, pairGrid, tLabel, tRow, tNote, nameLabel, nameInput);
+      const footer = text('div', '', 'duel-create-footer');
+      footer.append(createBtn);
+      body.append(formGrid, footer);
     } else {
       const nameLabel = text('label', '你的對戰暱稱（選填，預設粉方玩家）', 'form-field'); nameLabel.htmlFor = 'duel-join-name';
       const nameInput = document.createElement('input');
@@ -4446,7 +5080,12 @@ function showDuelHub(activeTab = 'lobby', prefillCode = '') {
   renderTab(initialMode);
   modal('好友 1v1 搶地', content);
   $('#modal').classList.add('duel-modal');
-  if (cloud.subscribeDuelLobby) {
+  const connectDuelLobby = () => {
+    stopDuelLobby();
+    if (!cloud.subscribeDuelLobby) return;
+    lobbyLoaded = false;
+    lobbyError = '';
+    renderLobbyList();
     duelLobbyUnsub = cloud.subscribeDuelLobby(
       (list, uid) => {
         lobbyRooms = list || [];
@@ -4461,9 +5100,10 @@ function showDuelHub(activeTab = 'lobby', prefillCode = '') {
         renderLobbyList();
       }
     );
-  }
+  };
+  connectDuelLobby();
 }
-updateSound(); updateSupportLink(); updateCollectionBar(); renderLobby(); renderPreview();
+updateSound(); updateSupportLink(); updateCollectionBar(); renderLobby(); renderPreview(); renderResumeBanner();
 if (consumeTippedFlag(location.search, next => history.replaceState(null, '', next + location.hash))) showTipThanks();
 const inviteDuelCode = normalizeRoomCode(new URLSearchParams(location.search).get('duel'));
 if (isValidRoomCode(inviteDuelCode)) {

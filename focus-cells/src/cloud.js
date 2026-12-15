@@ -255,7 +255,7 @@ function removeLobbyEntry(code) {
   if (!rtdb || !rtdbSdk || !code) return Promise.resolve();
   return rtdbSdk.remove(rtdbSdk.ref(rtdb, `fc_duel_lobby/${code}`)).catch(() => {});
 }
-export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'circle', hostName = '', tacticsEnabled = true, isPublic = true } = {}) {
+export async function createDuelRoom({ variant = 'order', winMode = 'majority', shape = 'butterfly', hostName = '', tacticsEnabled = true, isPublic = true } = {}) {
   await ensureRtdb();
   if (!validDuelConfig({ variant, winMode, shape })) throw new Error('對戰設定無效，請重新選擇。');
   const current = await ensureDuelAuth();

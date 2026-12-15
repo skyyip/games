@@ -38,18 +38,18 @@ export const DUEL_REFLECTABLE_IDS = new Set([
   'freeze', 'invert', 'fog', 'steal', 'ghost', 'mirror', 'amnesia', 'seal'
 ]);
 export const DUEL_TACTICS = {
-  shuffle: { id: 'shuffle', name: '移形換位', target: 'shared', desc: '雙方未佔晶格即時隨機重排' },
-  freeze: { id: 'freeze', name: '冰凍盤面', target: 'opponent', taps: DUEL_FREEZE_TAPS, desc: '凍結對手盤面，須連點 30 下破冰' },
-  invert: { id: 'invert', name: '乾坤倒轉', target: 'opponent', durationMs: DUEL_INVERT_MS, desc: '對手盤面旋轉 180° 持續 8 秒' },
-  fog: { id: 'fog', name: '探照迷霧', target: 'opponent', durationMs: DUEL_FOG_MS, desc: '對手盤面起霧，僅手勢探照燈可見 7 秒' },
-  steal: { id: 'steal', name: '偷天換日', target: 'shared', desc: '奪取對手最近佔領的 1 格領地' },
-  radar: { id: 'radar', name: '鷹眼雷達', target: 'self', steps: DUEL_RADAR_STEPS, desc: '接下來 2 題柔光鎖定目標所在小區域' },
-  reflect: { id: 'reflect', name: '以彼之道', target: 'self', durationMs: DUEL_REFLECT_MS, desc: '開啟 12 秒金色護盾，反彈對手下 1 個攻擊錦囊' },
-  double: { id: 'double', name: '勢如破竹', target: 'self', durationMs: DUEL_DOUBLE_MS, desc: '8 秒內下 1 次搶點連收下一目標，一次進帳 +2 領地' },
-  ghost: { id: 'ghost', name: '隱形墨水', target: 'opponent', durationMs: DUEL_GHOST_MS, desc: '對手數字閃現 8 秒（亮 0.7s／隱 0.9s），考驗瞬間記憶' },
-  mirror: { id: 'mirror', name: '鏡像世界', target: 'opponent', durationMs: DUEL_MIRROR_MS, desc: '對手盤面與數字水平左右鏡像翻轉 8 秒' },
-  amnesia: { id: 'amnesia', name: '失憶迷障', target: 'opponent', durationMs: DUEL_AMNESIA_MS, desc: '隱藏對手頂部目標提示 7 秒，靠工作記憶搶點' },
-  seal: { id: 'seal', name: '封喉鎖技', target: 'opponent', desc: '隨機永久封印對手尚未使用的 1 個錦囊' }
+  shuffle: { id: 'shuffle', name: '移形換位', short: '隨機重排', target: 'shared', desc: '雙方未佔晶格即時隨機重排' },
+  freeze: { id: 'freeze', name: '冰凍盤面', short: '冰凍30下', target: 'opponent', taps: DUEL_FREEZE_TAPS, desc: '凍結對手盤面，須連點 30 下破冰' },
+  invert: { id: 'invert', name: '乾坤倒轉', short: '180°倒轉', target: 'opponent', durationMs: DUEL_INVERT_MS, desc: '對手盤面旋轉 180° 持續 8 秒' },
+  fog: { id: 'fog', name: '探照迷霧', short: '霧裡探照', target: 'opponent', durationMs: DUEL_FOG_MS, desc: '對手盤面起霧，僅手勢探照燈可見 7 秒' },
+  steal: { id: 'steal', name: '偷天換日', short: '偷敵1格', target: 'shared', desc: '奪取對手最近佔領的 1 格領地' },
+  radar: { id: 'radar', name: '鷹眼雷達', short: '區域提示', target: 'self', steps: DUEL_RADAR_STEPS, desc: '接下來 2 題柔光鎖定目標所在小區域' },
+  reflect: { id: 'reflect', name: '以彼之道', short: '反彈1招', target: 'self', durationMs: DUEL_REFLECT_MS, desc: '開啟 12 秒金色護盾，反彈對手下 1 個攻擊錦囊' },
+  double: { id: 'double', name: '勢如破竹', short: '下題+2格', target: 'self', durationMs: DUEL_DOUBLE_MS, desc: '8 秒內下 1 次搶點連收下一目標，一次進帳 +2 領地' },
+  ghost: { id: 'ghost', name: '隱形墨水', short: '字閃隱形', target: 'opponent', durationMs: DUEL_GHOST_MS, desc: '對手數字閃現 8 秒（亮 0.7s／隱 0.9s），考驗瞬間記憶' },
+  mirror: { id: 'mirror', name: '鏡像世界', short: '左右鏡像', target: 'opponent', durationMs: DUEL_MIRROR_MS, desc: '對手盤面與數字水平左右鏡像翻轉 8 秒' },
+  amnesia: { id: 'amnesia', name: '失憶迷障', short: '隱藏目標', target: 'opponent', durationMs: DUEL_AMNESIA_MS, desc: '隱藏對手頂部目標提示 7 秒，靠工作記憶搶點' },
+  seal: { id: 'seal', name: '封喉鎖技', short: '鎖敵1招', target: 'opponent', desc: '隨機永久封印對手尚未使用的 1 個錦囊' }
 };
 
 export function pickDuelTactics(seed) {
