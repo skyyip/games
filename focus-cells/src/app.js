@@ -179,7 +179,7 @@ function showDuelAlert(message) {
   clearTimeout(liveAlertTimeout);
   el.textContent = message;
   el.hidden = false;
-  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 2200);
+  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 2000);
 }
 function banner(message, sub = '視覺放鬆，大腦高速運轉。', temporary = false) {
   clearTimeout(bannerTimeout);
@@ -3930,12 +3930,39 @@ function showDuelWaiting(room) {
   const waitingTactics = myDuelTactics(room, duelSession?.role || 'A');
   if (room.tacticsEnabled && waitingTactics.length) {
     const pills = text('div', '', 'duel-tactic-preview-row');
+    const descBox = text('p', '點選上方錦囊查看施放效果', 'duel-tactic-preview-desc is-hint');
+    descBox.setAttribute('role', 'status');
+    descBox.setAttribute('aria-live', 'polite');
+    let selectedTactic = null;
+    const syncPreviewDesc = () => {
+      for (const btn of pills.querySelectorAll('.duel-tactic-preview-pill')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.tactic === selectedTactic));
+      }
+      if (!selectedTactic) {
+        descBox.classList.add('is-hint');
+        descBox.textContent = '點選上方錦囊查看施放效果';
+      } else {
+        const info = DUEL_TACTICS[selectedTactic];
+        descBox.classList.remove('is-hint');
+        descBox.replaceChildren(text('strong', info.name), text('span', `：${info.desc}`));
+      }
+    };
     for (const id of waitingTactics) {
-      const pill = text('span', '', 'duel-tactic-preview-pill');
-      pill.append(makeTacticIcon(id), text('span', DUEL_TACTICS[id].name));
+      const info = DUEL_TACTICS[id];
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'duel-tactic-preview-pill';
+      pill.dataset.tactic = id;
+      pill.setAttribute('aria-pressed', 'false');
+      pill.title = info.desc;
+      pill.append(makeTacticIcon(id), text('span', info.name));
+      pill.addEventListener('click', () => {
+        selectedTactic = selectedTactic === id ? null : id;
+        syncPreviewDesc();
+      });
       pills.append(pill);
     }
-    box.append(pills);
+    box.append(pills, descBox);
   }
   const copyCode = action('複製 5 位數房間碼', async () => {
     try { await navigator.clipboard.writeText(room.code); toast(`已複製房間碼 ${room.code}`); }

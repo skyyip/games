@@ -1085,6 +1085,14 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
     await page.locator('#duel-create-btn').click();
     await page.locator('.duel-code-box strong').waitFor();
     assert.equal(await page.locator('.duel-tactic-preview-pill').count(),3);
+    // Clicking a dealt tactic preview pill reveals its effect description.
+    const firstPill=page.locator('.duel-tactic-preview-pill').first();
+    const firstId=await firstPill.getAttribute('data-tactic');
+    await firstPill.click();
+    assert.equal(await firstPill.getAttribute('aria-pressed'),'true');
+    const descText=await page.locator('.duel-tactic-preview-desc').textContent();
+    assert.equal(descText.includes('點選上方錦囊'),false);
+    assert.ok(descText.length>8,`Expected tactic effect description for ${firstId}, got: ${descText}`);
     await page.evaluate(()=>window.__duelSim.guestJoin('48291','粉方好友'));
     await page.clock.runFor(3200);
     assert.equal(await page.locator('#duel-tactics .duel-tactic-btn').count(),3);
@@ -1156,9 +1164,12 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   assert.equal(alertText,'🔄 對手施放「乾坤倒轉」！');
   assert.equal(alertText.includes(':'),false);
   assert.equal(await p2.locator('#live-alert').evaluate(el=>getComputedStyle(el).whiteSpace),'nowrap');
+  assert.ok(Math.abs(await p2.locator('#live-alert').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))-11.4)<0.05);
+  await p2.clock.runFor(2050);
+  assert.equal(await p2.locator('#live-alert').isVisible(),false);
   await p2.evaluate(()=>window.__duelSim.opponentCastTactic('48291','fog'));
   assert.equal(await p2.locator('#duel-fog').isVisible(),true);
-  await p2.clock.runFor(3100);
+  await p2.clock.runFor(1100);
   // Cast double -> clicking 1 immediately claims BOTH 1 and 2 (+2 territory, next target jumps to 3)!
   await p2.locator('#duel-tactics [data-tactic="double"]').click();
   assert.equal(await p2.locator('.board-wrap.duel-has-double').count(),1);
@@ -1166,7 +1177,7 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   assert.equal(await p2.locator('#board .cell.duel-a').count(),2);
   assert.equal(await p2.locator('#task strong').textContent(),'3');
   assert.equal(await p2.locator('.board-wrap.duel-has-double').count(),0);
-  await p2.clock.runFor(5200);
+  await p2.clock.runFor(6200);
   assert.equal(await p2.locator('#duel-fog').isVisible(),false);
   assert.equal(await p2.locator('#board.duel-inverted').count(),0);
 
