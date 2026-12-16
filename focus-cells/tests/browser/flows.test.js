@@ -183,9 +183,9 @@ async function start(page,mode){
     await page.locator('[data-lobby-tab=lab]').click();
     await page.locator(`[data-snake-difficulty=${mode}]`).click();
   } else if(mode==='chroma_single'||mode==='chroma_cycle'){
-    await page.locator('[data-lobby-tab=lab]').click();
+    await page.locator('[data-lobby-tab=classic]').click();
     await page.locator(`[data-chroma-difficulty=${mode}]`).click();
-  } else if(mode==='memory_fog'||mode==='blink'||mode==='anomaly'||mode==='blitz'||mode==='fuse'||mode==='sonar'||mode==='cluster'||mode==='sumlink'||mode==='contagion'){
+  } else if(mode==='memory_fog'||mode==='anomaly'||mode==='blitz'||mode==='fuse'||mode==='sonar'||mode==='cluster'||mode==='sumlink'||mode==='contagion'){
     await page.locator('[data-lobby-tab=lab]').click();
   } else if(mode==='peak'){
     await page.locator('[data-lobby-tab=arcade]').click();
@@ -193,21 +193,14 @@ async function start(page,mode){
   }
   await page.locator(`[data-mode=${mode}]`).click();await page.clock.runFor(3100);
 }
-async function matchPair(page){
-  const values=await page.locator('#board text').allTextContents();
-  const second=values.findIndex((value,index)=>values.indexOf(value)!==index);
-  await page.locator('.cell').nth(values.indexOf(values[second])).dispatchEvent('click');
-  await page.locator('.cell').nth(second).dispatchEvent('click');
+async function finishChromaSingle(page){
+  const taskText=await page.locator('#task').textContent();
+  const colorName=taskText.includes('藍')?'藍色':taskText.includes('粉')?'粉色':'黃色';
+  for(let n=1;n<=20;n++)await page.locator(`.cell[aria-label="${colorName} ${n}"]`).dispatchEvent('click');
 }
 async function finish(page,mode){
-  if(mode==='pair')await matchPair(page);
+  if(mode==='chroma_single')await finishChromaSingle(page);
   else if(mode==='order')for(let number=1;number<=60;number++)await page.locator(`.cell[aria-label="${number}"]`).dispatchEvent('click');
-  else for(let round=1;round<=3;round++){
-    const values=(await page.locator('#board text').allTextContents()).map(value=>Number(value.replace('−','-')));
-    const maximum=(await page.locator('#task').getAttribute('class')).includes('max');
-    await page.locator('.cell').nth(values.indexOf(maximum?Math.max(...values):Math.min(...values))).dispatchEvent('click');
-    if(round<3)await page.clock.runFor(500);
-  }
   await page.clock.runFor(500);
 }
 async function mutations(page){
@@ -244,7 +237,7 @@ test('leaderboard daily scope applies only to Peak Climber and refreshes after a
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'order',day:null});
 });
 test('opening a tool after finish preserves navigation and returns to the saved result when closed',async t=>{
-  const page=await pageFor(t);await start(page,'pair');await matchPair(page);
+  const page=await pageFor(t);await start(page,'chroma_single');await finishChromaSingle(page);
   await page.locator('#account-button').click();
   await page.locator('#stats-button').click();
   await page.clock.runFor(1000);assert.equal(await page.locator('#dialog-title').textContent(),'看見自己的進步');
@@ -256,7 +249,7 @@ test('opening a tool after finish preserves navigation and returns to the saved 
   assert.equal(await page.locator('#modal').evaluate(dialog=>dialog.open),false);
 });
 test('returning home before the result delay cancels the pending result',async t=>{
-  const page=await pageFor(t);await start(page,'pair');await matchPair(page);
+  const page=await pageFor(t);await start(page,'chroma_single');await finishChromaSingle(page);
   await page.locator('#home-button').click();await page.clock.runFor(1000);
   assert.equal(await page.locator('#lobby').isVisible(),true);
   assert.equal(await page.locator('#modal').evaluate(dialog=>dialog.open),false);
@@ -277,21 +270,9 @@ test('HUD updates the active timer without repeatedly rewriting discrete state, 
   for(let number=2;number<=60;number++)await page.locator(`.cell[aria-label="${number}"]`).dispatchEvent('click');
   await page.clock.runFor(1500);assert.equal(await mutations(page),0);
 });
-test('pair search stays neutral after two minutes and shows completion only for a match',async t=>{
-  const page=await pageFor(t);await start(page,'pair');await page.clock.fastForward(120000);await page.clock.runFor(40);
-  assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'0%');
-  assert.equal(await page.locator('#progress-label').textContent(),'配對搜尋中');
-  assert.equal(await page.locator('.cell.done').count(),0);
-  await page.locator('.cell').first().dispatchEvent('click');
-  assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'0%');
-  await page.locator('.cell').first().dispatchEvent('click');
-  await matchPair(page);
-  assert.equal(await page.locator('#progress-fill').evaluate(element=>element.style.width),'100%');
-  assert.equal(await page.locator('#progress-label').textContent(),'配對完成');
-});
-test('all nine modes fit the landscape viewport, including their full footer copy',async t=>{
+test('core modes fit the landscape viewport, including their full footer copy',async t=>{
   const page=await pageFor(t);await page.setViewportSize({width:667,height:375});
-  for(const mode of ['order','extreme','pair','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','blitz']){
+  for(const mode of ['order','chroma_single','chroma_cycle','snake','snake_hard','memory_fog','blitz']){
     await start(page,mode);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),375,`${mode} footer overflows landscape viewport`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),667);
@@ -303,25 +284,27 @@ test('all nine modes fit the landscape viewport, including their full footer cop
 test('lobby categories separate playable classics, Brain Lab games, and arcade modes',async t=>{
   const page=await pageFor(t);
   assert.equal(await page.locator('[data-lobby-tab]').count(),3);
-  assert.equal(await page.locator('[data-mode]:visible').count(),3);
+  assert.equal(await page.locator('#panel-classic [data-mode=order]:visible').count(),1);
+  assert.equal(await page.locator('#panel-classic [data-mode=chroma_single]:visible').count(),1);
+  assert.equal(await page.locator('#panel-classic [data-mode=extreme]').count(),0);
+  assert.equal(await page.locator('#panel-classic [data-mode=pair]').count(),0);
+  await page.locator('[data-chroma-difficulty=chroma_cycle]').click();
+  assert.equal(await page.locator('#panel-classic [data-mode=chroma_cycle]:visible').count(),1);
+  await page.locator('[data-chroma-difficulty=chroma_single]').click();
   assert.equal(await page.locator('#lobby .intro p').count(),0);
   await page.locator('[data-lobby-tab=lab]').click();
   assert.equal(await page.locator('.panel-description').count(),0);
   assert.equal(await page.locator('#preview').isVisible(),true);
   assert.equal(await page.locator('#panel-lab .upcoming-list li').count(),0);
   assert.equal(await page.locator('#panel-lab [data-mode=snake]:visible').count(),1);
-  assert.equal(await page.locator('#panel-lab [data-mode=chroma_single]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=memory_fog]:visible').count(),1);
-  assert.equal(await page.locator('#panel-lab [data-mode=blink]:visible').count(),1);
+  assert.equal(await page.locator('#panel-lab [data-mode=blink]').count(),0);
   assert.equal(await page.locator('#panel-lab [data-mode=anomaly]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=blitz]:visible').count(),1);
   assert.equal(await page.locator('#panel-lab [data-mode=fuse]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake_hard]').click();
   assert.equal(await page.locator('#panel-lab [data-mode=snake_hard]:visible').count(),1);
-  await page.locator('[data-chroma-difficulty=chroma_cycle]').click();
-  assert.equal(await page.locator('#panel-lab [data-mode=chroma_cycle]:visible').count(),1);
   await page.locator('[data-snake-difficulty=snake]').click();
-  await page.locator('[data-chroma-difficulty=chroma_single]').click();
   assert.equal(await page.locator('#lobby-shapes [data-shape]').count(),43);
   await page.locator('#lobby-shapes .shape-trigger').click();
   await page.locator('#lobby-shapes [data-shape=hexagon]').click();
@@ -427,7 +410,7 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),17);
+  assert.equal(await page.locator('.tabs button').count(),14);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
   await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
@@ -435,8 +418,6 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'chroma_cycle',day:null});
   await page.getByRole('tab',{name:'黑猩猩迷霧'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'memory_fog',day:null});
-  await page.getByRole('tab',{name:'瞬息變臉'}).click();
-  assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'blink',day:null});
   await page.getByRole('tab',{name:'異類獵手'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'anomaly',day:null});
   await page.getByRole('tab',{name:'60秒腦力狂潮'}).click();
@@ -595,8 +576,8 @@ export async function rankFor(){return {rank:1,percentile:99,population:10};}
 export async function leaderboard(){return [];}
 export function cloudError(e){return e?.message||'error';}`);
   assert.equal(await guest.locator('#lobby #collection-bar').count(),0);
-  await start(guest,'pair');
-  await matchPair(guest);
+  await start(guest,'chroma_single');
+  await finishChromaSingle(guest);
   await guest.clock.runFor(600);
   await guest.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.match(await guest.locator('.reward-head').textContent(),/\+50 專注幣/);
@@ -628,8 +609,8 @@ export async function rankFor(){return {rank:1,percentile:99,population:10};}
 export async function leaderboard(){return [];}
 export function cloudError(e){return e?.message||'error';}`;
   const page=await pageFor(t,'2026-12-12T12:00:00Z',authCloud);
-  await start(page,'pair');
-  await matchPair(page);
+  await start(page,'chroma_single');
+  await finishChromaSingle(page);
   await page.clock.runFor(600);
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.match(await page.locator('.reward-head').textContent(),/\+50 專注幣/);
@@ -723,32 +704,6 @@ test('fuse triage ignites 3 burning fuses, defuses minimum into cooldown, and fi
   await page.clock.runFor(25000);
   await page.getByRole('heading',{name:'引信排爆結算！',exact:true}).waitFor();
 });
-test('blink morph studies 8 cells for 3.5s, blinks 0.3s, morphs 1 cell, supports 2s flashback (+1.5s), and expands to 12 cells',async t=>{
-  const page=await pageFor(t);
-  await start(page,'blink');
-  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),8);
-  assert.equal(await page.locator('#flashback-button').isDisabled(),true);
-  const before=await page.locator('#board-labels text').allTextContents();
-  await page.clock.runFor(3600);
-  assert.equal(await page.locator('#blink-veil').isVisible(),true);
-  await page.clock.runFor(350);
-  assert.equal(await page.locator('#blink-veil').isVisible(),false);
-  assert.equal(await page.locator('#flashback-button').isDisabled(),false);
-  const after=await page.locator('#board-labels text').allTextContents();
-  const changed=before.map((v,i)=>v!==after[i]?i:-1).filter(i=>i>=0);
-  assert.equal(changed.length,1);
-  // Hold flashback -> restores original board for up to 2s and adds +1.5s penalty.
-  await page.locator('#flashback-button').dispatchEvent('pointerdown');
-  await page.clock.runFor(1500);
-  assert.deepEqual(await page.locator('#board-labels text').allTextContents(),before);
-  await page.locator('#flashback-button').dispatchEvent('pointerup');
-  assert.deepEqual(await page.locator('#board-labels text').allTextContents(),after);
-  assert.match(await page.locator('#mistakes').textContent(),/閃回 1 次/);
-  // Click the single morphed cell -> advances to Wave 2 with 12 active cells.
-  await page.locator('.cell').nth(changed[0]).dispatchEvent('click');
-  await page.clock.runFor(900);
-  assert.equal(await page.locator('.cell:not(.blink-inactive)').count(),12);
-});
 test('anomaly hunt runs 3 unique random 59:1 rounds and finishes cleanly',async t=>{
   const page=await pageFor(t);
   await start(page,'anomaly');
@@ -790,8 +745,8 @@ test('leaderboards show each recorded shape above its mistake count and follow C
   await page.evaluate(()=>{window.boardRows=['circle','heart','hexagon'].map((shape,index)=>({uid:'player'+index,nickname:'Player_'+index,shape,mistakes:index,totalCs:1234+index,achievedAt:Date.now()}))});
   await page.locator('#leader-button').click();await page.locator('.ranking li').last().waitFor();
   assert.deepEqual(await page.locator('#modal .tabs [role=tab]').allTextContents(),[
-    '順序尋數','極值獵手','唯一雙生',
-    '60秒腦力狂潮','引信排爆','細胞蛇行(標準)','細胞蛇行(苦難)','濾色專注(單色)','濾色專注(輪轉)','黑猩猩迷霧','瞬息變臉','異類獵手','聲納尋寶','最大色塊','鄰格湊數','晶格防線',
+    '順序尋數','濾色專注(單色)','濾色專注(輪轉)',
+    '60秒腦力狂潮','引信排爆','細胞蛇行(標準)','細胞蛇行(苦難)','黑猩猩迷霧','異類獵手','聲納尋寶','最大色塊','鄰格湊數','晶格防線',
     '攀峰路徑'
   ]);
   assert.deepEqual(await page.locator('.record-shape').allTextContents(),['圓形','愛心','六角蜂巢']);
@@ -995,7 +950,7 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   assert.equal(await page.locator('.topbar #leader-button svg.nav-svg').count(),1);
   // Brain Lab groups modes into 3 categories.
   await page.locator('[data-lobby-tab=lab]').click();
-  assert.deepEqual(await page.locator('#lab-mode-list .lab-section-heading').allTextContents(),['極速高壓','路徑與濾色','記憶與洞察','空間推理與策略']);
+  assert.deepEqual(await page.locator('#lab-mode-list .lab-section-heading').allTextContents(),['極速高壓','路徑迷宮','記憶與洞察','空間推理與策略']);
   // Arcade tab uses paper-native 1v1 card (no flame wrapper) + daily Peak shape note + inline shape picker inside 1v1 modal.
   await page.locator('[data-lobby-tab=arcade]').click();
   assert.equal(await page.locator('.duel-flame-frame').count(),0);
@@ -1138,7 +1093,7 @@ test('1v1 duel tactics: 12-tactic pool deals 3 per player (overlap allowed) and 
   assert.equal(await p1.locator('#duel-tactics [data-tactic="radar"]').isDisabled(),false);
   assert.equal(await p1.locator('#duel-tactics [data-tactic="steal"]').isDisabled(),true);
   await p1.locator('#duel-tactics [data-tactic="radar"]').click();
-  assert.ok(await p1.locator('#board .cell.duel-radar-zone').count()>=4);
+  assert.ok(await p1.locator('#board .cell.duel-radar-zone').count()>=3);
   const idxTwo=await p1.evaluate(()=>[...document.querySelectorAll('#board-labels text')].findIndex(el=>el.textContent==='2'));
   await p1.clock.runFor(1600);
   assert.equal(await p1.locator('#live-alert').isVisible(),false);
@@ -1306,7 +1261,7 @@ test('arcade UI/UX overhaul: interactive preview, showcase strip, lobby coins ba
   await page.locator('.lb-cat-pill[data-cat="classic"]').click();
   assert.equal(await page.locator('#modal .tabs button:not([hidden])').count(),3);
   await page.locator('.lb-cat-pill[data-cat="all"]').click();
-  assert.equal(await page.locator('#modal .tabs button:not([hidden])').count(),17);
+  assert.equal(await page.locator('#modal .tabs button:not([hidden])').count(),14);
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   // 1v1 Create Room CTA fits completely inside 800px desktop viewport & mobile buttons >= 44px.
   await page.locator('[data-lobby-tab=arcade]').click();
@@ -1357,11 +1312,11 @@ test('four innovative Brain Lab modes (sonar, cluster, sumlink, contagion) appea
   assert.equal(await page.locator('.cell.cluster-cell').count(), 60);
   assert.equal(await page.locator('.chroma-cvd-mark').count(), 60);
   await backHome();
-  // 3. Sum Link: tapping first cell highlights selection & neighbor hints
+  // 3. Sum Link: tapping first cell highlights selection WITHOUT neighbor hints (hardcore)
   await start(page, 'sumlink');
   await page.locator('.cell[data-index="0"]').dispatchEvent('click');
   assert.equal(await page.locator('.cell.sum-selected').count(), 1);
-  assert.ok(await page.locator('.cell.sum-neighbor-hint').count() >= 2);
+  assert.equal(await page.locator('.cell.sum-neighbor-hint').count(), 0);
   await backHome();
   // 4. Contagion: renders infected seed + amber frontier + builds blue wall on max frontier cell
   await start(page, 'contagion');

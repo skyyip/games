@@ -82,18 +82,34 @@ export const BLINK_FLASHBACK_PENALTY_MS = 1500;
 export const BLINK_RANK_UNIT = 10000000;
 export const SONAR_ROUNDS = 5;
 export const SONAR_RANK_UNIT = 10000000;
-export const SONAR_PAR_PROBES = 20;
+export const SONAR_PAR_PROBES = 18;
+export const SONAR_TRAIL_LIMIT = 3;
+export const SONAR_SHIFT_START_ROUND = 3;
+export const SONAR_SHIFT_STEP = 4;
 export const CLUSTER_ROUNDS = 10;
 export const CLUSTER_PENALTY_MS = 3000;
-export const SUMLINK_TARGET_PAIRS = 15;
+export const SUMLINK_TARGET_PAIRS = 20;
 export const SUMLINK_PENALTY_MS = 2000;
 export const SUMLINK_SUMS = [10, 11, 12, 13, 14, 15];
+export const SUMLINK_TIERS = [
+  { minPairs: 0, minVal: 1, maxVal: 9, sums: [10, 11, 12, 13, 14, 15] },
+  { minPairs: 5, minVal: 2, maxVal: 14, sums: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22] },
+  { minPairs: 12, minVal: 3, maxVal: 16, sums: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] }
+];
 export const CONTAGION_STAGES = 3;
-export const CONTAGION_BREACH_LIMIT = 30;
+export const CONTAGION_BREACH_LIMIT = 24;
 export const CONTAGION_PENALTY_MS = 2000;
-export const CONTAGION_SPREAD_PENALTY_MS = 400;
+export const CONTAGION_SPREAD_PENALTY_MS = 700;
 export const CONTAGION_RANK_UNIT = 10000000;
-export const CONTAGION_STAGE_INTERVALS = [2800, 2300, 2000];
+export const CONTAGION_STAGE_INTERVALS = [2100, 1750, 1450];
+export const CONTAGION_FLIP_WALLS = 4;
+export const CONTAGION_FLIP_BUFFER_MS = 900;
+export function sumLinkTier(pairsCleared = 0) {
+  for (let i = SUMLINK_TIERS.length - 1; i >= 0; i--) {
+    if (pairsCleared >= SUMLINK_TIERS[i].minPairs) return i;
+  }
+  return 0;
+}
 export function blinkStudyMs(wave = 1) {
   return BLINK_STUDY_MS + Math.max(0, Math.min(BLINK_WAVES.length - 1, wave - 1)) * 500;
 }
@@ -103,30 +119,28 @@ export const CHROMA_COLORS = {
   pink: { name: '粉色', short: '粉', symbol: '▲', marker: 'triangle', fill: '#F4A9EE', stroke: '#d68bd0', badgeBg: '#fce6fa', badgeInk: '#75246f' },
   yellow: { name: '黃色', short: '黃', symbol: '◆', marker: 'diamond', fill: '#FBF068', stroke: '#d9cc52', badgeBg: '#fff7b8', badgeInk: '#6e5200' }
 };
-export const CLUSTER_ORDER = ['blue', 'pink', 'yellow', 'mint'];
+export const CLUSTER_ORDER = ['blue', 'pink', 'yellow', 'mint', 'coral'];
 export const CLUSTER_COLORS = {
   ...CHROMA_COLORS,
-  mint: { name: '薄荷色', short: '綠', symbol: '■', marker: 'square', fill: '#7EE5B8', stroke: '#56c292', badgeBg: '#e1f9ee', badgeInk: '#0f5132' }
+  mint: { name: '薄荷色', short: '綠', symbol: '■', marker: 'square', fill: '#7EE5B8', stroke: '#56c292', badgeBg: '#e1f9ee', badgeInk: '#0f5132' },
+  coral: { name: '珊瑚橘', short: '橘', symbol: '★', marker: 'star', fill: '#FFA882', stroke: '#d97248', badgeBg: '#ffece3', badgeInk: '#7c2d12' }
 };
 export const MODES = {
   // 經典核心
   order: { name: '順序尋數', english: 'Find your flow', rule: '依序點選 1–60，點錯加 2 秒。', penalty: 2000, category: 'classic' },
-  extreme: { name: '極值獵手', english: 'A little perspective', rule: '連闖 3 關最大／最小值，點錯加 3 秒。', penalty: 3000, category: 'classic' },
-  pair: { name: '唯一雙生', english: 'Two of a kind', rule: '找出唯一相同的兩格，配錯加 3 秒。', penalty: 3000, category: 'classic' },
+  chroma_single: { name: '濾色專注(單色)', english: 'Chroma Filter · Single', rule: '只點指定糖果色的 1–20，忽略他色誘餌，點錯加 2 秒。', penalty: 2000, category: 'classic', family: 'chroma', difficulty: 'single' },
+  chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'classic', family: 'chroma', difficulty: 'cycle' },
   // 腦力實驗室
   blitz: { name: '60秒腦力狂潮', english: 'Focus Blitz', rule: '限時 60 秒狂刷隨機微任務！5 連擊 +1.5 秒、清盤 +10 秒、點錯 −3 秒。', penalty: BLITZ_PENALTY_MS, category: 'lab', family: 'blitz', kind: 'score' },
   fuse: { name: '引信排爆', english: 'Fuse Triage', rule: '3 顆愛心無盡拆彈！從燃燒晶格中專點最小（每 10 彈切換最大並獲 +2.2 秒緩衝），冷卻 5 秒換新數。', penalty: 0, category: 'lab', family: 'fuse', kind: 'triage' },
   snake: { name: '細胞蛇行(標準)', english: 'Voronoi Snake · Standard', rule: '3 個起點 1 含三岔路與 6–8 步深坑，接龍至 30，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'standard' },
   snake_hard: { name: '細胞蛇行(苦難)', english: 'Voronoi Snake · Torment', rule: '標準硬核迷宮＋2 圈局部視野迷霧，點錯或倒退加 2 秒。', penalty: 2000, category: 'lab', family: 'snake', difficulty: 'hard' },
-  chroma_single: { name: '濾色專注(單色)', english: 'Chroma Filter · Single', rule: '只點指定糖果色的 1–20，忽略他色誘餌，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'single' },
-  chroma_cycle: { name: '濾色專注(輪轉)', english: 'Chroma Filter · Cycle', rule: '依藍 1 → 粉 2 → 黃 3 輪轉至 20，追蹤數字與色序，點錯加 2 秒。', penalty: 2000, category: 'lab', family: 'chroma', difficulty: 'cycle' },
   memory_fog: { name: '黑猩猩迷霧', english: 'Memory Fog', rule: '3 顆愛心闖 8 波（4→11 格），亮 2.2 秒化霧盲點，填滿 60 格稱王。', penalty: 0, category: 'lab', family: 'memory_fog', kind: 'survival' },
-  blink: { name: '瞬息變臉', english: 'Blink Morph', rule: '看 3.5–5.5 秒閃 0.3 秒，抓出唯一變異數字！5 波由 8 擴至 36 格，3 次失誤額度，閃回看 2 秒（+1.5 秒）。', penalty: BLINK_FLASHBACK_PENALTY_MS, category: 'lab', family: 'blink', kind: 'detective' },
   anomaly: { name: '異類獵手', english: 'Anomaly Hunt', rule: '連闖 3 題！每題 60 格隨機出題，59 格守同一規則，抓出唯一破例異類，點錯加 3 秒。', penalty: 3000, category: 'lab', family: 'anomaly' },
-  sonar: { name: '聲納尋寶', english: 'Sonar Hunt', rule: '點擊任意晶格發射聲納，依熱力色與距離步數三角定位秘寶！連闖 5 關比最少步數。', penalty: 0, category: 'lab', family: 'sonar', kind: 'sonar' },
-  cluster: { name: '最大色塊', english: 'Chroma Cluster', rule: '60 格分為 4 色相鄰島嶼，看穿面積錯覺秒抓格數最多的同色領地！連闖 10 題，點錯加 3 秒。', penalty: CLUSTER_PENALTY_MS, category: 'lab', family: 'cluster', kind: 'cluster' },
-  sumlink: { name: '鄰格湊數', english: 'Sum Link', rule: '點選 2 格共享邊界的相鄰晶格相加等於目標總和！湊滿 15 組極速過關，點錯加 2 秒。', penalty: SUMLINK_PENALTY_MS, category: 'lab', family: 'sumlink', kind: 'sumlink' },
-  contagion: { name: '晶格防線', english: 'Contagion', rule: '病毒沿鄰邊擴散！點擊紅區邊界「最大數字」築起藍牆徹底封鎖！連守 3 波，感染 30 格即失守。', penalty: CONTAGION_PENALTY_MS, category: 'lab', family: 'contagion', kind: 'contagion' },
+  sonar: { name: '聲納尋寶', english: 'Sonar Hunt', rule: '盤面只保留最近 3 次聲納殘影！第 3–5 關每 4 步未中秘寶會沿鄰邊潛行逃竄，連闖 5 關比最少步數。', penalty: 0, category: 'lab', family: 'sonar', kind: 'sonar' },
+  cluster: { name: '最大色塊', english: 'Chroma Cluster', rule: '連闖 10 題！第 4 題起最大塊僅贏 1 格、第 5 題起升級 5 色島嶼，點錯加 3 秒。', penalty: CLUSTER_PENALTY_MS, category: 'lab', family: 'cluster', kind: 'cluster' },
+  sumlink: { name: '鄰格湊數', english: 'Sum Link', rule: '無鄰格提示！湊滿 20 組共享邊界相鄰晶格，第 6／13 組起升級雙位數高階心算，點錯加 2 秒。', penalty: SUMLINK_PENALTY_MS, category: 'lab', family: 'sumlink', kind: 'sumlink' },
+  contagion: { name: '晶格防線', english: 'Contagion', rule: '高速擴散＋負數陷阱！第 2 波起每築 4 牆反轉最大／最小指令，第 3 波 3 源爆發，感染 24 格即失守！', penalty: CONTAGION_PENALTY_MS, category: 'lab', family: 'contagion', kind: 'contagion' },
   // 每日街機
   peak: { name: '攀峰路徑', english: 'Peak Climber', rule: '從最低數值出發，僅能點共享邊界且嚴格更大的鄰格，規劃最長彩繪長龍！', penalty: 0, category: 'arcade', family: 'peak', kind: 'climb' }
 };
@@ -740,17 +754,10 @@ export function makeAnomalyBoard(ruleType, random = Math.random) {
   const values = shuffle([...decoys, anomaly], random);
   return { values, direction: null, anomalyIndex: values.indexOf(anomaly), anomalyType: ruleType, anomalyPrompt, anomalyHint };
 }
-export function makeSonarRound(random = Math.random, adjacency = null, prevTarget = -1) {
-  const neighbors = adjacency?.neighbors;
-  if (!Array.isArray(neighbors) || neighbors.length !== 60) {
-    throw new Error('Sonar Hunt requires a 60-cell adjacency graph.');
-  }
-  const pool = [];
-  for (let i = 0; i < 60; i++) if (i !== prevTarget) pool.push(i);
-  const sonarTarget = pool[Math.floor(random() * pool.length)];
+export function computeSonarDistances(targetId, neighbors) {
   const sonarDistances = new Array(60).fill(99);
-  sonarDistances[sonarTarget] = 0;
-  const queue = [sonarTarget];
+  sonarDistances[targetId] = 0;
+  const queue = [targetId];
   for (let head = 0; head < queue.length; head++) {
     const u = queue[head];
     const nextDist = sonarDistances[u] + 1;
@@ -761,6 +768,17 @@ export function makeSonarRound(random = Math.random, adjacency = null, prevTarge
       }
     }
   }
+  return sonarDistances;
+}
+export function makeSonarRound(random = Math.random, adjacency = null, prevTarget = -1) {
+  const neighbors = adjacency?.neighbors;
+  if (!Array.isArray(neighbors) || neighbors.length !== 60) {
+    throw new Error('Sonar Hunt requires a 60-cell adjacency graph.');
+  }
+  const pool = [];
+  for (let i = 0; i < 60; i++) if (i !== prevTarget) pool.push(i);
+  const sonarTarget = pool[Math.floor(random() * pool.length)];
+  const sonarDistances = computeSonarDistances(sonarTarget, neighbors);
   return { values: new Array(60).fill(null), direction: null, sonarTarget, sonarDistances };
 }
 export function analyzeClusterComponents(colors, neighbors) {
@@ -788,16 +806,19 @@ export function analyzeClusterComponents(colors, neighbors) {
   }
   return { components, cellSizes };
 }
-export function makeClusterBoard(random = Math.random, adjacency = null) {
+export function makeClusterBoard(random = Math.random, adjacency = null, round = 1) {
   const neighbors = adjacency?.neighbors;
   if (!Array.isArray(neighbors) || neighbors.length !== 60) {
     throw new Error('Chroma Cluster requires a 60-cell adjacency graph.');
   }
+  const activeColors = round >= 5 ? CLUSTER_ORDER : CLUSTER_ORDER.slice(0, 4);
+  const exactOne = round >= 4;
   let best = null;
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const seedCount = 10 + Math.floor(random() * 4);
+  let bestMargin = Infinity;
+  for (let attempt = 0; attempt < 90; attempt++) {
+    const seedCount = (round >= 5 ? 12 : 10) + Math.floor(random() * 4);
     const seeds = shuffle(Array.from({ length: 60 }, (_, i) => i), random).slice(0, seedCount);
-    const palette = shuffle([...CLUSTER_ORDER], random);
+    const palette = shuffle([...activeColors], random);
     const colors = new Array(60).fill(null);
     const frontier = [];
     seeds.forEach((cell, idx) => {
@@ -822,9 +843,11 @@ export function makeClusterBoard(random = Math.random, adjacency = null) {
       if (colors[i] === null) colors[i] = palette[i % palette.length];
     }
     const { components, cellSizes } = analyzeClusterComponents(colors, neighbors);
-    const uniqueTop = components.length >= 2 && components[0].cells.length > components[1].cells.length;
-    const goodSize = components[0].cells.length >= 6 && components[0].cells.length <= 18;
-    const goodMargin = components.length >= 2 && (components[0].cells.length - components[1].cells.length) <= 4;
+    const margin = components.length >= 2 ? components[0].cells.length - components[1].cells.length : 0;
+    const uniqueTop = margin >= 1;
+    const goodSize = components[0].cells.length >= 6 && components[0].cells.length <= 16;
+    const closeThird = components.length >= 3 ? (components[0].cells.length - components[2].cells.length) <= 3 : true;
+    const goodMargin = exactOne ? (margin === 1 && closeThird) : (margin <= 2);
     if (uniqueTop && goodSize && goodMargin) {
       return {
         values: new Array(60).fill(null),
@@ -836,11 +859,14 @@ export function makeClusterBoard(random = Math.random, adjacency = null) {
         clusterCellSizes: cellSizes
       };
     }
-    if (uniqueTop && !best) best = { colors, components, cellSizes };
+    if (uniqueTop && margin < bestMargin) {
+      bestMargin = margin;
+      best = { colors, components, cellSizes };
+    }
   }
   if (!best) {
-    const colors = Array.from({ length: 60 }, (_, i) => CLUSTER_ORDER[i % CLUSTER_ORDER.length]);
-    for (let k = 0; k < 8; k++) colors[k] = CLUSTER_ORDER[0];
+    const colors = Array.from({ length: 60 }, (_, i) => activeColors[i % activeColors.length]);
+    for (let k = 0; k < 8; k++) colors[k] = activeColors[0];
     const { components, cellSizes } = analyzeClusterComponents(colors, neighbors);
     best = { colors, components, cellSizes };
   }
@@ -854,10 +880,15 @@ export function makeClusterBoard(random = Math.random, adjacency = null) {
     clusterCellSizes: best.cellSizes
   };
 }
-function makeSumLinkDigits(count, random) {
+function makeSumLinkDigits(count, random, tier = 0) {
+  const spec = SUMLINK_TIERS[Math.min(Math.max(0, tier), SUMLINK_TIERS.length - 1)];
+  const base = [];
+  for (let v = spec.minVal; v <= spec.maxVal; v++) base.push(v);
+  const midStart = Math.min(spec.maxVal, spec.minVal + 2);
+  const midEnd = Math.max(midStart, spec.maxVal - 1);
+  const mid = [];
+  for (let v = midStart; v <= midEnd; v++) mid.push(v);
   const digits = [];
-  const base = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-  const mid = [3, 4, 5, 6, 7, 8];
   while (digits.length + base.length <= count) digits.push(...base);
   while (digits.length < count) digits.push(mid[Math.floor(random() * mid.length)]);
   return shuffle(digits, random);
@@ -873,7 +904,11 @@ export function countSumLinkPairs(values, completed, neighbors, targetSum) {
   return pairs;
 }
 export function pickSumLinkTarget(values, completed, neighbors, pairsCleared = 0, random = Math.random) {
-  const candidates = pairsCleared < 3 ? [10, ...shuffle(SUMLINK_SUMS.filter(s => s !== 10), random)] : shuffle([...SUMLINK_SUMS], random);
+  const tier = sumLinkTier(pairsCleared);
+  const pool = SUMLINK_TIERS[tier].sums;
+  const candidates = pairsCleared < 2 && tier === 0
+    ? [10, ...shuffle(pool.filter(s => s !== 10), random)]
+    : shuffle([...pool], random);
   for (const sum of candidates) {
     if (countSumLinkPairs(values, completed, neighbors, sum) >= 2) return sum;
   }
@@ -889,11 +924,11 @@ export function makeSumLinkBoard(random = Math.random, adjacency = null) {
   }
   const empty = new Set();
   for (let attempt = 0; attempt < 20; attempt++) {
-    const values = makeSumLinkDigits(60, random);
+    const values = makeSumLinkDigits(60, random, 0);
     const target = pickSumLinkTarget(values, empty, neighbors, 0, random);
     if (target !== null) return { values, direction: null, sumTarget: target };
   }
-  const values = makeSumLinkDigits(60, random);
+  const values = makeSumLinkDigits(60, random, 0);
   values[0] = 4;
   values[neighbors[0][0]] = 6;
   return { values, direction: null, sumTarget: 10 };
@@ -903,21 +938,31 @@ export function makeContagionStage(stage = 1, random = Math.random, adjacency = 
   if (!Array.isArray(neighbors) || neighbors.length !== 60) {
     throw new Error('Contagion requires a 60-cell adjacency graph.');
   }
-  const values = shuffle(Array.from({ length: 90 }, (_, i) => i + 10), random).slice(0, 60);
+  let pool;
+  if (stage >= 2) {
+    pool = [];
+    for (let v = -99; v <= 99; v++) if (v !== 0) pool.push(v);
+  } else {
+    pool = Array.from({ length: 90 }, (_, i) => i + 10);
+  }
+  const values = shuffle(pool, random).slice(0, 60);
   const corePool = Array.isArray(centerOrder) && centerOrder.length === 60
-    ? centerOrder.slice(0, stage >= 3 ? 24 : 18)
-    : Array.from({ length: 60 }, (_, i) => i).sort((a, b) => neighbors[b].length - neighbors[a].length).slice(0, 20);
-  const first = corePool[Math.floor(random() * corePool.length)];
-  const seeds = [first];
-  if (stage === 2) {
-    const nbs = neighbors[first];
-    if (nbs.length) seeds.push(nbs[Math.floor(random() * nbs.length)]);
-  } else if (stage >= 3) {
-    const far = corePool.filter(id => id !== first && !neighbors[first].includes(id));
-    if (far.length) seeds.push(far[Math.floor(random() * far.length)]);
+    ? centerOrder.slice(0, stage >= 3 ? 28 : 20)
+    : Array.from({ length: 60 }, (_, i) => i).sort((a, b) => neighbors[b].length - neighbors[a].length).slice(0, 24);
+  const seedCount = stage >= 3 ? 3 : stage === 2 ? 2 : 1;
+  const seeds = [];
+  const shuffledCore = shuffle(corePool, random);
+  for (const cand of shuffledCore) {
+    if (seeds.length >= seedCount) break;
+    if (seeds.every(s => s !== cand && !neighbors[s].includes(cand))) seeds.push(cand);
+  }
+  while (seeds.length < seedCount) {
+    const fallback = shuffledCore.find(id => !seeds.includes(id));
+    if (fallback === undefined) break;
+    seeds.push(fallback);
   }
   const spreadIntervalMs = CONTAGION_STAGE_INTERVALS[Math.min(Math.max(0, stage - 1), CONTAGION_STAGE_INTERVALS.length - 1)];
-  return { values, direction: null, infected: new Set(seeds), walls: new Set(), spreadIntervalMs };
+  return { values, direction: null, infected: new Set(seeds), walls: new Set(), spreadIntervalMs, contagionRule: 'max', stageWallsBuilt: 0 };
 }
 export function makeBoard(mode, random = Math.random, adjacency = null) {
   if (mode === 'order') return { values: shuffle(Array.from({ length: 60 }, (_, i) => i + 1), random) };
@@ -1018,6 +1063,8 @@ export class Game {
     this.sonarTarget = -1;
     this.sonarDistances = [];
     this.sonarRevealed = new Map();
+    this.sonarTrail = [];
+    this.sonarSinceShift = 0;
     this.probes = 0;
     this.roundProbes = 0;
     this.clusterWinnerCells = new Set();
@@ -1025,12 +1072,15 @@ export class Game {
     this.clusterWinnerSize = 0;
     this.clusterCellSizes = [];
     this.sumTarget = 10;
+    this.sumTier = 0;
     this.pairsCleared = 0;
     this.infected = new Set();
     this.walls = new Set();
     this.spreadIntervalMs = CONTAGION_STAGE_INTERVALS[0];
     this.nextSpreadAt = 0;
     this.contagionInitialized = false;
+    this.contagionRule = 'max';
+    this.stageWallsBuilt = 0;
     this.stagesCleared = 0;
     this.wallsBuilt = 0;
     this.completed = new Set();
@@ -1043,6 +1093,8 @@ export class Game {
       Object.assign(this, makeAnomalyBoard(this.anomalyQueue[this.round - 1], this.random));
     } else if (isSonarMode(this.mode)) {
       Object.assign(this, makeSonarRound(this.random, this.adjacency, this.round > 1 ? this.sonarTarget : -1));
+    } else if (isClusterMode(this.mode)) {
+      Object.assign(this, makeClusterBoard(this.random, this.adjacency, this.round));
     } else if (isContagionMode(this.mode)) {
       Object.assign(this, makeContagionStage(this.round, this.random, this.adjacency, this.centerOrder));
     } else {
@@ -1052,15 +1104,20 @@ export class Game {
     this.excluded.clear();
     this.selected = null;
     this.sonarRevealed = new Map();
+    this.sonarTrail = [];
+    this.sonarSinceShift = 0;
     this.roundProbes = 0;
     if (this.round === 1) {
       this.probes = 0;
       this.pairsCleared = 0;
+      this.sumTier = 0;
       this.stagesCleared = 0;
       this.wallsBuilt = 0;
     }
     this.nextSpreadAt = 0;
     this.contagionInitialized = false;
+    this.contagionRule = 'max';
+    this.stageWallsBuilt = 0;
     this.fuses.clear();
     this.cooldowns.clear();
     this.fuseRule = 'min';
@@ -1250,7 +1307,9 @@ export class Game {
     if (!frontier.length) return -1;
     let bestId = frontier[0];
     for (const id of frontier) {
-      if (this.values[id] > this.values[bestId]) bestId = id;
+      if (this.contagionRule === 'min' ? this.values[id] < this.values[bestId] : this.values[id] > this.values[bestId]) {
+        bestId = id;
+      }
     }
     return bestId;
   }
@@ -1280,7 +1339,9 @@ export class Game {
     }
     let spreadId = frontier[0];
     for (const id of frontier) {
-      if (this.values[id] < this.values[spreadId]) spreadId = id;
+      if (this.contagionRule === 'min' ? this.values[id] > this.values[spreadId] : this.values[id] < this.values[spreadId]) {
+        spreadId = id;
+      }
     }
     this.infected.add(spreadId);
     this.nextSpreadAt = nowMs + this.spreadIntervalMs;
@@ -1299,27 +1360,41 @@ export class Game {
     }
     return { changed: true, spreadId, breached: false, contained: false };
   }
-  refreshSumLinkTarget() {
+  refreshSumLinkTarget(forceRefresh = false) {
     const neighbors = this.adjacency?.neighbors;
-    if (!neighbors) return;
-    let next = pickSumLinkTarget(this.values, this.completed, neighbors, this.pairsCleared, this.random);
-    if (next === null) {
+    if (!neighbors) return false;
+    const tier = sumLinkTier(this.pairsCleared);
+    let refreshedBoard = false;
+    const refillOpen = () => {
       const open = [];
       for (let i = 0; i < 60; i++) if (!this.completed.has(i)) open.push(i);
-      const fresh = makeSumLinkDigits(open.length, this.random);
+      const fresh = makeSumLinkDigits(open.length, this.random, tier);
       open.forEach((id, idx) => { this.values[id] = fresh[idx]; });
+      refreshedBoard = true;
+      return open;
+    };
+    if (forceRefresh || tier > this.sumTier) {
+      this.sumTier = tier;
+      refillOpen();
+    }
+    let next = pickSumLinkTarget(this.values, this.completed, neighbors, this.pairsCleared, this.random);
+    if (next === null) {
+      const open = refillOpen();
       next = pickSumLinkTarget(this.values, this.completed, neighbors, this.pairsCleared, this.random);
       if (next === null && open.length >= 2) {
         const u = open[0];
         const v = neighbors[u].find(nb => !this.completed.has(nb));
         if (v !== undefined) {
-          this.values[u] = 4;
-          this.values[v] = 6;
-          next = 10;
+          const fallbackSum = SUMLINK_TIERS[tier].sums[0];
+          const a = Math.floor(fallbackSum / 2);
+          this.values[u] = a;
+          this.values[v] = fallbackSum - a;
+          next = fallbackSum;
         }
       }
     }
-    this.sumTarget = next ?? 10;
+    this.sumTarget = next ?? SUMLINK_TIERS[tier].sums[0];
+    return refreshedBoard;
   }
   fuseTargetCount() {
     return this.defused >= 45 ? 6 : this.defused >= 28 ? 5 : this.defused >= 14 ? 4 : 3;
@@ -1577,6 +1652,7 @@ export class Game {
       this.probes++;
       this.roundProbes++;
       this.sonarRevealed.set(index, dist);
+      this.sonarTrail.push(index);
       if (index === this.sonarTarget) {
         this.completed.add(index);
         this.combo++;
@@ -1587,7 +1663,27 @@ export class Game {
         this.freeze('finished');
         return { type: 'finish', ids: [index], roundProbes: this.roundProbes, totalProbes: this.probes };
       }
-      return { type: 'probe', ids: [index], dist, roundProbes: this.roundProbes, totalProbes: this.probes };
+      while (this.sonarTrail.length > SONAR_TRAIL_LIMIT) {
+        const faded = this.sonarTrail.shift();
+        this.sonarRevealed.delete(faded);
+      }
+      let shifted = false;
+      if (this.round >= SONAR_SHIFT_START_ROUND) {
+        this.sonarSinceShift++;
+        if (this.sonarSinceShift >= SONAR_SHIFT_STEP) {
+          this.sonarSinceShift = 0;
+          const nbs = this.neighborsOf(this.sonarTarget).filter(nb => nb !== index);
+          const pool = nbs.length ? nbs : this.neighborsOf(this.sonarTarget);
+          if (pool.length) {
+            this.sonarTarget = pool[Math.floor(this.random() * pool.length)];
+            this.sonarDistances = computeSonarDistances(this.sonarTarget, this.adjacency.neighbors);
+            this.sonarRevealed.clear();
+            this.sonarTrail = [];
+            shifted = true;
+          }
+        }
+      }
+      return { type: 'probe', ids: [index], dist, roundProbes: this.roundProbes, totalProbes: this.probes, shifted };
     }
     if (isClusterMode(this.mode)) {
       if (this.clusterWinnerCells.has(index)) {
@@ -1633,8 +1729,9 @@ export class Game {
         this.freeze('finished');
         return { type: 'finish', ids: [first, index], pairsCleared: this.pairsCleared };
       }
-      this.refreshSumLinkTarget();
-      return { type: 'correct', ids: [first, index], pairsCleared: this.pairsCleared, nextTarget: this.sumTarget };
+      const prevTier = this.sumTier;
+      const refreshedBoard = this.refreshSumLinkTarget();
+      return { type: 'correct', ids: [first, index], pairsCleared: this.pairsCleared, nextTarget: this.sumTarget, tierUp: this.sumTier > prevTier ? this.sumTier : 0, refreshedBoard };
     }
     if (isContagionMode(this.mode)) {
       const step = this.stepContagion();
@@ -1650,13 +1747,20 @@ export class Game {
         this.mistakes++;
         this.combo = 0;
         this.penalty += CONTAGION_PENALTY_MS;
-        this.nextSpreadAt = Math.max(this.time() + 180, this.nextSpreadAt - CONTAGION_SPREAD_PENALTY_MS);
-        return { type: 'error', ids: [index], penalty: CONTAGION_PENALTY_MS, reason: frontier.includes(index) ? 'not-max' : 'not-frontier', targetValue: targetId >= 0 ? this.values[targetId] : null };
+        this.nextSpreadAt = Math.max(this.time() + 160, this.nextSpreadAt - CONTAGION_SPREAD_PENALTY_MS);
+        return { type: 'error', ids: [index], penalty: CONTAGION_PENALTY_MS, reason: frontier.includes(index) ? 'wrong-extreme' : 'not-frontier', contagionRule: this.contagionRule, targetValue: targetId >= 0 ? this.values[targetId] : null };
       }
       this.walls.add(index);
       this.completed.add(index);
       this.wallsBuilt++;
+      this.stageWallsBuilt++;
       this.combo++;
+      let ruleFlipped = false;
+      if (this.round >= 2 && this.stageWallsBuilt % CONTAGION_FLIP_WALLS === 0) {
+        this.contagionRule = this.contagionRule === 'max' ? 'min' : 'max';
+        this.nextSpreadAt = Math.max(this.nextSpreadAt, this.time() + CONTAGION_FLIP_BUFFER_MS);
+        ruleFlipped = true;
+      }
       const nextFrontier = this.contagionFrontier();
       if (nextFrontier.length === 0) {
         this.stagesCleared = this.round;
@@ -1667,7 +1771,7 @@ export class Game {
         this.freeze('finished');
         return { type: 'finish', ids: [index], masterClear: true, stagesCleared: this.stagesCleared, wallsBuilt: this.wallsBuilt };
       }
-      return { type: 'correct', ids: [index], frontierCount: nextFrontier.length, wallsBuilt: this.wallsBuilt };
+      return { type: 'correct', ids: [index], frontierCount: nextFrontier.length, wallsBuilt: this.wallsBuilt, ruleFlipped, contagionRule: this.contagionRule };
     }
     if (isPeakMode(this.mode)) {
       const head = this.path[this.path.length - 1];

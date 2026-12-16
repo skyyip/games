@@ -53,39 +53,39 @@ test('geometric shapes are free by default while all 37 cartoon shapes across 4 
 test('settleRunRewards grants clear (+10), zero-mistake (+5), first-clear (+15), streak (+5..+20), PB (+5), and daily quests (+15 each)', () => {
   const state = blankState();
   const day1 = '2026-12-13';
-  const r1 = settleRunRewards(state, { id: 'run-1', mode: 'pair', mistakes: 0 }, { day: day1, pb: true, hadPreviousBest: false });
+  const r1 = settleRunRewards(state, { id: 'run-1', mode: 'order', mistakes: 0 }, { day: day1, pb: true, hadPreviousBest: false });
   // +10 clear + 5 zero-mistake + 15 first-clear + 5 day-1 streak + 15 zero_mistake quest = 50
   assert.equal(r1.total, COIN_CLEAR_REWARD + COIN_ZERO_MISTAKE_BONUS + COIN_FIRST_CLEAR_BONUS + 5 + COIN_QUEST_REWARD);
   assert.equal(state.coins, 50);
   assert.equal(state.streak.count, 1);
   assert.equal(state.streak.lastDay, day1);
-  assert.deepEqual(state.clearedModes, ['pair']);
+  assert.deepEqual(state.clearedModes, ['order']);
 
   // Duplicate run ID cannot claim coins twice.
-  const dup = settleRunRewards(state, { id: 'run-1', mode: 'pair', mistakes: 0 }, { day: day1, pb: true, hadPreviousBest: true });
+  const dup = settleRunRewards(state, { id: 'run-1', mode: 'order', mistakes: 0 }, { day: day1, pb: true, hadPreviousBest: true });
   assert.equal(dup.total, 0);
   assert.equal(state.coins, 50);
 
   // Second run same mode & same day with 1 mistake + breaking previous PB: +10 clear + 5 PB = 15.
-  const r2 = settleRunRewards(state, { id: 'run-2', mode: 'pair', mistakes: 1 }, { day: day1, pb: true, hadPreviousBest: true });
+  const r2 = settleRunRewards(state, { id: 'run-2', mode: 'order', mistakes: 1 }, { day: day1, pb: true, hadPreviousBest: true });
   assert.equal(r2.total, COIN_CLEAR_REWARD + COIN_PB_BONUS);
   assert.equal(state.coins, 65);
 
   // Third run same day finishes play_3 daily quest (+15) on top of clear (+10) = 25.
-  const r3 = settleRunRewards(state, { id: 'run-3', mode: 'pair', mistakes: 2 }, { day: day1, pb: false, hadPreviousBest: true });
+  const r3 = settleRunRewards(state, { id: 'run-3', mode: 'order', mistakes: 2 }, { day: day1, pb: false, hadPreviousBest: true });
   assert.equal(r3.total, COIN_CLEAR_REWARD + COIN_QUEST_REWARD);
   assert.equal(state.coins, 90);
 
   // Next consecutive day increments streak to 2 (+8 bonus) and resets daily quests.
   const day2 = '2026-12-14';
-  const r4 = settleRunRewards(state, { id: 'run-4', mode: 'pair', mistakes: 2 }, { day: day2, pb: false, hadPreviousBest: true });
+  const r4 = settleRunRewards(state, { id: 'run-4', mode: 'order', mistakes: 2 }, { day: day2, pb: false, hadPreviousBest: true });
   assert.equal(r4.total, COIN_CLEAR_REWARD + streakBonusFor(2));
   assert.equal(state.streak.count, 2);
   assert.equal(state.dailyQuestState.day, day2);
 
   // Skipping a day resets streak back to 1 (+5 bonus).
   const day4 = '2026-12-16';
-  const r5 = settleRunRewards(state, { id: 'run-5', mode: 'pair', mistakes: 2 }, { day: day4, pb: false, hadPreviousBest: true });
+  const r5 = settleRunRewards(state, { id: 'run-5', mode: 'order', mistakes: 2 }, { day: day4, pb: false, hadPreviousBest: true });
   assert.equal(r5.total, COIN_CLEAR_REWARD + streakBonusFor(1));
   assert.equal(state.streak.count, 1);
 

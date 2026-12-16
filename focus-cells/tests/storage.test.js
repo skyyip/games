@@ -35,18 +35,18 @@ fuseGame.start();
 while(fuseGame.status==='playing'){fuseClock+=1000;fuseGame.stepFuse();}
 const fuse=fuseGame.result('circle');
 const legacy={...extreme,id:'legacy',rounds:5};
-test('local load discards old five-round scores and keeps other modes',()=>{
+test('local load discards removed/legacy modes (extreme, blink) and keeps active modes',()=>{
  content=JSON.stringify({best:{extreme:legacy,extreme3:extreme,order,snake,snake_hard:snakeHard,chroma_single:chromaSingle,chroma_cycle:chromaCycle,memory_fog:memoryFog,blink,anomaly,blitz,peak,'daily_2026-12-13_peak':peakDaily,fuse},history:[legacy,extreme,order,snake,snakeHard,chromaSingle,chromaCycle,memoryFog,blink,anomaly,blitz,peak,peakDaily,fuse],sound:false,vibration:true});
  const loaded=storage.load();
- assert.deepEqual(Object.keys(loaded.best),['extreme3','order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','blink','anomaly','blitz','peak','daily_2026-12-13_peak','fuse']);
- assert.deepEqual(loaded.history.map(run=>run.id),[extreme.id,order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id,blink.id,anomaly.id,blitz.id,peak.id,peakDaily.id,fuse.id]);
+ assert.deepEqual(Object.keys(loaded.best),['order','snake','snake_hard','chroma_single','chroma_cycle','memory_fog','anomaly','blitz','peak','daily_2026-12-13_peak','fuse']);
+ assert.deepEqual(loaded.history.map(run=>run.id),[order.id,snake.id,snakeHard.id,chromaSingle.id,chromaCycle.id,memoryFog.id,anomaly.id,blitz.id,peak.id,peakDaily.id,fuse.id]);
  assert.equal(loaded.sound,false);
 });
-test('cloud merge cannot restore legacy five-round bests or history',()=>{
+test('cloud merge cannot restore legacy or removed mode bests or history',()=>{
  storage.saved.best={};storage.saved.history=[];
- storage.mergeCloud({best:{extreme:legacy,extreme3:extreme,order},history:[legacy,extreme,order]});
- assert.deepEqual(Object.keys(storage.saved.best),['extreme3','order']);
- assert.ok(storage.saved.history.every(run=>run.id!=='legacy'));
+ storage.mergeCloud({best:{extreme:legacy,extreme3:extreme,blink,order},history:[legacy,extreme,blink,order]});
+ assert.deepEqual(Object.keys(storage.saved.best),['order']);
+ assert.ok(storage.saved.history.every(run=>run.mode==='order'));
 });
 test('invalid or blocked storage leaves a playable empty session',()=>{
  for(const value of ['{',JSON.stringify({best:{order:{mode:'order'}},history:[null,{}]})]){

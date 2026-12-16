@@ -4863,10 +4863,15 @@ dialog[open] {
 .cell.cluster-cell:hover polygon { filter: brightness(0.95); }
 .cell.cluster-win polygon { fill: #fbf068; stroke: #b45309; stroke-width: 2.6; }
 
-/* Sum Link adjacent selection & hints */
+/* Sum Link adjacent selection (no neighbor hints in hardcore mode) */
 .cell.sum-selected polygon { fill: #dbeafe; stroke: #1e63d6; stroke-width: 3; }
 .cell-label.sum-selected { fill: #124296; font-weight: 950; }
-.cell.sum-neighbor-hint polygon { fill: #fef9e7; stroke: #d97706; stroke-width: 2.2; }
+#task.contagion.is-min strong {
+  color: #124296;
+  background: #dbeafe;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
 
 /* Contagion outbreak, frontier & blue firewall */
 .cell.contagion-infected polygon { fill: #c81e1e; stroke: #7f1d1d; stroke-width: 2; }

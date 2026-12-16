@@ -1,4 +1,4 @@
-import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, CLUSTER_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, blinkStudyMs, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, SONAR_ROUNDS, CLUSTER_ROUNDS, SUMLINK_TARGET_PAIRS, CONTAGION_STAGES, CONTAGION_BREACH_LIMIT, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, isSonarMode, isClusterMode, isSumLinkMode, isContagionMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, CLUSTER_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, blinkStudyMs, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, SONAR_ROUNDS, SONAR_SHIFT_START_ROUND, SONAR_SHIFT_STEP, CLUSTER_ROUNDS, SUMLINK_TARGET_PAIRS, CONTAGION_STAGES, CONTAGION_BREACH_LIMIT, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, isSonarMode, isClusterMode, isSumLinkMode, isContagionMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, insideXY, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud, clearAccountUnlocks } from './storage.js';
 import * as cloud from './cloud.js';
@@ -666,10 +666,10 @@ const MODE_CARD_META = {
   memory_fog: { theme: 'slate', hook: '亮 2.2 秒即化霧盲點，3 顆愛心闖 8 波全彩繪。', chips: ['8 波 60 格', '3 顆愛心'] },
   blink: { theme: 'amber', hook: '眨眼 0.3 秒後揪出全盤唯一悄悄變臉的數字！', chips: ['5 波擴張', '記憶閃回'] },
   anomaly: { theme: 'berry', hook: '3 道隨機 59:1 視覺異類題，秒破大腦慣性。', chips: ['連闖 3 題', '59:1 找碴'] },
-  sonar: { theme: 'cyan', badge: '全新模式', hook: '發射聲納看冷暖熱力與步數，三角定位隱藏秘寶！', chips: ['連闖 5 關', '比最少步數'] },
-  cluster: { theme: 'sunset', badge: '全新模式', hook: '60 格 4 色島嶼暗藏面積陷阱，秒抓格數最多領地！', chips: ['連闖 10 題', '點錯 +3s'] },
-  sumlink: { theme: 'ocean', badge: '全新模式', hook: '點 2 格共享邊界的相鄰數字湊出目標總和，極速心算！', chips: ['15 組通關', '點錯 +2s'] },
-  contagion: { theme: 'crimson', badge: '全新模式', hook: '病毒沿鄰邊擴散！專點紅區邊界最大數築牆徹底封鎖！', chips: ['3 波圍堵', '即時防線'] },
+  sonar: { theme: 'cyan', badge: '高難推理', hook: '僅留最近 3 格聲納殘影！第 3 關起每 4 步秘寶還會潛行逃竄！', chips: ['3 格殘影', '秘寶會逃'] },
+  cluster: { theme: 'sunset', badge: '高難眼力', hook: '第 4 題起最大塊僅贏 1 格、第 5 題起升級 5 色島嶼，極限目測！', chips: ['1 格微差', '5 色進階'] },
+  sumlink: { theme: 'ocean', badge: '高難心算', hook: '無鄰格提示！湊滿 20 組相鄰數字，逐步升級雙位數高階心算！', chips: ['20 組進階', '無提示'] },
+  contagion: { theme: 'crimson', badge: '極限防線', hook: '高速多源爆發＋負數陷阱！每築 4 牆反轉大小指令，24 格即失守！', chips: ['大小反轉', '負數陷阱'] },
   peak: { theme: 'emerald', hook: '從最小數值出發，只走共享邊界的更大鄰格！', chips: ['極限長龍', '每日同盤'] }
 };
 function makeModeIcon(mode) {
@@ -729,9 +729,13 @@ function renderLobby() {
   $('#lab-mode-list').replaceChildren();
   $('#arcade-mode-list').replaceChildren();
   const shapeNames = SHAPE_LABELS;
-  for (const [mode, info] of Object.entries(MODES)) {
-    if (info.category === 'classic') $('#mode-list').append(buildModeCard(mode, info));
-  }
+  $('#mode-list').append(
+    buildModeCard('order', MODES.order),
+    buildLabGroup('濾色專注玩法', 'data-chroma-difficulty', [
+      { mode: 'chroma_single', label: '單色濾鏡', sub: '指定色 1–20' },
+      { mode: 'chroma_cycle', label: '三色輪轉', sub: '藍→粉→黃' }
+    ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode]), mode => { chromaMode = mode; renderLobby(); })
+  );
   const labSection = (title, ...nodes) => {
     const sec = text('section', '', 'lab-category');
     sec.append(text('h3', title, 'lab-section-heading'), ...nodes);
@@ -744,20 +748,15 @@ function renderLobby() {
       buildModeCard('fuse', MODES.fuse)
     ),
     labSection(
-      '路徑與濾色',
+      '路徑迷宮',
       buildLabGroup('細胞蛇行難度', 'data-snake-difficulty', [
         { mode: 'snake', label: '標準', sub: '深坑＋假起點' },
         { mode: 'snake_hard', label: '苦難', sub: '＋2 圈迷霧' }
-      ], snakeMode, buildModeCard(snakeMode, MODES[snakeMode]), mode => { snakeMode = mode; renderLobby(); }),
-      buildLabGroup('濾色專注玩法', 'data-chroma-difficulty', [
-        { mode: 'chroma_single', label: '單色濾鏡', sub: '指定色 1–20' },
-        { mode: 'chroma_cycle', label: '三色輪轉', sub: '藍→粉→黃' }
-      ], chromaMode, buildModeCard(chromaMode, MODES[chromaMode]), mode => { chromaMode = mode; renderLobby(); })
+      ], snakeMode, buildModeCard(snakeMode, MODES[snakeMode]), mode => { snakeMode = mode; renderLobby(); })
     ),
     labSection(
       '記憶與洞察',
       buildModeCard('memory_fog', MODES.memory_fog),
-      buildModeCard('blink', MODES.blink),
       buildModeCard('anomaly', MODES.anomaly)
     ),
     labSection(
@@ -1026,6 +1025,8 @@ function renderSnakeRibbon(visible) {
           frag.append(svgNode('polygon', { points: `${mx},${my - 4} ${mx - 4},${my + 3.2} ${mx + 4},${my + 3.2}`, class: 'chroma-cvd-mark', fill: info.badgeInk }));
         } else if (info.marker === 'square') {
           frag.append(svgNode('rect', { x: mx - 3.3, y: my - 3.3, width: '6.6', height: '6.6', rx: '1.2', class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        } else if (info.marker === 'star') {
+          frag.append(svgNode('polygon', { points: starPoints(mx, my, 4.6, 2.1), class: 'chroma-cvd-mark', fill: info.badgeInk }));
         } else {
           frag.append(svgNode('polygon', { points: `${mx},${my - 4.2} ${mx + 4.2},${my} ${mx},${my + 4.2} ${mx - 4.2},${my}`, class: 'chroma-cvd-mark', fill: info.badgeInk }));
         }
@@ -1167,7 +1168,6 @@ function updateBoard() {
   const isSumLink = isSumLinkMode(game.mode);
   const isContagion = isContagionMode(game.mode);
   const fuseNowMs = isFuse ? game.time() : 0;
-  const sumNeighbors = isSumLink && game.selected !== null ? new Set(game.neighborsOf(game.selected)) : null;
   const contagionFrontierSet = isContagion && visible ? new Set(game.contagionFrontier()) : null;
   const pathStep = (isSnake || isPeak) ? new Map(game.path.map((id, step) => [id, step])) : null;
   const headId = (isSnake || isPeak) && game.path.length ? game.path[game.path.length - 1] : -1;
@@ -1371,24 +1371,24 @@ function updateBoard() {
     } else if (isSumLink) {
       const done = game.completed.has(i) || game.status === 'finished';
       const selected = visible && game.selected === i;
-      const hintNeighbor = visible && !done && !selected && Boolean(sumNeighbors?.has(i));
       label.textContent = visible ? String(value) : '';
+      label.setAttribute('font-size', fontSize(value ?? 11, cells[i]));
       group.setAttribute('aria-label', visible ? `數字 ${value}${done ? '，已完成' : selected ? '，已選取' : ''}` : '尚未揭曉');
       group.setAttribute('aria-disabled', String(!visible || done));
       group.classList.toggle('done', done);
       group.classList.toggle('sum-selected', selected);
-      group.classList.toggle('sum-neighbor-hint', hintNeighbor);
       label.classList.toggle('done', done);
       label.classList.toggle('sum-selected', selected);
-      label.classList.toggle('sum-neighbor-hint', hintNeighbor);
       group.style.setProperty('--fill', PALETTE[i % 6]);
       group.style.removeProperty('--stroke');
     } else if (isContagion) {
       const infected = visible && game.infected.has(i);
       const wall = visible && game.walls.has(i);
       const frontier = visible && Boolean(contagionFrontierSet?.has(i));
-      label.textContent = visible ? String(value) : '';
-      group.setAttribute('aria-label', !visible ? '尚未揭曉' : infected ? `感染區 ${value}` : wall ? `藍色防線 ${value}` : frontier ? `邊界威脅格 ${value}` : `安全格 ${value}`);
+      const formattedVal = String(value).replace('-', '−');
+      label.textContent = visible ? formattedVal : '';
+      label.setAttribute('font-size', fontSize(value ?? 11, cells[i]));
+      group.setAttribute('aria-label', !visible ? '尚未揭曉' : infected ? `感染區 ${formattedVal}` : wall ? `藍色防線 ${formattedVal}` : frontier ? `邊界威脅格 ${formattedVal}` : `安全格 ${formattedVal}`);
       group.setAttribute('aria-disabled', String(!visible || infected || wall || game.status !== 'playing'));
       group.classList.toggle('contagion-infected', infected);
       group.classList.toggle('contagion-wall', wall);
@@ -1563,10 +1563,13 @@ function updateHUD() {
     else task.replaceChildren(text('span', '找'), text('strong', game.anomalyPrompt), text('span', '59:1', 'anomaly-tag'));
   } else if (isSonar) {
     if (finished) task.textContent = `5 關秘寶全數定位 · ${game.probes} 步`;
-    else task.replaceChildren(text('span', `第 ${game.round}/${SONAR_ROUNDS} 關`), text('strong', '點擊發射聲納'), text('span', `已探 ${game.roundProbes} 步`, 'anomaly-tag'));
+    else {
+      const shiftHint = game.round >= SONAR_SHIFT_START_ROUND ? `潛行剩 ${SONAR_SHIFT_STEP - game.sonarSinceShift} 步` : `僅留 3 格殘影`;
+      task.replaceChildren(text('span', `第 ${game.round}/${SONAR_ROUNDS} 關`), text('strong', '點擊發射聲納'), text('span', shiftHint, 'anomaly-tag'));
+    }
   } else if (isCluster) {
     if (finished) task.textContent = `${CLUSTER_ROUNDS} 題最大色塊全破`;
-    else task.replaceChildren(text('span', `第 ${game.round}/${CLUSTER_ROUNDS} 題`), text('strong', '點最大同色連通塊'));
+    else task.replaceChildren(text('span', `第 ${game.round}/${CLUSTER_ROUNDS} 題`), text('strong', '點最大同色連通塊'), text('span', game.round >= 5 ? '5 色 · 差 1 格' : game.round >= 4 ? '差 1 格' : '4 色', 'anomaly-tag'));
   } else if (isSumLink) {
     if (finished) task.textContent = `${SUMLINK_TARGET_PAIRS} 組相鄰湊數完成`;
     else if (game.selected !== null) {
@@ -1575,6 +1578,7 @@ function updateHUD() {
       task.replaceChildren(text('span', '相鄰兩格相加等於'), text('strong', String(game.sumTarget)));
     }
   } else if (isContagion) {
+    task.classList.toggle('is-min', game.contagionRule === 'min');
     if (finished) {
       task.textContent = game.stagesCleared === CONTAGION_STAGES ? `3 波全封鎖 · 築 ${game.wallsBuilt} 牆` : `防線失守 · 封鎖 ${game.stagesCleared}/${CONTAGION_STAGES} 波`;
     } else {
@@ -1584,7 +1588,8 @@ function updateHUD() {
       barFill.id = 'contagion-spread-fill';
       barFill.style.width = `${Math.round(game.contagionSpreadRatio() * 100)}%`;
       barWrap.append(barFill);
-      task.replaceChildren(text('span', '點紅區邊界'), text('strong', '最大數字 ▲'), text('span', `缺口 ${frontierCount}`, 'fuse-count'), barWrap);
+      const ruleLabel = game.contagionRule === 'min' ? '最小數字 ▼' : '最大數字 ▲';
+      task.replaceChildren(text('span', '點紅區邊界'), text('strong', ruleLabel), text('span', `缺口 ${frontierCount}`, 'fuse-count'), barWrap);
     }
   } else if (isBlitz) {
     task.classList.toggle('fever', blitzMult === 5);
@@ -1965,7 +1970,8 @@ function applyOutcome(outcome) {
       } else if (isSumLinkMode(game.mode)) {
         banner(outcome.reason === 'not-adjacent' ? `兩格未相鄰（+${outcome.penalty / 1000} 秒）` : `總和 ${outcome.sum} ≠ ${outcome.target}（+${outcome.penalty / 1000} 秒）`, '請點 2 格共享邊界的相鄰晶格！', true, true, 'error');
       } else if (isContagionMode(game.mode)) {
-        banner(outcome.reason === 'not-frontier' ? `請點紅區邊界格（+${outcome.penalty / 1000} 秒）` : `非邊界最大數（+${outcome.penalty / 1000} 秒）`, '必須點擊紅區相鄰邊界中「數值最大」的晶格築牆！', true, true, 'error');
+        const ruleName = outcome.contagionRule === 'min' ? '最小數字' : '最大數字';
+        banner(outcome.reason === 'not-frontier' ? `請點紅區邊界格（+${outcome.penalty / 1000} 秒）` : `非邊界${ruleName}（+${outcome.penalty / 1000} 秒）`, `必須點擊紅區相鄰邊界中「${ruleName}」築牆！`, true, true, 'error');
       } else {
         banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true, true, 'error');
       }
@@ -2010,7 +2016,12 @@ function applyOutcome(outcome) {
       else scheduleMemorize();
     }, 900);
   } else if (outcome.type === 'probe') {
-    banner(outcome.dist === 1 ? '燙手！秘寶就在緊鄰 1 步內！' : `距離秘寶 ${outcome.dist} 步`, '依冷暖熱力色三角定位秘寶位置。', true, outcome.dist === 1, outcome.dist === 1 ? 'accent' : 'info');
+    if (outcome.shifted) {
+      if (saved.vibration) navigator.vibrate?.(35);
+      banner('秘寶沿鄰邊潛行逃竄！舊聲納已清空！', '把握 4 步內精準鎖定秘寶新位置！', true, true, 'accent');
+    } else {
+      banner(outcome.dist === 1 ? '燙手！秘寶就在緊鄰 1 步內！' : `距離秘寶 ${outcome.dist} 步`, '盤面僅保留最近 3 格殘影，靠記憶三角定位！', true, outcome.dist === 1, outcome.dist === 1 ? 'accent' : 'info');
+    }
   } else if (outcome.type === 'round') {
     if (isAnomalyMode(game.mode)) {
       banner(`抓到異類 ${String(outcome.foundValue).replace('-', '−')}！（第 ${outcome.round}/${ANOMALY_ROUNDS} 題）`, '下一題換全新規則！', true);
@@ -2037,6 +2048,10 @@ function applyOutcome(outcome) {
     banner(`階段切換！改拆${outcome.fuseRule === 'max' ? '最大 ▲' : '最小 ▼'}`, '場上引信獲得 +2.2 秒緩衝，迅速反轉優先級！', true, true, 'accent');
   } else if (isFuseMode(game.mode) && outcome.clutch) {
     banner(`極限搶救！+${outcome.gained} 分`, '千鈞一髮拆除臨界引信！', true, true, 'accent');
+  } else if (isSumLinkMode(game.mode) && outcome.tierUp) {
+    banner(outcome.tierUp >= 2 ? '終極升階！高難雙位數湊數！' : '階段升階！雙位數相鄰心算！', '未佔晶格已刷新，迅速辨識相鄰總和！', true, true, 'accent');
+  } else if (isContagionMode(game.mode) && outcome.ruleFlipped) {
+    banner(`指令反轉！改點邊界${outcome.contagionRule === 'min' ? '最小數字 ▼' : '最大數字 ▲'}`, '已獲 +0.9 秒緩衝，小心負數陷阱！', true, true, 'accent');
   }
 }
 function clickCell(index) {

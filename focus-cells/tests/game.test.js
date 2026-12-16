@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, MODES, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, NICKNAME_CHANGE_COOLDOWN_DAYS, NICKNAME_CHANGE_COOLDOWN_MS, timestampToMs, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, CLUSTER_ORDER, CLUSTER_ROUNDS, SONAR_ROUNDS, SUMLINK_TARGET_PAIRS, CONTAGION_STAGES, CONTAGION_BREACH_LIMIT, makeClusterBoard, analyzeClusterComponents, countSumLinkPairs, sonarRankCs, contagionRankCs, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, BLINK_FLASHBACK_PENALTY_MS, blinkStudyMs, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_BASE_MS, FUSE_MIN_MS, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
+import { Game, MODES, makeBoard, seededRandom, dailySettings, compareRecords, validNickname, NICKNAME_CHANGE_COOLDOWN_DAYS, NICKNAME_CHANGE_COOLDOWN_MS, timestampToMs, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, ANOMALY_ROUNDS, ANOMALY_TYPES, SHAPES, SHAPE_GROUPS, makeAnomalyBoard, pickAnomalySequence, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, CLUSTER_ORDER, CLUSTER_ROUNDS, SONAR_ROUNDS, SONAR_TRAIL_LIMIT, SONAR_SHIFT_STEP, SUMLINK_TARGET_PAIRS, CONTAGION_STAGES, CONTAGION_BREACH_LIMIT, CONTAGION_FLIP_WALLS, makeClusterBoard, analyzeClusterComponents, countSumLinkPairs, sonarRankCs, contagionRankCs, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, BLINK_FLASHBACK_PENALTY_MS, blinkStudyMs, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_BASE_MS, FUSE_MIN_MS, FUSE_COOLDOWN_MS, FUSE_FLIP_STEP, memoryFogWaveSize, memoryFogRankCs, blinkRankCs, blitzMultiplier, blitzRankCs, peakRankCs, peakOptimalLength, fuseMultiplier, fuseRankCs, boardKey, isCurrentRun, nicknameKey } from '../src/game.js';
 import { makeCells, inside, separatePair, buildAdjacency, edgeKey } from '../src/geometry.js';
 test('all generators preserve count, ranges, interference and unique answers over 100 seeds', () => {
   for (let seed = 0; seed < 100; seed++) {
@@ -30,29 +30,9 @@ test('order handles penalties, ignored input, pauses, completion and monotonic t
   for (let n = 1; n <= 60; n++) game.click(game.values.indexOf(n));
   assert.equal(game.status, 'finished'); assert.equal(game.time(), 2000);
   const run = game.result('circle'); assert.equal(run.totalCs, 400); assert.equal(run.mistakes, 1);
-});
-test('extreme uses three rounds and excludes transition time and repeated wrong taps', () => {
-  let clock = 0;
-  const game = new Game('extreme', seededRandom(2), () => clock); game.start();
-  for (let round = 1; round <= 3; round++) {
-    const correct = game.values.indexOf(game.direction === 'max' ? Math.max(...game.values) : Math.min(...game.values));
-    const wrong = (correct + 1) % 60;
-    game.click(wrong); game.click(wrong);
-    clock += 1000;
-    const outcome = game.click(correct);
-    if (round < 3) { assert.equal(outcome.type, 'round'); clock += 450; game.nextRound(); }
-  }
-  assert.equal(game.status, 'finished'); assert.equal(game.time(), 3000);
-  assert.equal(game.mistakes, 3); assert.equal(game.penalty, 9000);
-  assert.equal(game.result('heart').rounds, EXTREME_ROUNDS);
-});
-test('pair supports deselection, failed matches, and completion', () => {
-  const game = new Game('pair', seededRandom(3), () => 0); game.start();
-  game.click(0); assert.equal(game.selected, 0); game.click(0); assert.equal(game.selected, null);
-  const different = game.values.findIndex(n => n !== game.values[0]);
-  game.click(0); assert.equal(game.click(different).type, 'error'); assert.equal(game.selected, null); assert.equal(game.penalty, 3000);
-  const second = game.values.findIndex((n,i) => game.values.indexOf(n) !== i);
-  game.click(game.values.indexOf(game.values[second])); assert.equal(game.click(second).type, 'finish');
+  assert.equal(isCurrentRun({ ...run, mode: 'extreme' }), false);
+  assert.equal(isCurrentRun({ ...run, mode: 'pair' }), false);
+  assert.equal(isCurrentRun({ ...run, mode: 'blink' }), false);
 });
 test('daily seeds reproduce Peak Climber board and shape in UTC, and restrict daily boards to peak only', () => {
   const a = dailySettings(new Date('2026-12-12T23:00Z'));
@@ -84,18 +64,12 @@ for (const shape of SHAPES) test(`${shape} has 60 readable cells, inner labels, 
   assert.ok(Math.hypot(cells[first].x-cells[second].x,cells[first].y-cells[second].y)>=180);
 });
 
-test('three-round scores use fresh boards and exclude five-round saves', () => {
-  const game = new Game('extreme', seededRandom(2), () => 0);
-  const run = game.result('circle');
-  assert.equal(boardKey('extreme'), 'extreme3');
-  assert.equal(boardKey('extreme', '2026-12-12'), 'extreme3');
-  assert.ok(isCurrentRun(run));
-  assert.equal(isCurrentRun({ ...run, daily: '2026-12-12' }), false);
-  assert.ok(!isCurrentRun({...run, rounds: 5}));
-  const {rounds, ...legacy} = run;
-  assert.ok(!isCurrentRun(legacy));
-  assert.ok(!isCurrentRun({...run, totalCs: NaN}));
-  assert.ok(!isCurrentRun({...run, mistakes: -1}));
+test('boardKey and isCurrentRun reject invalid and retired mode runs', () => {
+  const orderRun = new Game('order', seededRandom(1), () => 0).result('circle');
+  assert.ok(isCurrentRun(orderRun));
+  assert.equal(isCurrentRun({ ...orderRun, daily: '2026-12-12' }), false);
+  assert.ok(!isCurrentRun({ ...orderRun, totalCs: NaN }));
+  assert.ok(!isCurrentRun({ ...orderRun, mistakes: -1 }));
   assert.ok(!isCurrentRun(null));
   assert.equal(boardKey('order'), 'order');
   assert.equal(boardKey('snake'), 'snake');
@@ -715,111 +689,6 @@ test('fuse triage ignites 3-6 fuses, enforces min/max order flips, 5s candy cool
   assert.equal(isCurrentRun({ ...lowRun, mistakes: 2 }), false);
 });
 
-test('blink morph expands 8->12->18->26->36 centrally with progressive 3.5s-5.5s study, morphs 1 two-digit cell, supports 2s flashback (+1.5s), and ranks full clear by total time', () => {
-  assert.deepEqual(BLINK_WAVES, [8, 12, 18, 26, 36]);
-  assert.equal(BLINK_FLASHBACK_MS, 2000);
-  assert.deepEqual([1, 2, 3, 4, 5].map(w => blinkStudyMs(w)), [3500, 4000, 4500, 5000, 5500]);
-  const cells = makeCells('circle', seededRandom('focuscells-v1-circle'));
-  const cx = cells.reduce((s, c) => s + c.x, 0) / 60;
-  const cy = cells.reduce((s, c) => s + c.y, 0) / 60;
-  const order = cells.map((c, i) => ({ i, d: Math.hypot(c.x - cx, c.y - cy) })).sort((a, b) => a.d - b.d).map(x => x.i);
-
-  // Path A: Clear all 5 waves with 1 mistake on wave 1 and 1 flashback on wave 2.
-  let clock = 0;
-  const game = new Game('blink', seededRandom('blink-clear-1'), () => clock, { centerOrder: order });
-  game.start();
-  for (let w = 1; w <= BLINK_WAVES.length; w++) {
-    assert.equal(game.wave, w);
-    assert.equal(game.activeCells.size, BLINK_WAVES[w - 1]);
-    assert.equal(game.studyRemaining, blinkStudyMs(w));
-    assert.equal(game.phase, 'study');
-    // Verify active cells have unique 2-digit non-null values and inactive cells are null.
-    const activeVals = [...game.activeCells].map(i => game.beforeValues[i]);
-    assert.equal(new Set(activeVals).size, BLINK_WAVES[w - 1]);
-    assert.ok(activeVals.every(v => Math.abs(v) >= 12 && Math.abs(v) <= 99));
-    // Exactly 1 active cell morphs between beforeValues and afterValues!
-    const diffs = [...game.activeCells].filter(i => game.beforeValues[i] !== game.afterValues[i]);
-    assert.deepEqual(diffs, [game.morphIndex]);
-    assert.equal(new Set([...game.activeCells].map(i => game.afterValues[i])).size, BLINK_WAVES[w - 1]);
-    // Clicks ignored during study and blink phases.
-    assert.equal(game.click(game.morphIndex).type, 'ignored');
-    clock += blinkStudyMs(w);
-    game.beginBlinkMask();
-    assert.equal(game.phase, 'blink');
-    assert.equal(game.click(game.morphIndex).type, 'ignored');
-    clock += 300;
-    game.beginBlinkHunt();
-    assert.equal(game.phase, 'hunt');
-    assert.equal(game.values[game.morphIndex], game.morphAfter);
-
-    if (w === 1) {
-      // Inactive cell ignored safely.
-      const inactive = order[59];
-      assert.equal(game.click(inactive).type, 'ignored');
-      assert.equal(game.lives, BLINK_LIVES);
-      // Wrong active cell costs 1 heart and marks excluded.
-      const wrong = [...game.activeCells].find(i => i !== game.morphIndex);
-      const err = game.click(wrong);
-      assert.equal(err.type, 'error');
-      assert.equal(game.lives, 2);
-      assert.equal(game.click(wrong).type, 'ignored');
-    }
-    if (w === 2) {
-      // Flashback peeks original beforeValues for +1.5s penalty, ignores clicks while active, and restores afterValues.
-      const fb = game.startFlashback();
-      assert.equal(fb.ok, true);
-      assert.equal(fb.penalty, BLINK_FLASHBACK_PENALTY_MS);
-      assert.equal(game.values[game.morphIndex], game.morphBefore);
-      assert.equal(game.click(game.morphIndex).type, 'ignored');
-      assert.equal(game.endFlashback(), true);
-      assert.equal(game.values[game.morphIndex], game.morphAfter);
-    }
-    clock += 1200;
-    const hit = game.click(game.morphIndex);
-    if (w < BLINK_WAVES.length) {
-      assert.equal(hit.type, 'wave');
-      assert.equal(hit.clearedWave, w);
-      game.nextWave();
-    } else {
-      assert.equal(hit.type, 'finish');
-      assert.equal(hit.masterClear, true);
-    }
-  }
-  assert.equal(game.status, 'finished');
-  const clearRun = game.result('circle');
-  assert.equal(clearRun.mode, 'blink');
-  assert.equal(clearRun.wavesCleared, 5);
-  assert.equal(clearRun.flashbacks, 1);
-  assert.equal(clearRun.mistakes, 1);
-  assert.equal(clearRun.penaltyMs, 1500);
-  assert.equal(clearRun.totalCs, blinkRankCs(5, clearRun.rawMs, 1500));
-  assert.ok(isCurrentRun(clearRun));
-
-  // Path B: Exhaust 3 mistakes on wave 2 -> reveals answer and ranks strictly below 5/5 clear.
-  let clock2 = 0;
-  const failGame = new Game('blink', seededRandom('blink-fail-1'), () => clock2, { centerOrder: order });
-  failGame.start();
-  clock2 += 2800; failGame.beginBlinkMask(); failGame.beginBlinkHunt();
-  failGame.click(failGame.morphIndex);
-  failGame.nextWave();
-  clock2 += 2800; failGame.beginBlinkMask(); failGame.beginBlinkHunt();
-  const wrongCells = [...failGame.activeCells].filter(i => i !== failGame.morphIndex).slice(0, 3);
-  assert.equal(failGame.click(wrongCells[0]).type, 'error');
-  assert.equal(failGame.click(wrongCells[1]).type, 'error');
-  const end = failGame.click(wrongCells[2]);
-  assert.equal(end.type, 'finish');
-  assert.equal(end.failed, true);
-  assert.equal(failGame.phase, 'reveal');
-  const failRun = failGame.result('heart');
-  assert.equal(failRun.wavesCleared, 1);
-  assert.equal(failRun.mistakes, 3);
-  assert.ok(isCurrentRun(failRun));
-  assert.ok(compareRecords(clearRun, failRun) < 0);
-  // Reject invalid flashback penalty or full-clear with 3 mistakes.
-  assert.equal(isCurrentRun({ ...clearRun, penaltyMs: 0, totalCs: blinkRankCs(5, clearRun.rawMs, 0) }), false);
-  assert.equal(isCurrentRun({ ...clearRun, mistakes: 3 }), false);
-});
-
 test('anomaly hunt generates strict 59:1 boards across all 8 rules, randomly picks 3 unique rounds, and penalizes +3s', () => {
   const isPal3 = v => { const s = String(v); return s.length === 3 && s[0] === s[2]; };
   const predicates = {
@@ -947,16 +816,13 @@ test('nickname change enforces 90-day (3-month) cooldown with legacy & Timestamp
 test('MODES order matches lobby tabs: Classic -> Brain Lab -> Daily Arcade', () => {
   assert.deepEqual(Object.keys(MODES), [
     'order',
-    'extreme',
-    'pair',
+    'chroma_single',
+    'chroma_cycle',
     'blitz',
     'fuse',
     'snake',
     'snake_hard',
-    'chroma_single',
-    'chroma_cycle',
     'memory_fog',
-    'blink',
     'anomaly',
     'sonar',
     'cluster',
@@ -966,53 +832,73 @@ test('MODES order matches lobby tabs: Classic -> Brain Lab -> Daily Arcade', () 
   ]);
 });
 
-test('sonar hunt computes exact BFS Voronoi distances, ignores re-taps, and finishes 5 rounds ranked by probes then time', () => {
+test('sonar hunt enforces 3-cell trail decay, fleeing treasure on round 3+ every 4 misses, and finishes 5 rounds ranked by probes then time', () => {
   const cells = makeCells('butterfly', seededRandom('focuscells-v1-butterfly'));
   const adj = buildAdjacency(cells);
   let clock = 0;
   const game = new Game('sonar', seededRandom('sonar-seed-1'), () => clock, { adjacency: adj });
   game.start();
-  for (let r = 1; r <= SONAR_ROUNDS; r++) {
-    assert.equal(game.round, r);
-    assert.equal(game.sonarDistances[game.sonarTarget], 0);
-    for (const nb of adj.neighbors[game.sonarTarget]) assert.equal(game.sonarDistances[nb], 1);
-    const probeIdx = adj.neighbors[game.sonarTarget][0];
-    clock += 400;
-    const p1 = game.click(probeIdx);
-    assert.equal(p1.type, 'probe');
-    assert.equal(p1.dist, 1);
-    // Repeated click on revealed cell is ignored and does not increment probes.
-    assert.equal(game.click(probeIdx).type, 'ignored');
-    clock += 400;
-    const hit = game.click(game.sonarTarget);
-    if (r < SONAR_ROUNDS) {
-      assert.equal(hit.type, 'round');
-      game.nextRound();
-    } else {
-      assert.equal(hit.type, 'finish');
-    }
+  // Round 1: verify 3-cell trail decay (4th miss fades 1st cell back to hidden)
+  const nonTargets1 = Array.from({ length: 60 }, (_, i) => i).filter(i => i !== game.sonarTarget);
+  for (let k = 0; k < SONAR_TRAIL_LIMIT; k++) {
+    const p = game.click(nonTargets1[k]);
+    assert.equal(p.type, 'probe');
+    assert.equal(p.shifted, false);
   }
+  assert.equal(game.sonarRevealed.size, SONAR_TRAIL_LIMIT);
+  assert.equal(game.click(nonTargets1[0]).type, 'ignored');
+  // 4th probe fades nonTargets1[0]
+  assert.equal(game.click(nonTargets1[3]).type, 'probe');
+  assert.equal(game.sonarRevealed.size, SONAR_TRAIL_LIMIT);
+  assert.equal(game.sonarRevealed.has(nonTargets1[0]), false);
+  clock += 400;
+  assert.equal(game.click(game.sonarTarget).type, 'round');
+  game.nextRound();
+  // Round 2: quick find
+  clock += 400;
+  assert.equal(game.click(game.sonarTarget).type, 'round');
+  game.nextRound();
+  // Round 3: 4 consecutive misses shift the treasure to an adjacent cell and clear sonarRevealed
+  const origTarget3 = game.sonarTarget;
+  const nonTargets3 = Array.from({ length: 60 }, (_, i) => i).filter(i => i !== origTarget3);
+  for (let k = 0; k < SONAR_SHIFT_STEP - 1; k++) {
+    const p = game.click(nonTargets3[k]);
+    assert.equal(p.shifted, false);
+  }
+  const shiftProbe = game.click(nonTargets3[SONAR_SHIFT_STEP - 1]);
+  assert.equal(shiftProbe.shifted, true);
+  assert.equal(game.sonarRevealed.size, 0);
+  assert.ok(adj.neighbors[origTarget3].includes(game.sonarTarget));
+  clock += 400;
+  assert.equal(game.click(game.sonarTarget).type, 'round');
+  game.nextRound();
+  // Rounds 4 & 5
+  clock += 400;
+  assert.equal(game.click(game.sonarTarget).type, 'round');
+  game.nextRound();
+  clock += 400;
+  assert.equal(game.click(game.sonarTarget).type, 'finish');
   assert.equal(game.status, 'finished');
-  assert.equal(game.probes, SONAR_ROUNDS * 2);
   const run = game.result('butterfly');
-  assert.equal(run.probes, 10);
+  assert.equal(run.probes, 13);
   assert.equal(run.mistakes, 0);
   assert.equal(run.penaltyMs, 0);
-  assert.equal(run.totalCs, sonarRankCs(10, run.rawMs));
+  assert.equal(run.totalCs, sonarRankCs(13, run.rawMs));
   assert.ok(isCurrentRun(run));
   assert.equal(isCurrentRun({ ...run, probes: 4 }), false);
 });
 
-test('chroma cluster guarantees strictly unique largest 4-color connected island over 50 seeds and penalizes +3s on wrong taps', () => {
+test('chroma cluster escalates to exact 1-cell margin from round 4 and 5 colors from round 5 with +3s error penalty', () => {
   const adj = buildAdjacency(makeCells('butterfly', seededRandom('focuscells-v1-butterfly')));
-  for (let s = 0; s < 50; s++) {
-    const b = makeClusterBoard(seededRandom(`cluster-${s}`), adj);
-    assert.equal(b.colors.length, 60);
-    assert.ok(b.colors.every(c => CLUSTER_ORDER.includes(c)));
-    const { components } = analyzeClusterComponents(b.colors, adj.neighbors);
-    assert.ok(components.length >= 2);
-    assert.ok(components[0].cells.length > components[1].cells.length, `Seed ${s} tied largest cluster`);
-    assert.equal(b.clusterWinnerSize, components[0].cells.length);
+  for (let s = 0; s < 30; s++) {
+    const b1 = makeClusterBoard(seededRandom(`cluster-r1-${s}`), adj, 1);
+    assert.equal(new Set(b1.colors).size <= 4, true);
+    const { components: c1 } = analyzeClusterComponents(b1.colors, adj.neighbors);
+    assert.ok(c1[0].cells.length > c1[1].cells.length);
+    const b5 = makeClusterBoard(seededRandom(`cluster-r5-${s}`), adj, 5);
+    assert.equal(new Set(b5.colors).size, 5, `Expected 5 colors on round 5 seed ${s}`);
+    const { components: c5 } = analyzeClusterComponents(b5.colors, adj.neighbors);
+    assert.equal(c5[0].cells.length - c5[1].cells.length, 1, `Expected exact 1-cell margin on round 5 seed ${s}`);
   }
   let clock = 0;
   const game = new Game('cluster', seededRandom('cluster-run-1'), () => clock, { adjacency: adj });
@@ -1040,25 +926,24 @@ test('chroma cluster guarantees strictly unique largest 4-color connected island
   assert.ok(isCurrentRun(run));
 });
 
-test('sum link keeps valid adjacent target sums across 15 pairs, penalizes non-adjacent/wrong sums +2s, and completes cleanly', () => {
+test('sum link escalates through 3 tiers across 20 pairs, penalizes non-adjacent/wrong sums +2s, and completes cleanly', () => {
   const adj = buildAdjacency(makeCells('butterfly', seededRandom('focuscells-v1-butterfly')));
   let clock = 0;
   const game = new Game('sumlink', seededRandom('sumlink-run-1'), () => clock, { adjacency: adj });
   game.start();
+  assert.equal(SUMLINK_TARGET_PAIRS, 20);
   assert.equal(game.sumTarget, 10);
-  // Test select + deselect
   assert.equal(game.click(0).type, 'select');
   assert.equal(game.selected, 0);
   assert.equal(game.click(0).type, 'select');
   assert.equal(game.selected, null);
-  // Test non-adjacent error (+2s)
   const far = Array.from({ length: 60 }, (_, i) => i).find(i => i !== 0 && !adj.neighbors[0].includes(i));
   game.click(0);
   const err = game.click(far);
   assert.equal(err.type, 'error');
   assert.equal(err.reason, 'not-adjacent');
   assert.equal(err.penalty, 2000);
-  // Solve all 15 pairs
+  let sawTier1 = false, sawTier2 = false;
   for (let p = 0; p < SUMLINK_TARGET_PAIRS; p++) {
     assert.ok(countSumLinkPairs(game.values, game.completed, adj.neighbors, game.sumTarget) >= 1, `No pair at step ${p}`);
     let pair = null;
@@ -1072,36 +957,50 @@ test('sum link keeps valid adjacent target sums across 15 pairs, penalizes non-a
     clock += 300;
     assert.equal(game.click(pair[0]).type, 'select');
     const res = game.click(pair[1]);
+    if (res.tierUp === 1) sawTier1 = true;
+    if (res.tierUp === 2) sawTier2 = true;
     assert.equal(res.type, p === SUMLINK_TARGET_PAIRS - 1 ? 'finish' : 'correct');
   }
+  assert.equal(sawTier1, true);
+  assert.equal(sawTier2, true);
   const run = game.result('butterfly');
   assert.equal(run.mistakes, 1);
   assert.equal(run.penaltyMs, 2000);
   assert.ok(isCurrentRun(run));
 });
 
-test('contagion builds walls on max frontier cell, spreads on timer to min frontier cell, contains 3 stages, and settles breach at 30', () => {
+test('contagion escalates with 1/2/3 seeds, negative numbers & min/max flips on stage 2-3, and breaches at 24 infected', () => {
   const cells = makeCells('butterfly', seededRandom('focuscells-v1-butterfly'));
   const adj = buildAdjacency(cells);
   let clock = 0;
   const game = new Game('contagion', seededRandom('contagion-win-1'), () => clock, { adjacency: adj });
   game.start();
-  // Wrong click on non-max frontier cell adds +2s penalty
+  assert.equal(CONTAGION_BREACH_LIMIT, 24);
+  assert.equal(game.infected.size, 1);
   const frontier0 = game.contagionFrontier();
   const target0 = game.contagionTargetIndex();
   const wrong0 = frontier0.find(id => id !== target0);
   const err = game.click(wrong0);
   assert.equal(err.type, 'error');
   assert.equal(err.penalty, 2000);
-  // Contain all 3 stages
+  let sawFlip = false;
   for (let stage = 1; stage <= CONTAGION_STAGES; stage++) {
     assert.equal(game.round, stage);
+    if (stage === 2) {
+      assert.equal(game.infected.size, 2);
+      assert.ok(game.values.some(v => v < 0), 'Expected negative numbers on stage 2');
+    }
+    if (stage === 3) {
+      assert.equal(game.infected.size, 3);
+      assert.ok(game.values.some(v => v < 0), 'Expected negative numbers on stage 3');
+    }
     let safety = 0;
     while (game.status === 'playing' && safety++ < 60) {
       clock += 100;
       const target = game.contagionTargetIndex();
       assert.ok(target >= 0);
       const res = game.click(target);
+      if (res.ruleFlipped) sawFlip = true;
       if (res.type === 'round') {
         assert.equal(res.stagesCleared, stage);
         game.nextRound();
@@ -1113,20 +1012,20 @@ test('contagion builds walls on max frontier cell, spreads on timer to min front
       }
     }
   }
+  assert.equal(sawFlip, true, `Expected min/max rule flip after ${CONTAGION_FLIP_WALLS} walls on stage 2/3`);
   assert.equal(game.status, 'finished');
   const winRun = game.result('butterfly');
   assert.equal(winRun.stagesCleared, 3);
-  assert.ok(winRun.wallsBuilt >= 6);
+  assert.ok(winRun.wallsBuilt >= 10);
   assert.equal(winRun.totalCs, contagionRankCs(3, winRun.rawMs, winRun.penaltyMs));
   assert.ok(isCurrentRun(winRun));
 
-  // Breach path: let virus spread unchecked until >= 30 infected
   let clock2 = 0;
   const breachGame = new Game('contagion', seededRandom('contagion-breach-1'), () => clock2, { adjacency: adj });
   breachGame.start();
   let breached = false;
   for (let t = 0; t < 40 && !breached; t++) {
-    clock2 += 3000;
+    clock2 += 2500;
     const step = breachGame.stepContagion();
     if (step.breached) breached = true;
   }
