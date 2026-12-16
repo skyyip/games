@@ -4209,8 +4209,8 @@ dialog[open] {
 }
 #lobby .play-label {
   position: absolute;
-  top: 10px;
-  right: 14px;
+  top: 8px;
+  right: 12px;
   padding: 6px 12px;
   border-radius: 999px;
   background: #3d3124;
@@ -4834,4 +4834,61 @@ dialog[open] {
 #pause-button.duel-leave-btn {
   min-height: 44px;
   padding: 6px 12px;
+}
+
+/* 4 Innovative Brain Lab Modes: Sonar Hunt, Chroma Cluster, Sum Link, Contagion */
+#lobby .mode-card[data-theme=cyan] .mode-symbol { background: #0e7490; color: #fff; }
+#lobby .mode-card[data-theme=sunset] .mode-symbol { background: #d97706; color: #fff; }
+#lobby .mode-card[data-theme=ocean] .mode-symbol { background: #1d4ed8; color: #fff; }
+#lobby .mode-card[data-theme=crimson] .mode-symbol { background: #b91c1c; color: #fff; }
+
+/* Sonar Hunt heat-map cells */
+.cell.sonar-hidden polygon { fill: #f5efe2; stroke: #cfc4af; stroke-width: 1.4; }
+.cell.sonar-hidden:hover polygon { fill: #ece3cf; }
+.cell.sonar-d1 polygon { fill: #d93829; stroke: #991b1b; stroke-width: 2; }
+.cell-label.sonar-d1 { fill: #ffffff; font-weight: 900; }
+.cell.sonar-d2 polygon { fill: #fb923c; stroke: #c2410c; stroke-width: 1.8; }
+.cell-label.sonar-d2 { fill: #1f140a; font-weight: 900; }
+.cell.sonar-d3 polygon { fill: #fbf068; stroke: #ca8a04; stroke-width: 1.6; }
+.cell-label.sonar-d3 { fill: #2b2113; font-weight: 850; }
+.cell.sonar-d4 polygon { fill: #7de6f5; stroke: #0284c7; stroke-width: 1.5; }
+.cell-label.sonar-d4 { fill: #0d3247; font-weight: 850; }
+.cell.sonar-d5 polygon { fill: #bfd8fc; stroke: #3b82f6; stroke-width: 1.4; }
+.cell-label.sonar-d5 { fill: #142c54; font-weight: 800; }
+.cell.sonar-found polygon { fill: #f5b700; stroke: #92400e; stroke-width: 2.6; }
+.cell-label.sonar-found { fill: #2a1a00; font-weight: 950; }
+
+/* Chroma Cluster 4-color island cells */
+.cell.cluster-cell polygon { fill: var(--fill); stroke: var(--stroke); stroke-width: 1.5; transition: filter 140ms ease; }
+.cell.cluster-cell:hover polygon { filter: brightness(0.95); }
+.cell.cluster-win polygon { fill: #fbf068; stroke: #b45309; stroke-width: 2.6; }
+
+/* Sum Link adjacent selection & hints */
+.cell.sum-selected polygon { fill: #dbeafe; stroke: #1e63d6; stroke-width: 3; }
+.cell-label.sum-selected { fill: #124296; font-weight: 950; }
+.cell.sum-neighbor-hint polygon { fill: #fef9e7; stroke: #d97706; stroke-width: 2.2; }
+
+/* Contagion outbreak, frontier & blue firewall */
+.cell.contagion-infected polygon { fill: #c81e1e; stroke: #7f1d1d; stroke-width: 2; }
+.cell-label.contagion-infected { fill: #ffffff; font-weight: 900; }
+.cell.contagion-frontier polygon { fill: #fff2cf; stroke: #d97706; stroke-width: 2.8; }
+.cell-label.contagion-frontier { fill: #7c2d12; font-weight: 950; }
+.cell.contagion-wall polygon { fill: #1e63d6; stroke: #124296; stroke-width: 2.2; }
+.cell-label.contagion-wall { fill: #ffffff; font-weight: 900; }
+.contagion-meter {
+  display: inline-block;
+  width: 56px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(185, 28, 28, 0.2);
+  overflow: hidden;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.contagion-meter i {
+  display: block;
+  height: 100%;
+  background: #dc2626;
+  border-radius: 999px;
+  transition: width 80ms linear;
 }

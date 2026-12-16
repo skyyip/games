@@ -1,4 +1,4 @@
-import { MODES, SHAPE_GROUPS, BLINK_WAVES, seededRandom } from './game.js';
+import { MODES, SHAPE_GROUPS, BLINK_WAVES, SONAR_PAR_PROBES, CONTAGION_STAGES, seededRandom } from './game.js';
 
 export const COIN_CLEAR_REWARD = 10;
 export const COIN_ZERO_MISTAKE_BONUS = 5;
@@ -16,6 +16,7 @@ export const ALL_EXPLORE_MODES = [...Object.keys(MODES), 'duel'];
 
 const EXPLORE_QUEST_POOL = [
   { id: 'lab_1', title: '今日玩 1 局腦力實驗室模式', target: 1, reward: COIN_QUEST_REWARD, matches: run => MODES[run.mode]?.category === 'lab' },
+  { id: 'strategy_1', title: '今日玩 1 局空間推理與策略模式', target: 1, reward: COIN_QUEST_REWARD, matches: run => ['sonar', 'cluster', 'sumlink', 'contagion'].includes(run.mode) },
   { id: 'peak_1', title: '今日挑戰 1 次攀峰路徑', target: 1, reward: COIN_QUEST_REWARD, matches: run => run.mode === 'peak' },
   { id: 'arcade_1', title: '今日玩 1 局每日街機模式', target: 1, reward: COIN_QUEST_REWARD, matches: run => MODES[run.mode]?.category === 'arcade' || run.mode === 'duel' }
 ];
@@ -88,6 +89,7 @@ export function qualifiesForClear(run) {
   if (run.mode === 'fuse') return (run.defused || 0) >= 5;
   if (run.mode === 'blitz') return (run.hits || 0) >= 1;
   if (run.mode === 'peak') return (run.pathLength || 0) >= 2;
+  if (run.mode === 'contagion') return (run.stagesCleared || 0) >= 1 || (run.wallsBuilt || 0) >= 8;
   return true;
 }
 
@@ -97,6 +99,8 @@ export function qualifiesForZeroMistake(run) {
   if (run.mode === 'memory_fog') return run.clearedCells === 60 && run.mistakes === 0;
   if (run.mode === 'blink') return run.wavesCleared === BLINK_WAVES.length && run.mistakes === 0;
   if (run.mode === 'fuse') return false;
+  if (run.mode === 'sonar') return (run.probes || Infinity) <= SONAR_PAR_PROBES;
+  if (run.mode === 'contagion') return run.stagesCleared === CONTAGION_STAGES && run.mistakes === 0;
   return run.mistakes === 0;
 }
 

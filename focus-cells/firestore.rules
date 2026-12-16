@@ -43,7 +43,7 @@ service cloud.firestore {
     //   - boards: list (optional, size <= 200)
     //   - coins: int (optional, 0..1000000)
     //   - unlockedShapes: list (optional, size <= 37)
-    //   - clearedModes: list (optional, size <= 14)
+    //   - clearedModes: list (optional, size <= 18)
     //   - streak: map{count: int 0..10000, lastDay: string YYYY-MM-DD | null} (optional)
     // ===============================================================
     match /fc_profiles/{uid} {
@@ -56,7 +56,7 @@ service cloud.firestore {
           && (!('boards' in d) || (d.boards is list && d.boards.size() <= 200))
           && (!('coins' in d) || (d.coins is int && d.coins >= 0 && d.coins <= 1000000))
           && (!('unlockedShapes' in d) || (d.unlockedShapes is list && d.unlockedShapes.size() <= 37))
-          && (!('clearedModes' in d) || (d.clearedModes is list && d.clearedModes.size() <= 14))
+          && (!('clearedModes' in d) || (d.clearedModes is list && d.clearedModes.size() <= 18))
           && (!('streak' in d) || (d.streak is map
             && d.streak.keys().hasOnly(['count', 'lastDay'])
             && d.streak.keys().hasAll(['count', 'lastDay'])
@@ -94,16 +94,16 @@ service cloud.firestore {
     match /fc_boards/{board}/records/{uid} {
       function validRun() {
         let d = request.resource.data;
-        let floor = d.mode in ['order', 'blitz', 'fuse'] ? 3000 : (d.mode in ['extreme', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'anomaly', 'peak'] ? 2000 : 500);
-        let penalty = d.mode in ['order', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle'] ? 2000 : 3000;
+        let floor = d.mode in ['order', 'blitz', 'fuse'] ? 3000 : (d.mode in ['extreme', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'anomaly', 'peak', 'sonar', 'cluster', 'sumlink', 'contagion'] ? 2000 : 500);
+        let penalty = d.mode in ['order', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'sumlink', 'contagion'] ? 2000 : 3000;
         let format = d.mode == 'extreme' ? 'extreme3' : d.mode;
         return d.keys().hasAll(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt'])
-          && d.keys().hasOnly(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt', 'rounds', 'clearedCells', 'wavesCleared', 'flashbacks', 'blitzPoints', 'hits', 'maxCombo', 'pathLength', 'optimalLength', 'fuseScore', 'defused'])
+          && d.keys().hasOnly(['id', 'uid', 'nickname', 'mode', 'shape', 'daily', 'rawMs', 'penaltyMs', 'totalCs', 'mistakes', 'score', 'achievedAt', 'updatedAt', 'rounds', 'clearedCells', 'wavesCleared', 'flashbacks', 'blitzPoints', 'hits', 'maxCombo', 'pathLength', 'optimalLength', 'fuseScore', 'defused', 'probes', 'stagesCleared', 'wallsBuilt'])
           && d.uid == uid && nickname(d.nickname)
           && ownedName(uid, getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data)
           && d.nickname == getAfter(/databases/$(database)/documents/fc_profiles/$(uid)).data.nickname
           && d.id is string && d.id.size() == 36
-          && d.mode in ['order', 'extreme', 'pair', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'anomaly', 'blitz', 'peak', 'fuse']
+          && d.mode in ['order', 'extreme', 'pair', 'snake', 'snake_hard', 'chroma_single', 'chroma_cycle', 'memory_fog', 'blink', 'anomaly', 'blitz', 'peak', 'fuse', 'sonar', 'cluster', 'sumlink', 'contagion']
           && (d.mode == 'extreme' ? ('rounds' in d && d.rounds is int && d.rounds == 3) : !('rounds' in d))
           && (d.mode == 'memory_fog'
             ? ('clearedCells' in d && d.clearedCells is int && d.clearedCells >= 0 && d.clearedCells <= 60
@@ -132,6 +132,13 @@ service cloud.firestore {
               && 'fuseScore' in d && d.fuseScore is int && d.fuseScore >= d.defused * 100 && d.fuseScore <= d.defused * 450 && d.fuseScore <= 1000000)
             : (!('fuseScore' in d) && !('defused' in d)))
           && (d.mode in ['blitz', 'fuse'] || !('maxCombo' in d))
+          && (d.mode == 'sonar'
+            ? ('probes' in d && d.probes is int && d.probes >= 5 && d.probes <= 300)
+            : !('probes' in d))
+          && (d.mode == 'contagion'
+            ? ('stagesCleared' in d && d.stagesCleared is int && d.stagesCleared >= 0 && d.stagesCleared <= 3
+              && 'wallsBuilt' in d && d.wallsBuilt is int && d.wallsBuilt >= 0 && d.wallsBuilt <= 180)
+            : (!('stagesCleared' in d) && !('wallsBuilt' in d)))
           && d.shape in ['circle', 'heart', 'hexagon', 'octagram', 'brain', 'butterfly', 'chiikawa', 'hachiware', 'usagi', 'rakko', 'momonga', 'kurimanju', 'shisa', 'furuhonya', 'ningyo', 'siren', 'hitoha', 'futaba', 'shimajiro', 'yoroisan', 'chimera', 'kabutomushi', 'anoko', 'goblin', 'pajama', 'hellokitty', 'mymelody', 'kuromi', 'cinnamoroll', 'pompompurin', 'pochacco', 'pikachu', 'eevee', 'snorlax', 'jigglypuff', 'gengar', 'psyduck', 'totoro', 'calcifer', 'kirby', 'noface', 'snoopy', 'shirokuma']
           && ((d.daily == null && board == format) || (d.mode == 'peak' && d.daily is string && d.daily.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && board == 'daily_' + d.daily + '_peak'))
           && d.rawMs is int && d.rawMs >= floor && d.rawMs <= 86400000
@@ -155,9 +162,17 @@ service cloud.firestore {
                     ? (d.mistakes is int && d.mistakes == 3
                       && d.penaltyMs is int && d.penaltyMs == 0
                       && d.totalCs is int && d.totalCs == 1000000 - d.fuseScore)
-                    : (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
-                      && d.penaltyMs is int && d.penaltyMs == d.mistakes * penalty
-                      && d.totalCs is int && d.totalCs == int((d.rawMs + d.penaltyMs + 5) / 10)))))))
+                    : (d.mode == 'sonar'
+                      ? (d.mistakes is int && d.mistakes == 0
+                        && d.penaltyMs is int && d.penaltyMs == 0
+                        && d.totalCs is int && d.totalCs == d.probes * 10000000 + int((d.rawMs + 5) / 10))
+                      : (d.mode == 'contagion'
+                        ? (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
+                          && d.penaltyMs is int && d.penaltyMs == d.mistakes * 2000
+                          && d.totalCs is int && d.totalCs == (3 - d.stagesCleared) * 10000000 + int((d.rawMs + d.penaltyMs + 5) / 10))
+                        : (d.mistakes is int && d.mistakes >= 0 && d.mistakes <= 10000
+                          && d.penaltyMs is int && d.penaltyMs == d.mistakes * penalty
+                          && d.totalCs is int && d.totalCs == int((d.rawMs + d.penaltyMs + 5) / 10)))))))))
           && d.score is int && d.score >= 80 && d.score <= 200
           && d.achievedAt is int && d.achievedAt >= 1735689600000 && d.achievedAt <= request.time.toMillis() + 60000
           && d.updatedAt == request.time;

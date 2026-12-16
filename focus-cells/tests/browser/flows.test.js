@@ -185,7 +185,7 @@ async function start(page,mode){
   } else if(mode==='chroma_single'||mode==='chroma_cycle'){
     await page.locator('[data-lobby-tab=lab]').click();
     await page.locator(`[data-chroma-difficulty=${mode}]`).click();
-  } else if(mode==='memory_fog'||mode==='blink'||mode==='anomaly'||mode==='blitz'||mode==='fuse'){
+  } else if(mode==='memory_fog'||mode==='blink'||mode==='anomaly'||mode==='blitz'||mode==='fuse'||mode==='sonar'||mode==='cluster'||mode==='sumlink'||mode==='contagion'){
     await page.locator('[data-lobby-tab=lab]').click();
   } else if(mode==='peak'){
     await page.locator('[data-lobby-tab=arcade]').click();
@@ -427,7 +427,7 @@ test('voronoi snake standard supports multi-start rewind, ribbon, and 5-tab spli
   await page.getByRole('heading',{name:'專注，留下了顏色。',exact:true}).waitFor();
   assert.equal(await page.locator('.result-preview .snake-ribbon-aura').count(),1);
   await page.getByRole('button',{name:'查看世界排行榜',exact:true}).click();
-  assert.equal(await page.locator('.tabs button').count(),13);
+  assert.equal(await page.locator('.tabs button').count(),17);
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake',day:null});
   await page.getByRole('tab',{name:'細胞蛇行(苦難)'}).click();
   assert.deepEqual(await page.evaluate(()=>window.queries.at(-1)),{mode:'snake_hard',day:null});
@@ -791,7 +791,7 @@ test('leaderboards show each recorded shape above its mistake count and follow C
   await page.locator('#leader-button').click();await page.locator('.ranking li').last().waitFor();
   assert.deepEqual(await page.locator('#modal .tabs [role=tab]').allTextContents(),[
     '順序尋數','極值獵手','唯一雙生',
-    '60秒腦力狂潮','引信排爆','細胞蛇行(標準)','細胞蛇行(苦難)','濾色專注(單色)','濾色專注(輪轉)','黑猩猩迷霧','瞬息變臉','異類獵手',
+    '60秒腦力狂潮','引信排爆','細胞蛇行(標準)','細胞蛇行(苦難)','濾色專注(單色)','濾色專注(輪轉)','黑猩猩迷霧','瞬息變臉','異類獵手','聲納尋寶','最大色塊','鄰格湊數','晶格防線',
     '攀峰路徑'
   ]);
   assert.deepEqual(await page.locator('.record-shape').allTextContents(),['圓形','愛心','六角蜂巢']);
@@ -995,7 +995,7 @@ test('UI/UX polish: CVD markers, Brain Lab sections, paper 1v1 card & inline pic
   assert.equal(await page.locator('.topbar #leader-button svg.nav-svg').count(),1);
   // Brain Lab groups modes into 3 categories.
   await page.locator('[data-lobby-tab=lab]').click();
-  assert.deepEqual(await page.locator('#lab-mode-list .lab-section-heading').allTextContents(),['極速高壓','路徑與濾色','記憶與洞察']);
+  assert.deepEqual(await page.locator('#lab-mode-list .lab-section-heading').allTextContents(),['極速高壓','路徑與濾色','記憶與洞察','空間推理與策略']);
   // Arcade tab uses paper-native 1v1 card (no flame wrapper) + daily Peak shape note + inline shape picker inside 1v1 modal.
   await page.locator('[data-lobby-tab=arcade]').click();
   assert.equal(await page.locator('.duel-flame-frame').count(),0);
@@ -1306,7 +1306,7 @@ test('arcade UI/UX overhaul: interactive preview, showcase strip, lobby coins ba
   await page.locator('.lb-cat-pill[data-cat="classic"]').click();
   assert.equal(await page.locator('#modal .tabs button:not([hidden])').count(),3);
   await page.locator('.lb-cat-pill[data-cat="all"]').click();
-  assert.equal(await page.locator('#modal .tabs button:not([hidden])').count(),13);
+  assert.equal(await page.locator('#modal .tabs button:not([hidden])').count(),17);
   await page.getByRole('button',{name:'關閉',exact:true}).click();
   // 1v1 Create Room CTA fits completely inside 800px desktop viewport & mobile buttons >= 44px.
   await page.locator('[data-lobby-tab=arcade]').click();
@@ -1333,4 +1333,49 @@ test('arcade UI/UX overhaul: interactive preview, showcase strip, lobby coins ba
   await page.keyboard.press('Escape');
   await page.locator('#modal').waitFor({state:'hidden'});
   assert.equal(await page.locator('#board-cover').isVisible(),false);
+});
+
+test('four innovative Brain Lab modes (sonar, cluster, sumlink, contagion) appear in lobby and play interactively', async t => {
+  const page = await pageFor(t);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.locator('[data-lobby-tab=lab]').click();
+  for (const mode of ['sonar', 'cluster', 'sumlink', 'contagion']) {
+    assert.equal(await page.locator(`#panel-lab [data-mode=${mode}]`).isVisible(), true, `Expected ${mode} card visible in Brain Lab`);
+  }
+  const backHome = async () => {
+    await page.locator('#pause-button').click();
+    await page.getByRole('button', { name: '返回大廳', exact: true }).click();
+  };
+  // 1. Sonar Hunt: tapping a cell reveals BFS distance heat-map class
+  await start(page, 'sonar');
+  assert.equal(await page.locator('.cell.sonar-hidden').count(), 60);
+  await page.locator('.cell[data-index="0"]').dispatchEvent('click');
+  assert.ok(await page.locator('.cell.sonar-hidden').count() < 60, 'Expected tapped sonar cell to reveal distance or treasure');
+  await backHome();
+  // 2. Chroma Cluster: renders 60 colored island cells with CVD markers
+  await start(page, 'cluster');
+  assert.equal(await page.locator('.cell.cluster-cell').count(), 60);
+  assert.equal(await page.locator('.chroma-cvd-mark').count(), 60);
+  await backHome();
+  // 3. Sum Link: tapping first cell highlights selection & neighbor hints
+  await start(page, 'sumlink');
+  await page.locator('.cell[data-index="0"]').dispatchEvent('click');
+  assert.equal(await page.locator('.cell.sum-selected').count(), 1);
+  assert.ok(await page.locator('.cell.sum-neighbor-hint').count() >= 2);
+  await backHome();
+  // 4. Contagion: renders infected seed + amber frontier + builds blue wall on max frontier cell
+  await start(page, 'contagion');
+  assert.equal(await page.locator('.cell.contagion-infected').count(), 1);
+  const maxFrontierIdx = await page.evaluate(() => {
+    let bestIdx = -1, bestVal = -Infinity;
+    for (const g of document.querySelectorAll('.cell.contagion-frontier')) {
+      const idx = Number(g.dataset.index);
+      const val = Number(document.querySelector(`.cell-label[data-index="${idx}"]`)?.textContent);
+      if (val > bestVal) { bestVal = val; bestIdx = idx; }
+    }
+    return bestIdx;
+  });
+  assert.ok(maxFrontierIdx >= 0);
+  await page.locator(`.cell[data-index="${maxFrontierIdx}"]`).dispatchEvent('click');
+  assert.equal(await page.locator('.cell.contagion-wall').count(), 1);
 });

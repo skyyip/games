@@ -1,4 +1,4 @@
-import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, blinkStudyMs, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
+import { Game, MODES, SHAPES, SHAPE_GROUPS, SHAPE_LABELS, PALETTE, SNAKE_LENGTH, CHROMA_LENGTH, CHROMA_ORDER, CHROMA_COLORS, CLUSTER_COLORS, MEMORY_FOG_LIVES, MEMORY_FOG_WAVES, BLINK_WAVES, BLINK_LIVES, BLINK_FLASHBACK_MS, blinkStudyMs, ANOMALY_ROUNDS, BLITZ_DURATION_MS, FUSE_LIVES, FUSE_FLIP_STEP, SONAR_ROUNDS, CLUSTER_ROUNDS, SUMLINK_TARGET_PAIRS, CONTAGION_STAGES, CONTAGION_BREACH_LIMIT, isSnakeMode, isChromaMode, isMemoryFogMode, isBlinkMode, isAnomalyMode, isBlitzMode, isPeakMode, isFuseMode, isSonarMode, isClusterMode, isSumLinkMode, isContagionMode, blitzMultiplier, fuseMultiplier, seededRandom, dailySettings, formatTime, compareRecords, validNickname, nicknameChangeStatus, formatCooldownDate, formatResetCountdown, EXTREME_ROUNDS, boardKey, isCurrentRun } from './game.js';
 import { makeCells, separatePair, inside, insideXY, outline, buildAdjacency, edgeKey } from './geometry.js';
 import { saved, persist, record, mergeCloud, clearAccountUnlocks } from './storage.js';
 import * as cloud from './cloud.js';
@@ -297,6 +297,10 @@ function hasGameProgress() {
   if (isBlinkMode(game.mode)) return game.wavesCleared > 0 || game.mistakes > 0;
   if (isBlitzMode(game.mode)) return game.hits > 0 || game.blitzPoints > 0;
   if (isFuseMode(game.mode)) return game.defused > 0;
+  if (isSonarMode(game.mode)) return game.probes > 0;
+  if (isClusterMode(game.mode)) return game.round > 1 || game.mistakes > 0;
+  if (isSumLinkMode(game.mode)) return game.pairsCleared > 0 || game.mistakes > 0;
+  if (isContagionMode(game.mode)) return game.wallsBuilt > 0 || game.stagesCleared > 0;
   return game.mistakes > 0;
 }
 function disarmRestartButton() {
@@ -383,7 +387,7 @@ function renderResumeBanner() {
   host.replaceChildren(copy, actions);
   host.hidden = false;
 }
-function baseBanner() { return { order: '依序點亮 1 到 60，進入心流。', extreme: '掃描全盤極值，快速切換視角。', pair: '從 60 格裡揪出唯一雙生。', snake: '沿著相鄰邊界，串起彩虹長龍。', snake_hard: '穿透兩圈迷霧，摸索真實路徑。', chroma_single: '鎖定目標色系，濾除所有干擾。', chroma_cycle: '藍、粉、黃輪轉，節奏不斷線。', memory_fog: '瞬間記憶落點，盲點彩繪全盤。', blink: '眨眼前後比對，抓出唯一變異。', anomaly: '打破視覺慣性，揪出唯一異類。', blitz: '60 秒全速衝刺，連擊翻倍搶分！', peak: '只往更大鄰格攀登，衝破極限！', fuse: '多線引信倒數，緊急排爆優先拆！' }[game?.mode] || '小晶格，大專注。'; }
+function baseBanner() { return { order: '依序點亮 1 到 60，進入心流。', extreme: '掃描全盤極值，快速切換視角。', pair: '從 60 格裡揪出唯一雙生。', snake: '沿著相鄰邊界，串起彩虹長龍。', snake_hard: '穿透兩圈迷霧，摸索真實路徑。', chroma_single: '鎖定目標色系，濾除所有干擾。', chroma_cycle: '藍、粉、黃輪轉，節奏不斷線。', memory_fog: '瞬間記憶落點，盲點彩繪全盤。', blink: '眨眼前後比對，抓出唯一變異。', anomaly: '打破視覺慣性，揪出唯一異類。', sonar: '發射聲納定位秘寶，熱力越紅越接近！', cluster: '看穿面積錯覺，找出格數最多的同色島嶼！', sumlink: '尋找共享邊界的相鄰兩格，相加湊出目標和！', contagion: '點擊紅區邊界「最大數字」築起藍牆封鎖病毒！', blitz: '60 秒全速衝刺，連擊翻倍搶分！', peak: '只往更大鄰格攀登，衝破極限！', fuse: '多線引信倒數，緊急排爆優先拆！' }[game?.mode] || '小晶格，大專注。'; }
 function clearBlinkTimers() {
   clearTimeout(blinkTimer);
   blinkTimer = null;
@@ -521,6 +525,12 @@ function formatBestSummary(mode, best, isDailyPeak = false) {
   if (isBlitzMode(mode)) return `個人最佳 ${best.blitzPoints.toLocaleString()} 分`;
   if (isPeakMode(mode)) return `${isDailyPeak ? '今日同盤最佳' : '個人最佳'} ${best.pathLength} 格 · ${(best.rawMs / 1000).toFixed(1)}s`;
   if (isFuseMode(mode)) return `個人最佳 ${best.fuseScore.toLocaleString()} 分 · ${best.defused} 彈`;
+  if (isSonarMode(mode)) return `個人最佳 ${best.probes} 步 · ${(best.rawMs / 1000).toFixed(1)}s`;
+  if (isContagionMode(mode)) {
+    return best.stagesCleared === CONTAGION_STAGES
+      ? `個人最佳 3 波全封鎖 · ${((best.rawMs + best.penaltyMs) / 1000).toFixed(1)}s`
+      : `個人最佳 封鎖 ${best.stagesCleared}/${CONTAGION_STAGES} 波 · ${best.wallsBuilt} 牆`;
+  }
   return `個人最佳 ${(best.totalCs / 100).toFixed(2)}s`;
 }
 function refreshDaily() {
@@ -613,6 +623,27 @@ const MODE_ICON_SPECS = {
     ['circle', { cx: 7, cy: 17, r: 2 }],
     ['path', { d: 'm17 14 2.8 5.2h-5.6Z' }]
   ],
+  sonar: [
+    ['circle', { cx: 12, cy: 12, r: 2.3 }],
+    ['circle', { cx: 12, cy: 12, r: 5.8 }],
+    ['circle', { cx: 12, cy: 12, r: 9.2, 'stroke-dasharray': '4 3' }],
+    ['path', { d: 'M12 12 18.5 5.5' }]
+  ],
+  cluster: [
+    ['rect', { x: 3.5, y: 4, width: 7.5, height: 7.5, rx: 1.8 }],
+    ['rect', { x: 13, y: 4, width: 7.5, height: 7.5, rx: 1.8 }],
+    ['rect', { x: 3.5, y: 13, width: 7.5, height: 7.5, rx: 1.8 }],
+    ['circle', { cx: 16.8, cy: 16.8, r: 3.6 }]
+  ],
+  sumlink: [
+    ['circle', { cx: 6.5, cy: 12, r: 3.6 }],
+    ['circle', { cx: 17.5, cy: 12, r: 3.6 }],
+    ['path', { d: 'M10.1 12h3.8M12 10.1v3.8' }]
+  ],
+  contagion: [
+    ['path', { d: 'M12 3.2 19 6.4v5.3c0 4.6-2.9 7.9-7 9.5-4.1-1.6-7-4.9-7-9.5V6.4L12 3.2Z' }],
+    ['path', { d: 'M12 8.2v6.6M8.7 11.5h6.6' }]
+  ],
   peak: [
     ['path', { d: 'm3.5 18.5 5.8-8.5 4.2 4.8 4-6.8 3 10.5Z' }],
     ['path', { d: 'M17.5 5v3' }]
@@ -635,6 +666,10 @@ const MODE_CARD_META = {
   memory_fog: { theme: 'slate', hook: '亮 2.2 秒即化霧盲點，3 顆愛心闖 8 波全彩繪。', chips: ['8 波 60 格', '3 顆愛心'] },
   blink: { theme: 'amber', hook: '眨眼 0.3 秒後揪出全盤唯一悄悄變臉的數字！', chips: ['5 波擴張', '記憶閃回'] },
   anomaly: { theme: 'berry', hook: '3 道隨機 59:1 視覺異類題，秒破大腦慣性。', chips: ['連闖 3 題', '59:1 找碴'] },
+  sonar: { theme: 'cyan', badge: '全新模式', hook: '發射聲納看冷暖熱力與步數，三角定位隱藏秘寶！', chips: ['連闖 5 關', '比最少步數'] },
+  cluster: { theme: 'sunset', badge: '全新模式', hook: '60 格 4 色島嶼暗藏面積陷阱，秒抓格數最多領地！', chips: ['連闖 10 題', '點錯 +3s'] },
+  sumlink: { theme: 'ocean', badge: '全新模式', hook: '點 2 格共享邊界的相鄰數字湊出目標總和，極速心算！', chips: ['15 組通關', '點錯 +2s'] },
+  contagion: { theme: 'crimson', badge: '全新模式', hook: '病毒沿鄰邊擴散！專點紅區邊界最大數築牆徹底封鎖！', chips: ['3 波圍堵', '即時防線'] },
   peak: { theme: 'emerald', hook: '從最小數值出發，只走共享邊界的更大鄰格！', chips: ['極限長龍', '每日同盤'] }
 };
 function makeModeIcon(mode) {
@@ -724,6 +759,13 @@ function renderLobby() {
       buildModeCard('memory_fog', MODES.memory_fog),
       buildModeCard('blink', MODES.blink),
       buildModeCard('anomaly', MODES.anomaly)
+    ),
+    labSection(
+      '空間推理與策略',
+      buildModeCard('sonar', MODES.sonar),
+      buildModeCard('cluster', MODES.cluster),
+      buildModeCard('sumlink', MODES.sumlink),
+      buildModeCard('contagion', MODES.contagion)
     )
   );
   const isDailyPeak = peakScope === 'daily';
@@ -959,7 +1001,7 @@ function starPoints(cx, cy, outerR, innerR) {
 function renderSnakeRibbon(visible) {
   const layer = boardRibbonEl || $('#snake-ribbon');
   if (!layer) return;
-  const usesRibbon = visible && (isChromaMode(game.mode) || isFuseMode(game.mode) || isSnakeMode(game.mode) || isPeakMode(game.mode));
+  const usesRibbon = visible && (isChromaMode(game.mode) || isClusterMode(game.mode) || isFuseMode(game.mode) || isSnakeMode(game.mode) || isPeakMode(game.mode));
   if (!usesRibbon) {
     if (layer.childElementCount) layer.replaceChildren();
     if (fuseRingEls.size) fuseRingEls.clear();
@@ -967,6 +1009,31 @@ function renderSnakeRibbon(visible) {
   }
   fuseRingEls.clear();
   const frag = document.createDocumentFragment();
+  if (isClusterMode(game.mode)) {
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      if (!cell) continue;
+      if (game.completed.has(i)) {
+        const outerR = Math.max(10, Math.min(16, cell.radius * 0.56));
+        frag.append(svgNode('polygon', { points: starPoints(cell.x, cell.y, outerR, outerR * 0.44), class: 'chroma-star' }));
+      } else {
+        const info = CLUSTER_COLORS[game.colors?.[i]];
+        if (!info) continue;
+        const mx = cell.x, my = cell.y;
+        if (info.marker === 'circle') {
+          frag.append(svgNode('circle', { cx: mx, cy: my, r: '3.6', class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        } else if (info.marker === 'triangle') {
+          frag.append(svgNode('polygon', { points: `${mx},${my - 4} ${mx - 4},${my + 3.2} ${mx + 4},${my + 3.2}`, class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        } else if (info.marker === 'square') {
+          frag.append(svgNode('rect', { x: mx - 3.3, y: my - 3.3, width: '6.6', height: '6.6', rx: '1.2', class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        } else {
+          frag.append(svgNode('polygon', { points: `${mx},${my - 4.2} ${mx + 4.2},${my} ${mx},${my + 4.2} ${mx - 4.2},${my}`, class: 'chroma-cvd-mark', fill: info.badgeInk }));
+        }
+      }
+    }
+    layer.replaceChildren(frag);
+    return;
+  }
   if (isChromaMode(game.mode)) {
     for (let i = 0; i < cells.length; i++) {
       const cell = cells[i];
@@ -1095,7 +1162,13 @@ function updateBoard() {
   const isBlink = isBlinkMode(game.mode);
   const isPeak = isPeakMode(game.mode);
   const isFuse = isFuseMode(game.mode);
+  const isSonar = isSonarMode(game.mode);
+  const isCluster = isClusterMode(game.mode);
+  const isSumLink = isSumLinkMode(game.mode);
+  const isContagion = isContagionMode(game.mode);
   const fuseNowMs = isFuse ? game.time() : 0;
+  const sumNeighbors = isSumLink && game.selected !== null ? new Set(game.neighborsOf(game.selected)) : null;
+  const contagionFrontierSet = isContagion && visible ? new Set(game.contagionFrontier()) : null;
   const pathStep = (isSnake || isPeak) ? new Map(game.path.map((id, step) => [id, step])) : null;
   const headId = (isSnake || isPeak) && game.path.length ? game.path[game.path.length - 1] : -1;
   const peakCandSet = isPeak && visible && game.status === 'playing' ? new Set(game.peakNextMoves()) : null;
@@ -1107,8 +1180,8 @@ function updateBoard() {
   for (const group of cellsLayer.children) {
     const i = Number(group.dataset.index), value = game.values[i];
     const label = cellLabel(i);
-    group.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared', 'fog-memorize', 'fog-blank', 'fog-painted', 'fog-reveal', 'peak-path', 'peak-head', 'peak-cand', 'peak-dim', 'fuse-lit', 'fuse-urgent', 'fuse-cooling', 'blink-inactive', 'blink-solved', 'blink-reveal');
-    label.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared', 'fog-memorize', 'fog-blank', 'fog-painted', 'fog-reveal', 'peak-path', 'peak-head', 'peak-cand', 'peak-dim', 'fuse-lit', 'fuse-urgent', 'fuse-cooling', 'blink-inactive', 'blink-solved', 'blink-reveal');
+    group.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared', 'fog-memorize', 'fog-blank', 'fog-painted', 'fog-reveal', 'peak-path', 'peak-head', 'peak-cand', 'peak-dim', 'fuse-lit', 'fuse-urgent', 'fuse-cooling', 'blink-inactive', 'blink-solved', 'blink-reveal', 'sonar-hidden', 'sonar-d1', 'sonar-d2', 'sonar-d3', 'sonar-d4', 'sonar-d5', 'sonar-found', 'cluster-cell', 'cluster-win', 'sum-selected', 'sum-neighbor-hint', 'contagion-infected', 'contagion-frontier', 'contagion-wall');
+    label.classList.remove('done', 'selected', 'excluded', 'snake-start', 'snake-path', 'snake-head', 'snake-ring-2', 'snake-fog', 'snake-dim', 'chroma-active', 'chroma-cleared', 'fog-memorize', 'fog-blank', 'fog-painted', 'fog-reveal', 'peak-path', 'peak-head', 'peak-cand', 'peak-dim', 'fuse-lit', 'fuse-urgent', 'fuse-cooling', 'blink-inactive', 'blink-solved', 'blink-reveal', 'sonar-hidden', 'sonar-d1', 'sonar-d2', 'sonar-d3', 'sonar-d4', 'sonar-d5', 'sonar-found', 'cluster-cell', 'cluster-win', 'sum-selected', 'sum-neighbor-hint', 'contagion-infected', 'contagion-frontier', 'contagion-wall');
     if (isSnake) {
       const step = pathStep.has(i) ? pathStep.get(i) : -1;
       const onPath = step !== -1;
@@ -1268,6 +1341,63 @@ function updateBoard() {
       if (cooling) group.style.setProperty('--fill', PALETTE[i % 6]);
       else group.style.removeProperty('--fill');
       group.style.removeProperty('--stroke');
+    } else if (isSonar) {
+      const revealed = visible && game.sonarRevealed.has(i);
+      const dist = revealed ? game.sonarRevealed.get(i) : null;
+      const found = revealed && dist === 0;
+      const heatClass = found ? 'sonar-found' : revealed ? `sonar-d${Math.min(5, Math.max(1, dist))}` : 'sonar-hidden';
+      label.textContent = !visible ? '' : found ? '★' : revealed ? String(dist) : '';
+      group.setAttribute('aria-label', !visible ? '尚未揭曉' : found ? '黃金秘寶' : revealed ? `距離秘寶 ${dist} 步` : `探測晶格 ${i + 1}`);
+      group.setAttribute('aria-disabled', String(!visible || revealed || game.status !== 'playing'));
+      group.classList.add(heatClass);
+      label.classList.add(heatClass);
+      group.style.removeProperty('--fill');
+      group.style.removeProperty('--stroke');
+    } else if (isCluster) {
+      const colorInfo = CLUSTER_COLORS[game.colors?.[i]];
+      const won = visible && game.completed.has(i);
+      label.textContent = '';
+      group.setAttribute('aria-label', !visible ? '尚未揭曉' : `${colorInfo?.name || ''}色塊晶格 ${i + 1}`);
+      group.setAttribute('aria-disabled', String(!visible || game.status !== 'playing'));
+      group.classList.add('cluster-cell');
+      if (won) { group.classList.add('cluster-win'); label.classList.add('cluster-win'); }
+      if (visible && colorInfo) {
+        group.style.setProperty('--fill', colorInfo.fill);
+        group.style.setProperty('--stroke', colorInfo.stroke);
+      } else {
+        group.style.removeProperty('--fill');
+        group.style.removeProperty('--stroke');
+      }
+    } else if (isSumLink) {
+      const done = game.completed.has(i) || game.status === 'finished';
+      const selected = visible && game.selected === i;
+      const hintNeighbor = visible && !done && !selected && Boolean(sumNeighbors?.has(i));
+      label.textContent = visible ? String(value) : '';
+      group.setAttribute('aria-label', visible ? `數字 ${value}${done ? '，已完成' : selected ? '，已選取' : ''}` : '尚未揭曉');
+      group.setAttribute('aria-disabled', String(!visible || done));
+      group.classList.toggle('done', done);
+      group.classList.toggle('sum-selected', selected);
+      group.classList.toggle('sum-neighbor-hint', hintNeighbor);
+      label.classList.toggle('done', done);
+      label.classList.toggle('sum-selected', selected);
+      label.classList.toggle('sum-neighbor-hint', hintNeighbor);
+      group.style.setProperty('--fill', PALETTE[i % 6]);
+      group.style.removeProperty('--stroke');
+    } else if (isContagion) {
+      const infected = visible && game.infected.has(i);
+      const wall = visible && game.walls.has(i);
+      const frontier = visible && Boolean(contagionFrontierSet?.has(i));
+      label.textContent = visible ? String(value) : '';
+      group.setAttribute('aria-label', !visible ? '尚未揭曉' : infected ? `感染區 ${value}` : wall ? `藍色防線 ${value}` : frontier ? `邊界威脅格 ${value}` : `安全格 ${value}`);
+      group.setAttribute('aria-disabled', String(!visible || infected || wall || game.status !== 'playing'));
+      group.classList.toggle('contagion-infected', infected);
+      group.classList.toggle('contagion-wall', wall);
+      group.classList.toggle('contagion-frontier', frontier);
+      label.classList.toggle('contagion-infected', infected);
+      label.classList.toggle('contagion-wall', wall);
+      label.classList.toggle('contagion-frontier', frontier);
+      group.style.removeProperty('--fill');
+      group.style.removeProperty('--stroke');
     } else {
       const done = game.completed.has(i) || (game.status === 'finished' && !isBlitzMode(game.mode));
       const selected = game.selected === i;
@@ -1299,6 +1429,10 @@ function updateHUD() {
   const isBlitz = isBlitzMode(game.mode);
   const isPeak = isPeakMode(game.mode);
   const isFuse = isFuseMode(game.mode);
+  const isSonar = isSonarMode(game.mode);
+  const isCluster = isClusterMode(game.mode);
+  const isSumLink = isSumLinkMode(game.mode);
+  const isContagion = isContagionMode(game.mode);
   $('#mistakes').textContent = isMemoryFog
     ? `剩餘 ${game.lives} / ${MEMORY_FOG_LIVES} 愛心`
     : isBlink
@@ -1309,7 +1443,11 @@ function updateHUD() {
           ? `${dailyDay ? `☀ 今日同盤 ${dailyDay} · ` : ''}${game.mistakes} 次誤點`
           : isFuse
             ? `已拆 ${game.defused} 彈 · 最高 ${game.maxCombo} 連擊 · 剩餘 ${game.lives}/${FUSE_LIVES} ♥`
-            : `${game.mistakes} 次失誤`;
+            : isSonar
+              ? `累計探測 ${game.probes} 步 · 本關 ${game.roundProbes} 步`
+              : isContagion
+                ? `已築 ${game.wallsBuilt} 牆 · 感染 ${game.infected.size}/${CONTAGION_BREACH_LIMIT} · ${game.mistakes} 失誤`
+                : `${game.mistakes} 次失誤`;
   const finished = game.status === 'finished';
   const isSnake = isSnakeMode(game.mode);
   const isChroma = isChromaMode(game.mode);
@@ -1317,15 +1455,15 @@ function updateHUD() {
   const blitzMult = isBlitz ? blitzMultiplier(game.combo) : 1;
   const blitzRem = isBlitz ? game.remainingTime() : 0;
   const fuseMult = isFuse ? fuseMultiplier(game.combo) : 1;
-  const progress = isBlitz ? Math.min(1, blitzRem / BLITZ_DURATION_MS) : isPeak ? game.path.length / 60 : isFuse ? (finished ? 1 : (game.defused % FUSE_FLIP_STEP) / FUSE_FLIP_STEP) : isBlink ? game.wavesCleared / BLINK_WAVES.length : finished && !isMemoryFog ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : isAnomaly ? (game.round - 1) / ANOMALY_ROUNDS : isSnake ? game.path.length / SNAKE_LENGTH : isChroma ? game.completed.size / CHROMA_LENGTH : isMemoryFog ? painted / 60 : 0;
+  const progress = isBlitz ? Math.min(1, blitzRem / BLITZ_DURATION_MS) : isPeak ? game.path.length / 60 : isFuse ? (finished ? 1 : (game.defused % FUSE_FLIP_STEP) / FUSE_FLIP_STEP) : isBlink ? game.wavesCleared / BLINK_WAVES.length : isContagion ? game.stagesCleared / CONTAGION_STAGES : finished && !isMemoryFog ? 1 : game.mode === 'order' ? (game.next - 1) / 60 : game.mode === 'extreme' ? (game.round - 1) / EXTREME_ROUNDS : isAnomaly ? (game.round - 1) / ANOMALY_ROUNDS : isSonar ? (game.round - 1) / SONAR_ROUNDS : isCluster ? (game.round - 1) / CLUSTER_ROUNDS : isSumLink ? game.pairsCleared / SUMLINK_TARGET_PAIRS : isSnake ? game.path.length / SNAKE_LENGTH : isChroma ? game.completed.size / CHROMA_LENGTH : isMemoryFog ? painted / 60 : 0;
   const fill = $('#progress-fill');
   fill.style.width = `${Math.max(0, progress * 100)}%`;
   fill.classList.toggle('fever', (isBlitz && blitzMult === 5) || (isFuse && fuseMult === 4));
-  fill.classList.toggle('urgent', (isBlitz && game.status === 'playing' && blitzRem <= 10000) || (isFuse && game.status === 'playing' && game.lives === 1));
+  fill.classList.toggle('urgent', (isBlitz && game.status === 'playing' && blitzRem <= 10000) || (isFuse && game.status === 'playing' && game.lives === 1) || (isContagion && game.status === 'playing' && game.infected.size >= CONTAGION_BREACH_LIMIT - 6));
   $('.board-wrap')?.classList.toggle('is-fever', !finished && ((isBlitz && blitzMult >= 3) || (isFuse && fuseMult >= 3) || (game.mode === 'order' && (game.combo || 0) >= 8)));
-  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : isAnomaly ? `第 ${game.round} / ${ANOMALY_ROUNDS} 題` : isSnake ? `${game.path.length} / ${SNAKE_LENGTH}` : isChroma ? `${game.completed.size} / ${CHROMA_LENGTH}` : isMemoryFog ? `${painted} / 60` : isBlink ? (finished && game.wavesCleared === BLINK_WAVES.length ? '神探全破 5 / 5' : `第 ${game.wave} / ${BLINK_WAVES.length} 波 · ${game.activeCells.size} 格`) : isBlitz ? `${game.blitzPoints.toLocaleString()} 分 · x${blitzMult}${blitzMult === 5 ? ' FEVER' : ''} · 連擊 ${game.combo}` : isPeak ? `已攀登 ${game.path.length} 格` : isFuse ? `${game.fuseScore.toLocaleString()} 分 · 已拆 ${game.defused} 彈 · x${fuseMult}` : finished ? '配對完成' : '配對搜尋中';
+  $('#progress-label').textContent = game.mode === 'order' ? `${game.next - 1} / 60` : game.mode === 'extreme' ? `第 ${game.round} / ${EXTREME_ROUNDS} 關` : isAnomaly ? `第 ${game.round} / ${ANOMALY_ROUNDS} 題` : isSonar ? `第 ${game.round} / ${SONAR_ROUNDS} 關 · ${game.probes} 步` : isCluster ? `第 ${game.round} / ${CLUSTER_ROUNDS} 題` : isSumLink ? `${game.pairsCleared} / ${SUMLINK_TARGET_PAIRS} 組` : isContagion ? (finished && game.stagesCleared === CONTAGION_STAGES ? '3 波全數封鎖！' : `第 ${game.round} / ${CONTAGION_STAGES} 波 · 感染 ${game.infected.size}/${CONTAGION_BREACH_LIMIT}`) : isSnake ? `${game.path.length} / ${SNAKE_LENGTH}` : isChroma ? `${game.completed.size} / ${CHROMA_LENGTH}` : isMemoryFog ? `${painted} / 60` : isBlink ? (finished && game.wavesCleared === BLINK_WAVES.length ? '神探全破 5 / 5' : `第 ${game.wave} / ${BLINK_WAVES.length} 波 · ${game.activeCells.size} 格`) : isBlitz ? `${game.blitzPoints.toLocaleString()} 分 · x${blitzMult}${blitzMult === 5 ? ' FEVER' : ''} · 連擊 ${game.combo}` : isPeak ? `已攀登 ${game.path.length} 格` : isFuse ? `${game.fuseScore.toLocaleString()} 分 · 已拆 ${game.defused} 彈 · x${fuseMult}` : finished ? '配對完成' : '配對搜尋中';
   const progressTrack = $('.progress-track');
-  const maximum = game.mode === 'order' || isMemoryFog || isPeak ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : isAnomaly ? ANOMALY_ROUNDS : isSnake ? SNAKE_LENGTH : isChroma ? CHROMA_LENGTH : isFuse ? FUSE_FLIP_STEP : isBlink ? BLINK_WAVES.length : 100;
+  const maximum = game.mode === 'order' || isMemoryFog || isPeak ? 60 : game.mode === 'extreme' ? EXTREME_ROUNDS : isAnomaly ? ANOMALY_ROUNDS : isSonar ? SONAR_ROUNDS : isCluster ? CLUSTER_ROUNDS : isSumLink ? SUMLINK_TARGET_PAIRS : isContagion ? CONTAGION_STAGES : isSnake ? SNAKE_LENGTH : isChroma ? CHROMA_LENGTH : isFuse ? FUSE_FLIP_STEP : isBlink ? BLINK_WAVES.length : 100;
   progressTrack.setAttribute('aria-valuemax', maximum);
   progressTrack.setAttribute('aria-valuenow', Math.round(progress * maximum));
   progressTrack.setAttribute('aria-valuetext', $('#progress-label').textContent);
@@ -1423,6 +1561,31 @@ function updateHUD() {
   } else if (isAnomaly) {
     if (finished) task.textContent = `${ANOMALY_ROUNDS} 題異類全數破獲`;
     else task.replaceChildren(text('span', '找'), text('strong', game.anomalyPrompt), text('span', '59:1', 'anomaly-tag'));
+  } else if (isSonar) {
+    if (finished) task.textContent = `5 關秘寶全數定位 · ${game.probes} 步`;
+    else task.replaceChildren(text('span', `第 ${game.round}/${SONAR_ROUNDS} 關`), text('strong', '點擊發射聲納'), text('span', `已探 ${game.roundProbes} 步`, 'anomaly-tag'));
+  } else if (isCluster) {
+    if (finished) task.textContent = `${CLUSTER_ROUNDS} 題最大色塊全破`;
+    else task.replaceChildren(text('span', `第 ${game.round}/${CLUSTER_ROUNDS} 題`), text('strong', '點最大同色連通塊'));
+  } else if (isSumLink) {
+    if (finished) task.textContent = `${SUMLINK_TARGET_PAIRS} 組相鄰湊數完成`;
+    else if (game.selected !== null) {
+      task.replaceChildren(text('span', `已選 ${game.values[game.selected]} · 點相鄰格湊出`), text('strong', String(game.sumTarget)));
+    } else {
+      task.replaceChildren(text('span', '相鄰兩格相加等於'), text('strong', String(game.sumTarget)));
+    }
+  } else if (isContagion) {
+    if (finished) {
+      task.textContent = game.stagesCleared === CONTAGION_STAGES ? `3 波全封鎖 · 築 ${game.wallsBuilt} 牆` : `防線失守 · 封鎖 ${game.stagesCleared}/${CONTAGION_STAGES} 波`;
+    } else {
+      const frontierCount = game.contagionFrontier().length;
+      const barWrap = text('span', '', 'contagion-meter');
+      const barFill = text('i', '');
+      barFill.id = 'contagion-spread-fill';
+      barFill.style.width = `${Math.round(game.contagionSpreadRatio() * 100)}%`;
+      barWrap.append(barFill);
+      task.replaceChildren(text('span', '點紅區邊界'), text('strong', '最大數字 ▲'), text('span', `缺口 ${frontierCount}`, 'fuse-count'), barWrap);
+    }
   } else if (isBlitz) {
     task.classList.toggle('fever', blitzMult === 5);
     if (finished) {
@@ -1566,6 +1729,46 @@ function tick() {
     }
     const value = formatTime(game.time());
     if (timerEl && timerEl.textContent !== value) timerEl.textContent = value;
+  } else if (isContagionMode(game.mode)) {
+    const token = generation;
+    if (game.status === 'playing') {
+      const step = game.stepContagion();
+      if (step.spreadId >= 0) {
+        sound(false);
+        if (saved.vibration) navigator.vibrate?.(25);
+        flashErrorCells([step.spreadId]);
+      }
+      if (step.breached) {
+        updateBoard(); updateHUD();
+        finishRun(token, { breached: true, spreadId: step.spreadId });
+        return;
+      }
+      if (step.contained) {
+        updateBoard(); updateHUD();
+        if (game.status === 'finished') {
+          finishRun(token, { masterClear: true, stagesCleared: game.stagesCleared, wallsBuilt: game.wallsBuilt });
+        } else {
+          banner(`第 ${game.round} 波病毒已徹底封鎖！`, '下一波將加速擴散！', true, true, 'accent');
+          setTimeout(() => {
+            if (token !== generation) return;
+            game.nextRound(); prepareBoard();
+            if (document.hidden) pauseGame();
+            else tick();
+          }, 650);
+        }
+        return;
+      }
+      if (step.changed) {
+        updateBoard(); updateHUD();
+      } else {
+        const bar = $('#contagion-spread-fill');
+        if (bar) bar.style.width = `${(game.contagionSpreadRatio() * 100).toFixed(1)}%`;
+      }
+    }
+    const urgent = game.status === 'playing' && game.infected.size >= CONTAGION_BREACH_LIMIT - 6;
+    if (timerEl?.classList.contains('urgent') !== urgent) timerEl?.classList.toggle('urgent', urgent);
+    const value = formatTime(game.time() + game.penalty);
+    if (timerEl && timerEl.textContent !== value) timerEl.textContent = value;
   } else {
     if (timerEl?.classList.contains('urgent')) timerEl.classList.remove('urgent');
     const value = formatTime(game.time() + game.penalty);
@@ -1672,10 +1875,10 @@ function finishRun(token, outcome = {}) {
   if (!resultSaved.durable) toast('此瀏覽器無法保存紀錄。本局暫存於此頁面，離開前請分享戰績圖。');
   const fmt = v => String(v).replace('-', '−');
   banner(
-    isBlinkMode(game.mode) ? (outcome.masterClear ? '神探全破！眼力滿分！' : '眨眼真相揭曉！') : isFuseMode(game.mode) ? '引信排爆結算完成！' : isPeakMode(game.mode) ? (outcome.perfect ? '登峰造極！達成當盤極限！' : '攀峰路徑完成！') : isBlitzMode(game.mode) ? '時間到！狂潮結算！' : outcome.masterClear ? '迷霧大師！60 格全破！' : outcome.failed ? '迷霧散去，留下你的色彩。' : '專注完成，每一格都發光！',
-    isBlinkMode(game.mode) ? (outcome.masterClear ? `5 波全破！最終變異 ${fmt(outcome.beforeVal)} → ${fmt(outcome.afterVal)}。` : `答案：${fmt(outcome.beforeVal)} → ${fmt(outcome.afterVal)}（通過 ${lastResult.wavesCleared}/${BLINK_WAVES.length} 波）。`) : isFuseMode(game.mode) ? `排爆結束 · 總分 ${lastResult.fuseScore.toLocaleString()} 分 · 成功拆彈 ${lastResult.defused} 顆！` : isPeakMode(game.mode) ? (outcome.perfect ? `達成當盤理論極限 ${lastResult.pathLength} / ${lastResult.optimalLength} 格！` : `本局攀登 ${lastResult.pathLength} 格（當盤理論極限 ${lastResult.optimalLength} 格）！`) : isBlitzMode(game.mode) ? `狂潮結束 · 總分 ${lastResult.blitzPoints.toLocaleString()} 分 · 最高 ${lastResult.maxCombo} 連擊！` : outcome.masterClear ? '8 波全破，60 格迷霧繪畫完美綻放！' : outcome.failed ? `愛心耗盡 · 累計彩繪 ${lastResult.clearedCells} / 60 格。` : '每一格，都是專注留下的顏色。'
+    isBlinkMode(game.mode) ? (outcome.masterClear ? '神探全破！眼力滿分！' : '眨眼真相揭曉！') : isFuseMode(game.mode) ? '引信排爆結算完成！' : isPeakMode(game.mode) ? (outcome.perfect ? '登峰造極！達成當盤極限！' : '攀峰路徑完成！') : isBlitzMode(game.mode) ? '時間到！狂潮結算！' : isSonarMode(game.mode) ? '5 關秘寶全數定位！' : isContagionMode(game.mode) ? (outcome.breached ? '防線失守！病毒突破 30 格。' : '全數封鎖！病毒無路可逃！') : outcome.masterClear ? '迷霧大師！60 格全破！' : outcome.failed ? '迷霧散去，留下你的色彩。' : '專注完成，每一格都發光！',
+    isBlinkMode(game.mode) ? (outcome.masterClear ? `5 波全破！最終變異 ${fmt(outcome.beforeVal)} → ${fmt(outcome.afterVal)}。` : `答案：${fmt(outcome.beforeVal)} → ${fmt(outcome.afterVal)}（通過 ${lastResult.wavesCleared}/${BLINK_WAVES.length} 波）。`) : isFuseMode(game.mode) ? `排爆結束 · 總分 ${lastResult.fuseScore.toLocaleString()} 分 · 成功拆彈 ${lastResult.defused} 顆！` : isPeakMode(game.mode) ? (outcome.perfect ? `達成當盤理論極限 ${lastResult.pathLength} / ${lastResult.optimalLength} 格！` : `本局攀登 ${lastResult.pathLength} 格（當盤理論極限 ${lastResult.optimalLength} 格）！`) : isBlitzMode(game.mode) ? `狂潮結束 · 總分 ${lastResult.blitzPoints.toLocaleString()} 分 · 最高 ${lastResult.maxCombo} 連擊！` : isSonarMode(game.mode) ? `共使用 ${lastResult.probes} 步定位 5 顆秘寶 · 耗時 ${(lastResult.rawMs / 1000).toFixed(2)}s！` : isContagionMode(game.mode) ? (outcome.breached ? `成功封鎖 ${lastResult.stagesCleared}/${CONTAGION_STAGES} 波 · 共築起 ${lastResult.wallsBuilt} 格藍色防線。` : `3 波完美封鎖 · 共築起 ${lastResult.wallsBuilt} 格防線！`) : outcome.masterClear ? '8 波全破，60 格迷霧繪畫完美綻放！' : outcome.failed ? `愛心耗盡 · 累計彩繪 ${lastResult.clearedCells} / 60 格。` : '每一格，都是專注留下的顏色。'
   );
-  setTimeout(() => { if (token === generation) showResult(); }, outcome.failed ? 950 : isBlinkMode(game.mode) ? 750 : 450);
+  setTimeout(() => { if (token === generation) showResult(); }, outcome.failed || outcome.breached ? 950 : isBlinkMode(game.mode) ? 750 : 450);
   syncRun(lastResult);
 }
 function applyOutcome(outcome) {
@@ -1692,7 +1895,7 @@ function applyOutcome(outcome) {
     }
     return;
   }
-  const negative = outcome.type === 'error' || outcome.type === 'backtrack' || outcome.type === 'wave-fail' || outcome.failed || outcome.error || outcome.wrongOrder || outcome.reason === 'burnout';
+  const negative = outcome.type === 'error' || outcome.type === 'backtrack' || outcome.type === 'wave-fail' || outcome.failed || outcome.breached || outcome.error || outcome.wrongOrder || outcome.reason === 'burnout';
   sound(!negative);
   const token = generation;
   if (outcome.type !== 'board-clear') {
@@ -1757,6 +1960,12 @@ function applyOutcome(outcome) {
         banner(`顏色不符（+${outcome.penalty / 1000} 秒）`, '專注目標色，忽略其他顏色誘餌。', true, true, 'error');
       } else if (isAnomalyMode(game.mode)) {
         banner(`點錯加 ${outcome.penalty / 1000} 秒`, game.anomalyHint, true, true, 'error');
+      } else if (isClusterMode(game.mode)) {
+        banner(`這塊只有 ${outcome.tappedSize} 格（+${outcome.penalty / 1000} 秒）`, '找格數最多的同色連通島嶼！', true, true, 'error');
+      } else if (isSumLinkMode(game.mode)) {
+        banner(outcome.reason === 'not-adjacent' ? `兩格未相鄰（+${outcome.penalty / 1000} 秒）` : `總和 ${outcome.sum} ≠ ${outcome.target}（+${outcome.penalty / 1000} 秒）`, '請點 2 格共享邊界的相鄰晶格！', true, true, 'error');
+      } else if (isContagionMode(game.mode)) {
+        banner(outcome.reason === 'not-frontier' ? `請點紅區邊界格（+${outcome.penalty / 1000} 秒）` : `非邊界最大數（+${outcome.penalty / 1000} 秒）`, '必須點擊紅區相鄰邊界中「數值最大」的晶格築牆！', true, true, 'error');
       } else {
         banner(`點錯加 ${outcome.penalty / 1000} 秒`, '深呼吸，讓視線重新出發。', true, true, 'error');
       }
@@ -1800,15 +2009,24 @@ function applyOutcome(outcome) {
       if (document.hidden) pauseGame();
       else scheduleMemorize();
     }, 900);
+  } else if (outcome.type === 'probe') {
+    banner(outcome.dist === 1 ? '燙手！秘寶就在緊鄰 1 步內！' : `距離秘寶 ${outcome.dist} 步`, '依冷暖熱力色三角定位秘寶位置。', true, outcome.dist === 1, outcome.dist === 1 ? 'accent' : 'info');
   } else if (outcome.type === 'round') {
     if (isAnomalyMode(game.mode)) {
       banner(`抓到異類 ${String(outcome.foundValue).replace('-', '−')}！（第 ${outcome.round}/${ANOMALY_ROUNDS} 題）`, '下一題換全新規則！', true);
+    } else if (isSonarMode(game.mode)) {
+      banner(`★ 找到第 ${outcome.round}/${SONAR_ROUNDS} 顆秘寶！（本關 ${outcome.roundProbes} 步）`, '下一顆秘寶已藏入盤面！', true, true, 'accent');
+    } else if (isClusterMode(game.mode)) {
+      banner(`命中最大色塊 ${outcome.clusterSize} 格！（第 ${outcome.round}/${CLUSTER_ROUNDS} 題）`, '快速切換下一張島嶼圖！', true, true, 'accent');
+    } else if (isContagionMode(game.mode)) {
+      banner(`第 ${outcome.round}/${CONTAGION_STAGES} 波病毒已徹底封鎖！`, '下一波病毒將加速擴散！', true, true, 'accent');
     }
     setTimeout(() => {
       if (token !== generation) return;
       game.nextRound(); prepareBoard();
       if (document.hidden) pauseGame();
-    }, 450);
+      else if (isContagionMode(game.mode)) tick();
+    }, isSonarMode(game.mode) || isContagionMode(game.mode) ? 620 : 450);
   } else if (outcome.type === 'finish') {
     if (outcome.error && isBlitzMode(game.mode)) showTimeDelta(-outcome.penalty);
     finishRun(token, outcome);
@@ -1924,7 +2142,7 @@ function pauseGame() {
     if ($('#modal').open) $('#modal').close();
     if (!game) return;
     if (wasReady) countdown();
-    else { game.start(); $('#board-cover').hidden = true; updateBoard(); updateHUD(); scheduleMemorize(); scheduleBlinkPhase(); }
+    else { game.start(); $('#board-cover').hidden = true; updateBoard(); updateHUD(); scheduleMemorize(); scheduleBlinkPhase(); tick(); }
   };
   content.append(action('繼續遊戲', resumeFromPause), action('重新開始', () => { pendingPauseResume = null; startGame(game.mode, !!dailyDay); }, 'secondary'), action('返回大廳', () => { pendingPauseResume = null; home(); }, 'secondary pause-home-btn'));
   const settings = text('div', '', 'settings');
@@ -1961,7 +2179,9 @@ function showResult() {
   const isBlitz = isBlitzMode(run.mode);
   const isPeak = isPeakMode(run.mode);
   const isFuse = isFuseMode(run.mode);
-  const celebrate = Boolean(resultSaved.pb || (!isMemoryFog && !isBlink && !isBlitz && !isFuse && !isPeak) || run.clearedCells === 60 || run.wavesCleared === BLINK_WAVES.length || run.pathLength === run.optimalLength);
+  const isSonar = isSonarMode(run.mode);
+  const isContagion = isContagionMode(run.mode);
+  const celebrate = Boolean(resultSaved.pb || (!isMemoryFog && !isBlink && !isBlitz && !isFuse && !isPeak && !isContagion) || run.clearedCells === 60 || run.wavesCleared === BLINK_WAVES.length || run.pathLength === run.optimalLength || run.stagesCleared === CONTAGION_STAGES);
   if (celebrate) {
     soundFanfare();
     spawnConfetti(content);
@@ -1985,6 +2205,13 @@ function showResult() {
   } else if (isFuse) {
     const hero = text('div', run.fuseScore.toLocaleString(), 'result-time survival'); hero.append(text('small', ' 分'));
     content.append(hero, text('p', `成功拆彈 ${run.defused} 顆 · 最高 ${run.maxCombo} 連擊 · 存活 ${(run.rawMs / 1000).toFixed(2)}s`, 'muted'));
+  } else if (isSonar) {
+    const hero = text('div', String(run.probes), 'result-time survival'); hero.append(text('small', ' 步'));
+    content.append(hero, text('p', `5 關秘寶全數定位 · 總耗時 ${(run.rawMs / 1000).toFixed(2)}s · 平均 ${(run.probes / SONAR_ROUNDS).toFixed(1)} 步/關`, 'muted'));
+  } else if (isContagion) {
+    const totalSec = ((run.rawMs + run.penaltyMs) / 1000).toFixed(2);
+    const hero = text('div', run.stagesCleared === CONTAGION_STAGES ? `3 波全封鎖 ${totalSec}s` : `封鎖 ${run.stagesCleared} / ${CONTAGION_STAGES} 波`, 'result-time survival');
+    content.append(hero, text('p', `共築起 ${run.wallsBuilt} 格藍色防線 · 純耗時 ${(run.rawMs / 1000).toFixed(2)}s ＋ 罰時 ${(run.penaltyMs / 1000).toFixed(2)}s · ${run.mistakes} 次失誤`, 'muted'));
   } else {
     const seconds = text('div', (run.totalCs / 100).toFixed(2), 'result-time'); seconds.append(text('small', ' s'));
     content.append(seconds, text('p', `純耗時 ${(run.rawMs / 1000).toFixed(2)}s ＋ 罰時 ${(run.penaltyMs / 1000).toFixed(2)}s · ${run.mistakes} 次失誤`, 'muted'));
@@ -2025,7 +2252,7 @@ function showResult() {
   const row = text('div', '', 'button-row');
   row.append(action('分享戰績圖', shareResult, 'secondary'), action(isPeak && run.daily ? '查看今日攀峰榜' : '查看世界排行榜', () => showLeaderboard(run.mode, run.daily), 'secondary'));
   content.append(row, action('返回大廳', home, 'text-button'));
-  modal(isBlink ? (run.wavesCleared === BLINK_WAVES.length ? '神探洞察，5 波全破！' : '眨眼一瞬，真相揭曉。') : isFuse ? '引信排爆結算！' : isPeak ? (run.pathLength === run.optimalLength ? '登峰造極，完美神路徑！' : '山勢已盡，長龍留色。') : isBlitz ? '60 秒狂潮結算！' : isMemoryFog ? (run.clearedCells === 60 ? '完美大師，全盤綻放！' : '迷霧散去，記憶留色。') : '專注，留下了顏色。', content);
+  modal(isBlink ? (run.wavesCleared === BLINK_WAVES.length ? '神探洞察，5 波全破！' : '眨眼一瞬，真相揭曉。') : isFuse ? '引信排爆結算！' : isPeak ? (run.pathLength === run.optimalLength ? '登峰造極，完美神路徑！' : '山勢已盡，長龍留色。') : isBlitz ? '60 秒狂潮結算！' : isSonar ? '聲納鎖定，秘寶全現！' : isContagion ? (run.stagesCleared === CONTAGION_STAGES ? '防線固若金湯，3 波全封鎖！' : '病毒突破防線，下次更快！') : isMemoryFog ? (run.clearedCells === 60 ? '完美大師，全盤綻放！' : '迷霧散去，記憶留色。') : '專注，留下了顏色。', content);
 }
 function renderSyncStatus(el, run) {
   if (!el) return;
@@ -2083,6 +2310,8 @@ async function showLeaderboard(mode = 'order', day = null) {
   const isBlitz = isBlitzMode(mode);
   const isPeak = isPeakMode(mode);
   const isFuse = isFuseMode(mode);
+  const isSonar = isSonarMode(mode);
+  const isContagion = isContagionMode(mode);
   day = isPeak ? day : null;
   const content = text('div', '', 'leaderboard-body');
   const catFilter = text('div', '', 'lb-cat-filter');
@@ -2146,7 +2375,11 @@ async function showLeaderboard(mode = 'order', day = null) {
             ? `你的最佳 ${best.pathLength} 格 (${(best.rawMs / 1000).toFixed(2)}s)`
             : isFuse
               ? `你的最佳 ${best.fuseScore.toLocaleString()} 分 (${best.defused} 拆彈)`
-              : `你的最佳 ${(best.totalCs / 100).toFixed(2)}s`)
+              : isSonar
+                ? `你的最佳 ${best.probes} 步 (${(best.rawMs / 1000).toFixed(2)}s)`
+                : isContagion
+                  ? (best.stagesCleared === CONTAGION_STAGES ? `你的最佳 3/3 全封鎖 (${((best.rawMs + best.penaltyMs) / 1000).toFixed(2)}s)` : `你的最佳 封鎖 ${best.stagesCleared}/${CONTAGION_STAGES} 波`)
+                  : `你的最佳 ${(best.totalCs / 100).toFixed(2)}s`)
     : '完成一局，留下你的第一筆紀錄。';
   if (!cloud.user) self.append(action('登入並同步紀錄', () => showAuth('login'), 'text-button'));
   content.append(self);
@@ -2159,7 +2392,7 @@ async function showLeaderboard(mode = 'order', day = null) {
     const rows = await loadBoard(mode, day);
     if (!content.isConnected) return;
     feedback.replaceChildren();
-    status.textContent = rows === null ? '世界排行榜尚未開放。你可以繼續遊玩，成績會依瀏覽器的儲存狀態保留。' : rows.length ? (isMemoryFog ? '依填色格數高低排名（60/60 完美大師優先）。同格數比耗時與失誤。' : isBlink ? '依通關波數高低排名（5/5 全破優先）。同波數比含閃回罰時之總耗時。' : isBlitz ? '依 60 秒衝分總分高低排名。同分時先比失誤次數，再比達成時間。' : isPeak ? '依攀登最長格數高低排名。同格數時先比耗時，再比誤點與達成時間。' : isFuse ? '依引信排爆總分高低排名。同分時依達成時間排序。' : '每人保留最佳成績。同分時先比失誤次數，再比達成時間。') : '此模式尚無上榜紀錄。搶先完成一局並登入，成為榜首！';
+    status.textContent = rows === null ? '世界排行榜尚未開放。你可以繼續遊玩，成績會依瀏覽器的儲存狀態保留。' : rows.length ? (isMemoryFog ? '依填色格數高低排名（60/60 完美大師優先）。同格數比耗時與失誤。' : isBlink ? '依通關波數高低排名（5/5 全破優先）。同波數比含閃回罰時之總耗時。' : isBlitz ? '依 60 秒衝分總分高低排名。同分時先比失誤次數，再比達成時間。' : isPeak ? '依攀登最長格數高低排名。同格數時先比耗時，再比誤點與達成時間。' : isFuse ? '依引信排爆總分高低排名。同分時依達成時間排序。' : isSonar ? '依 5 關總探測步數由少至多排名。同步數時比總耗時。' : isContagion ? '依成功封鎖波數高低排名（3/3 全封鎖優先）。同波數比總耗時與失誤。' : '每人保留最佳成績。同分時先比失誤次數，再比達成時間。') : '此模式尚無上榜紀錄。搶先完成一局並登入，成為榜首！';
     if (rows && !rows.length) {
       feedback.append(action(`立即挑戰「${MODES[mode].name}」`, () => startGame(mode, Boolean(day && isPeak)), 'secondary'));
     }
@@ -2167,10 +2400,10 @@ async function showLeaderboard(mode = 'order', day = null) {
       const item = text('li', '');
       const name = text('span', run.nickname, 'name'); name.append(text('small', new Date(run.achievedAt).toLocaleDateString('zh-TW')));
       const details = text('div', '', 'record-details');
-      details.append(text('span', SHAPE_LABELS[run.shape] || '未記錄', 'record-shape'), text('small', isMemoryFog ? `第 ${run.wavesCleared} 波` : isBlink ? (run.flashbacks ? `${run.flashbacks} 閃回` : '零閃回') : (isBlitz || isFuse) ? `${run.maxCombo} 連擊` : isPeak ? (run.pathLength === run.optimalLength ? '★ 極限' : `極限 ${run.optimalLength} 格`) : (run.mistakes ? `${run.mistakes} 失誤` : '零失誤')));
-      const metric = text('span', isMemoryFog ? (run.clearedCells === 60 ? '完美 60/60' : `${run.clearedCells}/60 格`) : isBlink ? (run.wavesCleared === BLINK_WAVES.length ? '全破 5/5' : `${run.wavesCleared}/${BLINK_WAVES.length} 波`) : isBlitz ? `${run.blitzPoints.toLocaleString()} 分` : isPeak ? `${run.pathLength} 格` : isFuse ? `${run.fuseScore.toLocaleString()} 分` : `${(run.totalCs / 100).toFixed(2)}s`, 'seconds');
-      if (isMemoryFog || isPeak) metric.append(text('small', `${(run.rawMs / 1000).toFixed(2)}s`));
-      else if (isBlink) metric.append(text('small', `${((run.rawMs + run.penaltyMs) / 1000).toFixed(2)}s`));
+      details.append(text('span', SHAPE_LABELS[run.shape] || '未記錄', 'record-shape'), text('small', isMemoryFog ? `第 ${run.wavesCleared} 波` : isBlink ? (run.flashbacks ? `${run.flashbacks} 閃回` : '零閃回') : (isBlitz || isFuse) ? `${run.maxCombo} 連擊` : isPeak ? (run.pathLength === run.optimalLength ? '★ 極限' : `極限 ${run.optimalLength} 格`) : isSonar ? `平均 ${(run.probes / SONAR_ROUNDS).toFixed(1)} 步` : isContagion ? `${run.wallsBuilt} 格防線` : (run.mistakes ? `${run.mistakes} 失誤` : '零失誤')));
+      const metric = text('span', isMemoryFog ? (run.clearedCells === 60 ? '完美 60/60' : `${run.clearedCells}/60 格`) : isBlink ? (run.wavesCleared === BLINK_WAVES.length ? '全破 5/5' : `${run.wavesCleared}/${BLINK_WAVES.length} 波`) : isBlitz ? `${run.blitzPoints.toLocaleString()} 分` : isPeak ? `${run.pathLength} 格` : isFuse ? `${run.fuseScore.toLocaleString()} 分` : isSonar ? `${run.probes} 步` : isContagion ? (run.stagesCleared === CONTAGION_STAGES ? '全封鎖 3/3' : `${run.stagesCleared}/${CONTAGION_STAGES} 波`) : `${(run.totalCs / 100).toFixed(2)}s`, 'seconds');
+      if (isMemoryFog || isPeak || isSonar) metric.append(text('small', `${(run.rawMs / 1000).toFixed(2)}s`));
+      else if (isBlink || isContagion) metric.append(text('small', `${((run.rawMs + run.penaltyMs) / 1000).toFixed(2)}s`));
       else if (isBlitz) metric.append(text('small', `${run.hits} 命中`));
       else if (isFuse) metric.append(text('small', `${run.defused} 拆彈`));
       item.append(text('strong', ['①', '②', '③'][i] || String(i + 1)), name, details, metric);
@@ -2179,7 +2412,7 @@ async function showLeaderboard(mode = 'order', day = null) {
     const mine = rows?.findIndex(run => run.uid === cloud.user?.uid);
     if (mine >= 0) self.prepend(document.createTextNode(`#${mine + 1} · `));
     else if (rows?.length === 50 && best) {
-      if (!isMemoryFog && !isBlink && !isBlitz && !isPeak && !isFuse) self.prepend(document.createTextNode(`距 Top 50 約 ${Math.max(0, (best.totalCs - rows[49].totalCs) / 100).toFixed(2)}s · `));
+      if (!isMemoryFog && !isBlink && !isBlitz && !isPeak && !isFuse && !isSonar && !isContagion) self.prepend(document.createTextNode(`距 Top 50 約 ${Math.max(0, (best.totalCs - rows[49].totalCs) / 100).toFixed(2)}s · `));
       if (cloud.user) cloud.rankFor(best).then(estimate => self.prepend(document.createTextNode(`#${estimate.rank} · `))).catch(() => {});
     }
   } catch (error) {
@@ -2445,7 +2678,11 @@ function showStats() {
             ? `${history.length} 局 · 最長 ${Math.max(...history.map(run => run.pathLength))} 格`
             : isFuseMode(mode)
               ? `${history.length} 局 · 最高 ${Math.max(...history.map(run => run.fuseScore)).toLocaleString()} 分`
-              : `${history.length} 局 · ${Math.round(history.reduce((sum, run) => sum + accuracy(run), 0) / history.length)}% 準確率`;
+              : isSonarMode(mode)
+                ? `${history.length} 局 · 最少 ${Math.min(...history.map(run => run.probes))} 步`
+                : isContagionMode(mode)
+                  ? `${history.length} 局 · 最高封鎖 ${Math.max(...history.map(run => run.stagesCleared))}/${CONTAGION_STAGES} 波`
+                  : `${history.length} 局 · ${Math.round(history.reduce((sum, run) => sum + accuracy(run), 0) / history.length)}% 準確率`;
     row.append(text('strong', info.name), text('span', summary));
     content.append(row, chart(history, info.name));
   }
@@ -2470,7 +2707,9 @@ function accuracy(run) {
   if (isBlitzMode(run.mode)) return run.hits / Math.max(1, run.hits + run.mistakes) * 100;
   if (isPeakMode(run.mode)) return run.pathLength / Math.max(1, run.pathLength + run.mistakes) * 100;
   if (isFuseMode(run.mode)) return run.defused / Math.max(1, run.defused + run.mistakes) * 100;
-  const hits = { order: 60, extreme: EXTREME_ROUNDS, pair: 1, snake: SNAKE_LENGTH, snake_hard: SNAKE_LENGTH, chroma_single: CHROMA_LENGTH, chroma_cycle: CHROMA_LENGTH, anomaly: ANOMALY_ROUNDS }[run.mode];
+  if (isSonarMode(run.mode)) return Math.min(100, SONAR_ROUNDS / Math.max(SONAR_ROUNDS, run.probes) * 100);
+  if (isContagionMode(run.mode)) return run.wallsBuilt / Math.max(1, run.wallsBuilt + run.mistakes) * 100;
+  const hits = { order: 60, extreme: EXTREME_ROUNDS, pair: 1, snake: SNAKE_LENGTH, snake_hard: SNAKE_LENGTH, chroma_single: CHROMA_LENGTH, chroma_cycle: CHROMA_LENGTH, anomaly: ANOMALY_ROUNDS, cluster: CLUSTER_ROUNDS, sumlink: SUMLINK_TARGET_PAIRS }[run.mode];
   return hits / (hits + run.mistakes) * 100;
 }
 function chart(history, label) {
@@ -2480,9 +2719,11 @@ function chart(history, label) {
   const isBlitz = isBlitzMode(mode);
   const isPeak = isPeakMode(mode);
   const isFuse = isFuseMode(mode);
-  const svg = svgNode('svg', { viewBox: '0 0 400 130', class: 'chart', 'data-mode': mode, role: 'img', 'aria-label': `${label}最近${history.length}局${isMemoryFog ? '填色格數' : isBlink ? '通關波數' : (isBlitz || isFuse) ? '排爆與衝分總分' : isPeak ? '攀登格數' : '耗時'}折線圖，依日期排列` });
-  const vals = isMemoryFog ? history.map(run => run.clearedCells) : isBlink ? history.map(run => run.wavesCleared) : isBlitz ? history.map(run => run.blitzPoints) : isPeak ? history.map(run => run.pathLength) : isFuse ? history.map(run => run.fuseScore) : history.map(run => run.totalCs / 100);
-  const max = (isMemoryFog || isPeak) ? 60 : isBlink ? BLINK_WAVES.length : Math.max(1, ...vals) * 1.1;
+  const isSonar = isSonarMode(mode);
+  const isContagion = isContagionMode(mode);
+  const svg = svgNode('svg', { viewBox: '0 0 400 130', class: 'chart', 'data-mode': mode, role: 'img', 'aria-label': `${label}最近${history.length}局${isMemoryFog ? '填色格數' : isBlink ? '通關波數' : (isBlitz || isFuse) ? '排爆與衝分總分' : isPeak ? '攀登格數' : isSonar ? '探測步數' : isContagion ? '封鎖波數' : '耗時'}折線圖，依日期排列` });
+  const vals = isMemoryFog ? history.map(run => run.clearedCells) : isBlink ? history.map(run => run.wavesCleared) : isBlitz ? history.map(run => run.blitzPoints) : isPeak ? history.map(run => run.pathLength) : isFuse ? history.map(run => run.fuseScore) : isSonar ? history.map(run => run.probes) : isContagion ? history.map(run => run.stagesCleared) : history.map(run => run.totalCs / 100);
+  const max = (isMemoryFog || isPeak) ? 60 : isBlink ? BLINK_WAVES.length : isContagion ? CONTAGION_STAGES : Math.max(1, ...vals) * 1.1;
   svg.append(svgNode('path', { d: 'M25 10V105H390', stroke: '#c4b89e', fill: 'none' }));
   const points = vals.map((value, i) => [35 + i / Math.max(1, vals.length - 1) * 345, 100 - value / max * 80]);
   svg.append(svgNode('polyline', { points: points.map(p => p.join(',')).join(' '), stroke: '#1c56a3', 'stroke-width': 2, fill: 'none' }));
@@ -2499,7 +2740,11 @@ function chart(history, label) {
             ? `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · ${vals[i]} / ${history[i].optimalLength} 格`
             : isFuse
               ? `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · ${vals[i].toLocaleString()} 分 · ${history[i].defused} 彈`
-              : `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · ${vals[i].toFixed(2)}s`;
+              : isSonar
+                ? `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · ${vals[i]} 步 · ${(history[i].rawMs / 1000).toFixed(1)}s`
+                : isContagion
+                  ? `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · 封鎖 ${vals[i]}/${CONTAGION_STAGES} 波`
+                  : `${new Date(history[i].achievedAt).toLocaleDateString('zh-TW')} · ${vals[i].toFixed(2)}s`;
     dot.append(title); svg.append(dot);
   }
   const caption = svgNode('text', { x: 30, y: 125, fill: '#72695e', 'font-size': 10 });
@@ -2617,6 +2862,9 @@ async function shareResult() {
   const isBlitzShare = isBlitzMode(run.mode);
   const isPeakShare = isPeakMode(run.mode);
   const isFuseShare = isFuseMode(run.mode);
+  const isSonarShare = isSonarMode(run.mode);
+  const isClusterShare = isClusterMode(run.mode);
+  const isContagionShare = isContagionMode(run.mode);
   for (const [i, cell] of cells.entries()) {
     ctx.beginPath(); cell.polygon.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
     if (snakeSteps) {
@@ -2632,6 +2880,13 @@ async function shareResult() {
       const isTarget = i === game?.morphIndex;
       ctx.fillStyle = isTarget ? (run.wavesCleared === BLINK_WAVES.length ? '#fbf068' : '#fde9e4') : active ? '#fffdf8' : '#f7f2e7';
       ctx.strokeStyle = isTarget ? '#c9921c' : active ? '#c4c1ba' : '#e1d9c8';
+    } else if (isClusterShare && game?.colors?.length === 60) {
+      const colorInfo = CLUSTER_COLORS[game.colors[i]];
+      ctx.fillStyle = game.completed.has(i) ? '#fbf068' : (colorInfo?.fill || '#fffdf8');
+      ctx.strokeStyle = game.completed.has(i) ? '#c9921c' : (colorInfo?.stroke || '#d7d1c5');
+    } else if (isContagionShare) {
+      ctx.fillStyle = game?.infected?.has(i) ? '#dc2626' : game?.walls?.has(i) ? '#1e63d6' : '#fffdf8';
+      ctx.strokeStyle = game?.infected?.has(i) ? '#991b1b' : game?.walls?.has(i) ? '#124296' : '#d7d1c5';
     } else if (isMemoryFogShare || isBlitzShare || isFuseShare) {
       const painted = game?.completed?.has(i);
       const lit = isFuseShare && game?.fuses?.has(i);
@@ -2661,10 +2916,10 @@ async function shareResult() {
   }
   if (snakeSteps) drawShareSnakeRibbon(ctx, game.path, cells, currentAdjacency, ribbonTotal);
   ctx.restore();
-  ctx.fillStyle = '#1c56a3'; ctx.font = (isMemoryFogShare || isBlinkShare || isBlitzShare || isPeakShare || isFuseShare) ? 'bold 76px system-ui' : 'bold 94px system-ui';
-  ctx.fillText(isBlinkShare ? (run.wavesCleared === BLINK_WAVES.length ? `全破 5/5 · ${((run.rawMs + run.penaltyMs) / 1000).toFixed(2)}s` : `通過 ${run.wavesCleared}/${BLINK_WAVES.length} 波`) : isFuseShare ? `${run.fuseScore.toLocaleString()} 分` : isPeakShare ? `${run.pathLength} 格` : isBlitzShare ? `${run.blitzPoints.toLocaleString()} 分` : isMemoryFogShare ? (run.clearedCells === 60 ? '完美大師 60/60' : `第 ${run.wavesCleared} 波 · ${run.clearedCells}/60`) : (run.totalCs / 100).toFixed(2) + 's', 540, 1130);
+  ctx.fillStyle = '#1c56a3'; ctx.font = (isMemoryFogShare || isBlinkShare || isBlitzShare || isPeakShare || isFuseShare || isSonarShare || isContagionShare) ? 'bold 76px system-ui' : 'bold 94px system-ui';
+  ctx.fillText(isBlinkShare ? (run.wavesCleared === BLINK_WAVES.length ? `全破 5/5 · ${((run.rawMs + run.penaltyMs) / 1000).toFixed(2)}s` : `通過 ${run.wavesCleared}/${BLINK_WAVES.length} 波`) : isFuseShare ? `${run.fuseScore.toLocaleString()} 分` : isPeakShare ? `${run.pathLength} 格` : isBlitzShare ? `${run.blitzPoints.toLocaleString()} 分` : isSonarShare ? `${run.probes} 步定位` : isContagionShare ? (run.stagesCleared === CONTAGION_STAGES ? `全封鎖 3/3` : `封鎖 ${run.stagesCleared}/${CONTAGION_STAGES} 波`) : isMemoryFogShare ? (run.clearedCells === 60 ? '完美大師 60/60' : `第 ${run.wavesCleared} 波 · ${run.clearedCells}/60`) : (run.totalCs / 100).toFixed(2) + 's', 540, 1130);
   ctx.fillStyle = '#6b532b'; ctx.font = '30px system-ui';
-  ctx.fillText(isBlinkShare ? `${MODES[run.mode].name} · ${run.flashbacks} 次閃回 · 專注指數 ${run.score}` : isFuseShare ? `${MODES[run.mode].name} · 拆彈 ${run.defused} 顆 · 最高 ${run.maxCombo} 連擊` : isPeakShare ? `${MODES[run.mode].name} · 本盤極限 ${run.optimalLength} 格 · 專注指數 ${run.score}` : isBlitzShare ? `${MODES[run.mode].name} · 最高 ${run.maxCombo} 連擊 · 專注指數 ${run.score}` : isMemoryFogShare ? `${MODES[run.mode].name} · ${(run.rawMs / 1000).toFixed(2)}s · 專注指數 ${run.score}` : `${MODES[run.mode].name} · 專注指數 ${run.score} · ${run.mistakes} 次失誤`, 540, 1200);
+  ctx.fillText(isBlinkShare ? `${MODES[run.mode].name} · ${run.flashbacks} 次閃回 · 專注指數 ${run.score}` : isFuseShare ? `${MODES[run.mode].name} · 拆彈 ${run.defused} 顆 · 最高 ${run.maxCombo} 連擊` : isPeakShare ? `${MODES[run.mode].name} · 本盤極限 ${run.optimalLength} 格 · 專注指數 ${run.score}` : isBlitzShare ? `${MODES[run.mode].name} · 最高 ${run.maxCombo} 連擊 · 專注指數 ${run.score}` : isSonarShare ? `${MODES[run.mode].name} · ${(run.rawMs / 1000).toFixed(2)}s · 專注指數 ${run.score}` : isContagionShare ? `${MODES[run.mode].name} · 共築 ${run.wallsBuilt} 格防線 · 專注指數 ${run.score}` : isMemoryFogShare ? `${MODES[run.mode].name} · ${(run.rawMs / 1000).toFixed(2)}s · 專注指數 ${run.score}` : `${MODES[run.mode].name} · 專注指數 ${run.score} · ${run.mistakes} 次失誤`, 540, 1200);
   ctx.font = '23px system-ui'; ctx.fillText(resultRank ? `世界預估第 ${resultRank.rank} 名 · ${run.daily ? `每日同盤 ${run.daily}` : '腦力晶格 FocusCells'}` : run.daily ? `每日同盤 ${run.daily} · 腦力晶格 FocusCells` : '腦力晶格 FocusCells · 把片刻留給專注', 540, 1280);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) { toast('無法產生分享圖，請再次嘗試。'); return; }
