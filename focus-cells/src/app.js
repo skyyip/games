@@ -234,7 +234,7 @@ function showLiveAlert(message, tone = 'info') {
   el.classList.toggle('is-error', tone === 'error');
   el.classList.toggle('is-accent', tone === 'accent');
   el.hidden = false;
-  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 1500);
+  liveAlertTimeout = setTimeout(() => { el.hidden = true; }, 1000);
 }
 function showDuelAlert(message) {
   if (!duelSession) return;
